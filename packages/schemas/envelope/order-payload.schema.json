@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ecclab.local/schemas/order-payload.json",
+  "title": "JWE plaintext payload",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "order", "signature"],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "order": { "$ref": "swap-order.json" },
+    "signature": { "type": "string", "pattern": "^0x[0-9a-fA-F]{130}$" }
+  }
+}
