@@ -1,0 +1,132 @@
+{
+  "description": "EIP-712 SwapOrder golden vectors. Keys are anvil's public default dev keys.",
+  "domain": {
+    "name": "ECCLabSwapRouter",
+    "version": "1",
+    "chainId": 31337,
+    "verifyingContract": "0x5FbDB2315678afecb367f032d93F642f64180aa3"
+  },
+  "types": {
+    "SwapOrder": [
+      {
+        "name": "owner",
+        "type": "address"
+      },
+      {
+        "name": "tokenIn",
+        "type": "address"
+      },
+      {
+        "name": "tokenOut",
+        "type": "address"
+      },
+      {
+        "name": "amountIn",
+        "type": "uint256"
+      },
+      {
+        "name": "minAmountOut",
+        "type": "uint256"
+      },
+      {
+        "name": "recipient",
+        "type": "address"
+      },
+      {
+        "name": "nonce",
+        "type": "uint256"
+      },
+      {
+        "name": "deadline",
+        "type": "uint256"
+      }
+    ]
+  },
+  "cases": [
+    {
+      "id": "valid_basic",
+      "order": {
+        "owner": "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266",
+        "tokenIn": "0x1111111111111111111111111111111111111111",
+        "tokenOut": "0x2222222222222222222222222222222222222222",
+        "amountIn": "1000",
+        "minAmountOut": "990",
+        "recipient": "0x70997970C51812dc3A010C7d01b50e0d17dc79C8",
+        "nonce": "0",
+        "deadline": "1893456000"
+      },
+      "signer": "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266",
+      "digest": "0x6a02a2eae0fd601df87091fd62f4781f483eb47754b29287a2916e123fdfa74b",
+      "signature": "0xc91107fe40fb971690c8774af9e45108a027f7124280f98ffeab4c5a9f52e1b42884ba5bea7a987bcd1dc05865539e7f7b6e2fd8e29c306d416575c136f7d0781c",
+      "expect": "valid"
+    },
+    {
+      "id": "valid_max_amount",
+      "order": {
+        "owner": "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266",
+        "tokenIn": "0x1111111111111111111111111111111111111111",
+        "tokenOut": "0x2222222222222222222222222222222222222222",
+        "amountIn": "115792089237316195423570985008687907853269984665640564039457584007913129639935",
+        "minAmountOut": "1",
+        "recipient": "0x70997970C51812dc3A010C7d01b50e0d17dc79C8",
+        "nonce": "1",
+        "deadline": "1893456000"
+      },
+      "signer": "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266",
+      "digest": "0x2a8843f14fc910b7125e9c44dadad218ac64c6d661ccd105108ef3cb52ecccb6",
+      "signature": "0x481ba93a4c011b33d3827cb19fe42da256c9fe59cdae1da71cbf4809ab6766190f7ebaa9e35ddf71bc3cd9764654e2eeeb4b00acbc44120c69d016af92b06b161b",
+      "expect": "valid"
+    },
+    {
+      "id": "valid_other_signer",
+      "order": {
+        "owner": "0x70997970C51812dc3A010C7d01b50e0d17dc79C8",
+        "tokenIn": "0x2222222222222222222222222222222222222222",
+        "tokenOut": "0x1111111111111111111111111111111111111111",
+        "amountIn": "5000000000000000000",
+        "minAmountOut": "0",
+        "recipient": "0x70997970C51812dc3A010C7d01b50e0d17dc79C8",
+        "nonce": "0",
+        "deadline": "1893456000"
+      },
+      "signer": "0x70997970C51812dc3A010C7d01b50e0d17dc79C8",
+      "digest": "0x8dad73d3f187aba7874b8c53e994ccc14ccc5d658b063f4220a9b56fe7a51210",
+      "signature": "0x5bb586083f87c0b529cb82000ac7f63e918669cfdaeb0aaba4f18ed755d0ed0e15f64b4e469edac12120abf596ed5e4fe9ce9be5448656fb1147989126a6e5621c",
+      "expect": "valid"
+    },
+    {
+      "id": "high_s",
+      "order": {
+        "owner": "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266",
+        "tokenIn": "0x1111111111111111111111111111111111111111",
+        "tokenOut": "0x2222222222222222222222222222222222222222",
+        "amountIn": "1000",
+        "minAmountOut": "990",
+        "recipient": "0x70997970C51812dc3A010C7d01b50e0d17dc79C8",
+        "nonce": "0",
+        "deadline": "1893456000"
+      },
+      "signer": "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266",
+      "digest": "0x6a02a2eae0fd601df87091fd62f4781f483eb47754b29287a2916e123fdfa74b",
+      "signature": "0xc91107fe40fb971690c8774af9e45108a027f7124280f98ffeab4c5a9f52e1b4d77b45a41585678432e23fa79aac617f3f40ad0dccac6fce7e6ce8cb993e70c91b",
+      "expect": "reject_high_s"
+    },
+    {
+      "id": "tampered_recipient",
+      "order": {
+        "owner": "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266",
+        "tokenIn": "0x1111111111111111111111111111111111111111",
+        "tokenOut": "0x2222222222222222222222222222222222222222",
+        "amountIn": "1000",
+        "minAmountOut": "990",
+        "recipient": "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266",
+        "nonce": "0",
+        "deadline": "1893456000"
+      },
+      "signer": "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266",
+      "digest": "0xe15eb74b2e936b57b6cc7a05eaae2b35176482ee8dbc3a0c56a76cf679b3e292",
+      "signature": "0xc91107fe40fb971690c8774af9e45108a027f7124280f98ffeab4c5a9f52e1b42884ba5bea7a987bcd1dc05865539e7f7b6e2fd8e29c306d416575c136f7d0781c",
+      "expect": "signer_mismatch"
+    }
+  ]
+}
