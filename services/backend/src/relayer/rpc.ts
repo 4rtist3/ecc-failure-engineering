@@ -1,0 +1,109 @@
+import {
+  BaseError,
+  ContractFunctionRevertedError,
+  createWalletClient,
+  encodeFunctionData,
+  http,
+  keccak256,
+  type Hex,
+  type PrivateKeyAccount,
+} from "viem";
+import { labChain, makeClient, routerAbi } from "../chain.js";
+import type { AppConfig } from "../config.js";
+import type { SignedOrder } from "../orders/validate.js";
+
+export interface Receipt {
+  status: "success" | "reverted";
+  blockNumber: bigint;
+}
+
+/** Everything the relayer needs from the chain; a seam for fault injection in tests. */
+export interface RelayRpc {
+  sender: Hex;
+  simulate(order: SignedOrder, signature: Hex): Promise<{ ok: true } | { ok: false; reason: string }>;
+  signTransaction(order: SignedOrder, signature: Hex, gasNonce: number): Promise<{ raw: Hex; hash: Hex }>;
+  sendRawTransaction(raw: Hex): Promise<Hex>;
+  getTransactionReceipt(hash: Hex): Promise<Receipt | null>;
+  isKnownTransaction(hash: Hex): Promise<boolean>;
+  getTransactionCount(tag: "latest" | "pending"): Promise<number>;
+}
+
+const GAS_LIMIT = 500_000n;
+
+export function viemRelayRpc(cfg: AppConfig, account: PrivateKeyAccount): RelayRpc {
+  const client = makeClient(cfg);
+  const wallet = createWalletClient({ account, chain: labChain(cfg), transport: http(cfg.rpcUrl, { retryCount: 0, timeout: 5_000 }) });
+  return {
+    sender: account.address,
+    async simulate(order, signature) {
+      try {
+        await client.simulateContract({ account: account.address, address: cfg.router, abi: routerAbi, functionName: "executeSwap", args: [order, signature] });
+        return { ok: true };
+      } catch (err) {
+        const reverted = err instanceof BaseError ? err.walk((e) => e instanceof ContractFunctionRevertedError) : null;
+        const name = reverted instanceof ContractFunctionRevertedError ? reverted.data?.errorName : undefined;
+        if (name) return { ok: false, reason: name };
+        throw err; // RPC failure, not a revert: let the caller retry later
+      }
+    },
+    async signTransaction(order, signature, gasNonce) {
+      const gasPrice = await client.getGasPrice();
+      const raw = await wallet.signTransaction({
+        to: cfg.router,
+        data: encodeFunctionData({ abi: routerAbi, functionName: "executeSwap", args: [order, signature] }),
+        nonce: gasNonce,
+        gas: GAS_LIMIT,
+        gasPrice,
+        chain: labChain(cfg),
+      });
+      return { raw, hash: keccak256(raw) };
+    },
+    sendRawTransaction: (raw) => client.sendRawTransaction({ serializedTransaction: raw }),
+    async getTransactionReceipt(hash) {
+      try {
+        const r = await client.getTransactionReceipt({ hash });
+        return { status: r.status, blockNumber: r.blockNumber };
+      } catch (err) {
+        if (err instanceof BaseError && err.name === "TransactionReceiptNotFoundError") return null;
+        throw err;
+      }
+    },
+    async isKnownTransaction(hash) {
+      try {
+        await client.getTransaction({ hash });
+        return true;
+      } catch (err) {
+        if (err instanceof BaseError && err.name === "TransactionNotFoundError") return false;
+        throw err;
+      }
+    },
+    getTransactionCount: (tag) => client.getTransactionCount({ address: account.address, blockTag: tag }),
+  };
+}
+
+export interface Faults {
+  /** broadcast reaches the node, then the response is lost */
+  sendThenThrow?: boolean;
+  /** broadcast "succeeds" but the node never saw it (dropped) */
+  sendDrops?: boolean;
+  /** every read (receipt, tx, count) throws */
+  readsThrow?: boolean;
+}
+
+export function faultyRpc(inner: RelayRpc, faults: Faults): RelayRpc {
+  const boom = () => {
+    throw new Error("injected rpc failure");
+  };
+  return {
+    ...inner,
+    async sendRawTransaction(raw) {
+      if (faults.sendDrops) return keccak256(raw);
+      const h = await inner.sendRawTransaction(raw);
+      if (faults.sendThenThrow) boom();
+      return h;
+    },
+    getTransactionReceipt: (h) => (faults.readsThrow ? Promise.reject(new Error("injected rpc failure")) : inner.getTransactionReceipt(h)),
+    isKnownTransaction: (h) => (faults.readsThrow ? Promise.reject(new Error("injected rpc failure")) : inner.isKnownTransaction(h)),
+    getTransactionCount: (t) => (faults.readsThrow ? Promise.reject(new Error("injected rpc failure")) : inner.getTransactionCount(t)),
+  };
+}
