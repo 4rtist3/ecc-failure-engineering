@@ -59,7 +59,8 @@ export async function indexOnce(deps: IndexDeps): Promise<IndexResult> {
       const a = log.args;
       await tx.query(
         `INSERT INTO chain_events (chain_id, block_number, block_hash, tx_hash, log_index, payload)
-         VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT DO NOTHING`,
+         VALUES ($1, $2, $3, $4, $5, $6)
+         ON CONFLICT (chain_id, block_hash, tx_hash, log_index) DO UPDATE SET orphaned = false`,
         [
           cfg.chainId, log.blockNumber.toString(), log.blockHash, log.transactionHash, log.logIndex,
           JSON.stringify({
@@ -92,18 +93,21 @@ export async function indexOnce(deps: IndexDeps): Promise<IndexResult> {
   return { fromBlock: from, toBlock: to, events: logs.length, rolledBack };
 }
 
-/** Orphan every indexed event of this chain, un-confirm orders they settled, drop the checkpoint. */
+/**
+ * Orphan every indexed event of this chain, reject every order of this chain that is not already rejected
+ * (old-chain txs must never be replayed; canonical events found again by the rescan re-confirm their orders),
+ * and drop the checkpoint.
+ */
 async function rollback(db: pg.Pool, chainId: number, contract: string) {
   const tx = await db.connect();
   try {
     await tx.query("BEGIN");
     await tx.query(
-      `UPDATE orders o SET status = 'pending_unknown', reason = 'chain_reset: projection rolled back', updated_at = now()
-       FROM chain_events e
-       WHERE e.chain_id = $1 AND NOT e.orphaned AND o.chain_id = e.chain_id
-         AND o.order_hash = lower(e.payload->>'orderHash') AND o.status = 'confirmed'`,
+      `UPDATE orders SET status = 'rejected', reason = 'chain_reset: chain history changed; resubmit if the order did not execute', updated_at = now()
+       WHERE chain_id = $1 AND status <> 'rejected'`,
       [chainId],
     );
+    await tx.query("UPDATE relay_jobs SET state = 'failed', last_error = 'chain_reset' WHERE state IN ('queued', 'leased')");
     await tx.query("UPDATE chain_events SET orphaned = true WHERE chain_id = $1 AND NOT orphaned", [chainId]);
     await tx.query("DELETE FROM indexer_checkpoints WHERE chain_id = $1 AND contract = $2", [chainId, contract]);
     await tx.query("COMMIT");

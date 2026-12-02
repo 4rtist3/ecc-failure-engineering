@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import { chmodSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { exportJWK, generateKeyPair, importJWK, type JWK } from "jose";
-import type { Db } from "../db/pool.js";
+import { withTransaction, type Db } from "../db/pool.js";
 
 const PURPOSE = "receiver-ecdh";
 const DEFAULT_VALIDITY_MS = 30 * 24 * 3600 * 1000;
@@ -18,18 +18,38 @@ export async function generateReceiverKey(db: Db, secretsDir: string, now: Date)
   mkdirSync(join(secretsDir, "receiver"), { recursive: true, mode: 0o700 });
   writeFileSync(secretPath(secretsDir, kid), JSON.stringify({ ...priv, kid }), { mode: 0o600 });
   chmodSync(secretPath(secretsDir, kid), 0o600);
-  await db.query(
-    `INSERT INTO key_metadata (kid, purpose, public_material, valid_from, retire_after, status)
-     VALUES ($1, $2, $3, $4, $5, 'active')`,
-    [kid, PURPOSE, JSON.stringify({ kty: pub.kty, crv: pub.crv, x: pub.x, y: pub.y }), now, new Date(now.getTime() + DEFAULT_VALIDITY_MS)],
-  );
+  await withTransaction(db, async (tx) => {
+    await retireExpired(tx, now);
+    await tx.query(
+      `INSERT INTO key_metadata (kid, purpose, public_material, valid_from, retire_after, status)
+       VALUES ($1, $2, $3, $4, $5, 'active')`,
+      [kid, PURPOSE, JSON.stringify({ kty: pub.kty, crv: pub.crv, x: pub.x, y: pub.y }), now, new Date(now.getTime() + DEFAULT_VALIDITY_MS)],
+    );
+  });
   return { kid };
+}
+
+/** Keys past retire_after can never decrypt again: mark them retired. */
+async function retireExpired(db: Db, now: Date) {
+  await db.query(
+    `UPDATE key_metadata SET status = 'retired' WHERE purpose = $1 AND status IN ('active', 'retiring') AND retire_after <= $2`,
+    [PURPOSE, now],
+  );
+}
+
+/** Startup helper: return the usable active key, creating one when none is valid (an expired one is retired first). */
+export async function ensureActiveReceiverKey(db: Db, secretsDir: string, now: Date): Promise<{ kid: string }> {
+  const k = await activeReceiverKey(db, now);
+  return k ? { kid: k.kid } : generateReceiverKey(db, secretsDir, now);
 }
 
 /** Publish a new kid; the old active key becomes `retiring` until now + overlapMs, then stops decrypting. */
 export async function rotate(db: Db, secretsDir: string, now: Date, overlapMs: number): Promise<{ newKid: string; retiringKid: string | null }> {
+  await retireExpired(db, now);
+  // LEAST: rotation may shorten an active key's life but never extends (or revives) it.
   const old = await db.query(
-    `UPDATE key_metadata SET status = 'retiring', retire_after = $2 WHERE purpose = $1 AND status = 'active' RETURNING kid`,
+    `UPDATE key_metadata SET status = 'retiring', retire_after = LEAST(COALESCE(retire_after, $2), $2)
+     WHERE purpose = $1 AND status = 'active' RETURNING kid`,
     [PURPOSE, new Date(now.getTime() + overlapMs)],
   );
   const { kid } = await generateReceiverKey(db, secretsDir, now);

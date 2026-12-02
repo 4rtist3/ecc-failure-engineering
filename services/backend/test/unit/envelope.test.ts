@@ -79,6 +79,18 @@ describe("JWE envelope", () => {
     }
   });
 
+  test("I8_duplicate_header_members_rejected", async () => {
+    const jwe = await encryptOrderPayload(payload, pubJwk, KID);
+    const s = segs(jwe);
+    const raw = Buffer.from(s[0], "base64url").toString();
+    const dupTop = raw.replace('"kid":', '"kid":"other","kid":');
+    const dupEpk = raw.replace('"crv":"P-256"', '"crv":"P-256","crv":"P-256"');
+    for (const h of [dupTop, dupEpk]) {
+      const r = await decryptEnvelope([b64(h), ...s.slice(1)].join("."), resolve);
+      expect(r).toMatchObject({ ok: false, reason: "header_duplicate" });
+    }
+  });
+
   test("oversize_rejected_before_decode", async () => {
     const r = await decryptEnvelope("a".repeat(MAX_ENVELOPE_BYTES + 1), resolve);
     expect(r).toMatchObject({ ok: false, reason: "too_large" });

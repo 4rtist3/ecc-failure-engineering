@@ -21,8 +21,9 @@ const workerId = `relayer-${process.pid}`;
 for (;;) {
   try {
     const r = await runOnce({ db, rpc, cfg, workerId, leaseMs: 30_000 });
-    if (r !== "idle") log.info({ result: r }, "relay step");
-    const changed = await reconcile({ db, rpc });
+    if (r === "wrong_chain") log.error("RPC is not the manifest chain (genesis mismatch); refusing to relay");
+    else if (r !== "idle") log.info({ result: r }, "relay step");
+    const changed = await reconcile({ db, rpc, cfg });
     if (changed) log.info({ changed }, "reconciled");
     if (r === "idle") await new Promise((res) => setTimeout(res, 500));
   } catch (err) {

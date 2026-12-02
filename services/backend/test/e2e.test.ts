@@ -32,7 +32,7 @@ describe("end to end", () => {
     let body: any;
     while (Date.now() < deadline) {
       await runOnce({ db: fx.db.pool, rpc: fx.rpc, cfg: fx.cfg, workerId: "e2e", leaseMs: 60_000 });
-      await reconcile({ db: fx.db.pool, rpc: fx.rpc });
+      await reconcile({ db: fx.db.pool, rpc: fx.rpc, cfg: fx.cfg });
       await indexOnce({ db: fx.db.pool, client: fx.client, cfg: fx.cfg, batchSize: 1000n });
       body = (await fetch(`${baseUrl}/orders/${orderHash}`).then((r) => r.json())) as any;
       status = body.status;

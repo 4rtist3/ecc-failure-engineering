@@ -4,6 +4,7 @@ export const DEFAULT_DATABASE_URL = "postgres://ecclab:ecclab@127.0.0.1:55432/ec
 
 /** Pool bound to one schema (search_path) so tests and profiles can be isolated. */
 export function createPool(url?: string, schema?: string): pg.Pool {
+  if (schema !== undefined && !/^[a-z_][a-z0-9_]{0,62}$/.test(schema)) throw new Error("invalid schema name");
   return new pg.Pool({
     connectionString: url ?? process.env.DATABASE_URL ?? DEFAULT_DATABASE_URL,
     options: schema ? `-c search_path=${schema}` : undefined,
@@ -12,3 +13,20 @@ export function createPool(url?: string, schema?: string): pg.Pool {
 }
 
 export type Db = pg.Pool | pg.PoolClient;
+
+/** Run fn inside one transaction (a fresh client when given a Pool, the same client otherwise). */
+export async function withTransaction<T>(db: Db, fn: (tx: pg.PoolClient) => Promise<T>): Promise<T> {
+  const owned = db instanceof pg.Pool;
+  const client = owned ? await (db as pg.Pool).connect() : (db as pg.PoolClient);
+  try {
+    await client.query("BEGIN");
+    const out = await fn(client);
+    await client.query("COMMIT");
+    return out;
+  } catch (err) {
+    await client.query("ROLLBACK");
+    throw err;
+  } finally {
+    if (owned) client.release();
+  }
+}

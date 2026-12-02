@@ -10,6 +10,7 @@ export type EnvelopeRejectReason =
   | "too_large"
   | "segments"
   | "header_json"
+  | "header_duplicate"
   | "header_fields"
   | "alg_enc_typ"
   | "epk_curve"
@@ -33,11 +34,13 @@ export async function decryptEnvelope(
   const parts = compact.split(".");
   if (parts.length !== 5 || parts[1] !== "" || !parts.every((p) => B64URL.test(p))) return no("segments");
   let header: Record<string, any>;
+  const headerText = Buffer.from(parts[0], "base64url").toString("utf8");
   try {
-    header = JSON.parse(Buffer.from(parts[0], "base64url").toString("utf8"));
+    header = JSON.parse(headerText);
   } catch {
     return no("header_json");
   }
+  if (hasDuplicateKeys(headerText)) return no("header_duplicate");
   if (!header || typeof header !== "object" || Array.isArray(header)) return no("header_json");
   const keys = Object.keys(header);
   if (keys.some((k) => !ALLOWED_HEADER.has(k)) || typeof header.kid !== "string" || !header.kid) return no("header_fields");
@@ -62,4 +65,35 @@ export async function decryptEnvelope(
   } catch {
     return no("payload_json");
   }
+}
+
+/**
+ * True when any JSON object in `text` (already known to be valid JSON) repeats a member name.
+ * JSON.parse silently keeps the last value; spec 01 §3.2 / API04 require rejecting duplicated header members.
+ */
+export function hasDuplicateKeys(text: string): boolean {
+  const stack: (Set<string> | null)[] = []; // Set for objects, null for arrays
+  let i = 0;
+  while (i < text.length) {
+    const c = text[i];
+    if (c === "{") stack.push(new Set());
+    else if (c === "[") stack.push(null);
+    else if (c === "}" || c === "]") stack.pop();
+    else if (c === '"') {
+      let j = i + 1;
+      while (text[j] !== '"') j += text[j] === "\\" ? 2 : 1;
+      const raw = text.slice(i, j + 1);
+      let k = j + 1;
+      while (k < text.length && /\s/.test(text[k])) k++;
+      const top = stack[stack.length - 1];
+      if (text[k] === ":" && top) {
+        const name = JSON.parse(raw) as string;
+        if (top.has(name)) return true;
+        top.add(name);
+      }
+      i = j;
+    }
+    i++;
+  }
+  return false;
 }

@@ -2,8 +2,8 @@ import type { PublicClient } from "viem";
 import { routerAbi } from "../chain.js";
 import type { AppConfig } from "../config.js";
 import { enqueue } from "../db/jobs.js";
-import { insertOrder, transition, type OrderStatus } from "../db/orders.js";
-import type { Db } from "../db/pool.js";
+import { getOrderById, insertOrder, transition, type OrderStatus } from "../db/orders.js";
+import { withTransaction, type Db } from "../db/pool.js";
 import { decryptEnvelope, type EnvelopeRejectReason } from "../envelope/decrypt.js";
 import { resolveDecryptionKey } from "../keys/receiverKeys.js";
 import { validatePayload } from "./validate.js";
@@ -37,7 +37,8 @@ export async function submitOrder(deps: SubmitDeps, compactJwe: unknown): Promis
     orderNonce: v.order.nonce.toString(),
     payload: env.payload,
   });
-  if (!ins.inserted) return { status: 202, orderHash: v.orderHash, orderStatus: ins.status };
+  // A duplicate still in `received` (earlier chain check hit an RPC error) gets re-checked: resubmitting is the user's retry.
+  if (!ins.inserted && ins.status !== "received") return { status: 202, orderHash: v.orderHash, orderStatus: ins.status };
 
   let reason: string | null = null;
   try {
@@ -52,10 +53,19 @@ export async function submitOrder(deps: SubmitDeps, compactJwe: unknown): Promis
     return { status: 202, orderHash: v.orderHash, orderStatus: "received" };
   }
   if (reason) {
-    await transition(deps.db, ins.id, ["received"], "rejected", reason);
-    return { status: 202, orderHash: v.orderHash, orderStatus: "rejected" };
+    if (await transition(deps.db, ins.id, ["received"], "rejected", reason)) return { status: 202, orderHash: v.orderHash, orderStatus: "rejected" };
+    const cur = await getOrderById(deps.db, ins.id);
+    return { status: 202, orderHash: v.orderHash, orderStatus: cur?.status ?? "received" };
   }
-  await transition(deps.db, ins.id, ["received"], "validated");
-  await enqueue(deps.db, ins.id);
+  // validated + job in one transaction, so a crash cannot leave a validated order with no job.
+  const won = await withTransaction(deps.db, async (tx) => {
+    if (!(await transition(tx, ins.id, ["received"], "validated"))) return false;
+    await enqueue(tx, ins.id);
+    return true;
+  });
+  if (!won) {
+    const cur = await getOrderById(deps.db, ins.id);
+    return { status: 202, orderHash: v.orderHash, orderStatus: cur?.status ?? "received" };
+  }
   return { status: 202, orderHash: v.orderHash, orderStatus: "validated" };
 }

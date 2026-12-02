@@ -6,12 +6,20 @@ export interface RateLimit {
   windowMs: number;
 }
 
-/** Fixed-window per-IP limit on POST /orders (API08). In-memory: one API process in the lab. */
+const MAX_TRACKED_IPS = 10_000;
+
+/**
+ * Fixed-window per-IP limit on the POST /orders route (API08). Matches the routed path, not the raw URL,
+ * so a query string cannot bypass it. In-memory: one API process in the lab.
+ */
 export function rateLimitOrders(app: FastifyInstance, limit: RateLimit) {
   const hits = new Map<string, { start: number; count: number }>();
   app.addHook("onRequest", async (req, reply) => {
-    if (req.method !== "POST" || req.url !== "/orders") return;
+    if (req.method !== "POST" || req.routeOptions.url !== "/orders") return;
     const now = Date.now();
+    if (hits.size > MAX_TRACKED_IPS) {
+      for (const [ip, h] of hits) if (now - h.start >= limit.windowMs) hits.delete(ip);
+    }
     const h = hits.get(req.ip);
     if (!h || now - h.start >= limit.windowMs) {
       hits.set(req.ip, { start: now, count: 1 });

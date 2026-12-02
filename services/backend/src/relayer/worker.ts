@@ -17,11 +17,21 @@ export interface WorkerDeps {
 }
 
 export const RELAYER_LOCK_ID = 42001;
+export const MAX_RETRIES = 5;
 
 /** Session-level advisory lock: only one relayer may sign with the gas key at a time (OPS10). */
 export async function acquireSingleton(db: Db): Promise<boolean> {
   const r = await db.query("SELECT pg_try_advisory_lock($1) AS ok", [RELAYER_LOCK_ID]);
   return r.rows[0].ok === true;
+}
+
+/** True only when the RPC serves the chain described by the deployment manifest (API12: never sign/send to the wrong chain). */
+export async function onExpectedChain(rpc: RelayRpc, cfg: AppConfig): Promise<boolean> {
+  try {
+    return !!cfg.genesisHash && (await rpc.getGenesisHash()).toLowerCase() === cfg.genesisHash.toLowerCase();
+  } catch {
+    return false;
+  }
 }
 
 export function toSignedOrder(payload: any): { order: SignedOrder; signature: Hex } {
@@ -39,12 +49,25 @@ const crash = () => {
   throw new Error("injected crash");
 };
 
+/** Next gas nonce: never below the node's pending count nor reusing one of our unresolved attempts (review I3). */
+async function allocateGasNonce(deps: WorkerDeps): Promise<number> {
+  const pending = await deps.rpc.getTransactionCount("pending");
+  const r = await deps.db.query(
+    `SELECT max(a.gas_nonce)::int AS n FROM transaction_attempts a JOIN orders o ON o.id = a.order_id
+     WHERE a.chain_id = $1 AND a.genesis_hash = $2 AND a.sender = $3
+       AND o.status IN ('validated', 'submitted', 'pending_unknown')`,
+    [deps.cfg.chainId, deps.cfg.genesisHash.toLowerCase(), deps.rpc.sender.toLowerCase()],
+  );
+  return r.rows[0].n === null ? pending : Math.max(pending, r.rows[0].n + 1);
+}
+
 /**
- * One relay step: claim → (reuse persisted attempt | simulate → sign → persist) → broadcast.
+ * One relay step: chain guard → claim → retry cap → (reuse persisted attempt | simulate → sign → persist) → broadcast.
  * The signed raw tx is stored before broadcast so a restart re-sends the same tx, same gasNonce.
  */
-export async function runOnce(deps: WorkerDeps): Promise<"idle" | "submitted" | "rejected" | "pending_unknown"> {
+export async function runOnce(deps: WorkerDeps): Promise<"idle" | "submitted" | "rejected" | "pending_unknown" | "wrong_chain"> {
   const { db, rpc, cfg } = deps;
+  if (!(await onExpectedChain(rpc, cfg))) return "wrong_chain";
   const job = await claim(db, deps.workerId, deps.leaseMs);
   if (!job) return "idle";
   if (deps.crashAt === "after_claim") crash();
@@ -53,11 +76,16 @@ export async function runOnce(deps: WorkerDeps): Promise<"idle" | "submitted" | 
     await complete(db, job.id);
     return "idle";
   }
+  if (job.retries >= MAX_RETRIES) {
+    await transition(db, row.id, ["validated"], "rejected", `relay retries exhausted (${job.retries})`);
+    await fail(db, job.id, "retries exhausted");
+    return "rejected";
+  }
   const { order, signature } = toSignedOrder(row.payload);
 
   const existing = await db.query(
-    "SELECT tx_hash, raw_tx FROM transaction_attempts WHERE order_id = $1 ORDER BY id DESC LIMIT 1",
-    [row.id],
+    "SELECT tx_hash, raw_tx FROM transaction_attempts WHERE order_id = $1 AND genesis_hash = $2 ORDER BY id DESC LIMIT 1",
+    [row.id, cfg.genesisHash.toLowerCase()],
   );
   let raw: Hex;
   let hash: Hex;
@@ -70,11 +98,12 @@ export async function runOnce(deps: WorkerDeps): Promise<"idle" | "submitted" | 
       await fail(db, job.id, sim.reason);
       return "rejected";
     }
-    const gasNonce = await rpc.getTransactionCount("pending");
+    const gasNonce = await allocateGasNonce(deps);
     ({ raw, hash } = await rpc.signTransaction(order, signature, gasNonce));
     await db.query(
-      `INSERT INTO transaction_attempts (order_id, chain_id, tx_hash, gas_nonce, sender, raw_tx) VALUES ($1, $2, $3, $4, $5, $6)`,
-      [row.id, cfg.chainId, hash, gasNonce, rpc.sender.toLowerCase(), raw],
+      `INSERT INTO transaction_attempts (order_id, chain_id, genesis_hash, tx_hash, gas_nonce, sender, raw_tx)
+       VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+      [row.id, cfg.chainId, cfg.genesisHash.toLowerCase(), hash, gasNonce, rpc.sender.toLowerCase(), raw],
     );
     await db.query("UPDATE orders SET tx_hash = $2, updated_at = now() WHERE id = $1", [row.id, hash]);
     if (deps.crashAt === "after_persist") crash();

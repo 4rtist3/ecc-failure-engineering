@@ -23,6 +23,7 @@ export interface Receipt {
 /** Everything the relayer needs from the chain; a seam for fault injection in tests. */
 export interface RelayRpc {
   sender: Hex;
+  getGenesisHash(): Promise<Hex>;
   simulate(order: SignedOrder, signature: Hex): Promise<{ ok: true } | { ok: false; reason: string }>;
   signTransaction(order: SignedOrder, signature: Hex, gasNonce: number): Promise<{ raw: Hex; hash: Hex }>;
   sendRawTransaction(raw: Hex): Promise<Hex>;
@@ -33,19 +34,31 @@ export interface RelayRpc {
 
 const GAS_LIMIT = 500_000n;
 
+/** A contract revert (decodable or not) is a rejection; anything else is an RPC problem (null → retry later). */
+export function classifySimulationError(err: unknown): { ok: false; reason: string } | null {
+  const reverted =
+    err instanceof ContractFunctionRevertedError
+      ? err
+      : err instanceof BaseError
+        ? err.walk((e) => e instanceof ContractFunctionRevertedError)
+        : null;
+  if (reverted instanceof ContractFunctionRevertedError) return { ok: false, reason: reverted.data?.errorName ?? "reverted" };
+  return null;
+}
+
 export function viemRelayRpc(cfg: AppConfig, account: PrivateKeyAccount): RelayRpc {
   const client = makeClient(cfg);
   const wallet = createWalletClient({ account, chain: labChain(cfg), transport: http(cfg.rpcUrl, { retryCount: 0, timeout: 5_000 }) });
   return {
     sender: account.address,
+    getGenesisHash: async () => (await client.getBlock({ blockNumber: 0n })).hash,
     async simulate(order, signature) {
       try {
         await client.simulateContract({ account: account.address, address: cfg.router, abi: routerAbi, functionName: "executeSwap", args: [order, signature] });
         return { ok: true };
       } catch (err) {
-        const reverted = err instanceof BaseError ? err.walk((e) => e instanceof ContractFunctionRevertedError) : null;
-        const name = reverted instanceof ContractFunctionRevertedError ? reverted.data?.errorName : undefined;
-        if (name) return { ok: false, reason: name };
+        const rejected = classifySimulationError(err);
+        if (rejected) return rejected;
         throw err; // RPC failure, not a revert: let the caller retry later
       }
     },

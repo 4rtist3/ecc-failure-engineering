@@ -28,7 +28,8 @@ describe("db", () => {
   test("migrate_is_idempotent", async () => {
     await migrate(db.pool);
     const r = await db.pool.query("SELECT count(*)::int AS n FROM schema_migrations");
-    expect(r.rows[0].n).toBe(1);
+    const files = (await import("node:fs")).readdirSync(new URL("../../../db/migrations/", import.meta.url)).filter((f) => f.endsWith(".sql"));
+    expect(r.rows[0].n).toBe(files.length);
   });
 
   test("insert_same_hash_twice_returns_existing", async () => {
