@@ -37,6 +37,7 @@ export function orderDigest(domain: ReturnType<typeof buildDomain>, order: SwapO
 
 export function toPayload(order: SwapOrder, signature: Hex) {
   return {
+    schemaVersion: 1,
     order: {
       owner: order.owner, tokenIn: order.tokenIn, tokenOut: order.tokenOut,
       amountIn: order.amountIn.toString(), minAmountOut: order.minAmountOut.toString(),

@@ -18,6 +18,7 @@ describe("orderDigest", () => {
 describe("toPayload", () => {
   it("serializes uint fields as decimal strings", () => {
     const p = toPayload(buildOrder(vectors.cases[0].order), "0xabc");
+    expect(p.schemaVersion).toBe(1);
     expect(p.order.amountIn).toBe("1000");
     expect(typeof p.order.nonce).toBe("string");
   });
