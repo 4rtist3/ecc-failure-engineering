@@ -3,6 +3,7 @@ import Fastify, { type FastifyInstance } from "fastify";
 import type { PublicClient } from "viem";
 import type { AppConfig } from "../config.js";
 import type { Db } from "../db/pool.js";
+import { historyRoutes } from "./routes/history.js";
 import { orderRoutes } from "./routes/orders.js";
 import { receiverKeyRoutes } from "./routes/receiverKey.js";
 import { sendError } from "./errors.js";
@@ -32,6 +33,7 @@ export function buildApp(deps: AppDeps): FastifyInstance {
   if (deps.db) {
     receiverKeyRoutes(app, deps.db, now);
     orderRoutes(app, deps.cfg, deps.db, deps.client, now);
+    historyRoutes(app, deps.cfg, deps.db);
   }
   return app;
 }

@@ -25,10 +25,13 @@ export interface OrderRow {
   amountOut: string | null;
   createdAt: Date;
   updatedAt: Date;
+  /** created_at in microseconds since epoch (Postgres precision; JS Date keeps only ms) */
+  createdAtUs: string;
 }
 
 const COLS = `id::int, chain_id AS "chainId", router, order_hash AS "orderHash", owner, order_nonce::text AS "orderNonce",
-  payload, status, reason, tx_hash AS "txHash", amount_out::text AS "amountOut", created_at AS "createdAt", updated_at AS "updatedAt"`;
+  payload, status, reason, tx_hash AS "txHash", amount_out::text AS "amountOut", created_at AS "createdAt", updated_at AS "updatedAt",
+  (extract(epoch FROM created_at) * 1000000)::bigint::text AS "createdAtUs"`;
 
 /** Idempotent insert keyed by (chain, router, orderHash). Returns the existing row when present. */
 export async function insertOrder(db: Db, o: NewOrder): Promise<{ id: number; inserted: boolean; status: OrderStatus }> {
@@ -73,14 +76,14 @@ export async function getOrderById(db: Db, id: number): Promise<OrderRow | null>
 export async function listByOwner(
   db: Db,
   owner: string,
-  cursor: { createdAt: string; id: number } | null,
+  cursor: { createdAtUs: string; id: number } | null,
   limit: number,
 ): Promise<OrderRow[]> {
   const params: unknown[] = [owner.toLowerCase(), limit];
   let where = "lower(owner) = $1";
   if (cursor) {
-    params.push(cursor.createdAt, cursor.id);
-    where += " AND (created_at, id) < ($3::timestamptz, $4::bigint)";
+    params.push(cursor.createdAtUs, cursor.id);
+    where += " AND ((extract(epoch FROM created_at) * 1000000)::bigint, id) < ($3::bigint, $4::bigint)";
   }
   const r = await db.query(`SELECT ${COLS} FROM orders WHERE ${where} ORDER BY created_at DESC, id DESC LIMIT $2`, params);
   return r.rows;
