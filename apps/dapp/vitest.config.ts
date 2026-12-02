@@ -3,5 +3,7 @@ import { defineConfig } from "vitest/config";
 
 export default defineConfig({
   plugins: [react()],
-  test: { environment: "jsdom", globals: true, setupFiles: ["./src/test/setup.ts"] },
+  // Logic tests run in node (default); component tests opt into jsdom with
+  // `// @vitest-environment jsdom` at the top of the file.
+  test: { environment: "node", globals: true, setupFiles: ["./src/test/setup.ts"] },
 });
