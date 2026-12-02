@@ -5,7 +5,10 @@ script = "script"
 out = "out"
 libs = ["lib"]
 solc = "0.8.28"
-fs_permissions = [{ access = "read", path = "../packages/crypto-vectors" }]
+fs_permissions = [
+  { access = "read", path = "../packages/crypto-vectors" },
+  { access = "read-write", path = "../deployments" },
+]
 remappings = [
   "forge-std/=lib/forge-std/src/",
   "@openzeppelin/contracts/=lib/openzeppelin-contracts/contracts/",
