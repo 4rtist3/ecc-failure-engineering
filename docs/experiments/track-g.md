@@ -40,8 +40,28 @@ See `lab/track_g/mutations/` (D5 fixtures, each with bytes/message/pubkey/proven
 
 ## G04 — Replay / authorization
 
-(Filled after the on-chain evidence task — crypto acceptance vs business acceptance, state before/after.)
+On-chain evidence lives in `contracts/test/trackg/Replay.t.sol` (4 tests, run with `forge test --match-path 'test/trackg/*'`). It records that a cryptographically well-formed signature does **not** create a second state change:
+
+| Case | Crypto status | Business outcome | Router revert | Reserves / nonce |
+|---|---|---|---|---|
+| replay a spent order (same sig) | valid ECDSA | rejected | `InvalidNonce` | unchanged |
+| malleable high-s twin of a fresh order | valid ECDSA (non-canonical) | rejected | `InvalidSignature` (strict low-s) | unchanged |
+| recipient changed after signing | valid ECDSA over old digest | rejected | `InvalidSignature` | unchanged |
+| wrong domain chainId | valid ECDSA, wrong domain | rejected | `InvalidSignature` | unchanged |
+
+Crypto acceptance (a well-formed ECDSA signature) is therefore distinct from business acceptance (a state-changing swap): the Router gates on nonce, domain and strict low-s, so neither replay nor malleability yields a second swap. The backend idempotency layer (M3) blocks duplicate submission before the chain.
 
 ## G05 — Fixed policy and regression
 
-(Filled after the fixed-policy task — before/after matrix and regression suite.)
+Running the D5 corpus through the lax policy (before) and the strict EVM policy (fixed):
+
+| Fixture | class | lax (before) | strict (fixed) |
+|---|---|---|---|
+| G-valid-0 | valid | accept | accept |
+| G-malleable-0 | malleable | **accept** | reject |
+| G-range-0 | range | reject | reject |
+| G-field-0 | field | reject | reject |
+| G-encoding-0 | encoding | reject | reject |
+| G-length-0 | length | reject | reject |
+
+The fix **closes** the malleable (high-s) gap and **regresses nothing** (`regressions == []`): the valid control still accepts. Replay is prevented separately by the order nonce / orderHash on-chain (G04). Reproduce: `uv run python -m lab.track_g.experiments.run_g` (writes `runs/track-g/<ts>/before_after.json`).
