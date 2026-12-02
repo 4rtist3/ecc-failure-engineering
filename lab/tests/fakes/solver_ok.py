@@ -7,4 +7,4 @@ ap.add_argument("--out")
 a = ap.parse_args()
 print("solver ok")
 with open(a.out, "w") as f:
-    json.dump({"d": "1"}, f)
+    json.dump({"d": "1", "metrics": {"group_ops": 42}}, f)

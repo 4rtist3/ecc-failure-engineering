@@ -1,0 +1,42 @@
+"""Baseline A target: random private key on a D1 toy curve.
+
+The key comes from the OS CSPRNG, not from the public run seed (EV04): the seed only drives
+solver randomness, so publishing it does not reveal the key.
+"""
+
+import hashlib
+import json
+import secrets
+from pathlib import Path
+
+from lab.common.adapter import AdapterInfo
+from lab.common.curves import TOY17, load_d1
+from lab.common.ec import mul
+
+
+class EcdlpToyTarget:
+    def __init__(self) -> None:
+        self.curve = None
+        self.d: int | None = None
+
+    def describe(self) -> AdapterInfo:
+        return AdapterInfo("ecdlp", self.curve.name if self.curve else "unset", "synthetic", "lab-python", ["keygen"])
+
+    def prepare(self, config: dict, truth_dir: Path) -> None:
+        curves = {TOY17.name: TOY17, **load_d1()}
+        self.curve = curves[config["curve"]]
+        self.d = 1 + secrets.randbelow(self.curve.n - 1)
+        (truth_dir / "private_key").write_text(str(self.d))
+        (truth_dir / "key_fingerprint").write_text(hashlib.sha256(str(self.d).encode()).hexdigest())
+
+    def execute(self, public_dir: Path) -> None:
+        c = self.curve
+        Qx, Qy = mul(c, self.d, c.G)
+        line = {"type": "public_key", "curve": c.name, "Qx": str(Qx), "Qy": str(Qy)}
+        (public_dir / "observations.jsonl").write_text(json.dumps(line) + "\n")
+
+    def collect(self) -> dict:
+        return {"n_bits": self.curve.n.bit_length()}
+
+    def cleanup(self) -> None:
+        self.d = None

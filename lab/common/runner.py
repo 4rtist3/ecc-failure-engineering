@@ -74,6 +74,17 @@ def _run_solver(cfg: RunConfig, run_dir: Path) -> tuple[str, float]:
     return "running", seconds
 
 
+def _solver_metrics(run_dir: Path) -> dict:
+    try:
+        cand = json.loads((run_dir / "candidate.json").read_text())
+    except (OSError, json.JSONDecodeError):
+        return {}
+    m = cand.get("metrics") if isinstance(cand, dict) else None
+    if not isinstance(m, dict):
+        return {}
+    return {k: v for k, v in m.items() if isinstance(v, (int, float)) and k not in ("d", "status_history")}
+
+
 def run_experiment(cfg: RunConfig, adapter: Adapter, evaluator: Evaluator, *,
                    runs_root: Path, truth_root: Path) -> RunResult:
     run_id = new_run_id(cfg.track)
@@ -99,8 +110,10 @@ def run_experiment(cfg: RunConfig, adapter: Adapter, evaluator: Evaluator, *,
         move("running")
         adapter.execute(run_dir)
         metrics.update(adapter.collect())
+        (run_dir / "config.json").write_text(json.dumps({**asdict(cfg), "run_id": run_id}, indent=2) + "\n")
         solver_status, seconds = _run_solver(cfg, run_dir)
         metrics["solver_seconds"] = round(seconds, 6)
+        metrics.update(_solver_metrics(run_dir))
         if solver_status != "running":
             move(solver_status)
             evaluation = Evaluation("inconclusive", False, {"reason": f"solver {solver_status}"})
