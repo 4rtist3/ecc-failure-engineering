@@ -10,6 +10,6 @@
 - **Xác nhận recovered bắt buộc holdout:** evaluator xác minh `dG==Q` **và** ký message holdout mới — không công nhận candidate chỉ khớp training (E04/EV09).
 - **Vá nonce ≠ cứu khóa:** fixed signer tất định chỉ chặn rò tương lai; khóa đã lộ vẫn lộ (`old_key_still_exposed`).
 - **E07 ở M6 là crypto-level:** khóa secp256k1 recovered ký order hợp lệ (recover về đúng owner); thực thi Router + balances để M4 (phụ thuộc U07). Chỉ dùng secp256k1, không P-521 ký EVM.
-- **EV04:** khóa/nonce/seed sinh từ CSPRNG bí mật, chỉ ở truth; seed công khai chỉ cho solver randomness.
+- **EV04:** khóa/nonce/seed sinh từ CSPRNG bí mật, chỉ ở truth; seed công khai trong `config.json` không dùng để sinh khóa (solver lattice tất định, cũng không dùng seed) nên không lộ khóa.
 
 **Consequences:** Curve toy (toy32) cho test nhanh; secp256k1 (slow). Kết quả toy minh họa cơ chế, không ngoại suy mức bảo mật thật. CI dùng Wilson tự cài (không thêm numpy/scipy). Sweep giữ mọi trial kể cả thất bại; grid chốt trước.
