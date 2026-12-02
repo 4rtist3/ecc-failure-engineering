@@ -20,6 +20,8 @@ class ToyKeyTarget:
     def prepare(self, config: dict, truth_dir: Path) -> None:
         (truth_dir / "private_key").write_text(str(self.d))
         (truth_dir / "key_fingerprint").write_text(hashlib.sha256(str(self.d).encode()).hexdigest())
+        Qx, Qy = mul(TOY17, self.d, TOY17.G)
+        (truth_dir / "public_key.json").write_text(json.dumps({"curve": "toy17", "Qx": str(Qx), "Qy": str(Qy)}))
 
     def execute(self, public_dir: Path) -> None:
         Qx, Qy = mul(TOY17, self.d, TOY17.G)

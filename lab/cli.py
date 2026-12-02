@@ -59,7 +59,7 @@ def main(argv=None) -> int:
                     res = _run_a(f"toy{bits}", solver, trial, args.budget, args.runs_root, args.truth_root)
                     m = json.loads((res.run_dir / "metrics.json").read_text())
                     w.writerow([bits, solver, trial, res.run_id, res.status, res.outcome,
-                                m.get("group_ops", ""), m.get("solver_seconds", "")])
+                                m.get("solver", {}).get("group_ops", ""), m.get("solver_seconds", "")])
                     f.flush()
     print(out_dir / "summary.csv")
     return 0

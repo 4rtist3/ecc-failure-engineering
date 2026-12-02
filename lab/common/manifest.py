@@ -26,6 +26,8 @@ class RunMeta:
     sample_count: int
     status: str
     outcome: str | None
+    budget_seconds: float
+    seed_policy: str
 
 
 def sha256_file(path: Path) -> str:

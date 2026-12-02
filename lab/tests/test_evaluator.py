@@ -22,6 +22,7 @@ def dirs(tmp_path):
         json.dumps({"type": "public_key", "curve": "toy17", "Qx": str(Qx), "Qy": str(Qy)}) + "\n"
     )
     (truth / "key_fingerprint").write_text(hashlib.sha256(str(D).encode()).hexdigest())
+    (truth / "public_key.json").write_text(json.dumps({"curve": "toy17", "Qx": str(Qx), "Qy": str(Qy)}))
     return pub, truth
 
 
@@ -76,3 +77,14 @@ def test_detail_never_contains_d(dirs):
     _cand(pub, {"d": str(D + 1)})
     ev = evaluate_key_recovery(pub, truth, CFG)
     assert str(D + 1) not in json.dumps(ev.detail)
+
+
+def test_q_taken_from_truth_not_public(dirs):
+    pub, truth = dirs
+    Gx, Gy = TOY17.G
+    (pub / "observations.jsonl").write_text(
+        json.dumps({"type": "public_key", "curve": "toy17", "Qx": str(Gx), "Qy": str(Gy)}) + "\n"
+    )
+    _cand(pub, {"d": "1"})
+    ev = evaluate_key_recovery(pub, truth, CFG)
+    assert ev.outcome == "not_recovered" and not ev.verified

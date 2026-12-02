@@ -66,7 +66,7 @@ def test_cli_end_to_end(tmp_path):
     run_dir = tmp_path / "runs" / run_id
     assert (status, outcome) == ("completed", "recovered")
     assert verify_manifest(run_dir) == []
-    assert json.loads((run_dir / "metrics.json").read_text())["group_ops"] > 0
+    assert json.loads((run_dir / "metrics.json").read_text())["solver"]["group_ops"] > 0
 
 
 def test_no_secret_in_published_artifacts_20bit(tmp_path):

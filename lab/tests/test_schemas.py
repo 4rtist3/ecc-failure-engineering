@@ -26,4 +26,4 @@ def test_invalid_fixture(path):
 
 def test_fixture_counts():
     assert len(_cases("valid")) == 5
-    assert len(_cases("invalid")) == 8
+    assert len(_cases("invalid")) == 10

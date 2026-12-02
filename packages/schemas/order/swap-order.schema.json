@@ -4,23 +4,54 @@
   "title": "SwapOrder (EIP-712 message)",
   "type": "object",
   "additionalProperties": false,
-  "required": ["owner", "tokenIn", "tokenOut", "amountIn", "minAmountOut", "recipient", "nonce", "deadline"],
+  "required": [
+    "owner",
+    "tokenIn",
+    "tokenOut",
+    "amountIn",
+    "minAmountOut",
+    "recipient",
+    "nonce",
+    "deadline"
+  ],
   "properties": {
-    "owner": { "$ref": "#/$defs/address" },
-    "tokenIn": { "$ref": "#/$defs/address" },
-    "tokenOut": { "$ref": "#/$defs/address" },
-    "amountIn": { "$ref": "#/$defs/uint256" },
-    "minAmountOut": { "$ref": "#/$defs/uint256" },
-    "recipient": { "$ref": "#/$defs/address" },
-    "nonce": { "$ref": "#/$defs/uint256", "description": "orderNonce (Router counter per owner); not gasNonce, not iv" },
-    "deadline": { "$ref": "#/$defs/uint256", "description": "unix seconds" }
+    "owner": {
+      "$ref": "#/$defs/address"
+    },
+    "tokenIn": {
+      "$ref": "#/$defs/address"
+    },
+    "tokenOut": {
+      "$ref": "#/$defs/address"
+    },
+    "amountIn": {
+      "$ref": "#/$defs/uint256"
+    },
+    "minAmountOut": {
+      "$ref": "#/$defs/uint256"
+    },
+    "recipient": {
+      "$ref": "#/$defs/address"
+    },
+    "nonce": {
+      "$ref": "#/$defs/uint256",
+      "description": "orderNonce (Router counter per owner); not gasNonce, not iv"
+    },
+    "deadline": {
+      "$ref": "#/$defs/uint256",
+      "description": "unix seconds"
+    }
   },
   "$defs": {
-    "address": { "type": "string", "pattern": "^0x[0-9a-fA-F]{40}$" },
+    "address": {
+      "type": "string",
+      "pattern": "^0x[0-9a-fA-F]{40}$"
+    },
     "uint256": {
       "type": "string",
       "pattern": "^(0|[1-9][0-9]{0,77})$",
-      "description": "decimal string; range <= 2^256-1 is enforced in code, not by the pattern"
+      "format": "uint256",
+      "description": "decimal string in [0, 2^256-1]; the uint256 format enforces the upper bound"
     }
   }
 }

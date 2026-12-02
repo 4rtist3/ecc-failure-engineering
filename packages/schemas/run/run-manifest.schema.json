@@ -3,19 +3,102 @@
   "$id": "https://ecclab.local/schemas/run-manifest.json",
   "type": "object",
   "additionalProperties": false,
-  "required": ["run_id", "track", "profile", "source_type", "curve", "build", "seed", "sample_count", "status", "outcome", "created_at", "artifacts"],
+  "required": [
+    "run_id",
+    "track",
+    "profile",
+    "source_type",
+    "curve",
+    "build",
+    "seed",
+    "sample_count",
+    "status",
+    "outcome",
+    "created_at",
+    "artifacts",
+    "budget_seconds",
+    "seed_policy"
+  ],
   "properties": {
-    "run_id": { "type": "string", "pattern": "^[A-Za-z0-9]+-[0-9]{8}T[0-9]{6}Z-[0-9a-f]{6}$" },
-    "track": { "type": "string", "minLength": 1 },
-    "profile": { "enum": ["standard", "vulnerable", "fixed"] },
-    "source_type": { "enum": ["synthetic", "historical", "ctf-style"] },
-    "curve": { "type": "string", "minLength": 1 },
-    "build": { "type": "string", "minLength": 1 },
-    "seed": { "type": "integer" },
-    "sample_count": { "type": "integer", "minimum": 0 },
-    "status": { "enum": ["created", "preparing", "running", "evaluating", "completed", "failed", "timed_out", "cancelled"] },
-    "outcome": { "enum": ["recovered", "not_recovered", "detected", "not_detected", "inconclusive", null] },
-    "created_at": { "type": "string", "format": "date-time" },
-    "artifacts": { "type": "array", "items": { "$ref": "evidence-artifact.json" } }
+    "run_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9]+-[0-9]{8}T[0-9]{6}Z-[0-9a-f]{6}$"
+    },
+    "track": {
+      "type": "string",
+      "minLength": 1
+    },
+    "profile": {
+      "enum": [
+        "standard",
+        "vulnerable",
+        "fixed"
+      ]
+    },
+    "source_type": {
+      "enum": [
+        "synthetic",
+        "historical",
+        "ctf-style"
+      ]
+    },
+    "curve": {
+      "type": "string",
+      "minLength": 1
+    },
+    "build": {
+      "type": "string",
+      "minLength": 1
+    },
+    "seed": {
+      "type": "integer"
+    },
+    "sample_count": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "status": {
+      "enum": [
+        "created",
+        "preparing",
+        "running",
+        "evaluating",
+        "completed",
+        "failed",
+        "timed_out",
+        "cancelled"
+      ]
+    },
+    "outcome": {
+      "enum": [
+        "recovered",
+        "not_recovered",
+        "detected",
+        "not_detected",
+        "inconclusive",
+        null
+      ]
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "artifacts": {
+      "type": "array",
+      "items": {
+        "$ref": "evidence-artifact.json"
+      }
+    },
+    "budget_seconds": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "seed_policy": {
+      "enum": [
+        "solver_only",
+        "key_and_solver"
+      ],
+      "description": "what the public seed drives; solver_only means keys/nonces come from a CSPRNG (EV04)"
+    }
   }
 }

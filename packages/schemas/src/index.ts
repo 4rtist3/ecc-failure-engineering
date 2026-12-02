@@ -13,6 +13,10 @@ const FILES: Record<string, string> = {
 
 const ajv = new Ajv2020.default({ allErrors: true, strict: true });
 addFormats.default(ajv);
+ajv.addFormat("uint256", {
+  type: "string",
+  validate: (s: string) => /^(0|[1-9][0-9]{0,77})$/.test(s) && BigInt(s) < 1n << 256n,
+});
 for (const file of Object.values(FILES)) {
   ajv.addSchema(JSON.parse(readFileSync(join(root, file), "utf8")));
 }

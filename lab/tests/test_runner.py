@@ -97,6 +97,6 @@ def test_rerun_same_config_gets_new_run(tmp_path):
 
 def test_solver_metrics_and_config_recorded(tmp_path):
     res, _ = _run(tmp_path, _cfg())
-    assert json.loads((res.run_dir / "metrics.json").read_text())["group_ops"] == 42
+    assert json.loads((res.run_dir / "metrics.json").read_text())["solver"]["group_ops"] == 42
     config = json.loads((res.run_dir / "config.json").read_text())
     assert config["seed"] == 7 and config["budget_seconds"] == 30.0

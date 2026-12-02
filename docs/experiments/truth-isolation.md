@@ -9,3 +9,14 @@
 1. Evaluator luôn xác minh candidate bằng toán (ví dụ `d·G = Q`), không tin báo cáo của solver.
 2. Solver trong repo chỉ nhận `--input` là thư mục public; review code solver kiểm không có tham chiếu `runtime/truth`.
 3. Lớp cách ly mạnh hơn (chạy solver trong container chỉ mount thư mục public, user khác quyền) để cho M9/V03 — đáp ứng đầy đủ EV03 "bị chặn bởi quyền/mount".
+
+## Cập nhật sau review M1 (2026-12-02)
+
+Review phát hiện evaluator đọc Q từ `observations.jsonl` (solver ghi được) và fingerprint ở đường dẫn đoán được, nên một solver gian lận có thể được chấm `recovered`. Đã sửa:
+
+- Target ghi `public_key.json` vào truth_dir; evaluator lấy Q và curve từ đó, không từ thư mục public.
+- Runner băm các file truth ngay sau `prepare()` và các input public ngay trước khi chạy solver, giữ digest trong bộ nhớ; nếu solver sửa/xóa input public hoặc sửa/thêm file truth → run `failed`, outcome `inconclusive`, `detail.reason = "inputs modified by solver"`.
+- truth_dir chmod 0700, file 0600.
+- Metrics do solver báo chỉ giữ các khóa trong allowlist (`group_ops, steps, lattice_dim, bkz_block_size, candidates`), số hữu hạn, đặt dưới `metrics.solver`; không ghi đè số đo của runner/adapter.
+
+Giới hạn còn lại: solver cùng user vẫn **đọc** được truth nếu biết đường dẫn (phát hiện được khi ghi, không chặn được khi đọc). Cách ly bằng container/user riêng để ở V03.

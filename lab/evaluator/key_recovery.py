@@ -1,4 +1,5 @@
-"""Independent key-recovery evaluator: verifies d*G == Q, then matches the truth fingerprint.
+"""Independent key-recovery evaluator: verifies d*G == Q (Q from the target record in truth_dir),
+then matches the truth fingerprint.
 
 The solver's claim is never trusted; detail never contains the candidate or true key.
 """
@@ -17,20 +18,18 @@ def _curve(name: str) -> Curve:
     return curves[name]
 
 
-def _public_key(public_dir: Path) -> tuple[str, tuple[int, int]]:
-    for line in (public_dir / "observations.jsonl").read_text().splitlines():
-        obs = json.loads(line)
-        if obs.get("type") == "public_key":
-            return obs["curve"], (int(obs["Qx"]), int(obs["Qy"]))
-    raise ValueError("no public_key observation")
+def _public_key(truth_dir: Path) -> tuple[str, tuple[int, int]]:
+    """Q as recorded by the target before the solver ran (the public dir is solver-writable)."""
+    pk = json.loads((truth_dir / "public_key.json").read_text())
+    return pk["curve"], (int(pk["Qx"]), int(pk["Qy"]))
 
 
 def evaluate_key_recovery(public_dir: Path, truth_dir: Path, cfg) -> Evaluation:
     try:
-        curve_name, Q = _public_key(public_dir)
+        curve_name, Q = _public_key(truth_dir)
         c = _curve(curve_name)
     except (OSError, ValueError, KeyError) as exc:
-        return Evaluation("inconclusive", False, {"reason": f"bad observations: {type(exc).__name__}"})
+        return Evaluation("inconclusive", False, {"reason": f"bad target public key: {type(exc).__name__}"})
     try:
         cand = json.loads((public_dir / "candidate.json").read_text())
     except OSError:

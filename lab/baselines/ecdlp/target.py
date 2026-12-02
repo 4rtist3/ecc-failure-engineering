@@ -28,6 +28,9 @@ class EcdlpToyTarget:
         self.d = 1 + secrets.randbelow(self.curve.n - 1)
         (truth_dir / "private_key").write_text(str(self.d))
         (truth_dir / "key_fingerprint").write_text(hashlib.sha256(str(self.d).encode()).hexdigest())
+        Qx, Qy = mul(self.curve, self.d, self.curve.G)
+        # Target-side record of the public key: the evaluator trusts this, never the public dir.
+        (truth_dir / "public_key.json").write_text(json.dumps({"curve": self.curve.name, "Qx": str(Qx), "Qy": str(Qy)}))
 
     def execute(self, public_dir: Path) -> None:
         c = self.curve

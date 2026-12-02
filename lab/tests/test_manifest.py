@@ -6,7 +6,7 @@ from lab.common.schemas import validate
 
 
 def _meta(run_id="A-20261201T000000Z-a1b2c3"):
-    return RunMeta(run_id, "A", "standard", "synthetic", "toy16", "lab-python", 1, 1, "completed", "recovered")
+    return RunMeta(run_id, "A", "standard", "synthetic", "toy16", "lab-python", 1, 1, "completed", "recovered", 30.0, "solver_only")
 
 
 def _run(tmp_path):

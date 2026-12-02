@@ -4,7 +4,7 @@ import json
 from functools import cache
 from pathlib import Path
 
-from jsonschema import Draft202012Validator
+from jsonschema import Draft202012Validator, FormatChecker
 from referencing import Registry, Resource
 
 SCHEMA_ROOT = Path(__file__).resolve().parents[2] / "packages" / "schemas"
@@ -14,6 +14,16 @@ FILES = {
     "run-manifest": "run/run-manifest.schema.json",
     "evidence-artifact": "evidence/evidence-artifact.schema.json",
 }
+
+
+_FORMATS = FormatChecker()
+
+
+@_FORMATS.checks("uint256")
+def _is_uint256(value: object) -> bool:
+    if not isinstance(value, str) or not value.isascii() or not value.isdigit():
+        return True  # type/pattern errors are reported by their own keywords
+    return int(value) < 2**256
 
 
 @cache
@@ -29,6 +39,6 @@ def validate(name: str, data: object) -> list[str]:
     if name not in schemas:
         raise KeyError(f"unknown schema: {name}")
     validator = Draft202012Validator(
-        schemas[name], registry=registry, format_checker=Draft202012Validator.FORMAT_CHECKER
+        schemas[name], registry=registry, format_checker=_FORMATS
     )
     return [f"{'/'.join(map(str, e.absolute_path))}: {e.message}" for e in validator.iter_errors(data)]
