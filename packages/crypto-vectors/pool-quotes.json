@@ -1,0 +1,121 @@
+{
+  "description": "Independent ConstantProductPool exact-input quotes (ADR 0005), integers as decimal strings.",
+  "fee": {
+    "num": 3,
+    "den": 1000
+  },
+  "cases": [
+    {
+      "id": "balanced_18_18",
+      "amountIn": "1000000000000000000",
+      "reserveIn": "1000000000000000000000000",
+      "reserveOut": "1000000000000000000000000",
+      "amountOut": "996999005991991025",
+      "expect": "ok"
+    },
+    {
+      "id": "balanced_small",
+      "amountIn": "1000",
+      "reserveIn": "1000000",
+      "reserveOut": "1000000",
+      "amountOut": "996",
+      "expect": "ok"
+    },
+    {
+      "id": "decimals_18_to_6",
+      "amountIn": "1000000000000000000",
+      "reserveIn": "1000000000000000000000000",
+      "reserveOut": "2000000000000",
+      "amountOut": "1993998",
+      "expect": "ok"
+    },
+    {
+      "id": "decimals_6_to_18",
+      "amountIn": "1000000",
+      "reserveIn": "2000000000000",
+      "reserveOut": "1000000000000000000000000",
+      "amountOut": "498499751497873878",
+      "expect": "ok"
+    },
+    {
+      "id": "one_wei",
+      "amountIn": "1",
+      "reserveIn": "1000000",
+      "reserveOut": "1000000000000",
+      "amountOut": "996999",
+      "expect": "ok"
+    },
+    {
+      "id": "amount_2_111",
+      "amountIn": "2596148429267413814265248164610048",
+      "reserveIn": "2596148429267413814265248164610048",
+      "reserveOut": "2596148429267413814265248164610048",
+      "amountOut": "1296124178257191573771884036112277",
+      "expect": "ok"
+    },
+    {
+      "id": "reserve_near_uint112",
+      "amountIn": "1000000000000000000000000000000",
+      "reserveIn": "5191296858534827628530496329220095",
+      "reserveOut": "5192296858534827628530496329220095",
+      "amountOut": "997000576045979193482445427383",
+      "expect": "ok"
+    },
+    {
+      "id": "large_swap_half_pool",
+      "amountIn": "500000000000000000000000",
+      "reserveIn": "1000000000000000000000000",
+      "reserveOut": "1000000000000000000000000",
+      "amountOut": "332665999332665999332665",
+      "expect": "ok"
+    },
+    {
+      "id": "tiny_vs_huge_reserve",
+      "amountIn": "3",
+      "reserveIn": "1000000",
+      "reserveOut": "1000000000000000000000000000000",
+      "amountOut": "2990991053945757648238874",
+      "expect": "ok"
+    },
+    {
+      "id": "odd_values",
+      "amountIn": "123456789",
+      "reserveIn": "987654321987",
+      "reserveOut": "1234567",
+      "amountOut": "153",
+      "expect": "ok"
+    },
+    {
+      "id": "price_skew",
+      "amountIn": "1000000000000000000",
+      "reserveIn": "1000000000000000000",
+      "reserveOut": "1000000000000000000000000000",
+      "amountOut": "499248873309964947421131697",
+      "expect": "ok"
+    },
+    {
+      "id": "almost_drain",
+      "amountIn": "1000000000000000000000000000000",
+      "reserveIn": "1000000000000000000",
+      "reserveOut": "1000000000000000000",
+      "amountOut": "999999999998996990",
+      "expect": "ok"
+    },
+    {
+      "id": "zero_output_reverts",
+      "amountIn": "1",
+      "reserveIn": "1000000000000000000",
+      "reserveOut": "1",
+      "amountOut": null,
+      "expect": "revert"
+    },
+    {
+      "id": "small_into_deep_pool_reverts",
+      "amountIn": "1",
+      "reserveIn": "1000000000000000000000000",
+      "reserveOut": "1000000",
+      "amountOut": null,
+      "expect": "revert"
+    }
+  ]
+}
