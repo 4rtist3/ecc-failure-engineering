@@ -1,4 +1,4 @@
-.PHONY: doctor test test-ts test-py test-sol test-slow chain-up chain-down chain-reset test-chain db-up db-down test-backend test-backend-smoke
+.PHONY: doctor test test-ts test-py test-sol test-slow chain-up chain-down chain-reset test-chain db-up db-down test-backend test-backend-smoke test-m5
 
 doctor:
 	@bash scripts/doctor/doctor.sh
@@ -16,6 +16,10 @@ test-sol:
 
 test-slow:
 	uv run pytest -q -m slow
+
+test-m5:
+	uv run pytest -q lab/tests/test_invalid_curve.py lab/tests/test_baseline_b.py lab/tests/test_track_d_generator.py lab/tests/test_track_d_oracle.py lab/tests/test_oracle_runner.py lab/tests/test_track_d_solver.py lab/tests/test_track_d_experiments.py lab/tests/test_secp256k1.py lab/tests/test_track_g_mutations.py lab/tests/test_track_g_adapters.py lab/tests/test_track_g_experiments.py
+	cd contracts && forge test --match-path 'test/trackg/*' -q
 
 chain-up:
 	@bash scripts/chain/up.sh
