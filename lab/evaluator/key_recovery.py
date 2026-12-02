@@ -14,7 +14,9 @@ from lab.evaluator.types import Evaluation
 
 
 def _curve(name: str) -> Curve:
-    curves = {TOY17.name: TOY17, **load_d1()}
+    from lab.common.invalid_curve import TARGET
+
+    curves = {TOY17.name: TOY17, TARGET.name: TARGET, **load_d1()}
     return curves[name]
 
 
