@@ -1,4 +1,4 @@
-.PHONY: doctor test test-ts test-py test-sol test-slow chain-up chain-down chain-reset test-chain
+.PHONY: doctor test test-ts test-py test-sol test-slow chain-up chain-down chain-reset test-chain db-up db-down test-backend
 
 doctor:
 	@bash scripts/doctor/doctor.sh
@@ -6,7 +6,7 @@ doctor:
 test: test-ts test-py test-sol
 
 test-ts:
-	pnpm -r --if-present test
+	pnpm -r --filter '!@ecclab/backend' --if-present test
 
 test-py:
 	uv run pytest -q
@@ -28,3 +28,12 @@ chain-reset:
 
 test-chain:
 	@bash scripts/chain/smoke.sh
+
+db-up:
+	docker compose -p ecclab -f deploy/compose/db.yml up -d --wait
+
+db-down:
+	docker compose -p ecclab -f deploy/compose/db.yml down
+
+test-backend:
+	pnpm --filter @ecclab/backend test

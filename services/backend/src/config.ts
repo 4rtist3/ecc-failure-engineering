@@ -1,0 +1,45 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { DEFAULT_DATABASE_URL } from "./db/pool.js";
+
+export const REPO_ROOT = join(import.meta.dirname, "..", "..", "..");
+
+export interface TokenInfo {
+  address: `0x${string}`;
+  symbol: string;
+  decimals: number;
+}
+
+export interface AppConfig {
+  chainId: number;
+  rpcUrl: string;
+  databaseUrl: string;
+  secretsDir: string;
+  router: `0x${string}`;
+  pool: `0x${string}`;
+  faucet: `0x${string}`;
+  tokenA: TokenInfo;
+  tokenB: TokenInfo;
+  deployBlock: bigint;
+  genesisHash: `0x${string}`;
+}
+
+/** Read the M2 deployment manifest plus environment. */
+export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
+  const manifestPath = env.DEPLOYMENT_MANIFEST ?? join(REPO_ROOT, "deployments", "31337.json");
+  const m = JSON.parse(readFileSync(manifestPath, "utf8"));
+  const tok = (t: any): TokenInfo => ({ address: t.address, symbol: t.symbol, decimals: Number(t.decimals) });
+  return {
+    chainId: Number(m.chainId),
+    rpcUrl: env.RPC_URL ?? "http://127.0.0.1:8545",
+    databaseUrl: env.DATABASE_URL ?? DEFAULT_DATABASE_URL,
+    secretsDir: env.SECRETS_DIR ?? join(REPO_ROOT, "runtime", "secrets"),
+    router: m.router,
+    pool: m.pool,
+    faucet: m.faucet,
+    tokenA: tok(m.tokenA),
+    tokenB: tok(m.tokenB),
+    deployBlock: BigInt(m.deployBlock ?? 0),
+    genesisHash: m.genesisHash,
+  };
+}

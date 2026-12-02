@@ -1,0 +1,27 @@
+{
+  "name": "@ecclab/backend",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "cli": "tsx src/cli/main.ts",
+    "api": "tsx src/main/api.ts",
+    "relayer": "tsx src/main/relayer.ts",
+    "indexer": "tsx src/main/indexer.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "@types/pg": "^8.23.1",
+    "tsx": "^4.23.15",
+    "vitest": "^3.2.7"
+  },
+  "dependencies": {
+    "@ecclab/crypto-vectors": "workspace:*",
+    "@ecclab/schemas": "workspace:*",
+    "fastify": "^5.12.8",
+    "jose": "^6.2.19",
+    "pg": "^8.23.1",
+    "pino": "^9.14.0",
+    "viem": "^2.58.8"
+  }
+}
