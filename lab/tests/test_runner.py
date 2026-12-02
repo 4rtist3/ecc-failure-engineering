@@ -10,7 +10,7 @@ from lab.evaluator.types import Evaluation
 from lab.tests.fakes.fake_adapter import FakeAdapter
 
 STANDARD = {"manifest.json", "observations.jsonl", "metrics.json", "evaluation.json",
-            "environment.json", "stdout.log", "stderr.log"}
+            "environment.json", "stdout.log", "stderr.log", "report.md"}
 
 
 def _cfg(solver="lab.tests.fakes.solver_ok", budget=30.0):

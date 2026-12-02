@@ -20,6 +20,7 @@ from lab.common.adapter import Adapter
 from lab.common.environment import REPO_ROOT, describe_environment
 from lab.common.manifest import RunMeta, write_manifest
 from lab.evaluator.types import Evaluation
+from lab.reporting.report import write_report
 
 
 @dataclass
@@ -126,5 +127,6 @@ def run_experiment(cfg: RunConfig, adapter: Adapter, evaluator: Evaluator, *,
         (run_dir / "environment.json").write_text(json.dumps(describe_environment(cfg.seed), indent=2) + "\n")
         meta = RunMeta(run_id, cfg.track, cfg.profile, cfg.source_type, cfg.curve, info.build,
                        cfg.seed, cfg.sample_count, status, outcome)
+        write_report(run_dir, meta)
         write_manifest(run_dir, meta)
     return RunResult(run_id, status, outcome, run_dir)
