@@ -1,0 +1,19 @@
+# Local lab PostgreSQL. Credentials are lab-only defaults; bound to loopback.
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ecclab
+      POSTGRES_PASSWORD: ecclab
+      POSTGRES_DB: ecclab
+    ports:
+      - "127.0.0.1:55432:5432"
+    volumes:
+      - ecclab-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ecclab"]
+      interval: 1s
+      timeout: 3s
+      retries: 30
+volumes:
+  ecclab-db:
