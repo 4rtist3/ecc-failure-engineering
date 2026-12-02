@@ -1,0 +1,69 @@
+import { randomBytes } from "node:crypto";
+import { chmodSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { exportJWK, generateKeyPair, importJWK, type JWK } from "jose";
+import type { Db } from "../db/pool.js";
+
+const PURPOSE = "receiver-ecdh";
+const DEFAULT_VALIDITY_MS = 30 * 24 * 3600 * 1000;
+
+const secretPath = (dir: string, kid: string) => join(dir, "receiver", `${kid}.json`);
+
+/** New P-256 receiver key: private JWK on disk (0600), public JWK + validity in key_metadata. */
+export async function generateReceiverKey(db: Db, secretsDir: string, now: Date): Promise<{ kid: string }> {
+  const kid = `rx-${now.toISOString().slice(0, 10)}-${randomBytes(4).toString("hex")}`;
+  const { publicKey, privateKey } = await generateKeyPair("ECDH-ES", { crv: "P-256", extractable: true });
+  const priv = await exportJWK(privateKey);
+  const pub = await exportJWK(publicKey);
+  mkdirSync(join(secretsDir, "receiver"), { recursive: true, mode: 0o700 });
+  writeFileSync(secretPath(secretsDir, kid), JSON.stringify({ ...priv, kid }), { mode: 0o600 });
+  chmodSync(secretPath(secretsDir, kid), 0o600);
+  await db.query(
+    `INSERT INTO key_metadata (kid, purpose, public_material, valid_from, retire_after, status)
+     VALUES ($1, $2, $3, $4, $5, 'active')`,
+    [kid, PURPOSE, JSON.stringify({ kty: pub.kty, crv: pub.crv, x: pub.x, y: pub.y }), now, new Date(now.getTime() + DEFAULT_VALIDITY_MS)],
+  );
+  return { kid };
+}
+
+/** Publish a new kid; the old active key becomes `retiring` until now + overlapMs, then stops decrypting. */
+export async function rotate(db: Db, secretsDir: string, now: Date, overlapMs: number): Promise<{ newKid: string; retiringKid: string | null }> {
+  const old = await db.query(
+    `UPDATE key_metadata SET status = 'retiring', retire_after = $2 WHERE purpose = $1 AND status = 'active' RETURNING kid`,
+    [PURPOSE, new Date(now.getTime() + overlapMs)],
+  );
+  const { kid } = await generateReceiverKey(db, secretsDir, now);
+  return { newKid: kid, retiringKid: old.rows[0]?.kid ?? null };
+}
+
+export async function activeReceiverKey(db: Db, now: Date): Promise<{ kid: string; jwk: JWK; validUntil: string } | null> {
+  const r = await db.query(
+    `SELECT kid, public_material, retire_after FROM key_metadata
+     WHERE purpose = $1 AND status = 'active' AND valid_from <= $2 AND (retire_after IS NULL OR retire_after > $2)`,
+    [PURPOSE, now],
+  );
+  const row = r.rows[0];
+  return row ? { kid: row.kid, jwk: row.public_material, validUntil: row.retire_after?.toISOString() ?? null } : null;
+}
+
+export async function publicKeyOf(db: Db, kid: string): Promise<JWK | null> {
+  const r = await db.query(`SELECT public_material FROM key_metadata WHERE kid = $1`, [kid]);
+  return r.rows[0]?.public_material ?? null;
+}
+
+/** Private key for `kid` only while it is active, or retiring and still inside its window. */
+export async function resolveDecryptionKey(db: Db, secretsDir: string, kid: string, now: Date): Promise<CryptoKey | null> {
+  const r = await db.query(
+    `SELECT status FROM key_metadata
+     WHERE kid = $1 AND purpose = $2 AND status IN ('active', 'retiring') AND valid_from <= $3
+       AND (retire_after IS NULL OR retire_after > $3)`,
+    [kid, PURPOSE, now],
+  );
+  if (!r.rowCount) return null;
+  try {
+    const jwk = JSON.parse(readFileSync(secretPath(secretsDir, kid), "utf8"));
+    return (await importJWK(jwk, "ECDH-ES")) as CryptoKey;
+  } catch {
+    return null;
+  }
+}
