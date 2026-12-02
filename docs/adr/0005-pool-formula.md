@@ -14,3 +14,5 @@
 - Chỉ Router được gọi `swap`.
 
 **Consequences:** Không hỗ trợ token fee-on-transfer/rebasing. Vector quote độc lập (SC15) tính bằng Python, không dùng lại code contract.
+
+**Ghi chú reentrancy (sau review M2):** `nonReentrant` của Pool không được giữ trong lúc Router gọi `transferFrom(owner → pool)`. Nếu callback của token gọi `addLiquidity/removeLiquidity` lúc đó, `_sync` sẽ gộp `amountIn` vào reserve; hàng rào thực sự là kiểm tra `balanceIn >= reserveIn + amountIn` trong `swap()`, khiến cả giao dịch revert `InsufficientInput` (test `test_SC20_reentrant_token_cannot_reenter_pool`).

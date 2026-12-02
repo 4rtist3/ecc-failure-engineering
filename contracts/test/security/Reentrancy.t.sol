@@ -56,16 +56,23 @@ contract ReentrancyTest is RouterFixture {
         assertEq(_state(), before);
     }
 
+    /// The Pool's guard is NOT held during the Router's transferFrom(owner -> pool). A re-entrant
+    /// removeLiquidity there would sync the owner's amountIn into the reserves; the defence is the
+    /// pool's `balance >= reserveIn + amountIn` check in swap(), which then reverts with InsufficientInput.
     function test_SC20_reentrant_token_cannot_reenter_pool() public {
         SwapOrderLib.SwapOrder memory o = _order2(1e18);
         bytes memory sig = _sign(OWNER_PK, o, router2.domainSeparator());
-        // re-enter pool2 from inside the Router's transferFrom(owner -> pool2)
-        re.arm(address(pool2), abi.encodeCall(ConstantProductPool.removeLiquidity, (1, 0, 0, owner, block.timestamp)));
+        // give the token contract real LP so the re-entrant burn itself succeeds
+        vm.prank(lp);
+        pool2.transfer(address(re), 1e9);
+        re.arm(address(pool2), abi.encodeCall(ConstantProductPool.removeLiquidity, (1e9, 0, 0, address(re), block.timestamp)));
         bytes32 before = _state();
+        uint256 reLp = pool2.balanceOf(address(re));
         vm.prank(relayer);
-        vm.expectRevert();
+        vm.expectRevert(ConstantProductPool.InsufficientInput.selector);
         router2.executeSwap(o, sig);
         assertEq(_state(), before);
+        assertEq(pool2.balanceOf(address(re)), reLp);
     }
 
     function test_SC20_reentrant_token_cannot_reenter_pool_during_swap_payout() public {

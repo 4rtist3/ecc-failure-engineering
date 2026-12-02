@@ -41,4 +41,12 @@ echo "$TX" | grep -qi "${TOPIC#0x}" || fail "SwapExecuted not in receipt"
 if cast send "$ROUTER" "$SIGT" "$ORDER" "$SIG" --private-key $PK_RELAYER --rpc-url $RPC >/dev/null 2>&1; then
   fail "replay succeeded"
 fi
+GENESIS=$(cast block 0 --field hash --rpc-url $RPC)
+[ "$(j "['genesisHash']")" = "$GENESIS" ] || fail "manifest genesisHash does not match running chain"
+
+# A fresh anvil must not inherit the previous chain's manifest.
+bash scripts/chain/down.sh
+bash scripts/chain/up.sh >/dev/null
+[ ! -f deployments/31337.json ] || fail "stale manifest survived a fresh anvil start"
+bash scripts/chain/down.sh
 echo "SMOKE OK router=$ROUTER pool=$POOL"
