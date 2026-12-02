@@ -1,4 +1,4 @@
-.PHONY: doctor test test-ts test-py test-sol test-slow chain-up chain-down chain-reset test-chain db-up db-down test-backend test-backend-smoke test-m5 test-m6
+.PHONY: doctor test test-ts test-py test-sol test-slow chain-up chain-down chain-reset test-chain db-up db-down test-backend test-backend-smoke test-m5 test-m6 test-dapp test-dapp-e2e test-m4
 
 doctor:
 	@bash scripts/doctor/doctor.sh
@@ -23,6 +23,15 @@ test-m5:
 
 test-m6:
 	uv run pytest -q lab/tests/test_hnp_core.py lab/tests/test_stats.py lab/tests/test_baseline_c.py lab/tests/test_track_e_generator.py lab/tests/test_track_e_solver.py lab/tests/test_track_e_evaluator.py lab/tests/test_track_e_experiments.py lab/tests/test_track_e_fixed.py
+
+test-dapp:
+	pnpm --filter @ecclab/dapp test
+	pnpm --filter @ecclab/dapp typecheck
+
+test-m4: test-dapp
+
+test-dapp-e2e:
+	@bash scripts/e2e/dapp.sh
 
 chain-up:
 	@bash scripts/chain/up.sh
