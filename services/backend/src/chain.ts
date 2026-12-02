@@ -45,7 +45,8 @@ export function labChain(cfg: AppConfig) {
 }
 
 export function makeClient(cfg: AppConfig): PublicClient {
-  return createPublicClient({ chain: labChain(cfg), transport: http(cfg.rpcUrl, { retryCount: 0, timeout: 5_000 }) });
+  // cacheTime 0: viem otherwise caches eth_blockNumber for the polling interval and the indexer reads a stale head.
+  return createPublicClient({ chain: labChain(cfg), cacheTime: 0, transport: http(cfg.rpcUrl, { retryCount: 0, timeout: 5_000 }) });
 }
 
 /** Readiness: the RPC is the chain the manifest describes (chainId, genesis hash, code at router/pool). */

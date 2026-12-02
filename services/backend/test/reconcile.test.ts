@@ -27,6 +27,7 @@ describe("reconcile", () => {
     await reconcile(deps());
     const row = await fx.order(o.orderHash);
     expect(row.status).toBe("confirmed");
+    expect(BigInt(row.amountOut)).toBeGreaterThan(0n);
     expect(await ordersCount()).toBe(1);
     const n = await fx.db.pool.query("SELECT count(*)::int AS n FROM transaction_attempts");
     expect(n.rows[0].n).toBe(1);

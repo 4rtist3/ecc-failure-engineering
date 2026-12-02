@@ -58,7 +58,7 @@ describe("config, quote, health", () => {
   });
 
   test("API12_ready_fails_on_wrong_genesis", async () => {
-    const bad = { ...cfg, genesisHash: `0x${"00".repeat(32)}` };
+    const bad: AppConfig = { ...cfg, genesisHash: `0x${"00".repeat(32)}` as `0x${string}` };
     const res = await checkChain(bad, makeClient(bad));
     expect(res.ready).toBe(false);
     expect(res.problems.join(" ")).toMatch(/genesis/);

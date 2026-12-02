@@ -1,4 +1,4 @@
-.PHONY: doctor test test-ts test-py test-sol test-slow chain-up chain-down chain-reset test-chain db-up db-down test-backend
+.PHONY: doctor test test-ts test-py test-sol test-slow chain-up chain-down chain-reset test-chain db-up db-down test-backend test-backend-smoke
 
 doctor:
 	@bash scripts/doctor/doctor.sh
@@ -37,3 +37,6 @@ db-down:
 
 test-backend:
 	pnpm --filter @ecclab/backend test
+
+test-backend-smoke:
+	@bash scripts/backend/smoke.sh

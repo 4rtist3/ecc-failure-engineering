@@ -25,6 +25,9 @@ export async function reconcile(deps: Pick<WorkerDeps, "db" | "rpc">): Promise<n
         const to = receipt.status === "success" ? "confirmed" : "reverted";
         if (await transition(db, r.id, ["submitted", "pending_unknown"], to, to === "reverted" ? "transaction reverted on chain" : undefined)) changed++;
         await db.query("UPDATE transaction_attempts SET status = 'mined' WHERE tx_hash = $1", [r.txHash]);
+        if (receipt.amountOut !== undefined) {
+          await db.query("UPDATE orders SET amount_out = $2 WHERE id = $1", [r.id, receipt.amountOut.toString()]);
+        }
         continue;
       }
       if (await rpc.isKnownTransaction(r.txHash)) continue; // in the mempool: wait
@@ -34,6 +37,9 @@ export async function reconcile(deps: Pick<WorkerDeps, "db" | "rpc">): Promise<n
         const after = await rpc.getTransactionReceipt(r.txHash);
         const to = !after ? "submitted" : after.status === "success" ? "confirmed" : "reverted";
         if (await transition(db, r.id, ["submitted", "pending_unknown"], to)) changed++;
+        if (after?.amountOut !== undefined) {
+          await db.query("UPDATE orders SET amount_out = $2 WHERE id = $1", [r.id, after.amountOut.toString()]);
+        }
       }
     } catch {
       // RPC down or flaky: keep the current status and try again on the next pass

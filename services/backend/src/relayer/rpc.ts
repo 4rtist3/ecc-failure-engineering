@@ -2,6 +2,7 @@ import {
   BaseError,
   ContractFunctionRevertedError,
   createWalletClient,
+  decodeEventLog,
   encodeFunctionData,
   http,
   keccak256,
@@ -15,6 +16,8 @@ import type { SignedOrder } from "../orders/validate.js";
 export interface Receipt {
   status: "success" | "reverted";
   blockNumber: bigint;
+  /** amountOut from the Router's SwapExecuted log in this receipt, if present */
+  amountOut?: bigint;
 }
 
 /** Everything the relayer needs from the chain; a seam for fault injection in tests. */
@@ -62,7 +65,17 @@ export function viemRelayRpc(cfg: AppConfig, account: PrivateKeyAccount): RelayR
     async getTransactionReceipt(hash) {
       try {
         const r = await client.getTransactionReceipt({ hash });
-        return { status: r.status, blockNumber: r.blockNumber };
+        let amountOut: bigint | undefined;
+        for (const log of r.logs) {
+          if (log.address.toLowerCase() !== cfg.router.toLowerCase()) continue;
+          try {
+            const ev = decodeEventLog({ abi: routerAbi, data: log.data, topics: log.topics });
+            if (ev.eventName === "SwapExecuted") amountOut = ev.args.amountOut;
+          } catch {
+            // not a Router event we know
+          }
+        }
+        return { status: r.status, blockNumber: r.blockNumber, amountOut };
       } catch (err) {
         if (err instanceof BaseError && err.name === "TransactionReceiptNotFoundError") return null;
         throw err;

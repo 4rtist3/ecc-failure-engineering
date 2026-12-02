@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import Fastify, { type FastifyInstance } from "fastify";
+import type { Logger } from "pino";
 import type { PublicClient } from "viem";
 import type { AppConfig } from "../config.js";
 import type { Db } from "../db/pool.js";
@@ -7,6 +8,7 @@ import { historyRoutes } from "./routes/history.js";
 import { orderRoutes } from "./routes/orders.js";
 import { receiverKeyRoutes } from "./routes/receiverKey.js";
 import { sendError } from "./errors.js";
+import { rateLimitOrders, type RateLimit } from "./limits.js";
 import { configRoutes } from "./routes/config.js";
 import { healthRoutes } from "./routes/health.js";
 import { quoteRoutes } from "./routes/quote.js";
@@ -16,10 +18,19 @@ export interface AppDeps {
   client: PublicClient;
   db?: Db;
   now?: () => Date;
+  logger?: Logger;
+  rateLimit?: RateLimit;
 }
 
+export const BODY_LIMIT_BYTES = 16 * 1024;
+
 export function buildApp(deps: AppDeps): FastifyInstance {
-  const app = Fastify({ logger: false, genReqId: () => randomUUID() });
+  const app = Fastify({
+    ...(deps.logger ? { loggerInstance: deps.logger } : { logger: false }),
+    genReqId: () => randomUUID(),
+    bodyLimit: BODY_LIMIT_BYTES,
+  }) as unknown as FastifyInstance;
+  rateLimitOrders(app, deps.rateLimit ?? { capacity: 30, windowMs: 10_000 });
   app.setNotFoundHandler((req, reply) => sendError(req, reply, 404, "NOT_FOUND", "route not found"));
   app.setErrorHandler((err: any, req, reply) => {
     const status = typeof err.statusCode === "number" && err.statusCode >= 400 && err.statusCode < 500 ? err.statusCode : 500;
