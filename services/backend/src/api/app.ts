@@ -2,6 +2,9 @@ import { randomUUID } from "node:crypto";
 import Fastify, { type FastifyInstance } from "fastify";
 import type { PublicClient } from "viem";
 import type { AppConfig } from "../config.js";
+import type { Db } from "../db/pool.js";
+import { orderRoutes } from "./routes/orders.js";
+import { receiverKeyRoutes } from "./routes/receiverKey.js";
 import { sendError } from "./errors.js";
 import { configRoutes } from "./routes/config.js";
 import { healthRoutes } from "./routes/health.js";
@@ -10,6 +13,8 @@ import { quoteRoutes } from "./routes/quote.js";
 export interface AppDeps {
   cfg: AppConfig;
   client: PublicClient;
+  db?: Db;
+  now?: () => Date;
 }
 
 export function buildApp(deps: AppDeps): FastifyInstance {
@@ -23,5 +28,10 @@ export function buildApp(deps: AppDeps): FastifyInstance {
   configRoutes(app, deps.cfg);
   quoteRoutes(app, deps.cfg, deps.client);
   healthRoutes(app, deps.cfg, deps.client);
+  const now = deps.now ?? (() => new Date());
+  if (deps.db) {
+    receiverKeyRoutes(app, deps.db, now);
+    orderRoutes(app, deps.cfg, deps.db, deps.client, now);
+  }
   return app;
 }
