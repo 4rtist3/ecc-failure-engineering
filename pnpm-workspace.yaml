@@ -2,5 +2,9 @@ packages:
   - "packages/*"
   - "apps/*"
   - "services/*"
-allowBuilds:
-  esbuild: set this to true or false
+verifyDepsBeforeRun: false
+onlyBuiltDependencies:
+  - esbuild
+  - keccak
+  - bufferutil
+  - utf-8-validate
