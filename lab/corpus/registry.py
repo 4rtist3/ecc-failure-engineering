@@ -20,6 +20,7 @@ CORPUS_LABELS: dict[str, tuple[str, str, str]] = {
     "D5": ("ctf-style", "generated-verifier-mutations", "Signature/verifier mutations (Track G policy matrix)"),
     "D6": ("synthetic", "collected-timing-traces", "Timing traces from native probe (Track F)"),
     "D7": ("historical", "cve-dossiers", "Six historical CVE dossiers with reproduction status"),
+    "D8": ("ctf-style", "generated-lattice-challenges", "ECDSA nonce-leak lattice challenges (Track E+): MSB/LSB/window/linear"),
 }
 
 _VALID_LABELS = {"historical", "synthetic", "ctf-style"}
@@ -39,6 +40,10 @@ _ARTIFACTS: dict[str, list[str]] = {
             "CVE-2026-26007",
             "CVE-2026-33895",
         )
+    ],
+    "D8": [
+        f"data/public-corpus/D8/{name}.json"
+        for name in ("msb_known", "lsb_known", "window", "linear")
     ],
 }
 

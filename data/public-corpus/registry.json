@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-03T08:42:05Z",
+  "generated_at": "2026-12-03T10:15:55Z",
   "entries": [
     {
       "id": "D1",
@@ -90,8 +90,8 @@
         {
           "artifact_id": "D7-CVE-2024-31497",
           "relative_path": "data/public-corpus/D7/CVE-2024-31497.json",
-          "sha256": "4282d5e4bb08d24ce0d88cf35a9c330a1dcfe64abf0a870d3d72fb9adb233534",
-          "size": 1299,
+          "sha256": "8c654af95a7abe105dccb0f282b762179ed6fc78ae1b651678c458e17d7741bc",
+          "size": 1153,
           "media_type": "application/json"
         },
         {
@@ -113,6 +113,42 @@
           "relative_path": "data/public-corpus/D7/CVE-2026-33895.json",
           "sha256": "4f7770632506703943f42bef50c10831f66f45ffe1cddc5d258e880bc42c9940",
           "size": 894,
+          "media_type": "application/json"
+        }
+      ]
+    },
+    {
+      "id": "D8",
+      "label": "ctf-style",
+      "source_type": "generated-lattice-challenges",
+      "description": "ECDSA nonce-leak lattice challenges (Track E+): MSB/LSB/window/linear",
+      "artifacts": [
+        {
+          "artifact_id": "D8-msb_known",
+          "relative_path": "data/public-corpus/D8/msb_known.json",
+          "sha256": "592c03f27472c6d9c570d8e4810501b798986b0ef876bb814a8faadb11c0b647",
+          "size": 4759,
+          "media_type": "application/json"
+        },
+        {
+          "artifact_id": "D8-lsb_known",
+          "relative_path": "data/public-corpus/D8/lsb_known.json",
+          "sha256": "6d9effdb84339fc883c132e379435a480f6e56cf65f296b638c38dd93375ab0f",
+          "size": 4762,
+          "media_type": "application/json"
+        },
+        {
+          "artifact_id": "D8-window",
+          "relative_path": "data/public-corpus/D8/window.json",
+          "sha256": "b1dde0a9e3c99cd595192b9460b04cc1b49dacfa2ec04f2d8ba09ebccb47d75d",
+          "size": 5635,
+          "media_type": "application/json"
+        },
+        {
+          "artifact_id": "D8-linear",
+          "relative_path": "data/public-corpus/D8/linear.json",
+          "sha256": "3586fc1b91f14b489d7fc7b9febae934f86ab981ce490029df1be2fbbabf510a",
+          "size": 908,
           "media_type": "application/json"
         }
       ]

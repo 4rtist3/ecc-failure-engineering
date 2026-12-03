@@ -18,7 +18,7 @@ LABELS = {"historical", "synthetic", "ctf-style"}
 def test_registry_has_all_seven():
     reg = build_registry(ROOT)
     ids = {e["id"] for e in reg["entries"]}
-    assert ids == {f"D{i}" for i in range(1, 8)}
+    assert ids == {f"D{i}" for i in range(1, 9)}
     for e in reg["entries"]:
         assert e["label"] in LABELS
 
@@ -33,7 +33,7 @@ def test_sha256_matches_disk():
 
 
 def test_label_enum_rejects_unknown():
-    assert set(CORPUS_LABELS) == {f"D{i}" for i in range(1, 8)}
+    assert set(CORPUS_LABELS) == {f"D{i}" for i in range(1, 9)}
     with pytest.raises(ValueError):
         build_registry(ROOT, labels={"D1": ("made-up", "x", "y")})
 
@@ -48,4 +48,4 @@ def test_write_registry_roundtrip(tmp_path):
     # write into a copy root that has the real corpus referenced by absolute scan
     out = write_registry(ROOT, out=tmp_path / "registry.json")
     data = json.loads(out.read_text())
-    assert {e["id"] for e in data["entries"]} == {f"D{i}" for i in range(1, 8)}
+    assert {e["id"] for e in data["entries"]} == {f"D{i}" for i in range(1, 9)}
