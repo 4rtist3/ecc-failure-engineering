@@ -1,0 +1,73 @@
+# Track F — Timing side-channel
+
+## Host limitation (read first)
+
+The proposal requires a **Linux x86_64** host with core pinning and turbo disabled for faithful
+CVE timing measurement. This run is on **Apple M1 (arm64, macOS)**, timer `mach_absolute_time`
+with resolution **41.67 ns/tick** (timebase 125/3) and no core-pinning control, so
+`environment.json` records `host_suitable_for_cve_timing=false`. We therefore run the **full
+methodology on synthetic controls** and **do not** claim a real-CVE measurement; the real-host
+measurement is left incomplete (a future Linux x86_64 host / M8 historical corpus). Every number
+below is in ns (ticks converted via the timebase), labelled synthetic.
+
+## F01 — Standardized host + calibration
+
+| Field | Value |
+|---|---|
+| Host | Darwin arm64 (Apple M1) |
+| Timer | `mach_absolute_time`, 41.67 ns/tick |
+| Compiler | Apple clang (`-O2`) |
+| Suitable for CVE timing | **false** (not Linux x86_64; coarse timer; no pinning) |
+
+The probe times only the target region in C; min-estimate over inner repeats reduces scheduler
+noise; IO/log is outside the timed region.
+
+## F02–F03 — Native probe + controls
+
+Two synthetic targets: **vuln** (work depends on the secret bit — a data-dependent branch) and
+**ct** (constant-time, same work). Controls (`lab/track_f/controls.py`):
+
+| Control | median bit=0 | median bit=1 | separation | vs resolution |
+|---|---|---|---|---|
+| positive (vuln) | 4375 ns | 8791 ns | **4416 ns** | ~106× the 41.67 ns resolution → detectable |
+| negative (ct) | — | — | **0 ns** | no separation |
+
+The positive signal is ~µs, far above the timer resolution, proving the method is sensitive
+enough for the question. This is a **synthetic** calibration signal, **not** a CVE reproduction.
+
+## F04–F05 — Collection + statistics
+
+Collection (`experiments/collect_run.py`) uses interleaved class order to cancel slow drift, keeps
+every raw trace, and fixes the exclusion rule (`ns<=0`) before the run; the manifest carries
+build/host/time/source. Analysis (`analysis.py`) decides detection by **effect size + CI first**,
+p-value second:
+
+| Target | effect size | CI of median diff | Mann–Whitney p | FP / FN | detected |
+|---|---|---|---|---|---|
+| vuln | 2.0 | [4375, 4458] ns (excludes 0) | ~1e-28 | 0.0 / 0.0 | **yes** |
+| ct | ~0 | contains 0 | n.s. | — | **no** (sensitivity limit ≈ 42 ns) |
+
+A null result (ct) is reported with its sensitivity limit; we do **not** conclude "no leakage"
+from p>0.05.
+
+## F06 — Leak translator + HNP gate
+
+Before mapping a timing leak to an HNP constraint, `translator.identify_leak` **verifies** that a
+timing classifier predicts the truth MSB on a holdout (≥0.9). Only a validated `nonce_msb` leak
+opens the gate to the M6 HNP solver (`lab.track_e.recover_msb`); an unverified or inverse-k leak
+is **not** assumed to be the nonce MSB and stops at `detection_only`. On the validated synthetic
+leak the gate opens and the key is recovered; on the constant-time (unpredictable) traces the gate
+stays closed. See [docs/adr/0010-track-f-timing.md](../adr/0010-track-f-timing.md).
+
+## F07 — Fixed re-test + two-level conclusion
+
+The constant-time build re-tested on the same host/budget reports **two independent levels**:
+
+| Level | Result |
+|---|---|
+| leakage detection | not_detected (sensitivity limit ≈ 42 ns) |
+| key recovery | not_attempted (gate closed, no validated leak) |
+
+`p>0.05` does not prove the absence of leakage; the result is bounded by the timer resolution and
+trial count. Synthetic and real measurement are kept separate — **the real-CVE host measurement is
+not done here** (host limitation); it remains open for a Linux x86_64 host.
