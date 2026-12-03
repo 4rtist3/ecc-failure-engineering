@@ -1,0 +1,33 @@
+# Three deployment profiles for the lab backend/receiver: standard, vulnerable, fixed.
+# They differ only by the SWAP_PROFILE env (which receiver/verifier policy is wired) and keep
+# keys/state/corpus separate. There is NO user-facing "enable bug" toggle (REQ-09): the profile
+# is chosen at deploy time by the operator, not switchable from the DApp.
+#
+#   docker compose -f deploy/compose/db.yml -f deploy/compose/profiles.yml --profile vulnerable up
+services:
+  receiver-standard:
+    profiles: ["standard"]
+    image: ecclab/receiver:local
+    build: { context: ../../services/backend }
+    environment:
+      SWAP_PROFILE: standard
+      DATABASE_URL: postgres://ecclab:ecclab@db:5432/ecclab
+    depends_on: { db: { condition: service_healthy } }
+
+  receiver-vulnerable:
+    profiles: ["vulnerable"]
+    image: ecclab/receiver:local
+    build: { context: ../../services/backend }
+    environment:
+      SWAP_PROFILE: vulnerable   # lax verifier / invalid-curve receiver — lab only
+      DATABASE_URL: postgres://ecclab:ecclab@db:5432/ecclab
+    depends_on: { db: { condition: service_healthy } }
+
+  receiver-fixed:
+    profiles: ["fixed"]
+    image: ecclab/receiver:local
+    build: { context: ../../services/backend }
+    environment:
+      SWAP_PROFILE: fixed        # strict verifier / full validation
+      DATABASE_URL: postgres://ecclab:ecclab@db:5432/ecclab
+    depends_on: { db: { condition: service_healthy } }
