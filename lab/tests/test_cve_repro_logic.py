@@ -79,3 +79,38 @@ def test_pyca_attempt_blocked_on_runner_error(tmp_path):
     out = pyca_cryptography.attempt(tmp_path, runner=_raising_runner)
     assert out.get("error")
     assert out.get("ok") is not True
+
+
+from lab.cve.dossier import make_dossier
+from lab.cve.catalog import CATALOG
+from lab.cve.reproductions import openssl_timing, putty_p521
+
+
+def _meta_for(cve):
+    return next(m for m in CATALOG if m.cve == cve)
+
+
+def test_putty_summarize_logic():
+    assert putty_p521.summarize(42, 42) is True
+    assert putty_p521.summarize(None, 42) is False
+    assert putty_p521.summarize(7, 42) is False
+
+
+def test_putty_class_caps_at_partially_reproduced():
+    # Even a successful class-level recovery must not reach "reproduced".
+    meta = _meta_for("CVE-2024-31497")
+    d = make_dossier(
+        meta,
+        attempt={"tier": "class_synthetic", "ok": True},
+        evidence={"kind": "class_synthetic", "notes": "P-521 9-bit nonce bias recovered via HNP (synthetic)"},
+    )
+    assert d["status"] == "partially_reproduced"
+
+
+def test_openssl_is_literature_only():
+    out = openssl_timing.attempt()
+    assert out["tier"] == "literature_only"
+    assert out["host_suitable_for_cve_timing"] is False
+    meta = _meta_for("CVE-2024-13176")
+    d = make_dossier(meta, attempt=out, evidence={"kind": "none", "notes": out["reason"]})
+    assert d["status"] == "literature_only"
