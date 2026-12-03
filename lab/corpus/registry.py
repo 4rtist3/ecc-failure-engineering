@@ -1,0 +1,94 @@
+"""L04 — corpus registry D1–D7 with labels (historical/synthetic/ctf-style) and SHA-256.
+
+Scans the known public-corpus directories, hashes every artifact on disk, assigns a label
+from CORPUS_LABELS, and emits a registry validated by packages/schemas/corpus-registry.schema.
+Corpora generated at run time (D3/D5/D6) have no committed artifact file; their entry still
+carries a label and a source_type describing the generator.
+"""
+
+import datetime as _dt
+import hashlib
+import json
+from pathlib import Path
+
+# id -> (label, source_type, description). Labels: historical | synthetic | ctf-style.
+CORPUS_LABELS: dict[str, tuple[str, str, str]] = {
+    "D1": ("synthetic", "generated-toy-curves", "Toy elliptic curves (ECDLP baselines, Track A)"),
+    "D2": ("synthetic", "golden-eip712-vectors", "Golden EIP-712 vectors shared TS/Python/Solidity"),
+    "D3": ("synthetic", "generated-biased-nonce-ecdsa", "Biased-nonce ECDSA signature sets (Track E HNP)"),
+    "D4": ("synthetic", "generated-invalid-curve-points", "Invalid-curve / small-subgroup points (Track D)"),
+    "D5": ("ctf-style", "generated-verifier-mutations", "Signature/verifier mutations (Track G policy matrix)"),
+    "D6": ("synthetic", "collected-timing-traces", "Timing traces from native probe (Track F)"),
+    "D7": ("historical", "cve-dossiers", "Six historical CVE dossiers with reproduction status"),
+}
+
+_VALID_LABELS = {"historical", "synthetic", "ctf-style"}
+
+# id -> list of candidate artifact relative paths (committed files, if present)
+_ARTIFACTS: dict[str, list[str]] = {
+    "D1": ["data/public-corpus/D1/curves.json"],
+    "D2": ["packages/schemas/fixtures/valid/swap-order__basic.json"],
+    "D4": ["data/public-corpus/D4/points.json"],
+    "D7": [
+        f"data/public-corpus/D7/{cve}.json"
+        for cve in (
+            "CVE-2015-7940",
+            "CVE-2016-9121",
+            "CVE-2024-31497",
+            "CVE-2024-13176",
+            "CVE-2026-26007",
+            "CVE-2026-33895",
+        )
+    ],
+}
+
+
+def sha256_file(p: Path) -> str:
+    return hashlib.sha256(p.read_bytes()).hexdigest()
+
+
+def _media_type(p: Path) -> str:
+    return "application/json" if p.suffix == ".json" else "application/octet-stream"
+
+
+def build_registry(root: Path, labels: dict[str, tuple[str, str, str]] | None = None) -> dict:
+    labels = labels if labels is not None else CORPUS_LABELS
+    entries = []
+    for cid in sorted(labels):
+        label, source_type, description = labels[cid]
+        if label not in _VALID_LABELS:
+            raise ValueError(f"invalid corpus label for {cid}: {label!r} (allowed {_VALID_LABELS})")
+        artifacts = []
+        for rel in _ARTIFACTS.get(cid, []):
+            p = root / rel
+            if not p.exists():
+                continue
+            artifacts.append(
+                {
+                    "artifact_id": f"{cid}-{p.stem}"[:128],
+                    "relative_path": rel,
+                    "sha256": sha256_file(p),
+                    "size": p.stat().st_size,
+                    "media_type": _media_type(p),
+                }
+            )
+        entries.append(
+            {
+                "id": cid,
+                "label": label,
+                "source_type": source_type,
+                "description": description,
+                "artifacts": artifacts,
+            }
+        )
+    return {
+        "generated_at": _dt.datetime.now(_dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "entries": entries,
+    }
+
+
+def write_registry(root: Path, out: Path | None = None) -> Path:
+    out = out if out is not None else root / "data/public-corpus/registry.json"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(build_registry(root), indent=2, ensure_ascii=False) + "\n")
+    return out
