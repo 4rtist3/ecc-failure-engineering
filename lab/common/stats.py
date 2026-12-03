@@ -16,3 +16,46 @@ def wilson_interval(successes: int, trials: int, z: float = 1.96) -> tuple[float
     center = (p + z2 / (2 * trials)) / denom
     half = (z / denom) * math.sqrt(p * (1 - p) / trials + z2 / (4 * trials * trials))
     return max(0.0, center - half), min(1.0, center + half)
+
+
+def _normal_sf(z: float) -> float:
+    """Upper-tail standard-normal survival function via erfc."""
+    return 0.5 * math.erfc(z / math.sqrt(2))
+
+
+def mann_whitney_u(a: list[float], b: list[float]) -> tuple[float, float]:
+    """Mann–Whitney U (two-sided) with tie-corrected normal approximation. Returns (U, p)."""
+    n1, n2 = len(a), len(b)
+    combined = sorted([(v, 0) for v in a] + [(v, 1) for v in b])
+    ranks = [0.0] * len(combined)
+    i = 0
+    while i < len(combined):
+        j = i
+        while j + 1 < len(combined) and combined[j + 1][0] == combined[i][0]:
+            j += 1
+        avg = (i + j) / 2 + 1  # 1-based average rank for ties
+        for k in range(i, j + 1):
+            ranks[k] = avg
+        i = j + 1
+    r1 = sum(ranks[k] for k in range(len(combined)) if combined[k][1] == 0)
+    u1 = r1 - n1 * (n1 + 1) / 2
+    u2 = n1 * n2 - u1
+    u = min(u1, u2)
+    mu = n1 * n2 / 2
+    sigma = math.sqrt(n1 * n2 * (n1 + n2 + 1) / 12)
+    if sigma == 0:
+        return u, 1.0
+    z = (u - mu) / sigma
+    return u, min(1.0, 2 * _normal_sf(abs(z)))
+
+
+def bootstrap_ci(sample: list[float], stat: str = "median", iters: int = 1000, seed: int = 0, z_level: float = 0.95) -> tuple[float, float]:
+    """Percentile bootstrap CI for a sample statistic (mean or median)."""
+    import random
+    import statistics as _st
+
+    fn = {"mean": _st.mean, "median": _st.median}[stat]
+    rng = random.Random(seed)
+    vals = sorted(fn(rng.choices(sample, k=len(sample))) for _ in range(iters))
+    tail = (1 - z_level) / 2
+    return vals[int(tail * iters)], vals[min(iters - 1, int((1 - tail) * iters))]
