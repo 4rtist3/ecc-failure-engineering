@@ -1,4 +1,4 @@
-.PHONY: doctor test test-ts test-py test-sol test-slow chain-up chain-down chain-reset test-chain db-up db-down test-backend test-backend-smoke test-m5 test-m6 test-dapp test-dapp-e2e test-m4 test-m7 test-m8
+.PHONY: doctor test test-ts test-py test-sol test-slow chain-up chain-down chain-reset test-chain db-up db-down test-backend test-backend-smoke test-m5 test-m6 test-dapp test-dapp-e2e test-m4 test-m7 test-m8 test-m9
 
 doctor:
 	@bash scripts/doctor/doctor.sh
@@ -35,6 +35,9 @@ test-m7:
 
 test-m8:
 	uv run pytest -q lab/tests/test_corpus_registry.py lab/tests/test_cve_dossier.py lab/tests/test_cve_repro_logic.py lab/tests/test_cve_run_h.py
+
+test-m9:
+	uv run pytest -q lab/tests/test_portfolio.py lab/tests/test_dashboard.py lab/tests/test_ops_config.py lab/tests/test_backup.py lab/tests/test_before_after.py lab/tests/test_thesis.py lab/tests/test_demo_script.py
 
 test-dapp-e2e:
 	@bash scripts/e2e/dapp.sh
