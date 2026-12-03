@@ -2,7 +2,7 @@
 
 Promoted from the M1 spike (lab/spikes/hnp_smoke.py). Signing is plain Python (no library), so
 the nonce bias is exactly as stated. Recovery uses the Boneh–Venkatesan / Howgrave-Graham–Smart
-lattice with a Kannan embedding, reduced by LLL then BKZ (fpylll).
+lattice with a Kannan embedding, reduced by LLL (fpylll); recentering in lattice.py removes the need for BKZ.
 
     k_i = a_i + t_i·d (mod n),  t_i = r_i/s_i,  a_i = h_i/s_i,  0 <= k_i < B = 2^(bitlen(n)-bits)
 """
