@@ -9,6 +9,8 @@ const FILES: Record<string, string> = {
   "order-payload": "envelope/order-payload.schema.json",
   "run-manifest": "run/run-manifest.schema.json",
   "evidence-artifact": "evidence/evidence-artifact.schema.json",
+  "corpus-registry": "corpus/corpus-registry.schema.json",
+  "cve-dossier": "cve/cve-dossier.schema.json",
 };
 
 const ajv = new Ajv2020.default({ allErrors: true, strict: true });

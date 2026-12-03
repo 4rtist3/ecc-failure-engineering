@@ -1,0 +1,27 @@
+{
+  "generated_at": "2026-12-03T00:00:00Z",
+  "entries": [
+    {
+      "id": "D1",
+      "label": "synthetic",
+      "source_type": "generated-toy-curves",
+      "description": "Toy elliptic curves for ECDLP baselines",
+      "artifacts": [
+        {
+          "artifact_id": "D1-curves",
+          "relative_path": "data/public-corpus/D1/curves.json",
+          "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+          "size": 10,
+          "media_type": "application/json"
+        }
+      ]
+    },
+    {
+      "id": "D7",
+      "label": "historical",
+      "source_type": "cve-dossiers",
+      "description": "Six historical CVE dossiers",
+      "artifacts": []
+    }
+  ]
+}
