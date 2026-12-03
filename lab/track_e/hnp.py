@@ -10,16 +10,15 @@ lattice with a Kannan embedding, reduced by LLL then BKZ (fpylll).
 import hashlib
 import random
 
-from fpylll import BKZ, LLL, IntegerMatrix
-
 from lab.common.ec import Curve, Point, mul
 
 # Leak models (E01). Only msb_zero is implemented in M6; others are declared for the taxonomy.
 LEAK_MODELS = {
-    "msb_zero": "top `zero_msb_bits` bits of each nonce are zero; bound B = 2^(bitlen(n)-bits)",
-    "lsb_known": "declared only (not solved in M6)",
-    "bounded": "declared only",
-    "bias": "declared only",
+    "msb_zero": "top `zero_msb_bits` bits are zero; solved (Track E, recover_msb)",
+    "msb_known": "top bits are a known value; solved (Track E+, leak_models.recover_msb_known)",
+    "lsb_known": "low bits are a known value; solved (Track E+, leak_models.recover_lsb_known)",
+    "window": "high and low bits known; solved (Track E+, leak_models.recover_window)",
+    "linear": "k_{i+1}=A*k_i+C, A,C known; solved algebraically (Track E+, linear_nonce)",
     "reuse": "handled by baseline C (closed form), not the lattice",
 }
 
@@ -56,35 +55,13 @@ def biased_signatures(c: Curve, count: int, zero_msb_bits: int, seed: int):
 
 
 def recover_msb(c: Curve, Q: Point, sigs, zero_msb_bits: int, block_size: int = 20):
-    """Recover d from MSB-biased-nonce signatures. Return (d | None, meta)."""
-    n = c.n
-    B = 1 << (n.bit_length() - zero_msb_bits)
-    m = len(sigs)
-    t = [r * pow(s, -1, n) % n for _, r, s in sigs]
-    a = [h * pow(s, -1, n) % n for h, _, s in sigs]
-    M = IntegerMatrix(m + 2, m + 2)
-    for i in range(m):
-        M[i, i] = n * n
-        M[m, i] = n * t[i]
-        M[m + 1, i] = n * a[i]
-    M[m, m] = B
-    M[m + 1, m + 1] = n * B
-    meta = {"lattice_dim": m + 2, "bound_bits": B.bit_length(), "block_size": block_size, "reductions": "LLL"}
+    """Recover d from MSB-zero-biased signatures. Delegates to the general solver.
 
-    def scan(mat):
-        for row in range(mat.nrows):
-            if abs(mat[row, m + 1]) != n * B:
-                continue
-            for cand in (mat[row, m] // B, -mat[row, m] // B):
-                d = cand % n
-                if d and mul(c, d, c.G) == Q:
-                    return d
-        return None
+    Uses recenter=False so the lattice is byte-identical to the original M6 implementation
+    (no behavioural change). The recentering improvement is available via recover_hnp directly
+    (used for marginal-bias cases such as P-521).
+    """
+    from lab.track_e.lattice import hnp_from_msb, recover_hnp
 
-    LLL.reduction(M)
-    found = scan(M)
-    if found is None:
-        BKZ.reduction(M, BKZ.Param(block_size))
-        meta["reductions"] = "LLL+BKZ"
-        found = scan(M)
-    return found, meta
+    t, a, B = hnp_from_msb(c, sigs, zero_msb_bits)
+    return recover_hnp(c, Q, t, a, B, recenter=False, block_size=block_size)
