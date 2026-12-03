@@ -1,0 +1,422 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ECC Failure Engineering</title>
+<meta name="description" content="Đồ án: phân tích thất bại triển khai ECC — 4 track tấn công, 6 CVE, lattice/HNP, báo cáo tái lập.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap">
+<style>
+/* Layout: single column, sticky mini-nav, banded sections; terminal/lab identity.
+   Palette: cool slate ground + cyan accent; semantic status (green/amber/slate/red). */
+:root{
+  --bg:#f6f7f9; --panel:#ffffff; --ink:#111823; --muted:#5a6675; --line:#e3e7ec;
+  --accent:#0e7c86; --accent-soft:#d6eef0; --code-bg:#0f1720; --code-ink:#dfe7f0;
+  --ok:#2e7d46; --ok-bg:#e3f2e7; --warn:#9a6a0b; --warn-bg:#f8edd6;
+  --lit:#3a5577; --lit-bg:#e4ebf4; --bad:#b23030; --bad-bg:#f6e0e0;
+  --sans:"Inter",system-ui,-apple-system,sans-serif;
+  --display:"Space Grotesk",var(--sans);
+  --mono:"JetBrains Mono",ui-monospace,"SF Mono",Menlo,monospace;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0d1117; --panel:#131a24; --ink:#e7edf5; --muted:#93a1b3; --line:#232c38;
+  --accent:#3bc4cf; --accent-soft:#113038; --code-bg:#0a0f16; --code-ink:#d7e2f0;
+  --ok:#5fcf82; --ok-bg:#12271a; --warn:#e0b259; --warn-bg:#2a2210;
+  --lit:#8fb0d8; --lit-bg:#15202f; --bad:#f08a8a; --bad-bg:#2a1414;
+  color-scheme:dark;
+}}
+:root[data-theme="dark"]{
+  --bg:#0d1117; --panel:#131a24; --ink:#e7edf5; --muted:#93a1b3; --line:#232c38;
+  --accent:#3bc4cf; --accent-soft:#113038; --code-bg:#0a0f16; --code-ink:#d7e2f0;
+  --ok:#5fcf82; --ok-bg:#12271a; --warn:#e0b259; --warn-bg:#2a2210;
+  --lit:#8fb0d8; --lit-bg:#15202f; --bad:#f08a8a; --bad-bg:#2a1414;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);line-height:1.65;
+  font-size:16px;-webkit-font-smoothing:antialiased}
+.wrap{max-width:60rem;margin:0 auto;
+  padding-left:max(18px,env(safe-area-inset-left,0px));
+  padding-right:max(18px,env(safe-area-inset-right,0px))}
+h1,h2,h3{font-family:var(--display);line-height:1.15;text-wrap:balance;margin:0}
+h2{font-size:clamp(1.4rem,3.6vw,1.9rem);font-weight:700;letter-spacing:-.01em}
+h3{font-size:1.1rem;font-weight:600;margin-top:1.4rem}
+p{margin:.6rem 0}
+a{color:var(--accent);text-decoration:none}
+a:hover{text-decoration:underline}
+code{font-family:var(--mono);font-size:.88em;background:var(--accent-soft);color:var(--ink);
+  padding:.08em .35em;border-radius:5px}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+/* sticky nav */
+.nav{position:sticky;top:env(safe-area-inset-top,0px);z-index:10;background:color-mix(in srgb,var(--bg) 88%,transparent);
+  backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+.nav .wrap{display:flex;align-items:center;gap:.5rem;min-height:3rem;flex-wrap:wrap;padding-block:.4rem}
+.brand{font-family:var(--mono);font-weight:600;color:var(--accent);margin-right:auto;font-size:.92rem}
+.nav a.lnk{color:var(--muted);font-size:.84rem;padding:.2rem .4rem;border-radius:6px}
+.nav a.lnk:hover{color:var(--ink);text-decoration:none;background:var(--accent-soft)}
+.toggle{font-family:var(--mono);font-size:.78rem;border:1px solid var(--line);background:var(--panel);
+  color:var(--muted);border-radius:6px;padding:.25rem .5rem;cursor:pointer}
+
+/* hero */
+.hero{background:var(--code-bg);color:var(--code-ink);
+  margin-top:calc(-1*env(safe-area-inset-top,0px));
+  padding-top:calc(env(safe-area-inset-top,0px) + 3rem);padding-bottom:3rem;
+  border-bottom:1px solid var(--line);overflow:hidden;position:relative}
+.hero .inner{position:relative;z-index:1}
+.eyebrow{font-family:var(--mono);font-size:.78rem;letter-spacing:.14em;text-transform:uppercase;
+  color:var(--accent);margin-bottom:.9rem}
+.hero h1{font-size:clamp(2rem,6.5vw,3.4rem);font-weight:700;letter-spacing:-.02em;color:#fff}
+.hero .tag{font-size:clamp(1rem,2.4vw,1.2rem);color:#aeb9c7;max-width:40ch;margin-top:.8rem}
+.hero .grid{list-style:none;padding:0;margin:1.8rem 0 0;display:grid;gap:.8rem;
+  grid-template-columns:repeat(auto-fit,minmax(120px,1fr))}
+.hero .grid li{background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.09);
+  border-radius:10px;padding:.7rem .8rem}
+.hero .grid b{font-family:var(--display);font-size:1.5rem;display:block;color:#fff}
+.hero .grid span{font-size:.8rem;color:#9aa6b4}
+.hero svg{position:absolute;inset:0;width:100%;height:100%;opacity:.14;z-index:0}
+
+/* sections */
+section{padding-block:2.6rem;border-bottom:1px solid var(--line)}
+.lead{color:var(--muted);max-width:68ch}
+.kicker{font-family:var(--mono);font-size:.76rem;letter-spacing:.12em;text-transform:uppercase;
+  color:var(--accent);margin-bottom:.5rem}
+
+/* track cards */
+.cards{display:grid;gap:1rem;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));margin-top:1.3rem}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:1.1rem 1.15rem;min-width:0}
+.card .t{display:flex;align-items:baseline;gap:.55rem;margin-bottom:.4rem}
+.card .badge{font-family:var(--mono);font-weight:600;font-size:.74rem;color:var(--accent);
+  background:var(--accent-soft);padding:.12rem .45rem;border-radius:6px}
+.card h3{margin:0;font-size:1rem}
+.card p{font-size:.92rem;color:var(--muted);margin:.3rem 0 0}
+
+/* table */
+.tablewrap{overflow-x:auto;margin-top:1.2rem;border:1px solid var(--line);border-radius:12px}
+table{border-collapse:collapse;width:100%;font-size:.9rem;min-width:520px}
+th,td{text-align:left;padding:.6rem .8rem;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-family:var(--mono);font-size:.76rem;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
+tr:last-child td{border-bottom:none}
+td code{background:none;padding:0;color:var(--muted)}
+.pill{font-family:var(--mono);font-size:.74rem;font-weight:600;padding:.12rem .5rem;border-radius:20px;white-space:nowrap}
+.s-ok{color:var(--ok);background:var(--ok-bg)}
+.s-warn{color:var(--warn);background:var(--warn-bg)}
+.s-lit{color:var(--lit);background:var(--lit-bg)}
+.s-bad{color:var(--bad);background:var(--bad-bg)}
+
+/* code block */
+pre{background:var(--code-bg);color:var(--code-ink);border-radius:12px;padding:1rem 1.1rem;
+  overflow-x:auto;font-family:var(--mono);font-size:.84rem;line-height:1.7;margin:1rem 0}
+pre .c{color:#7f8ea3}
+pre .p{color:var(--accent)}
+.math{background:var(--panel);border:1px solid var(--line);border-left:3px solid var(--accent);
+  border-radius:0 10px 10px 0;padding:.8rem 1rem;font-family:var(--mono);font-size:.86rem;
+  overflow-x:auto;margin:1rem 0;color:var(--ink)}
+
+/* two-col */
+.split{display:grid;gap:1.6rem;grid-template-columns:1fr;margin-top:1.2rem}
+@media(min-width:720px){.split{grid-template-columns:1.1fr .9fr}}
+.diagram{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:1rem}
+.diagram figcaption{font-size:.8rem;color:var(--muted);margin-top:.6rem;font-family:var(--mono)}
+
+/* steps */
+.steps{list-style:none;counter-reset:s;padding:0;margin:1.2rem 0 0;display:grid;gap:.7rem}
+.steps li{counter-increment:s;display:grid;grid-template-columns:1.8rem 1fr;gap:.7rem;align-items:start}
+.steps li::before{content:counter(s,decimal-leading-zero);font-family:var(--mono);font-size:.78rem;
+  color:var(--accent);background:var(--accent-soft);border-radius:7px;width:1.8rem;height:1.8rem;
+  display:grid;place-items:center;font-weight:600}
+.steps b{font-weight:600}
+.steps span{color:var(--muted);font-size:.92rem}
+
+.note{background:var(--accent-soft);border-radius:12px;padding:1rem 1.15rem;margin-top:1.4rem;font-size:.92rem}
+.note b{font-family:var(--mono);font-size:.78rem;text-transform:uppercase;letter-spacing:.06em;color:var(--accent)}
+
+footer{padding-block:2.4rem;color:var(--muted);font-size:.86rem}
+footer .mono{font-family:var(--mono)}
+.disclaimer{font-size:.82rem;color:var(--muted);border:1px dashed var(--line);border-radius:10px;
+  padding:.8rem 1rem;margin-top:1.2rem}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+
+<nav class="nav"><div class="wrap">
+  <span class="brand">ecc-failure-engineering</span>
+  <a class="lnk" href="#tracks">Tracks</a>
+  <a class="lnk" href="#lattice">Lattice</a>
+  <a class="lnk" href="#cve">CVE</a>
+  <a class="lnk" href="#how">Kiến trúc</a>
+  <a class="lnk" href="#run">Chạy</a>
+  <button class="toggle" id="themeBtn" type="button" aria-label="Đổi giao diện sáng/tối">◐ theme</button>
+</div></nav>
+
+<header class="hero">
+  <svg viewBox="0 0 800 300" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <defs><pattern id="g" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M40 0H0V40" fill="none" stroke="#4de1ec" stroke-width="1"/></pattern></defs>
+    <rect width="800" height="300" fill="url(#g)"/>
+  </svg>
+  <div class="wrap inner">
+    <div class="eyebrow">Đồ án mật mã học · Topic 14</div>
+    <h1>ECC Cryptanalysis &amp; Implementation Failure Engineering</h1>
+    <p class="tag">Tái hiện các lớp thất bại triển khai đường cong elliptic — từ nonce thiên lệch,
+      invalid-curve, timing, tới malleability — trên một lab cục bộ, có bằng chứng tái lập và đánh nhãn trung thực.</p>
+    <ul class="grid">
+      <li><b>4</b><span>track tấn công D/E/F/G</span></li>
+      <li><b>6</b><span>CVE historical</span></li>
+      <li><b>8</b><span>corpus D1–D8</span></li>
+      <li><b>268</b><span>test Python xanh</span></li>
+    </ul>
+  </div>
+</header>
+
+<main>
+
+<section id="about"><div class="wrap">
+  <div class="kicker">Tổng quan</div>
+  <h2>Đồ án này là gì</h2>
+  <p class="lead">Một monorepo gồm hai nửa gắn với nhau. Nửa <b>hệ thống</b>: một sàn swap EVM cục bộ
+    (DApp → JWE → backend → relayer → Router/Pool → indexer) để dựng bối cảnh "ứng dụng thật dùng ECC".
+    Nửa <b>lab</b>: bốn track tấn công ECDSA/ECDH, ba baseline, sáu hồ sơ CVE lịch sử, một corpus có nhãn,
+    và một đường ống thực nghiệm sinh bằng chứng tái lập được.</p>
+  <p class="lead">Nguyên tắc xuyên suốt là <b>trung thực</b>: mọi kết quả truy được tới dữ liệu thô;
+    solver không bao giờ đọc ground-truth; và mỗi lần tái hiện CVE được gán đúng một trong bốn trạng thái
+    <code>reproduced</code> / <code>partially_reproduced</code> / <code>literature_only</code> / <code>blocked</code>,
+    do một status-guard suy ra chứ không do người viết khẳng định.</p>
+</div></section>
+
+<section id="tracks"><div class="wrap">
+  <div class="kicker">Cơ chế · 4 track + baseline</div>
+  <h2>Bốn lớp thất bại triển khai</h2>
+  <p class="lead">Mỗi track nhắm một lỗi cài đặt có thật ngoài đời. Chữ ký/khóa đều sinh bằng Python thuần
+    nên điều kiện tấn công đúng như khai báo; mỗi track có evaluator độc lập xác minh <code>d·G = Q</code>.</p>
+  <div class="cards">
+    <div class="card"><div class="t"><span class="badge">D</span><h3>Invalid-curve / subgroup</h3></div>
+      <p>Receiver ECDH không kiểm điểm có nằm trên đường cong / trong nhóm con bậc nguyên tố. Oracle tương tác +
+        CRT khôi phục khóa qua nhiều truy vấn (Q-count vs success).</p></div>
+    <div class="card"><div class="t"><span class="badge">E</span><h3>Nonce thiên lệch (HNP)</h3></div>
+      <p>ECDSA với nonce rò vài bit → Hidden Number Problem, giải bằng lattice (LLL + recentering).
+        Mở rộng ở Track E+ bên dưới.</p></div>
+    <div class="card"><div class="t"><span class="badge">F</span><h3>Timing side-channel</h3></div>
+      <p>Probe native (C) đo thời gian phụ thuộc bí mật; thống kê effect-size + CI + Mann–Whitney;
+        nối rò rỉ sang khôi phục khóa qua HNP khi đủ điều kiện.</p></div>
+    <div class="card"><div class="t"><span class="badge">G</span><h3>Verifier policy / malleability</h3></div>
+      <p>Ma trận chính sách verifier accept/reject; replay &amp; authorization trên Router; đo trước/sau vá
+        (before/after) trên corpus đột biến chữ ký.</p></div>
+  </div>
+  <h3>Baseline tham chiếu</h3>
+  <p class="lead"><b>A</b> — ECDLP trên curve toy (BSGS, Pollard rho). <b>B</b> — curve yếu, Pohlig–Hellman.
+    <b>C</b> — nonce reuse, khôi phục dạng đóng (không cần lattice).</p>
+</div></section>
+
+<section id="lattice"><div class="wrap">
+  <div class="kicker">Cơ chế lõi · Track E+</div>
+  <h2>Lattice &amp; Hidden Number Problem</h2>
+  <p class="lead">Khi nonce ECDSA bị thiên lệch (một số bit đã biết hoặc bằng 0), bài toán khôi phục khóa trở thành
+    một Hidden Number Problem và giải được bằng rút gọn lattice. Đây là lớp lỗi kinh điển trong CTF, và cũng là
+    bản chất của CVE-2024-31497 (PuTTY P-521).</p>
+
+  <div class="split">
+    <div>
+      <h3>Từ chữ ký tới bài toán ẩn</h3>
+      <p>Mỗi chữ ký cho một quan hệ tuyến tính theo khóa bí mật <code>d</code> (mod bậc nhóm <code>n</code>):</p>
+      <div class="math">k<sub>i</sub> = a<sub>i</sub> + t<sub>i</sub>·d&nbsp; (mod n)<br>
+        với&nbsp; t<sub>i</sub> = r<sub>i</sub>/s<sub>i</sub>,&nbsp; a<sub>i</sub> = h<sub>i</sub>/s<sub>i</sub></div>
+      <p>Nếu biết <code>k<sub>i</sub></code> nằm trong một khoảng hẹp bề rộng <code>B</code> (do rò bit), thì các
+        <code>(a<sub>i</sub>, t<sub>i</sub>)</code> dựng thành một lattice mà vector ngắn nhất chứa <code>d</code>.
+        Một embedding Kannan + LLL là đủ để tìm ra.</p>
+
+      <h3>Recentering — mẹo then chốt</h3>
+      <p>Mô hình lại nonce quanh tâm khoảng, <code>k<sub>i</sub> − B/2 ∈ [−B/2, B/2)</code>, làm mục tiêu nhỏ đi
+        một nửa — tương đương thêm <b>một bit</b> thiên lệch. Nhờ vậy <b>LLL đơn</b> khôi phục được cả case biên:</p>
+      <div class="note"><b>Kết quả thật</b><br>
+        P-521, nonce 9 bit đầu = 0 (đúng như PuTTY), 80 chữ ký → khôi phục khóa trong ~2–6s bằng LLL.
+        Trước khi recentering, LLL thất bại và BKZ chạy hơn 16 phút cũng không xong.</div>
+    </div>
+
+    <figure class="diagram">
+      <svg viewBox="0 0 300 260" width="100%" role="img" aria-label="Sơ đồ HNP: chữ ký → lattice → khôi phục khóa">
+        <style>.lbl{font:600 11px var(--mono,monospace);fill:var(--ink)}.sub{font:10px var(--mono,monospace);fill:var(--muted)}</style>
+        <rect x="8" y="10" width="284" height="44" rx="8" fill="var(--accent-soft)" stroke="var(--accent)"/>
+        <text x="150" y="30" text-anchor="middle" class="lbl">m chữ ký (h, r, s)</text>
+        <text x="150" y="46" text-anchor="middle" class="sub">nonce rò bit → k ∈ [0, B)</text>
+        <path d="M150 54 L150 78" stroke="var(--muted)" stroke-width="1.5" marker-end="url(#ar)"/>
+        <defs><marker id="ar" markerWidth="8" markerHeight="8" refX="4" refY="4" orient="auto">
+          <path d="M0 0L8 4L0 8Z" fill="var(--muted)"/></marker></defs>
+        <rect x="40" y="82" width="220" height="92" rx="8" fill="none" stroke="var(--line)"/>
+        <text x="150" y="100" text-anchor="middle" class="sub">lattice (dim m+2), recentered</text>
+        <g stroke="var(--accent)" stroke-width="1.5" fill="none" opacity=".8">
+          <line x1="70" y1="160" x2="230" y2="160"/><line x1="70" y1="160" x2="110" y2="112"/>
+          <circle cx="70" cy="160" r="3" fill="var(--accent)"/><circle cx="230" cy="160" r="3" fill="var(--accent)"/>
+          <circle cx="110" cy="112" r="3" fill="var(--accent)"/>
+          <line x1="110" y1="112" x2="150" y2="128" stroke-dasharray="3 3"/>
+          <circle cx="150" cy="128" r="4" fill="var(--bad)" stroke="none"/>
+        </g>
+        <text x="158" y="124" class="sub">vector ngắn ⊃ d</text>
+        <path d="M150 174 L150 198" stroke="var(--muted)" stroke-width="1.5" marker-end="url(#ar)"/>
+        <rect x="56" y="202" width="188" height="44" rx="8" fill="var(--ok-bg)" stroke="var(--ok)"/>
+        <text x="150" y="222" text-anchor="middle" class="lbl">d khôi phục</text>
+        <text x="150" y="238" text-anchor="middle" class="sub">verify: d·G = Q</text>
+      </svg>
+      <figcaption>Đường đi: chữ ký → lattice → vector ngắn → d, luôn verify trên đường cong.</figcaption>
+    </figure>
+  </div>
+
+  <h3>Các leak model giải được (một solver tổng quát)</h3>
+  <div class="tablewrap"><table>
+    <thead><tr><th>Model</th><th>Rò gì</th><th>Kỹ thuật</th></tr></thead>
+    <tbody>
+      <tr><td><code>msb_zero</code></td><td>bit cao = 0</td><td>HNP, B = 2^(bitlen n − bits)</td></tr>
+      <tr><td><code>msb_known</code></td><td>bit cao = giá trị đã biết</td><td>offset + HNP recentered</td></tr>
+      <tr><td><code>lsb_known</code></td><td>bit thấp đã biết</td><td>nhân nghịch đảo 2^w + HNP</td></tr>
+      <tr><td><code>window</code></td><td>biết cả cao lẫn thấp</td><td>kết hợp hai cái trên</td></tr>
+      <tr><td><code>linear</code></td><td>k₁ = A·k₀ + C (A,C biết)</td><td>đại số, closed-form — <b>không phải lattice</b></td></tr>
+    </tbody>
+  </table></div>
+  <p class="lead" style="margin-top:1rem">Bốn model đầu đi qua một hàm <code>recover_hnp</code> duy nhất với một
+    window-transform; <code>linear</code> (ví dụ nonce sinh bởi LCG tham số đã biết) giải bằng hệ phương trình
+    hai chữ ký và được ghi nhãn rõ là <i>đại số</i>, không gọi là lattice.</p>
+</div></section>
+
+<section id="cve"><div class="wrap">
+  <div class="kicker">6 CVE historical · trạng thái thực</div>
+  <h2>Tái hiện CVE, không overclaim</h2>
+  <p class="lead">Trạng thái do status-guard suy ra: bằng chứng class-level synthetic không bao giờ đạt
+    <code>reproduced</code>; thử nghiệm lỗi toolchain luôn thành <code>blocked</code>. Phiên bản affected/fixed
+    xác minh từ advisory gốc (không lấy từ đề cương — ví dụ go-jose vá ở <b>1.0.4</b>, không phải 1.0.5).</p>
+  <div class="tablewrap"><table>
+    <thead><tr><th>CVE</th><th>Thành phần</th><th>Lớp lỗi → track</th><th>Trạng thái</th></tr></thead>
+    <tbody>
+      <tr><td><code>2015-7940</code></td><td>Bouncy Castle (Java)</td><td>invalid-curve ECDH → D</td>
+        <td><span class="pill s-ok">reproduced</span></td></tr>
+      <tr><td><code>2026-33895</code></td><td>node-forge (JS)</td><td>Ed25519 S≥L malleability → G</td>
+        <td><span class="pill s-ok">reproduced</span></td></tr>
+      <tr><td><code>2016-9121</code></td><td>go-jose (Go)</td><td>invalid-curve ECDH-ES → D</td>
+        <td><span class="pill s-warn">partially</span></td></tr>
+      <tr><td><code>2024-31497</code></td><td>PuTTY (C)</td><td>P-521 nonce bias → E</td>
+        <td><span class="pill s-warn">partially</span></td></tr>
+      <tr><td><code>2026-26007</code></td><td>pyca/cryptography (Py)</td><td>SECT subgroup → D</td>
+        <td><span class="pill s-warn">partially</span></td></tr>
+      <tr><td><code>2024-13176</code></td><td>OpenSSL (C)</td><td>ECDSA timing ~300ns → F</td>
+        <td><span class="pill s-lit">literature_only</span></td></tr>
+    </tbody>
+  </table></div>
+  <div class="note"><b>Vì sao "partially"</b><br>
+    PuTTY khôi phục khóa P-521 thật qua HNP recentered, nhưng chữ ký là synthetic (không phải binary PuTTY) nên
+    giữ <code>partially</code>. go-jose xác nhận thiếu curve-check đúng ranh giới 1.0.3→1.0.4, nhưng Go stdlib hiện
+    đại chặn rò âm thầm. OpenSSL timing cần host Linux x86_64 pin core — không đo trên máy M1, ghi rõ là literature_only.</div>
+</div></section>
+
+<section id="how"><div class="wrap">
+  <div class="kicker">Cách hoạt động · kiến trúc</div>
+  <h2>Đường ống thực nghiệm &amp; cách ly sự thật</h2>
+  <p class="lead">Mỗi thí nghiệm là một <code>run</code> có thư mục bằng chứng riêng. Adapter sinh dữ liệu công khai
+    cho solver và ghi ground-truth vào vùng tách biệt mà chỉ evaluator đọc — solver không bao giờ thấy khóa/nonce.</p>
+  <figure class="diagram" style="margin-top:1.2rem">
+    <svg viewBox="0 0 760 120" width="100%" role="img" aria-label="Pipeline: adapter → solver → evaluator → report">
+      <style>.b{fill:var(--panel);stroke:var(--line)}.bt{font:600 12px var(--mono,monospace);fill:var(--ink)}
+        .bs{font:10px var(--sans,sans-serif);fill:var(--muted)}</style>
+      <defs><marker id="a2" markerWidth="9" markerHeight="9" refX="5" refY="4.5" orient="auto">
+        <path d="M0 0L9 4.5L0 9Z" fill="var(--accent)"/></marker></defs>
+      <g>
+        <rect class="b" x="6" y="30" width="150" height="60" rx="10"/>
+        <text x="81" y="55" text-anchor="middle" class="bt">Adapter</text>
+        <text x="81" y="72" text-anchor="middle" class="bs">describe→execute</text>
+        <rect class="b" x="205" y="30" width="150" height="60" rx="10"/>
+        <text x="280" y="55" text-anchor="middle" class="bt">Solver</text>
+        <text x="280" y="72" text-anchor="middle" class="bs">chỉ đọc public</text>
+        <rect class="b" x="404" y="30" width="150" height="60" rx="10"/>
+        <text x="479" y="55" text-anchor="middle" class="bt">Evaluator</text>
+        <text x="479" y="72" text-anchor="middle" class="bs">verify d·G=Q</text>
+        <rect class="b" x="603" y="30" width="150" height="60" rx="10"/>
+        <text x="678" y="55" text-anchor="middle" class="bt">Report</text>
+        <text x="678" y="72" text-anchor="middle" class="bs">manifest + metrics</text>
+      </g>
+      <g stroke="var(--accent)" stroke-width="2" marker-end="url(#a2)">
+        <line x1="156" y1="60" x2="203" y2="60"/><line x1="355" y1="60" x2="402" y2="60"/>
+        <line x1="554" y1="60" x2="601" y2="60"/>
+      </g>
+    </svg>
+    <figcaption>runtime/truth/&lt;run&gt; (gitignore) chỉ adapter ghi &amp; evaluator đọc — status ≠ outcome.</figcaption>
+  </figure>
+  <h3>Những quyết định làm nên tính tin cậy</h3>
+  <ul class="steps">
+    <li><b>Evidence có cấu trúc.</b> <span>Mỗi run: <code>manifest.json</code> (SHA-256 mọi file), observations, metrics,
+      evaluation, environment, report. Chạy lại luôn tạo run_id mới.</span></li>
+    <li><b>Status tách outcome.</b> <span><code>completed</code> chỉ nghĩa pipeline chạy xong; kết quả thật nằm ở
+      outcome (<code>recovered</code> / <code>not_recovered</code> / <code>detected</code>…).</span></li>
+    <li><b>Thống kê thành thật.</b> <span>Success-rate theo N với khoảng tin cậy Wilson 95%; giữ cả trial thất bại và
+      control âm. Timing dùng effect-size + CI chứ không chỉ p-value.</span></li>
+    <li><b>Corpus có nhãn.</b> <span>D1–D8 gắn nhãn <code>synthetic</code> / <code>ctf-style</code> / <code>historical</code>;
+      registry ghi SHA-256; dashboard chỉ đọc, chặn path-traversal, hiện cả run failed/timed_out.</span></li>
+  </ul>
+</div></section>
+
+<section id="run"><div class="wrap">
+  <div class="kicker">Cách chạy</div>
+  <h2>Bắt đầu trong vài lệnh</h2>
+  <p class="lead">Yêu cầu: Node 22 (pnpm), Python 3.12 (uv), Foundry; một số tái hiện CVE cần Docker/npm/JDK.
+    Test nặng (P-521) đánh dấu <code>slow</code> nên mặc định bỏ qua.</p>
+  <pre><span class="c"># cài phụ thuộc</span>
+pnpm install  <span class="c">&amp;&amp;</span>  uv sync
+
+<span class="c"># toàn bộ test (TS + Python + Solidity)</span>
+make test
+
+<span class="c"># theo từng mốc / track</span>
+make test-m5 test-m6 test-m7 test-m8 test-m9
+make <span class="p">test-eplus</span>        <span class="c"># Track E+ lattice (recentering, leak models)</span></pre>
+
+  <h3>Chạy thí nghiệm &amp; sinh bằng chứng</h3>
+  <pre><span class="c"># baseline ECDLP (track A) — một run thật</span>
+uv run python -m lab.cli run --track A --curve toy24 --solver rho --seed 7 --budget 30
+
+<span class="c"># 6 CVE historical: build thật + sinh dossier + registry</span>
+uv run python -m lab.cve.run_h <span class="p">--live</span> --out data/public-corpus
+
+<span class="c"># quét success-rate HNP (CI 95%) + sinh corpus challenge D8</span>
+uv run python -m lab.track_e.experiments.run_e
+uv run python -m lab.track_e.ctf_corpus</pre>
+
+  <h3>Báo cáo &amp; dashboard</h3>
+  <pre><span class="c"># báo cáo tái lập + so sánh vulnerable/fixed</span>
+uv run python -m lab.reporting.portfolio
+uv run python -m lab.reporting.before_after
+
+<span class="c"># dashboard chỉ đọc (hiện cả run failed/timed_out)</span>
+uv run python -m lab.reporting.dashboard   <span class="c"># → runtime/dashboard/index.html</span></pre>
+
+  <div class="disclaimer">⚠︎ Đây là đồ án môn mật mã học, chạy hoàn toàn cục bộ trên dữ liệu synthetic/toy.
+    Không nhắm tới bất kỳ hệ thống thật nào; các CVE là lịch sử/đã vá và chỉ tái hiện lớp lỗi trong môi trường cô lập
+    để học tập và phòng thủ.</div>
+</div></section>
+
+</main>
+
+<footer><div class="wrap">
+  <p class="mono">ECC Cryptanalysis &amp; Implementation Failure Engineering — Topic 14 (NT2205)</p>
+  <p>Monorepo: pnpm workspaces · Foundry · Python (uv) · fpylll. Mốc M1→M9 + Track E+, mỗi mốc qua TDD và review độc lập.
+    Mã nguồn &amp; tài liệu đầy đủ nằm trong repository này (xem <code>docs/</code>, <code>lab/</code>).</p>
+</div></footer>
+
+<script>
+(function(){
+  var KEY="ecc-theme", btn=document.getElementById("themeBtn"), root=document.documentElement;
+  function cur(){ try{return localStorage.getItem(KEY)}catch(e){return null} }
+  function apply(t){ if(t) root.setAttribute("data-theme",t); else root.removeAttribute("data-theme"); }
+  apply(cur());
+  btn.addEventListener("click",function(){
+    var sysDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+    var now = cur() || (sysDark ? "dark" : "light");
+    var next = now==="dark" ? "light" : "dark";
+    apply(next);
+    try{ localStorage.setItem(KEY,next) }catch(e){}
+  });
+})();
+</script>
+</body>
+</html>
