@@ -42,7 +42,9 @@ def analyze(traces: list[dict], seed: int = 1) -> dict:
     )
     ci = (diffs[25], diffs[974])
     _, p = mann_whitney_u(c0, c1)
-    detected = (ci[0] > 0 or ci[1] < 0) and abs(diff) > res
+    # Require the CI of the median difference to exclude 0 AND the difference to exceed TWO timer
+    # ticks, so a 1–2 tick (≤~83 ns) scheduler artifact on a loaded host cannot false-positive.
+    detected = (ci[0] > 0 or ci[1] < 0) and abs(diff) > 2 * res
     out = {
         "median0_ns": m0, "median1_ns": m1, "median_diff_ns": diff,
         "effect_size": effect, "ci_median_diff": list(ci), "mann_whitney_p": p,

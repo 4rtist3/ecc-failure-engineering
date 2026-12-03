@@ -52,12 +52,16 @@ from p>0.05.
 
 ## F06 — Leak translator + HNP gate
 
-Before mapping a timing leak to an HNP constraint, `translator.identify_leak` **verifies** that a
-timing classifier predicts the truth MSB on a holdout (≥0.9). Only a validated `nonce_msb` leak
-opens the gate to the M6 HNP solver (`lab.track_e.recover_msb`); an unverified or inverse-k leak
-is **not** assumed to be the nonce MSB and stops at `detection_only`. On the validated synthetic
-leak the gate opens and the key is recovered; on the constant-time (unpredictable) traces the gate
-stays closed. See [docs/adr/0010-track-f-timing.md](../adr/0010-track-f-timing.md).
+The channel is threaded end-to-end on synthetic data: each ECDSA signature is generated with its
+nonce's top bit equal to a secret class bit, and the probe leaks that bit. `identify_leak`
+**verifies** on a holdout (≥0.9) that the timing classifier predicts the **truth MSB** before
+trusting the leak as `nonce_msb`. Then `to_constraint_and_recover` predicts each nonce's MSB **from
+timing**, selects the signatures predicted to have a zero top band (the biased subset), and feeds
+**only those** to the M6 HNP lattice (`lab.track_e.recover_msb`) — so the key recovery consumes the
+timing observation, not a fresh unrelated set (`timing_threaded=true`). An unverified or inverse-k
+leak never opens the gate (`detection_only`); the constant-time (unpredictable) traces fail
+validation and stay gated. Everything is **synthetic** — the timing signal is a calibrated branch,
+not a real CVE channel. See [docs/adr/0010-track-f-timing.md](../adr/0010-track-f-timing.md).
 
 ## F07 — Fixed re-test + two-level conclusion
 

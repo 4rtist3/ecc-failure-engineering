@@ -24,29 +24,38 @@ def _normal_sf(z: float) -> float:
 
 
 def mann_whitney_u(a: list[float], b: list[float]) -> tuple[float, float]:
-    """Mann–Whitney U (two-sided) with tie-corrected normal approximation. Returns (U, p)."""
+    """Mann–Whitney U (two-sided), tie-corrected variance + continuity correction. Returns (U, p).
+
+    Discrete timing traces (41.67 ns multiples) produce heavy ties, so the variance includes the
+    Σ(t³−t) tie correction; without it p would be conservative (too large).
+    """
     n1, n2 = len(a), len(b)
+    n = n1 + n2
     combined = sorted([(v, 0) for v in a] + [(v, 1) for v in b])
-    ranks = [0.0] * len(combined)
+    ranks = [0.0] * n
+    tie_terms = 0  # Σ(t_k^3 - t_k) over tie groups of size t_k
     i = 0
-    while i < len(combined):
+    while i < n:
         j = i
-        while j + 1 < len(combined) and combined[j + 1][0] == combined[i][0]:
+        while j + 1 < n and combined[j + 1][0] == combined[i][0]:
             j += 1
         avg = (i + j) / 2 + 1  # 1-based average rank for ties
         for k in range(i, j + 1):
             ranks[k] = avg
+        t = j - i + 1
+        tie_terms += t * t * t - t
         i = j + 1
-    r1 = sum(ranks[k] for k in range(len(combined)) if combined[k][1] == 0)
+    r1 = sum(ranks[k] for k in range(n) if combined[k][1] == 0)
     u1 = r1 - n1 * (n1 + 1) / 2
     u2 = n1 * n2 - u1
     u = min(u1, u2)
     mu = n1 * n2 / 2
-    sigma = math.sqrt(n1 * n2 * (n1 + n2 + 1) / 12)
-    if sigma == 0:
+    var = (n1 * n2 / 12) * ((n + 1) - tie_terms / (n * (n - 1))) if n > 1 else 0.0
+    if var <= 0:
         return u, 1.0
-    z = (u - mu) / sigma
-    return u, min(1.0, 2 * _normal_sf(abs(z)))
+    z = (abs(u - mu) - 0.5) / math.sqrt(var)  # continuity-corrected
+    z = max(0.0, z)
+    return u, min(1.0, 2 * _normal_sf(z))
 
 
 def bootstrap_ci(sample: list[float], stat: str = "median", iters: int = 1000, seed: int = 0, z_level: float = 0.95) -> tuple[float, float]:
