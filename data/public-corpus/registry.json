@@ -1,0 +1,121 @@
+{
+  "generated_at": "2026-12-03T07:50:13Z",
+  "entries": [
+    {
+      "id": "D1",
+      "label": "synthetic",
+      "source_type": "generated-toy-curves",
+      "description": "Toy elliptic curves (ECDLP baselines, Track A)",
+      "artifacts": [
+        {
+          "artifact_id": "D1-curves",
+          "relative_path": "data/public-corpus/D1/curves.json",
+          "sha256": "2e1222cc8d7b6671540d706744fb91b9ca05a0a334447f419a1d356f98ff176b",
+          "size": 3647,
+          "media_type": "application/json"
+        }
+      ]
+    },
+    {
+      "id": "D2",
+      "label": "synthetic",
+      "source_type": "golden-eip712-vectors",
+      "description": "Golden EIP-712 vectors shared TS/Python/Solidity",
+      "artifacts": [
+        {
+          "artifact_id": "D2-swap-order__basic",
+          "relative_path": "packages/schemas/fixtures/valid/swap-order__basic.json",
+          "sha256": "bfa2627afdbcf3bb2ba607f546b97f6b35fae76e674e09fffe9d27873bb01311",
+          "size": 298,
+          "media_type": "application/json"
+        }
+      ]
+    },
+    {
+      "id": "D3",
+      "label": "synthetic",
+      "source_type": "generated-biased-nonce-ecdsa",
+      "description": "Biased-nonce ECDSA signature sets (Track E HNP)",
+      "artifacts": []
+    },
+    {
+      "id": "D4",
+      "label": "synthetic",
+      "source_type": "generated-invalid-curve-points",
+      "description": "Invalid-curve / small-subgroup points (Track D)",
+      "artifacts": [
+        {
+          "artifact_id": "D4-points",
+          "relative_path": "data/public-corpus/D4/points.json",
+          "sha256": "707d786054583105bf8cbe50744d3df69e62f657e001daf0ea3bcf51253a54b0",
+          "size": 2202,
+          "media_type": "application/json"
+        }
+      ]
+    },
+    {
+      "id": "D5",
+      "label": "ctf-style",
+      "source_type": "generated-verifier-mutations",
+      "description": "Signature/verifier mutations (Track G policy matrix)",
+      "artifacts": []
+    },
+    {
+      "id": "D6",
+      "label": "synthetic",
+      "source_type": "collected-timing-traces",
+      "description": "Timing traces from native probe (Track F)",
+      "artifacts": []
+    },
+    {
+      "id": "D7",
+      "label": "historical",
+      "source_type": "cve-dossiers",
+      "description": "Six historical CVE dossiers with reproduction status",
+      "artifacts": [
+        {
+          "artifact_id": "D7-CVE-2015-7940",
+          "relative_path": "data/public-corpus/D7/CVE-2015-7940.json",
+          "sha256": "24b48f36a06dab6b91093f20da52e6284413571bdc64e3e11f74a94423d19e4f",
+          "size": 915,
+          "media_type": "application/json"
+        },
+        {
+          "artifact_id": "D7-CVE-2016-9121",
+          "relative_path": "data/public-corpus/D7/CVE-2016-9121.json",
+          "sha256": "f36526e0885af6622b1396a8eaed71a092c25eeed2e7bf0120c9b89851f8924b",
+          "size": 1460,
+          "media_type": "application/json"
+        },
+        {
+          "artifact_id": "D7-CVE-2024-31497",
+          "relative_path": "data/public-corpus/D7/CVE-2024-31497.json",
+          "sha256": "4282d5e4bb08d24ce0d88cf35a9c330a1dcfe64abf0a870d3d72fb9adb233534",
+          "size": 1299,
+          "media_type": "application/json"
+        },
+        {
+          "artifact_id": "D7-CVE-2024-13176",
+          "relative_path": "data/public-corpus/D7/CVE-2024-13176.json",
+          "sha256": "64a76af4b02bdf691408bfe25d6d328fb03737ced2903f3c198d42fce53513b5",
+          "size": 1011,
+          "media_type": "application/json"
+        },
+        {
+          "artifact_id": "D7-CVE-2026-26007",
+          "relative_path": "data/public-corpus/D7/CVE-2026-26007.json",
+          "sha256": "cbc110a7816029bfc17041f38c2807124edacb57d82b3ec1fb16585f67392a5e",
+          "size": 1134,
+          "media_type": "application/json"
+        },
+        {
+          "artifact_id": "D7-CVE-2026-33895",
+          "relative_path": "data/public-corpus/D7/CVE-2026-33895.json",
+          "sha256": "769e2655b5f33b4a5373dc5647b41c356ed414158cee83879c71efe59225580e",
+          "size": 803,
+          "media_type": "application/json"
+        }
+      ]
+    }
+  ]
+}

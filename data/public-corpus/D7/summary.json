@@ -1,0 +1,17 @@
+{
+  "generated_from": "live",
+  "counts": {
+    "reproduced": 2,
+    "partially_reproduced": 3,
+    "literature_only": 1,
+    "blocked": 0
+  },
+  "cves": [
+    "CVE-2015-7940",
+    "CVE-2016-9121",
+    "CVE-2024-31497",
+    "CVE-2024-13176",
+    "CVE-2026-26007",
+    "CVE-2026-33895"
+  ]
+}
