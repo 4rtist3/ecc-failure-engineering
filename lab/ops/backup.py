@@ -1,8 +1,10 @@
 """V04 — backup / restore of lab evidence with round-trip integrity and safe extraction.
 
 backup() tars paths relative to a base (repo root), so restore() recreates the same tree. On
-restore, any member whose resolved path escapes the destination (absolute or `..`) is skipped,
-so a tampered archive cannot write outside dest.
+restore, any member whose name escapes the destination (absolute or `..`) is skipped by an
+explicit name check, and the stdlib `data` filter rejects link members that escape (raising
+FilterError, which restore catches and skips). restore continues past a rejected member, so a
+tampered archive cannot write outside dest and does not abort the whole restore.
 """
 
 import hashlib
@@ -52,7 +54,11 @@ def restore(tar: Path, dest: Path) -> list[Path]:
                 continue  # escapes dest
             try:
                 tf.extract(member, dest, filter="data")  # safe: name validated + stdlib data filter
+            except tarfile.FilterError:
+                continue  # the data filter rejected it (absolute/escaping link) — skip, keep going
             except TypeError:  # Python < 3.12 has no filter arg
+                if member.issym() or member.islnk():
+                    continue  # no data filter available: refuse links defensively
                 tf.extract(member, dest)
             written.append(target)
     return written

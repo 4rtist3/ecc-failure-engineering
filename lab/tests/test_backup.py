@@ -37,3 +37,25 @@ def test_restore_rejects_path_escape(tmp_path):
     dest = tmp_path / "dest"; dest.mkdir()
     restore(evil, dest)
     assert not victim.exists()  # traversal entry was skipped
+
+
+def test_restore_skips_symlink_escape_without_raising(tmp_path):
+    # A tar with a symlink member pointing outside dest must be skipped (filter raises
+    # internally), restore continues and still extracts the safe member — no exception.
+    import io
+    tar = tmp_path / "evil_link.tar.gz"
+    with tarfile.open(tar, "w:gz") as tf:
+        # safe regular file
+        data = b"ok"
+        info = tarfile.TarInfo("runs/A-1/good.txt"); info.size = len(data)
+        tf.addfile(info, io.BytesIO(data))
+        # malicious symlink escaping to an absolute path
+        link = tarfile.TarInfo("runs/A-1/escape")
+        link.type = tarfile.SYMTYPE
+        link.linkname = str(tmp_path / "SECRET")
+        tf.addfile(link)
+    (tmp_path / "SECRET").write_text("secret")
+    dest = tmp_path / "dest"; dest.mkdir()
+    written = restore(tar, dest)  # must not raise
+    assert (dest / "runs" / "A-1" / "good.txt").read_text() == "ok"
+    assert not (dest / "runs" / "A-1" / "escape").exists()
