@@ -59,3 +59,15 @@ def test_blocked_on_attempt_error():
     ds = build_dossiers(att)
     by = {d["cve"]: d for d in ds}
     assert by["CVE-2015-7940"]["status"] == "blocked"
+
+
+def test_evidence_notes_nonempty_without_observed_key():
+    # pyca-shaped attempt: no "observed", carries real_probe/class_demo instead.
+    att = _fake_attempts()
+    att["CVE-2026-26007"] = {"tier": "class_synthetic", "ok": True,
+                             "real_probe": {"curve_supported": True},
+                             "class_demo": {"class_ok": True, "small_order": 3}}
+    ds = build_dossiers(att)
+    by = {d["cve"]: d for d in ds}
+    notes = by["CVE-2026-26007"]["evidence"]["notes"]
+    assert notes and notes != "{}"

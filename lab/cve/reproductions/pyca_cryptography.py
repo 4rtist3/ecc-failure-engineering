@@ -1,13 +1,16 @@
 """CVE-2026-26007 — pyca/cryptography missing subgroup validation for SECT curves (Track D).
 
 Two layers, both honest:
-  * real probe: install cryptography==<version> in an isolated uv environment and report
-    whether SECT (binary) curves are even available on this platform's OpenSSL. On Apple
-    Silicon the bundled OpenSSL frequently omits SECT, so a real end-to-end witness is often
-    not constructible here.
-  * class demo: regardless, demonstrate the *failure class* (accepting a small-order /
-    subgroup point) on our own toy Track D receiver via lab.common.invalid_curve. This is
-    CLASS-LEVEL SYNTHETIC — clearly not the pyca binary — so it caps at partially_reproduced.
+  * real probe: install cryptography==<version> in an isolated uv environment and report its
+    version and whether SECT (binary) curves are available on this platform's OpenSSL. We do
+    NOT construct a real off-subgroup SECT witness: that needs GF(2^m) arithmetic to find a
+    small-order point on a binary curve, which is out of scope here. So the real layer is
+    informational only.
+  * class demo: demonstrate the *failure class* (accepting a small-order / subgroup point) by
+    actually running two Track-D receivers — one that validates subgroup membership and one
+    that does not — on a genuine small-order point from lab.common.invalid_curve, and deriving
+    the result from their accept/reject decisions. This is CLASS-LEVEL SYNTHETIC (our toy
+    receiver, not the pyca binary), so it caps at partially_reproduced.
 """
 
 import json
@@ -45,19 +48,33 @@ def interpret(observed: dict) -> bool:
     return bool(observed.get("curve_supported")) and bool(observed.get("small_order_point_accepted"))
 
 
+def _receiver_accepts(order: int, main_order: int, subgroup_check: bool) -> bool:
+    """A receiver accepts a public point iff (no subgroup check) OR its order == the group order.
+
+    This is exactly the check CVE-2026-26007 omits: without it, a small-order (subgroup) point
+    is accepted; with it, the point is rejected.
+    """
+    if not subgroup_check:
+        return True
+    return order == main_order
+
+
 def _class_demo() -> dict:
-    """Class-level: a toy receiver that skips subgroup check accepts a small-order point."""
-    from lab.common.invalid_curve import classify_point, small_order_points
+    """Run both receivers on a real small-order point; derive class_ok from their decisions."""
+    from lab.common.invalid_curve import small_order_points
 
     pts = small_order_points(60)
     if not pts:
         return {"class_ok": False, "reason": "no small-order points generated"}
-    (x, y), order, _curve = pts[0]
-    label = classify_point  # reference to show the Track-D classifier exists
-    # A receiver WITHOUT subgroup validation would accept this low-order point as a pubkey.
-    accepted_without_check = True
-    return {"class_ok": accepted_without_check, "small_order": order, "point": [x, y],
-            "classifier": label.__name__}
+    (x, y), order, curve = pts[0]
+    main_order = curve.n
+    unchecked_accepts = _receiver_accepts(order, main_order, subgroup_check=False)
+    checked_rejects = not _receiver_accepts(order, main_order, subgroup_check=True)
+    # The failure class is shown iff the check-less receiver accepts AND the checked one rejects.
+    class_ok = unchecked_accepts and checked_rejects
+    return {"class_ok": class_ok, "unchecked_accepts": unchecked_accepts,
+            "checked_rejects": checked_rejects, "small_order": order,
+            "main_order": main_order, "point": [x, y]}
 
 
 def attempt(workdir: Path, runner=default_runner, version: str = VULN_VERSION) -> dict:

@@ -16,9 +16,21 @@ from lab.corpus.registry import write_registry
 _TIER_TO_EVIDENCE = {"real_build": "real_build", "class_synthetic": "class_synthetic", "literature_only": "none"}
 
 
+_NOTE_SKIP = {"tier", "ok", "partial", "error", "component", "version"}
+
+
 def _evidence_for(cve: str, attempt: dict) -> dict:
     kind = "none" if attempt.get("error") else _TIER_TO_EVIDENCE.get(attempt.get("tier"), "none")
-    notes = attempt.get("reason") or json.dumps(attempt.get("observed", {}), ensure_ascii=False)
+    # Prefer an explicit reason, then `observed`, then a compact dump of the attempt's own
+    # payload keys (e.g. real_probe/class_demo) so evidence is never an empty "{}".
+    observed = attempt.get("observed")
+    if attempt.get("reason"):
+        notes = attempt["reason"]
+    elif observed:
+        notes = json.dumps(observed, ensure_ascii=False)
+    else:
+        payload = {k: v for k, v in attempt.items() if k not in _NOTE_SKIP}
+        notes = json.dumps(payload, ensure_ascii=False) if payload else "{}"
     ev = {"kind": kind, "notes": notes[:400]}
     if kind != "none":
         ev["relative_path"] = f"data/public-corpus/D7/{cve}.json"

@@ -114,3 +114,21 @@ def test_openssl_is_literature_only():
     meta = _meta_for("CVE-2024-13176")
     d = make_dossier(meta, attempt=out, evidence={"kind": "none", "notes": out["reason"]})
     assert d["status"] == "literature_only"
+
+
+# ---- pyca class demo must be a real measurement, not a hardcoded boolean ----
+def test_pyca_receiver_subgroup_logic():
+    # a receiver WITHOUT a subgroup check accepts any on-curve point;
+    # a receiver WITH the check rejects a point whose order != the group order.
+    assert pyca_cryptography._receiver_accepts(order=3, main_order=1000003, subgroup_check=False) is True
+    assert pyca_cryptography._receiver_accepts(order=3, main_order=1000003, subgroup_check=True) is False
+    assert pyca_cryptography._receiver_accepts(order=1000003, main_order=1000003, subgroup_check=True) is True
+
+
+def test_pyca_class_demo_is_derived():
+    demo = pyca_cryptography._class_demo()
+    assert demo["class_ok"] is True
+    # derived from both arms running on a genuinely small-order point
+    assert demo["unchecked_accepts"] is True
+    assert demo["checked_rejects"] is True
+    assert demo["small_order"] < demo["main_order"]
