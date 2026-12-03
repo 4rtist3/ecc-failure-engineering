@@ -25,7 +25,7 @@ và phần **không phải** binary gốc. Trạng thái được suy ra bởi s
 | CVE-2015-7940 Bouncy Castle | real_build (jar 1.50/1.51 + JDK) | 1.50: điểm off-curve **được** ECDH chấp nhận (secret 251 bit); 1.51: "Invalid point" | reproduced |
 | CVE-2016-9121 go-jose | real_build (container golang) | v1.0.3: epk off-curve **không** bị jose từ chối (forward → stdlib panic); v1.0.4: jose từ chối "not on declared curve" | partially_reproduced |
 | CVE-2026-26007 pyca | class_synthetic | SECT hỗ trợ trên host; witness off-subgroup thật chưa dựng → demo class small-order(3) trên receiver Track D không check | partially_reproduced |
-| CVE-2024-31497 PuTTY P-521 | class_synthetic (Track E) | P-521 với 9 bit MSB nonce=0, khôi phục d qua HNP (65 chữ ký) | partially_reproduced |
+| CVE-2024-31497 PuTTY P-521 | class_synthetic (Track E) | P-521 với 9 bit MSB nonce=0, khôi phục khóa d qua HNP recentered (80 chữ ký, real recovery) | partially_reproduced |
 | CVE-2024-13176 OpenSSL | literature_only | host M1 arm64 không đạt chuẩn đo ~300ns (ADR 0010) — **không đo** | literature_only |
 
 **Phần không phải binary gốc / không trọn vẹn:**

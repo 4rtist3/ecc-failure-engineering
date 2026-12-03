@@ -22,7 +22,7 @@ def _summ_vuln(cve: str, att: dict) -> str:
         return f"1.0.3: jose KHÔNG từ chối epk off-curve ({o.get('outcome','?')})" if o.get("invalid_point_rejected") is False else "n/a"
     if cve == "CVE-2024-31497":
         return (f"P-521 nonce 9-bit bias ({o.get('p521_bias_signatures','?')} sig); "
-                f"method HNP khôi phục khóa trên secp256k1={o.get('method_recovered_key')}") if o else "n/a"
+                f"HNP recentered khôi phục khóa P-521={o.get('p521_recovered')}") if o else "n/a"
     if cve == "CVE-2026-26007":
         cd = o.get("class_demo") if isinstance(o, dict) else None
         # observed may be empty in the summary dump; read class_demo from attempt
