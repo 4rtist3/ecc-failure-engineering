@@ -21,7 +21,7 @@ The attacker observes ECDSA signatures `(h, r, s)` plus a public **constraint** 
 ## E02–E04 — Generator, solver, evaluator
 
 - **Generator** (`lab/track_e/generator/`): profile `biased` emits D3 with `zero_msb_bits` high nonce bits zero; profile `secure` forces full-entropy nonces (the control). Public artifacts carry only `r, s, z, Q` and the bound.
-- **Solver** (`lab/track_e/solver/solve_e.py`): builds the Boneh–Venkatesan / Howgrave-Graham–Smart lattice with a **Kannan embedding**, scaled by `n` to stay integral, dimension `m + 2` for `m` signatures; reduces with **LLL then BKZ** (fpylll 0.6.4, block size 20). Reports lattice dimension and bound bits.
+- **Solver** (`lab/track_e/solver/solve_e.py`): builds the Boneh–Venkatesan / Howgrave-Graham–Smart lattice with a **Kannan embedding**, scaled by `n` to stay integral, dimension `m + 2` for `m` signatures; reduces with **LLL** (fpylll 0.6.4; BKZ dropped in Track E+, recentering makes LLL sufficient). Reports lattice dimension and bound bits.
 - **Evaluator** (`lab/track_e/evaluator/`): independent — verifies `d·G == Q` (Q from truth), matches the key fingerprint, **and** signs a holdout message with the candidate and checks it verifies under Q (E04/EV09), so a candidate that only fits the training signatures cannot pass. Reference signing/verification is the generic `lab/common/ecdsa.py`.
 
 ## E05 — Sweep (success rate × bias/sample, 10 seeds, 95% Wilson CI)
@@ -32,7 +32,7 @@ The attacker observes ECDSA signatures `(h, r, s)` plus a public **constraint** 
 | toy32 | 8 | 4 | 0/10 | 0.00 | [0.00, 0.28] |
 | toy32 | 6 | 8 | 10/10 | 1.00 | [0.72, 1.00] |
 
-The grid is fixed **before** running (`run_e.GRID`); every trial is kept, including the too-few-signatures config (4 signatures for a 32-bit key with 8 leaked bits is below the ~⌈32/8⌉ threshold, so recovery fails). Reproduce: `uv run python -m lab.track_e.experiments.run_e` (writes `runs/track-e/<ts>/sweep.json`). Lattice: Kannan embedding, scale `n`, LLL+BKZ (fpylll 0.6.4). The secp256k1-scale recovery (60 signatures, 8-bit bias) runs as a `slow` test.
+The grid is fixed **before** running (`run_e.GRID`); every trial is kept, including the too-few-signatures config (4 signatures for a 32-bit key with 8 leaked bits is below the ~⌈32/8⌉ threshold, so recovery fails). Reproduce: `uv run python -m lab.track_e.experiments.run_e` (writes `runs/track-e/<ts>/sweep.json`). Lattice: Kannan embedding, scale `n`, LLL (fpylll 0.6.4; see Track E+ ADR 0012). The secp256k1-scale recovery (60 signatures, 8-bit bias) runs as a `slow` test.
 
 ## E06 — Fixed signer (deterministic nonce)
 

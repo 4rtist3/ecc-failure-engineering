@@ -25,7 +25,7 @@ Trạng thái mặc định: `planned`. Chỉ đổi sang `met` khi ca kiểm th
 | REQ-18 | Corpus D1–D7 tách nhãn historical / synthetic / ctf-style | P§5.2.3, P§7.2 | L04 | EV11 | done |
 | REQ-19 | Baseline A (ECDLP toy), B (weak curve Pohlig–Hellman), C (nonce reuse) | P§1.1, P§7.4 | L07 | T§6 EV05 | planned |
 | REQ-20 | Track D: invalid-curve / small-subgroup oracle, CRT, vulnerable vs fixed, Q-count vs success | P§4 Track D, P§5.1.2 | D01–D05 | T§7 Track D 1–6 | planned |
-| REQ-21 | Track E: nonce bias/partial → HNP, LLL/BKZ, cross-check bdd-predicate & BreakingECDSAwithLLL, CTF-style regression, sweep N×bias với CI | P§4 Track E, P§5.1.2 | E01–E07 | T§7 Track E 1–7 | planned |
+| REQ-21 | Track E: nonce bias/partial → HNP, LLL (+recentering, Track E+), cross-check bdd-predicate & BreakingECDSAwithLLL, CTF-style regression, sweep N×bias với CI | P§4 Track E, P§5.1.2 | E01–E07 | T§7 Track E 1–7 | planned |
 | REQ-22 | Track F: đo timing local (RDTSC/perf hoặc timer ARM có ghi giới hạn), 100.000 vết khởi đầu, effect size, CI 95%, p-value, re-test fixed | P§1.3, P§4 Track F, P§5.1.1 | F01–F07 | T§7 Track F 1–7 | planned |
 | REQ-23 | Track G: verifier differential node-forge/pyca/OpenSSL/Bouncy Castle, taxonomy, replay/authorization | P§4 Track G | G01–G05 | T§7 Track G 1–6, SC12 | planned |
 | REQ-24 | Sáu CVE: 2015-7940, 2016-9121, 2024-31497, 2024-13176, 2026-26007, 2026-33895 có provenance và trạng thái thực | P§3 | H01–H04 | Q5 | done |

@@ -1,7 +1,7 @@
 """Track E solver: recover the ECDSA key from MSB-biased signatures via the HNP lattice.
 
 Reads the public signatures and public key from the run dir (never the nonce or the key), builds
-the Boneh–Venkatesan / Kannan-embedding lattice, reduces with LLL then BKZ, and writes a
+the Boneh–Venkatesan / Kannan-embedding lattice, reduces with LLL (BKZ dropped in Track E+; recentering suffices), and writes a
 candidate. Reports lattice metadata for reproducibility (dimension, block size, bound bits).
 """
 

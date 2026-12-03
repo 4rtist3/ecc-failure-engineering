@@ -58,7 +58,7 @@ def recover_msb(c: Curve, Q: Point, sigs, zero_msb_bits: int, block_size: int = 
     """Recover d from MSB-zero-biased signatures. Delegates to the general solver.
 
     Uses recenter=False so the lattice is byte-identical to the original M6 implementation
-    (no behavioural change). The recentering improvement is available via recover_hnp directly
+    (no change to the lattice; recovery is now LLL-only). The recentering improvement is available via recover_hnp directly
     (used for marginal-bias cases such as P-521).
     """
     from lab.track_e.lattice import hnp_from_msb, recover_hnp
