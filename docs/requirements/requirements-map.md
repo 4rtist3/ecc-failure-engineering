@@ -35,3 +35,5 @@ Trạng thái mặc định: `planned`. Chỉ đổi sang `met` khi ca kiểm th
 | REQ-28 | Backup/restore, fault drill, clean rebuild | S§6, S§9 | V03, V04 | OPS10–OPS15 | done |
 | REQ-29 | Báo cáo 40–60 trang, slide, video demo | P§5.2.1, P§6 | V05, V06 | Q6 | done (khung; tác giả hoàn thiện văn xuôi/slide/video) |
 | REQ-30 | Raw logs và bằng chứng trước/sau vá, kể cả thất bại/timeout | P§5.2.4 | L06, V05 | EV06, Q4 | done |
+
+> **Track E+ (2026-12-03):** mở rộng lattice kiểu CTF — recentering, msb_known/lsb_known/window, linear nonce relation; sweep E05 + corpus D8 ctf-style. Xem docs/experiments/track-e-plus.md.

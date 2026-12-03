@@ -22,3 +22,10 @@ Khôi phục `d` dạng đóng từ hai chữ ký dùng chung nonce; nonce khác
 - Track F (timing) — M7, cần host Linux x86_64.
 - E07 thực thi on-chain + balances — M4 (phụ thuộc U07/DApp).
 - Adapter P-521 (PuTTY CVE biased-nonce) — M8 (historical), mới minh họa secp256k1 ở M6.
+
+## Track E+ (bổ sung, 2026-12-03)
+Mở rộng lattice kiểu CTF: recentering (khôi phục P-521 9-bit thật), model msb_known/lsb_known/window
+(một solver tổng quát), linear nonce relation (đại số). Sweep E05 thêm msb_known/lsb_known trên
+secp256k1 (100%, CI 95%). Corpus D8 ctf-style. Xem `docs/experiments/track-e-plus.md`,
+[ADR 0012](../adr/0012-track-e-plus-lattice.md). PuTTY P-521 nay khôi phục khóa thật nhưng vẫn
+`partially_reproduced` (chữ ký synthetic, không phải binary).
