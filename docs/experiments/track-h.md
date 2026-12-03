@@ -1,0 +1,48 @@
+# Track H — CVE historical & corpus (M8)
+
+Đồ án môn mật mã học, chạy cục bộ, **không nhắm hệ thống thật**. Mỗi hồ sơ ghi rõ loại bằng chứng
+và phần **không phải** binary gốc. Trạng thái được suy ra bởi status guard
+([ADR 0011](../adr/0011-cve-reproduction-scope.md)), không do người viết khẳng định.
+
+## H01 — Provenance (xác minh từ advisory gốc, không từ proposal)
+
+| CVE | Thành phần (ngôn ngữ) | Affected | Fixed | Lớp lỗi | Track | Nguồn |
+|---|---|---|---|---|---|---|
+| CVE-2015-7940 | Bouncy Castle bcprov-jdk15 (Java) | ≤1.50 | 1.51 | invalid-curve ECDH → trích private key | D | NVD; RedHat 1276272 |
+| CVE-2016-9121 | go-jose v1 (Go) | <1.0.4 | **1.0.4** | invalid-curve ECDH-ES (JWE) | D | NVD; GO-2020-0010 (c7581939) |
+| CVE-2024-31497 | PuTTY (C) | 0.68–0.80 | 0.81 | nonce P-521 9 bit đầu=0 → key recovery ~60 sig | E | NVD; CERT-EU 2024-039 |
+| CVE-2024-13176 | OpenSSL (C) | <3.0.16/3.1.8/3.2.4/3.3.3 | các bản trên | ECDSA timing ~300ns | F | NVD; OpenSSL secadv 20250120 |
+| CVE-2026-26007 | pyca/cryptography (Py) | <46.0.5 | 46.0.5 | thiếu subgroup check SECT → small-subgroup | D | NVD; GHSA-r6ph-v2qm-q3c2 |
+| CVE-2026-33895 | node-forge (JS) | 0.7.4–1.3.3 | 1.4.0 | Ed25519 nhận S≥L (non-canonical) | G | NVD; CERT/CC VU#725167 |
+
+> **Đính chính proposal:** go-jose vá ở **1.0.4** (advisory), không phải 1.0.5 (version đóng gói Debian).
+
+## H02/H03 — Tái lập & trạng thái thực
+
+| CVE | Tier | Bằng chứng (observed) | Trạng thái |
+|---|---|---|---|
+| CVE-2026-33895 node-forge | real_build (npm) | 1.3.3: valid **và** S+L đều verify; 1.4.0: S+L bị từ chối | reproduced |
+| CVE-2015-7940 Bouncy Castle | real_build (jar 1.50/1.51 + JDK) | 1.50: điểm off-curve **được** ECDH chấp nhận (secret 251 bit); 1.51: "Invalid point" | reproduced |
+| CVE-2016-9121 go-jose | real_build (container golang) | v1.0.3: epk off-curve **không** bị jose từ chối (forward → stdlib panic); v1.0.4: jose từ chối "not on declared curve" | partially_reproduced |
+| CVE-2026-26007 pyca | class_synthetic | SECT hỗ trợ trên host; witness off-subgroup thật chưa dựng → demo class small-order(3) trên receiver Track D không check | partially_reproduced |
+| CVE-2024-31497 PuTTY P-521 | class_synthetic (Track E) | P-521 với 9 bit MSB nonce=0, khôi phục d qua HNP (65 chữ ký) | partially_reproduced |
+| CVE-2024-13176 OpenSSL | literature_only | host M1 arm64 không đạt chuẩn đo ~300ns (ADR 0010) — **không đo** | literature_only |
+
+**Phần không phải binary gốc / không trọn vẹn:**
+- go-jose: xác nhận **thiếu curve check** ở lớp thư viện + bản vá ở đúng ranh giới version; Go
+  stdlib hiện đại chặn rò bí mật âm thầm (panic), nên **không** khai thác trọn vẹn → partial.
+- PuTTY: dùng curve P-521 thật nhưng **chữ ký synthetic** (ta tự tạo bias), **không** build PuTTY.
+- pyca: demo lớp lỗi trên receiver toy Track D, **không** dựng được witness SECT trên binary pyca.
+- OpenSSL: **không đo** trên host này (giới hạn phần cứng, như M7).
+
+## L04 — Registry corpus D1–D7
+
+`data/public-corpus/registry.json` (sinh bởi `lab/corpus/registry.py`): D1 toy-curves (synthetic),
+D2 golden EIP-712 (synthetic), D3 biased-nonce ECDSA (synthetic), D4 invalid-curve points
+(synthetic), D5 verifier mutations (ctf-style), D6 timing traces (synthetic), D7 CVE dossiers
+(historical). Mỗi artifact có trên đĩa được ghi SHA-256 + size.
+
+## Chạy
+- `make test-m8` — logic thuần + dossier (không mạng/Docker).
+- `uv run python -m lab.cve.run_h --live --out data/public-corpus` — chạy tái lập thật, sinh
+  `D7/<cve>.json`, `D7/summary.json`, `registry.json`.

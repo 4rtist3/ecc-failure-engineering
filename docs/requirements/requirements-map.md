@@ -22,13 +22,13 @@ Trạng thái mặc định: `planned`. Chỉ đổi sang `met` khi ca kiểm th
 | REQ-15 | Ground truth chỉ evaluator đọc; solver không đọc khóa/nonce | P§2.1 Zone 5, P§7.2, S§8 | L03 | EV03, EV04 | planned |
 | REQ-16 | Evaluator độc lập xác minh candidate (dG = Q) | P§4 Track E, S§8 | L05 | EV05, EV09 | planned |
 | REQ-17 | Report/metrics sinh từ raw + config | P§5.1, S§8 | L06 | EV10, EV12 | planned |
-| REQ-18 | Corpus D1–D7 tách nhãn historical / synthetic / ctf-style | P§5.2.3, P§7.2 | L04 | EV11 | planned |
+| REQ-18 | Corpus D1–D7 tách nhãn historical / synthetic / ctf-style | P§5.2.3, P§7.2 | L04 | EV11 | done |
 | REQ-19 | Baseline A (ECDLP toy), B (weak curve Pohlig–Hellman), C (nonce reuse) | P§1.1, P§7.4 | L07 | T§6 EV05 | planned |
 | REQ-20 | Track D: invalid-curve / small-subgroup oracle, CRT, vulnerable vs fixed, Q-count vs success | P§4 Track D, P§5.1.2 | D01–D05 | T§7 Track D 1–6 | planned |
 | REQ-21 | Track E: nonce bias/partial → HNP, LLL/BKZ, cross-check bdd-predicate & BreakingECDSAwithLLL, CTF-style regression, sweep N×bias với CI | P§4 Track E, P§5.1.2 | E01–E07 | T§7 Track E 1–7 | planned |
 | REQ-22 | Track F: đo timing local (RDTSC/perf hoặc timer ARM có ghi giới hạn), 100.000 vết khởi đầu, effect size, CI 95%, p-value, re-test fixed | P§1.3, P§4 Track F, P§5.1.1 | F01–F07 | T§7 Track F 1–7 | planned |
 | REQ-23 | Track G: verifier differential node-forge/pyca/OpenSSL/Bouncy Castle, taxonomy, replay/authorization | P§4 Track G | G01–G05 | T§7 Track G 1–6, SC12 | planned |
-| REQ-24 | Sáu CVE: 2015-7940, 2016-9121, 2024-31497, 2024-13176, 2026-26007, 2026-33895 có provenance và trạng thái thực | P§3 | H01–H04 | Q5 | planned |
+| REQ-24 | Sáu CVE: 2015-7940, 2016-9121, 2024-31497, 2024-13176, 2026-26007, 2026-33895 có provenance và trạng thái thực | P§3 | H01–H04 | Q5 | done |
 | REQ-25 | Thống kê: success rate theo N (E) và theo Q (D), CI 95%, p-value, đo trước/sau vá cùng ngân sách | P§1.3, P§5.1 | E05, F05, D04, V05 | T§8 | planned |
 | REQ-26 | So sánh với mốc công bố: PuTTY ~60 chữ ký, Minerva ~500/1200/2100, TPM-FAIL ~40.000 → ~900 | P§5.1.4 | E05, F05 | T§8 | planned |
 | REQ-27 | Dashboard chỉ đọc run/evidence, hiển thị cả run failed/timed_out, chặn path traversal | S§7 | V01, V02 | UI10, UI11 | planned |
