@@ -43,7 +43,10 @@ export function SwapForm({ tokens, onQuote, onReview }: SwapFormProps) {
       <input aria-label="amount" value={amount} onChange={(e) => onAmount(e.target.value)} />
       <button type="button" onClick={() => setFlip((f) => !f)}>Đổi chiều</button>
       <input aria-label="slippage-bps" type="number" value={slippageBps}
-             onChange={(e) => setSlippageBps(Number(e.target.value))} />
+             onChange={(e) => {
+               const n = Math.floor(Number(e.target.value));
+               setSlippageBps(Number.isFinite(n) ? Math.min(10000, Math.max(0, n)) : 0);
+             }} />
       {error && <p role="alert">{error}</p>}
       {quote && (
         <div data-testid="quote-block">

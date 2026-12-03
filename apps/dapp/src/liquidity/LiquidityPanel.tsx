@@ -35,7 +35,7 @@ export function LiquidityPanel(p: LiquidityPanelProps) {
     <section aria-label="liquidity">
       <input aria-label="amountA" value={amountA} onChange={(e) => setAmountA(e.target.value)} />
       {amountB !== null && (
-        <p data-testid="add-quote">Cần thêm {formatUnits(amountB, p.decimalsB)} token B (phí 3/1000, làm tròn xuống)</p>
+        <p data-testid="add-quote">Cần thêm {formatUnits(amountB, p.decimalsB)} token B (theo tỉ lệ pool, làm tròn xuống)</p>
       )}
       <button type="button" onClick={p.onApprove}>Approve</button>
       <button type="button" disabled={amountB === null}

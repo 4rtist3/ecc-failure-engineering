@@ -13,7 +13,7 @@ describe("LiquidityPanel", () => {
     render(<LiquidityPanel {...base} phase="idle" />);
     fireEvent.change(screen.getByLabelText("amountA"), { target: { value: "100" } });
     expect(screen.getByTestId("add-quote")).toHaveTextContent("200"); // 1:2 ratio
-    expect(screen.getByTestId("add-quote")).toHaveTextContent(/phí 3\/1000|làm tròn/i);
+    expect(screen.getByTestId("add-quote")).toHaveTextContent(/tỉ lệ pool|làm tròn/i);
   });
 
   it("shows receipt and error states", () => {

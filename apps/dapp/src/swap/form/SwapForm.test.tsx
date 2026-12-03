@@ -35,4 +35,16 @@ describe("SwapForm", () => {
     await waitFor(() => expect(onQuote).toHaveBeenCalled());
     expect(screen.queryByTestId("quote-block")).toBeNull();
   });
+
+  it("clamps invalid slippage so review never throws (#4)", async () => {
+    const onReview = vi.fn();
+    const onQuote = vi.fn(async () => ({ amountOut: 1_000_000n, blockNumber: 1n }));
+    render(<SwapForm tokens={tokens} onQuote={onQuote} onReview={onReview} />);
+    fireEvent.change(screen.getByLabelText("amount"), { target: { value: "1.5" } });
+    await waitFor(() => expect(screen.getByTestId("quote-block")).toBeInTheDocument());
+    fireEvent.change(screen.getByLabelText("slippage-bps"), { target: { value: "99999" } }); // out of range
+    expect(() => screen.getByRole("button", { name: /xem lại/i }).click()).not.toThrow();
+    expect(onReview).toHaveBeenCalled();
+  });
+
 });
