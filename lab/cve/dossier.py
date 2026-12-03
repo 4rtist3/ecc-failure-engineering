@@ -18,6 +18,10 @@ def _derive_status(attempt: dict, evidence: dict) -> str:
         return "blocked"
     kind = evidence.get("kind", "none")
     ok = bool(attempt.get("ok"))
+    # 1b. A real build that confirms the flawed code path but not full exploitation
+    #     (attempt.partial) caps at partially_reproduced — never the full "reproduced".
+    if ok and attempt.get("partial"):
+        return "partially_reproduced"
     # 2. Class-level synthetic evidence caps at partially_reproduced.
     if kind == "class_synthetic":
         return "partially_reproduced" if ok else "blocked"

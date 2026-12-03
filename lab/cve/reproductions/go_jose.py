@@ -1,8 +1,10 @@
 """CVE-2016-9121 — go-jose ECDH-ES invalid-curve on the JWE receiver (maps to Track D).
 
-Built in a golang Docker container (no local Go toolchain). The vulnerable version omits the
-on-curve check on the received ephemeral key; the attempt tampers the epk to an off-curve
-point and observes whether Decrypt rejects it.
+Built in a golang Docker container (no local Go toolchain). The vulnerable version (v1.0.3)
+forwards an off-curve ephemeral key into key agreement with no curve check; v1.0.4 rejects
+it at the jose layer ("X/Y are not on declared curve"). On a modern Go stdlib the forwarded
+point is caught by crypto/elliptic (panic), so this confirms the missing check + its fix but
+not a silent end-to-end key leak -> partial.
 """
 
 import json
@@ -11,44 +13,49 @@ from pathlib import Path
 from lab.cve.reproductions import default_runner
 
 _ASSET = Path(__file__).parent / "assets" / "go_jose_invalid_curve.go"
-# A pre-1.0.4 commit of gopkg.in/square/go-jose.v1 (vulnerable).
-VULN_PSEUDO = "v0.0.0-20160520012544-f8e60146c8f1"
-FIXED_VERSION = "1.0.4"
+VULN_VERSION = "v1.0.3"
+FIXED_VERSION = "v1.0.4"
 _GO_IMAGE = "golang:1.21"
+_SCRIPT = (
+    "export PATH=$PATH:/usr/local/go/bin; export GOFLAGS=-mod=mod; cd /src; "
+    "go mod init repro >/dev/null 2>&1 || true; "
+    "go get gopkg.in/square/go-jose.v1@{ver} >/dev/null 2>&1; "
+    "go mod tidy >/dev/null 2>&1; go run main.go"
+)
 
 
 def interpret(observed: dict) -> bool:
-    """Vulnerable iff the off-curve epk was NOT rejected by the receiver."""
+    """Vulnerable iff the off-curve epk was NOT rejected by the go-jose layer."""
     return observed.get("invalid_point_rejected") is False
 
 
+def _run_version(workdir: Path, version: str, runner, image: str) -> dict:
+    d = workdir / version.replace(".", "_")
+    d.mkdir(parents=True, exist_ok=True)
+    (d / "main.go").write_text(_ASSET.read_text())
+    res = runner([
+        "docker", "run", "--rm", "-v", f"{d}:/src", "-w", "/src", image,
+        "bash", "-c", _SCRIPT.format(ver=version),
+    ])
+    out = (getattr(res, "stdout", "") or "").strip()
+    return json.loads(out or "{}")
+
+
 def attempt(workdir: Path, runner=default_runner, image: str = _GO_IMAGE) -> dict:
-    """Run the Go reproduction inside a golang container mounting an isolated workdir."""
     try:
-        workdir = Path(workdir)
-        workdir.mkdir(parents=True, exist_ok=True)
-        (workdir / "main.go").write_text(_ASSET.read_text())
-        script = (
-            "set -e; cd /src; go mod init repro >/dev/null 2>&1 || true; "
-            f"go get gopkg.in/square/go-jose.v1@{VULN_PSEUDO} >/dev/null 2>&1 || "
-            "go get gopkg.in/square/go-jose.v1 >/dev/null 2>&1; "
-            "go mod tidy >/dev/null 2>&1; go run main.go"
-        )
-        res = runner([
-            "docker", "run", "--rm", "-v", f"{workdir}:/src", "-w", "/src", image,
-            "bash", "-lc", script,
-        ])
-        if getattr(res, "returncode", 1) != 0 and not (getattr(res, "stdout", "") or "").strip():
-            return {"tier": "real_build", "component": "go-jose", "version": VULN_PSEUDO,
-                    "error": "go build/run failed", "reason": (getattr(res, "stderr", "") or "")[:400]}
-        observed = json.loads((getattr(res, "stdout", "") or "").strip() or "{}")
-        if "error" in observed:
-            return {"tier": "real_build", "component": "go-jose", "version": VULN_PSEUDO,
-                    "error": observed["error"], "reason": "go program error"}
-        return {"tier": "real_build", "component": "go-jose", "version": VULN_PSEUDO,
-                "observed": observed, "ok": interpret(observed)}
+        workdir = Path(workdir).resolve()
+        vuln = _run_version(workdir, VULN_VERSION, runner, image)
+        if vuln.get("error") or "invalid_point_rejected" not in vuln:
+            return {"tier": "real_build", "component": "go-jose", "version": VULN_VERSION,
+                    "error": vuln.get("error", "no observation"), "reason": vuln.get("detail", "")[:400]}
+        fixed = _run_version(workdir, FIXED_VERSION, runner, image)
+        ok = interpret(vuln)
+        # flaw confirmed, but stdlib backstop (not a silent key leak) -> partial
+        partial = ok and vuln.get("outcome") == "stdlib_backstop"
+        return {"tier": "real_build", "component": "go-jose", "version": VULN_VERSION,
+                "observed": vuln, "control_fixed": fixed, "ok": ok, "partial": partial}
     except Exception as e:  # noqa: BLE001
-        return {"tier": "real_build", "component": "go-jose", "version": VULN_PSEUDO,
+        return {"tier": "real_build", "component": "go-jose", "version": VULN_VERSION,
                 "error": type(e).__name__, "reason": str(e)[:400]}
 
 

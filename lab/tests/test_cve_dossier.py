@@ -73,3 +73,15 @@ def test_validate_rejects_bad_status():
     d["status"] = "works"
     with pytest.raises(ValueError):
         validate_dossier(d)
+
+
+def test_real_build_partial_flag_is_partially_reproduced():
+    # A real build that confirms the flawed code path but not full exploitation
+    # (e.g. go-jose: missing curve check confirmed, but modern Go stdlib backstops the
+    # silent key leak) must map to partially_reproduced, never reproduced.
+    d = make_dossier(
+        _meta(),
+        attempt={"tier": "real_build", "ok": True, "partial": True},
+        evidence={"kind": "real_build", "notes": "missing check confirmed; stdlib backstop prevents silent exploit"},
+    )
+    assert d["status"] == "partially_reproduced"

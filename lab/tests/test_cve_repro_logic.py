@@ -41,3 +41,41 @@ def test_go_jose_attempt_blocked_on_runner_error(tmp_path):
     out = go_jose.attempt(tmp_path, runner=_raising_runner)
     assert out.get("error")
     assert out.get("ok") is not True
+
+
+from lab.cve.reproductions import bouncy_castle, pyca_cryptography
+
+
+# ---- Bouncy Castle (CVE-2015-7940): invalid-curve ECDH ----
+def test_bouncy_interpret_vuln():
+    assert bouncy_castle.interpret({"invalid_accepted": True}) is True
+
+
+def test_bouncy_interpret_patched():
+    assert bouncy_castle.interpret({"invalid_accepted": False}) is False
+
+
+def test_bouncy_attempt_blocked_on_runner_error(tmp_path):
+    out = bouncy_castle.attempt(tmp_path, runner=_raising_runner)
+    assert out.get("error")
+    assert out.get("ok") is not True
+
+
+# ---- pyca/cryptography (CVE-2026-26007): SECT missing subgroup check ----
+def test_pyca_interpret_vuln():
+    assert pyca_cryptography.interpret({"curve_supported": True, "small_order_point_accepted": True}) is True
+
+
+def test_pyca_interpret_patched():
+    assert pyca_cryptography.interpret({"curve_supported": True, "small_order_point_accepted": False}) is False
+
+
+def test_pyca_interpret_unsupported_curve_not_vuln():
+    # If the SECT curve isn't supported at all, we cannot claim the vulnerability.
+    assert pyca_cryptography.interpret({"curve_supported": False, "small_order_point_accepted": False}) is False
+
+
+def test_pyca_attempt_blocked_on_runner_error(tmp_path):
+    out = pyca_cryptography.attempt(tmp_path, runner=_raising_runner)
+    assert out.get("error")
+    assert out.get("ok") is not True
