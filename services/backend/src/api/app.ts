@@ -9,6 +9,7 @@ import { orderRoutes } from "./routes/orders.js";
 import { receiverKeyRoutes } from "./routes/receiverKey.js";
 import { sendError } from "./errors.js";
 import { rateLimitOrders, type RateLimit } from "./limits.js";
+import { corsLocal } from "./cors.js";
 import { configRoutes } from "./routes/config.js";
 import { healthRoutes } from "./routes/health.js";
 import { quoteRoutes } from "./routes/quote.js";
@@ -30,6 +31,7 @@ export function buildApp(deps: AppDeps): FastifyInstance {
     genReqId: () => randomUUID(),
     bodyLimit: BODY_LIMIT_BYTES,
   }) as unknown as FastifyInstance;
+  corsLocal(app);
   rateLimitOrders(app, deps.rateLimit ?? { capacity: 30, windowMs: 10_000 });
   app.setNotFoundHandler((req, reply) => sendError(req, reply, 404, "NOT_FOUND", "route not found"));
   app.setErrorHandler((err: any, req, reply) => {

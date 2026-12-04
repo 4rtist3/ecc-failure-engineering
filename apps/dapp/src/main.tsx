@@ -3,9 +3,9 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { WagmiProvider } from "wagmi";
 import { App } from "./App.js";
-import { createAppConfig } from "./wagmi.js";
+import { createAppConfig, selectConnectors } from "./wagmi.js";
 
-const config = createAppConfig();
+const config = createAppConfig(selectConnectors(import.meta.env));
 const queryClient = new QueryClient();
 
 createRoot(document.getElementById("root")!).render(

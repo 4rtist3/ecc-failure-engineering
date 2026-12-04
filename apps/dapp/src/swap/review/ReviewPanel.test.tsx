@@ -25,4 +25,9 @@ describe("ReviewPanel", () => {
     expect(screen.queryByRole("button", { name: /approve/i })).toBeNull();
     expect(screen.getByRole("button", { name: /ký lệnh/i })).toBeInTheDocument();
   });
+  it("offers Approve Router when allowance is short (UI04)", () => {
+    render(<ReviewPanel order={order} allowance={0n} approveState="idle" signState="idle" {...h} />);
+    expect(screen.getByRole("button", { name: /approve router/i })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /ký lệnh/i })).toBeNull();
+  });
 });
