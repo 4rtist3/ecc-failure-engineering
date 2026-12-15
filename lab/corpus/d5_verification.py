@@ -17,6 +17,8 @@ from cryptography.hazmat.primitives.asymmetric import ec, utils
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from lab.track_g.adapters import (ed25519_na, ed25519_strict, jwt_es256_strict, jwt_es256_weak, lax_evm,
                                   strict_evm)
+from lab.track_g.adapters.differential import (LIBRARIES, NA, bouncycastle_version, differential,
+                                               openssl_version)
 from lab.track_g.mutations.gen_mutations import generate
 
 import cryptography
@@ -103,7 +105,7 @@ def _canonical(f: dict) -> bool:
     return f.get("class") == "valid"
 
 
-def build_d5() -> dict:
+def build_d5_fixtures() -> list[dict]:
     fixtures = []
     for f in generate():
         row = {
@@ -122,6 +124,11 @@ def build_d5() -> dict:
         fixtures.append(row)
     fixtures.extend(_ed25519_fixtures())
     fixtures.extend(_jwt_fixtures())
+    return fixtures
+
+
+def build_d5() -> dict:
+    fixtures = build_d5_fixtures()
     rows = []
     for f in fixtures:
         if f["scheme"] == "ed25519":
@@ -130,13 +137,30 @@ def build_d5() -> dict:
             verdicts = {"jwt_es256_strict": jwt_es256_strict(f), "jwt_es256_weak": jwt_es256_weak(f)}
         else:
             verdicts = {"strict": strict_evm(f), "lax": lax_evm(f), "ed25519_na": ed25519_na(f)}
+        cells = differential(f)  # same fixture through pyca / in-repo secp256k1 / OpenSSL / Bouncy Castle
+        lib_verdicts = {lib: cells[lib]["verdict"] for lib in LIBRARIES}
+        na_reasons = {lib: cells[lib]["reason"] for lib in LIBRARIES if cells[lib]["verdict"] == NA}
+        errs = {lib: cells[lib]["reason"] for lib in LIBRARIES if cells[lib]["verdict"] == "error"}
         for adapter, actual in verdicts.items():
             rows.append({"fixture_id": f["id"], "class": f["class"], "scheme": f["scheme"],
-                         "library": f["library"], "version": f["version"], "adapter": adapter, "expected": f["expected_policy"], "actual": actual})
+                         "library": f["library"], "version": f["version"], "adapter": adapter, "expected": f["expected_policy"], "actual": actual,
+                         "library_verdicts": lib_verdicts, "library_na_reasons": na_reasons,
+                         **({"library_error_reasons": errs} if errs else {})})
     return {
         "schema_version": 1,
         "description": "D5: signature/verifier differential corpus (EVM strict/lax + Ed25519 canonical/non-canonical + JWT ES256 valid/high-s/alg-confusion/expired).",
         "source_type": "synthetic",
+        "libraries": [
+            {"name": "pyca", "version": _CRYPTO_VERSION, "how_run": "in-process pyca/cryptography (bundled OpenSSL); ECDSA prehashed / Ed25519"},
+            {"name": "secp256k1_ref", "version": "reference", "how_run": "in-process lab.common.secp256k1 (pure Python, secp256k1 ECDSA only)"},
+            {"name": "openssl", "version": openssl_version() or "unavailable",
+             "how_run": "`openssl pkeyutl -verify` / `openssl dgst -verify` CLI subprocess, library-level (no policy)"},
+            {"name": "bouncycastle", "version": bouncycastle_version(),
+             "how_run": "ecclab/bc image (deploy/docker/bc.Dockerfile, JDK 21 + bcprov); verdicts replayed from the committed run log "
+                        "lab/track_g/adapters/bc/verdicts.json when docker is absent (refresh: scripts/d5_bc_refresh.sh)"},
+        ],
+        "differential_note": "library_verdicts are RAW library validity (no low-s/range/alg/exp policy); N/A = library does not support the "
+                             "scheme or is unavailable (reason in library_na_reasons); error = library crashed, never folded into reject.",
         "fixtures": fixtures,
         "matrix": rows,
     }

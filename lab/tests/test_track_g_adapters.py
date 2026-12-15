@@ -108,3 +108,52 @@ def test_d5_rows_carry_library_version():
         assert r.get("library") and r.get("version"), r
     committed = json.loads((_ROOT / "data/public-corpus/D5/verification.json").read_text())
     assert committed == json.loads(json.dumps(d5))  # committed artifact is regenerated
+
+
+# ---- Task 15: four-library cross-library differential --------------------------------------------------
+FOUR = ["pyca", "secp256k1_ref", "openssl", "bouncycastle"]
+
+
+def test_differential_runs_four_libraries():
+    d5 = build_d5()
+    assert [l["name"] for l in d5["libraries"]] == FOUR
+    for l in d5["libraries"]:
+        assert l["version"] and l["how_run"]
+    for r in d5["matrix"]:
+        assert list(r["library_verdicts"]) == FOUR, r  # all four columns on every row, none dropped
+        for lib, v in r["library_verdicts"].items():
+            assert v in {"accept", "reject", "error", "N/A"}, (r["fixture_id"], lib, v)
+            if v == "N/A":  # N/A is never silent
+                assert r["library_na_reasons"][lib], (r["fixture_id"], lib)
+    by_fx = {r["fixture_id"]: r["library_verdicts"] for r in d5["matrix"]}
+    # in-repo secp256k1 genuinely cannot verify Ed25519 / P-256 JWT: N/A, not a fake verdict
+    assert by_fx["G-ed25519-valid-0"]["secp256k1_ref"] == "N/A"
+    assert by_fx["G-jwt-valid-0"]["secp256k1_ref"] == "N/A"
+    # the other libraries actually ran (no blanket N/A, no error)
+    for fx, v in by_fx.items():
+        for lib in ("pyca", "openssl", "bouncycastle"):
+            assert v[lib] in {"accept", "reject"}, (fx, lib, v[lib])
+    # canonical valid signatures are accepted by every library that supports them
+    for fx in ("G-valid-0", "G-ed25519-valid-0", "G-jwt-valid-0"):
+        assert {v for v in by_fx[fx].values() if v != "N/A"} == {"accept"}, fx
+    # non-canonical Ed25519 (S+L): all three Ed25519 libraries reject
+    assert {by_fx["G-ed25519-noncanon-0"][l] for l in ("pyca", "openssl", "bouncycastle")} == {"reject"}
+    # jwt high-s: raw ECDSA libraries accept it -- the reject lives in the verifier policy, not the library
+    assert {by_fx["G-jwt-noncanon-0"][l] for l in ("pyca", "openssl", "bouncycastle")} == {"accept"}
+
+
+def test_unsupported_cell_is_na_with_reason():
+    from lab.track_g.adapters.differential import differential
+
+    ed = next(f for f in build_d5()["fixtures"] if f["scheme"] == "ed25519")
+    cells = differential(ed)
+    assert cells["secp256k1_ref"]["verdict"] == "N/A" and cells["secp256k1_ref"]["reason"]
+    assert cells["pyca"]["verdict"] == "accept"
+
+
+def test_openssl_adapter_matches_pyca_on_secp256k1_mutations():
+    from lab.track_g.adapters.differential import openssl, pyca
+
+    for f in build_d5()["fixtures"]:
+        if f["scheme"] == "secp256k1":
+            assert openssl(f)[0] == pyca(f)[0], f["id"]
