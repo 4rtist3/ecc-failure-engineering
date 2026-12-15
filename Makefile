@@ -1,4 +1,4 @@
-.PHONY: images image-lab image-foundry image-backend image-edge images-ensure sol-libs test test-py-c test-sol-c test-ts-c test-host doctor test-ts test-py test-sol test-slow test-m5 test-m6 test-dapp test-m7 test-m8 test-m9 test-eplus test-dapp-e2e chain-down chain-reset test-chain db-up db-down test-backend test-backend-smoke chain-up seed-secrets lab-config lab-down lab-logs seed-demo smoke cycle run-track report reset-demo dashboard
+.PHONY: images image-lab image-foundry image-backend image-edge images-ensure sol-libs test test-py-c test-sol-c test-ts-c test-host doctor test-ts test-py test-sol test-slow test-m5 test-m6 test-dapp test-m7 test-m8 test-m9 test-eplus test-dapp-e2e chain-down chain-reset test-chain db-up db-down test-backend test-backend-smoke chain-up seed-secrets lab-config lab-down lab-switch lab-logs seed-demo smoke lab-switch cycle run-track report reset-demo dashboard
 
 doctor:
 	@bash scripts/doctor/doctor.sh
@@ -155,6 +155,10 @@ lab-up: seed-secrets sol-libs lab-config
 
 lab-down:
 	$(COMPOSE) down
+
+# Sequential switch (P7.4/7.10): export old evidence -> down -> clean chain -> up new -> healthcheck -> print control.
+lab-switch:
+	@bash scripts/ops/lab-switch.sh $(PROFILE)
 
 lab-logs:
 	$(COMPOSE) logs -f

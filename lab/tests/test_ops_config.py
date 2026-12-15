@@ -305,3 +305,26 @@ def test_live_faults_follow_deployed_profile_only():
     for name in ("api", "relayer", "indexer"):
         env = svcs[name].get("environment", {})
         assert "SWAP_PROFILE" in env and "${SWAP_PROFILE" in str(env["SWAP_PROFILE"]), name
+
+
+def test_lab_switch_target_runs_full_sequence():
+    """P7.4/7.10: sequential switch — export old evidence -> down -> reset chain -> up -> healthcheck -> print control."""
+    mk = (ROOT / "Makefile").read_text()
+    assert re.search(r"^lab-switch:", mk, re.M) and "scripts/ops/lab-switch.sh" in mk
+    sh = (ROOT / "scripts/ops/lab-switch.sh").read_text()
+    steps = ["export-evidence", "lab-down", "chain-reset-clean", "lab-up", "healthcheck", "control tắt"]
+    pos = [sh.find(f"# STEP {s}") for s in steps]
+    assert all(p >= 0 for p in pos), dict(zip(steps, pos))
+    assert pos == sorted(pos), "steps out of order"
+    assert "profile=" in sh
+    assert "--hot" not in sh and "parallel" not in sh.lower()  # sequential only, no side-by-side
+
+
+def test_cycle_attacks_track_profile():
+    """Guard (already satisfied by Task 1): cycle D attacks D_missing_validation, then fixed — never 'vulnerable'."""
+    from lab.cycle import PROFILE_TRACK
+
+    assert PROFILE_TRACK["D"] == "D_missing_validation"
+    src = (ROOT / "lab/cycle.py").read_text()
+    assert "run_track(track, fault_profile" in src and 'run_track(track, "fixed"' in src
+    assert '"vulnerable"' not in src
