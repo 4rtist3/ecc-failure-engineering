@@ -1,12 +1,59 @@
-.PHONY: doctor test-ts test-py test-sol test-slow test-m5 test-m6 test-dapp test-m7 test-m8 test-m9 test-eplus test-dapp-e2e chain-down chain-reset test-chain db-up db-down test-backend test-backend-smoke chain-up seed-secrets lab-config lab-down lab-logs seed-demo smoke cycle run-track report reset-demo dashboard
+.PHONY: images image-lab image-foundry image-backend image-edge images-ensure sol-libs test test-py-c test-sol-c test-ts-c test-host doctor test-ts test-py test-sol test-slow test-m5 test-m6 test-dapp test-m7 test-m8 test-m9 test-eplus test-dapp-e2e chain-down chain-reset test-chain db-up db-down test-backend test-backend-smoke chain-up seed-secrets lab-config lab-down lab-logs seed-demo smoke cycle run-track report reset-demo dashboard
 
 doctor:
 	@bash scripts/doctor/doctor.sh
 
-test: test-ts test-py test-sol
+# ---- Containerised suite (the default `make test`) -----------------------------
+# Images bake toolchain + locked deps only; the worktree is BIND-MOUNTED at run time, so editing code never
+# requires a rebuild. `DOCKER` falls back to `sudo docker` when the user is not in the docker group.
+DOCKER ?= $(shell docker info >/dev/null 2>&1 && echo docker || echo sudo docker)
+UIDGID := $(shell id -u):$(shell id -g)
 
-# `test` không cần hạ tầng (không anvil/Postgres). Backend cần chain + DB nên nằm ở test-backend;
-# `test-all` là hợp đồng CI: cả bốn lớp, không lớp nào bị bỏ qua.
+images: image-lab image-foundry image-backend image-edge
+
+image-lab:
+	$(DOCKER) build -f deploy/docker/lab.Dockerfile -t ecclab/lab .
+
+image-foundry:
+	$(DOCKER) build -f deploy/docker/foundry.Dockerfile -t ecclab/foundry .
+
+image-backend:
+	$(DOCKER) build -f services/backend/Dockerfile --target test -t ecclab/backend:test .
+	$(DOCKER) build -f services/backend/Dockerfile --target runtime -t ecclab/backend .
+
+image-edge:
+	$(DOCKER) build -f deploy/docker/edge.Dockerfile -t ecclab/edge .
+
+# Build only what is missing (cached layers make a rebuild cheap, but never rebuild per code change).
+images-ensure:
+	@for i in ecclab/lab ecclab/foundry ecclab/backend:test; do \
+	  $(DOCKER) image inspect $$i >/dev/null 2>&1 || { echo "missing $$i -> make images"; $(MAKE) images || exit 1; break; }; \
+	done
+
+# Foundry libs are git submodules; the container cannot fetch them, so make sure they exist on the host.
+sol-libs:
+	@test -f contracts/lib/forge-std/src/Test.sol -a -d contracts/lib/openzeppelin-contracts/contracts \
+	  || git submodule update --init --recursive
+
+# pytest fast set + slow research tests (no chain/DB needed). The mounted tree is read-write: runs/ is written.
+test-py-c: images-ensure
+	$(DOCKER) run --rm --init --user $(UIDGID) -v "$(CURDIR)":/w -w /w ecclab/lab pytest -q lab/tests
+	$(DOCKER) run --rm --init --user $(UIDGID) -v "$(CURDIR)":/w -w /w ecclab/lab pytest -q -m slow lab/tests tests/integration
+
+test-sol-c: images-ensure sol-libs
+	$(DOCKER) run --rm --init --user $(UIDGID) -e HOME=/home/forge -v "$(CURDIR)":/w -w /w/contracts ecclab/foundry forge test -q
+
+# DApp vitest + typecheck + packages + infra-free backend vitest. Source is read-only at /src (synced into the image's /app).
+test-ts-c: images-ensure
+	$(DOCKER) run --rm --init -v "$(CURDIR)":/src:ro ecclab/backend:test
+
+test: test-py-c test-sol-c test-ts-c
+
+# Host (non-container) variants, kept for developers with the toolchain installed.
+test-host: test-ts test-py test-sol
+
+# `test` chạy trong container, không cần anvil/Postgres. Backend live (chain + DB) nằm ở test-backend
+# (sẽ chuyển sang compose ở task sau); `test-all` = test + test-backend.
 test-all: test test-backend
 
 test-ts:
