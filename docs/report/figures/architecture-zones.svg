@@ -6,7 +6,7 @@
   <rdf:RDF xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:cc="http://creativecommons.org/ns#" xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
    <cc:Work>
     <dc:type rdf:resource="http://purl.org/dc/dcmitype/StillImage"/>
-    <dc:date>2026-12-15T16:27:58.189280</dc:date>
+    <dc:date>2026-12-15T23:12:18.438220</dc:date>
     <dc:format>image/svg+xml</dc:format>
     <dc:creator>
      <cc:Agent>
@@ -40,7 +40,7 @@ Q 18 126 18 136.8
 L 18 493.2 
 Q 18 504 28.8 504 
 z
-" clip-path="url(#pd50613f86a)" style="fill: #eaf2fb; stroke-dasharray: 5.6,2.8; stroke-dashoffset: 0; stroke: #2e6da4; stroke-width: 1.4; stroke-linejoin: miter"/>
+" clip-path="url(#pa80a805c70)" style="fill: #eaf2fb; stroke-dasharray: 5.6,2.8; stroke-dashoffset: 0; stroke: #2e6da4; stroke-width: 1.4; stroke-linejoin: miter"/>
    </g>
    <g id="patch_3">
     <path d="M 388.8 504 
@@ -53,7 +53,7 @@ Q 378 126 378 136.8
 L 378 493.2 
 Q 378 504 388.8 504 
 z
-" clip-path="url(#pd50613f86a)" style="fill: #fdebd9; stroke-dasharray: 5.6,2.8; stroke-dashoffset: 0; stroke: #b9770e; stroke-width: 1.4; stroke-linejoin: miter"/>
+" clip-path="url(#pa80a805c70)" style="fill: #fdebd9; stroke-dasharray: 5.6,2.8; stroke-dashoffset: 0; stroke: #b9770e; stroke-width: 1.4; stroke-linejoin: miter"/>
    </g>
    <g id="patch_4">
     <path d="M 622.8 504 
@@ -66,7 +66,7 @@ Q 612 126 612 136.8
 L 612 493.2 
 Q 612 504 622.8 504 
 z
-" clip-path="url(#pd50613f86a)" style="fill: #e8f8f0; stroke-dasharray: 5.6,2.8; stroke-dashoffset: 0; stroke: #1e8449; stroke-width: 1.4; stroke-linejoin: miter"/>
+" clip-path="url(#pa80a805c70)" style="fill: #e8f8f0; stroke-dasharray: 5.6,2.8; stroke-dashoffset: 0; stroke: #1e8449; stroke-width: 1.4; stroke-linejoin: miter"/>
    </g>
    <g id="patch_5">
     <path d="M 1162.8 504 
@@ -79,7 +79,7 @@ Q 1152 126 1152 136.8
 L 1152 493.2 
 Q 1152 504 1162.8 504 
 z
-" clip-path="url(#pd50613f86a)" style="fill: #f4ecf7; stroke-dasharray: 5.6,2.8; stroke-dashoffset: 0; stroke: #7d3c98; stroke-width: 1.4; stroke-linejoin: miter"/>
+" clip-path="url(#pa80a805c70)" style="fill: #f4ecf7; stroke-dasharray: 5.6,2.8; stroke-dashoffset: 0; stroke: #7d3c98; stroke-width: 1.4; stroke-linejoin: miter"/>
    </g>
    <g id="patch_6">
     <path d="M 28.8 936 
@@ -92,7 +92,7 @@ Q 18 594 18 604.8
 L 18 925.2 
 Q 18 936 28.8 936 
 z
-" clip-path="url(#pd50613f86a)" style="fill: #fef9e7; stroke-dasharray: 5.6,2.8; stroke-dashoffset: 0; stroke: #9a7d0a; stroke-width: 1.4; stroke-linejoin: miter"/>
+" clip-path="url(#pa80a805c70)" style="fill: #fef9e7; stroke-dasharray: 5.6,2.8; stroke-dashoffset: 0; stroke: #9a7d0a; stroke-width: 1.4; stroke-linejoin: miter"/>
    </g>
    <g id="patch_7">
     <path d="M 622.8 936 
@@ -105,7 +105,7 @@ Q 612 594 612 604.8
 L 612 925.2 
 Q 612 936 622.8 936 
 z
-" clip-path="url(#pd50613f86a)" style="fill: #eceff1; stroke-dasharray: 5.6,2.8; stroke-dashoffset: 0; stroke: #5d6d7e; stroke-width: 1.4; stroke-linejoin: miter"/>
+" clip-path="url(#pa80a805c70)" style="fill: #eceff1; stroke-dasharray: 5.6,2.8; stroke-dashoffset: 0; stroke: #5d6d7e; stroke-width: 1.4; stroke-linejoin: miter"/>
    </g>
    <g id="patch_8">
     <path d="M 18 984.6 
@@ -113,7 +113,7 @@ L 45 984.6
 L 45 968.4 
 L 18 968.4 
 z
-" clip-path="url(#pd50613f86a)" style="fill: #eaf2fb; stroke: #2e6da4; stroke-width: 1.2; stroke-linejoin: miter"/>
+" clip-path="url(#pa80a805c70)" style="fill: #eaf2fb; stroke: #2e6da4; stroke-width: 1.2; stroke-linejoin: miter"/>
    </g>
    <g id="patch_9">
     <path d="M 189 984.6 
@@ -121,7 +121,7 @@ L 216 984.6
 L 216 968.4 
 L 189 968.4 
 z
-" clip-path="url(#pd50613f86a)" style="fill: #fdebd9; stroke: #b9770e; stroke-width: 1.2; stroke-linejoin: miter"/>
+" clip-path="url(#pa80a805c70)" style="fill: #fdebd9; stroke: #b9770e; stroke-width: 1.2; stroke-linejoin: miter"/>
    </g>
    <g id="patch_10">
     <path d="M 360 984.6 
@@ -129,7 +129,7 @@ L 387 984.6
 L 387 968.4 
 L 360 968.4 
 z
-" clip-path="url(#pd50613f86a)" style="fill: #e8f8f0; stroke: #1e8449; stroke-width: 1.2; stroke-linejoin: miter"/>
+" clip-path="url(#pa80a805c70)" style="fill: #e8f8f0; stroke: #1e8449; stroke-width: 1.2; stroke-linejoin: miter"/>
    </g>
    <g id="patch_11">
     <path d="M 531 984.6 
@@ -137,7 +137,7 @@ L 558 984.6
 L 558 968.4 
 L 531 968.4 
 z
-" clip-path="url(#pd50613f86a)" style="fill: #f4ecf7; stroke: #7d3c98; stroke-width: 1.2; stroke-linejoin: miter"/>
+" clip-path="url(#pa80a805c70)" style="fill: #f4ecf7; stroke: #7d3c98; stroke-width: 1.2; stroke-linejoin: miter"/>
    </g>
    <g id="patch_12">
     <path d="M 702 984.6 
@@ -145,7 +145,7 @@ L 729 984.6
 L 729 968.4 
 L 702 968.4 
 z
-" clip-path="url(#pd50613f86a)" style="fill: #eceff1; stroke: #5d6d7e; stroke-width: 1.2; stroke-linejoin: miter"/>
+" clip-path="url(#pa80a805c70)" style="fill: #eceff1; stroke: #5d6d7e; stroke-width: 1.2; stroke-linejoin: miter"/>
    </g>
    <g id="patch_13">
     <path d="M 873 984.6 
@@ -153,7 +153,7 @@ L 900 984.6
 L 900 968.4 
 L 873 968.4 
 z
-" clip-path="url(#pd50613f86a)" style="fill: #fef9e7; stroke: #9a7d0a; stroke-width: 1.2; stroke-linejoin: miter"/>
+" clip-path="url(#pa80a805c70)" style="fill: #fef9e7; stroke: #9a7d0a; stroke-width: 1.2; stroke-linejoin: miter"/>
    </g>
    <g id="patch_14">
     <path d="M 21.6 1026.9 
@@ -166,13 +166,13 @@ Q 18 1009.8 18 1013.4
 L 18 1023.3 
 Q 18 1026.9 21.6 1026.9 
 z
-" clip-path="url(#pd50613f86a)" style="fill: #ffffff; stroke: #c0392b; stroke-width: 2; stroke-linejoin: miter"/>
+" clip-path="url(#pa80a805c70)" style="fill: #ffffff; stroke: #c0392b; stroke-width: 2; stroke-linejoin: miter"/>
    </g>
    <g id="text_1">
-    <text style="font-weight: 700; font-size: 15px; font-family: 'DejaVu Sans'; text-anchor: middle" x="720" y="21.234961" transform="rotate(-0 720 21.234961)">Kiến trúc triển khai — 5 vùng tin cậy, mỗi profile một stack riêng</text>
+    <text style="font-weight: 700; font-size: 15px; font-family: 'DejaVu Sans'; text-anchor: middle" x="720" y="21.234961" transform="rotate(-0 720 21.234961)">Kiến trúc triển khai — 5 vùng tin cậy Z1–Z5, mỗi profile một stack riêng</text>
    </g>
    <g id="text_2">
-    <text style="font-size: 8.6px; font-family: 'DejaVu Sans'; text-anchor: middle; fill: #444444" x="720" y="53.138227" transform="rotate(-0 720 53.138227)">standard | vulnerable | fixed: 1 compose project · 1 schema DB · 1 thư mục secret · 1 file deploy/profiles/&lt;p&gt;.yaml — lỗi mật mã chỉ bật qua profile (REQ-09), DApp không có nút bật/tắt</text>
+    <text style="font-size: 8.6px; font-family: 'DejaVu Sans'; text-anchor: middle; fill: #444444" x="720" y="53.138227" transform="rotate(-0 720 53.138227)">6 profile (standard · fixed · D_missing_validation · E_nonce_bias · F_vulnerable_build · G_weak_policy): 1 compose project ecclab-&lt;p&gt; · 1 schema DB · 1 thư mục secret — mỗi profile lỗi tắt đúng 1 control, đổi tuần tự bằng make lab-switch (REQ-09), DApp không có nút bật/tắt</text>
    </g>
    <g id="patch_15">
     <path d="M 43.2 333 
@@ -185,7 +185,7 @@ Q 36 166.5 36 173.7
 L 36 325.8 
 Q 36 333 43.2 333 
 z
-" clip-path="url(#pd50613f86a)" style="fill: #ffffff; stroke: #2e6da4; stroke-width: 1.1; stroke-linejoin: miter"/>
+" clip-path="url(#pa80a805c70)" style="fill: #ffffff; stroke: #2e6da4; stroke-width: 1.1; stroke-linejoin: miter"/>
    </g>
    <g id="patch_16">
     <path d="M 43.2 490.5 
@@ -198,7 +198,7 @@ Q 36 360 36 367.2
 L 36 483.3 
 Q 36 490.5 43.2 490.5 
 z
-" clip-path="url(#pd50613f86a)" style="fill: #ffffff; stroke: #c0392b; stroke-width: 2; stroke-linejoin: miter"/>
+" clip-path="url(#pa80a805c70)" style="fill: #ffffff; stroke: #c0392b; stroke-width: 2; stroke-linejoin: miter"/>
    </g>
    <g id="patch_17">
     <path d="M 398.7 490.5 
@@ -211,7 +211,7 @@ Q 391.5 166.5 391.5 173.7
 L 391.5 483.3 
 Q 391.5 490.5 398.7 490.5 
 z
-" clip-path="url(#pd50613f86a)" style="fill: #ffffff; stroke: #b9770e; stroke-width: 1.1; stroke-linejoin: miter"/>
+" clip-path="url(#pa80a805c70)" style="fill: #ffffff; stroke: #b9770e; stroke-width: 1.1; stroke-linejoin: miter"/>
    </g>
    <g id="patch_18">
     <path d="M 637.2 292.5 
@@ -224,7 +224,7 @@ Q 630 175.5 630 182.7
 L 630 285.3 
 Q 630 292.5 637.2 292.5 
 z
-" clip-path="url(#pd50613f86a)" style="fill: #ffffff; stroke: #c0392b; stroke-width: 2; stroke-linejoin: miter"/>
+" clip-path="url(#pa80a805c70)" style="fill: #ffffff; stroke: #c0392b; stroke-width: 2; stroke-linejoin: miter"/>
    </g>
    <g id="patch_19">
     <path d="M 637.2 396 
@@ -237,7 +237,7 @@ Q 630 306 630 313.2
 L 630 388.8 
 Q 630 396 637.2 396 
 z
-" clip-path="url(#pd50613f86a)" style="fill: #ffffff; stroke: #c0392b; stroke-width: 2; stroke-linejoin: miter"/>
+" clip-path="url(#pa80a805c70)" style="fill: #ffffff; stroke: #c0392b; stroke-width: 2; stroke-linejoin: miter"/>
    </g>
    <g id="patch_20">
     <path d="M 637.2 490.5 
@@ -250,7 +250,7 @@ Q 630 409.5 630 416.7
 L 630 483.3 
 Q 630 490.5 637.2 490.5 
 z
-" clip-path="url(#pd50613f86a)" style="fill: #ffffff; stroke: #1e8449; stroke-width: 1.1; stroke-linejoin: miter"/>
+" clip-path="url(#pa80a805c70)" style="fill: #ffffff; stroke: #1e8449; stroke-width: 1.1; stroke-linejoin: miter"/>
    </g>
    <g id="patch_21">
     <path d="M 1177.2 324 
@@ -263,7 +263,7 @@ Q 1170 166.5 1170 173.7
 L 1170 316.8 
 Q 1170 324 1177.2 324 
 z
-" clip-path="url(#pd50613f86a)" style="fill: #ffffff; stroke: #c0392b; stroke-width: 2; stroke-linejoin: miter"/>
+" clip-path="url(#pa80a805c70)" style="fill: #ffffff; stroke: #c0392b; stroke-width: 2; stroke-linejoin: miter"/>
    </g>
    <g id="patch_22">
     <path d="M 1177.2 373.5 
@@ -276,7 +276,7 @@ Q 1170 333 1170 340.2
 L 1170 366.3 
 Q 1170 373.5 1177.2 373.5 
 z
-" clip-path="url(#pd50613f86a)" style="fill: #ffffff; stroke: #7d3c98; stroke-width: 1.1; stroke-linejoin: miter"/>
+" clip-path="url(#pa80a805c70)" style="fill: #ffffff; stroke: #7d3c98; stroke-width: 1.1; stroke-linejoin: miter"/>
    </g>
    <g id="patch_23">
     <path d="M 1177.2 490.5 
@@ -289,7 +289,7 @@ Q 1170 387 1170 394.2
 L 1170 483.3 
 Q 1170 490.5 1177.2 490.5 
 z
-" clip-path="url(#pd50613f86a)" style="fill: #ffffff; stroke: #7d3c98; stroke-width: 1.1; stroke-linejoin: miter"/>
+" clip-path="url(#pa80a805c70)" style="fill: #ffffff; stroke: #7d3c98; stroke-width: 1.1; stroke-linejoin: miter"/>
    </g>
    <g id="patch_24">
     <path d="M 43.2 778.5 
@@ -302,7 +302,7 @@ Q 36 639 36 646.2
 L 36 771.3 
 Q 36 778.5 43.2 778.5 
 z
-" clip-path="url(#pd50613f86a)" style="fill: #ffffff; stroke: #c0392b; stroke-width: 2; stroke-linejoin: miter"/>
+" clip-path="url(#pa80a805c70)" style="fill: #ffffff; stroke: #c0392b; stroke-width: 2; stroke-linejoin: miter"/>
    </g>
    <g id="patch_25">
     <path d="M 43.2 859.5 
@@ -315,7 +315,7 @@ Q 36 787.5 36 794.7
 L 36 852.3 
 Q 36 859.5 43.2 859.5 
 z
-" clip-path="url(#pd50613f86a)" style="fill: #ffffff; stroke: #9a7d0a; stroke-width: 1.1; stroke-linejoin: miter"/>
+" clip-path="url(#pa80a805c70)" style="fill: #ffffff; stroke: #9a7d0a; stroke-width: 1.1; stroke-linejoin: miter"/>
    </g>
    <g id="patch_26">
     <path d="M 43.2 922.5 
@@ -328,7 +328,7 @@ Q 36 873 36 880.2
 L 36 915.3 
 Q 36 922.5 43.2 922.5 
 z
-" clip-path="url(#pd50613f86a)" style="fill: #ffffff; stroke: #9a7d0a; stroke-width: 1.1; stroke-linejoin: miter"/>
+" clip-path="url(#pa80a805c70)" style="fill: #ffffff; stroke: #9a7d0a; stroke-width: 1.1; stroke-linejoin: miter"/>
    </g>
    <g id="patch_27">
     <path d="M 637.2 751.5 
@@ -341,7 +341,7 @@ Q 630 639 630 646.2
 L 630 744.3 
 Q 630 751.5 637.2 751.5 
 z
-" clip-path="url(#pd50613f86a)" style="fill: #ffffff; stroke: #5d6d7e; stroke-width: 1.1; stroke-linejoin: miter"/>
+" clip-path="url(#pa80a805c70)" style="fill: #ffffff; stroke: #5d6d7e; stroke-width: 1.1; stroke-linejoin: miter"/>
    </g>
    <g id="patch_28">
     <path d="M 637.2 850.5 
@@ -354,7 +354,7 @@ Q 630 774 630 781.2
 L 630 843.3 
 Q 630 850.5 637.2 850.5 
 z
-" clip-path="url(#pd50613f86a)" style="fill: #ffffff; stroke: #c0392b; stroke-width: 2; stroke-linejoin: miter"/>
+" clip-path="url(#pa80a805c70)" style="fill: #ffffff; stroke: #c0392b; stroke-width: 2; stroke-linejoin: miter"/>
    </g>
    <g id="patch_29">
     <path d="M 637.2 922.5 
@@ -367,7 +367,7 @@ Q 630 850.5 630 857.7
 L 630 915.3 
 Q 630 922.5 637.2 922.5 
 z
-" clip-path="url(#pd50613f86a)" style="fill: #ffffff; stroke: #5d6d7e; stroke-width: 1.1; stroke-linejoin: miter"/>
+" clip-path="url(#pa80a805c70)" style="fill: #ffffff; stroke: #5d6d7e; stroke-width: 1.1; stroke-linejoin: miter"/>
    </g>
    <g id="text_3">
     <text style="font-weight: 700; font-size: 9px; font-family: 'DejaVu Sans'; text-anchor: start" x="18" y="953.113711" transform="rotate(-0 18 953.113711)">Chú giải</text>
@@ -419,13 +419,13 @@ z
    </g>
    <g id="text_19">
     <text style="font-size: 7.8px; font-family: 'DejaVu Sans'; fill: #222222" transform="translate(45 192.850312)">• không giữ private key</text>
-    <text style="font-size: 7.8px; font-family: 'DejaVu Sans'; fill: #222222" transform="translate(45 203.291344)">• không có nút bật/tắt lỗi (REQ-09)</text>
+    <text style="font-size: 7.8px; font-family: 'DejaVu Sans'; fill: #222222" transform="translate(45 203.291344)">• không có nút bật/tắt lỗi</text>
     <text style="font-size: 7.8px; font-family: 'DejaVu Sans'; fill: #222222" transform="translate(45 212.974312)">• GET /config: chainId, router, pool, faults</text>
-    <text style="font-size: 7.8px; font-family: 'DejaVu Sans'; fill: #222222" transform="translate(45 223.270312)">• GET /receiver-key: JWK công khai receiver</text>
-    <text style="font-size: 7.8px; font-family: 'DejaVu Sans'; fill: #222222" transform="translate(45 233.410313)">• GET /quote · mã hoá JWE ECDH-ES + A256GCM</text>
+    <text style="font-size: 7.8px; font-family: 'DejaVu Sans'; fill: #222222" transform="translate(45 223.114312)">• /receiver-key · /quote · JWE ECDH-ES</text>
+    <text style="font-size: 7.8px; font-family: 'DejaVu Sans'; fill: #222222" transform="translate(45 233.410313)">• đăng nhập ví → JWT ES256 (/auth/*)</text>
     <text style="font-size: 7.8px; font-family: 'DejaVu Sans'; fill: #222222" transform="translate(45 243.550313)">• POST /orders (epk tạm thời, P-256)</text>
     <text style="font-size: 7.8px; font-family: 'DejaVu Sans'; fill: #222222" transform="translate(45 253.690313)">• GET /orders/:orderHash → trạng thái</text>
-    <text style="font-size: 7.8px; font-family: 'DejaVu Sans'; fill: #222222" transform="translate(45 263.830312)">• ví lab mock: đọc /config.faults.signer</text>
+    <text style="font-size: 7.8px; font-family: 'DejaVu Sans'; fill: #222222" transform="translate(45 263.900391)">• lịch sử lệnh: Bearer JWT</text>
    </g>
    <g id="text_20">
     <text style="font-weight: 700; font-size: 8.8px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #111111" x="45" y="373.338625" transform="rotate(-0 45 373.338625)">Ví EOA (secp256k1)</text>
@@ -449,11 +449,11 @@ z
     <text style="font-size: 7.8px; font-family: 'DejaVu Sans'; fill: #222222" transform="translate(400.5 212.974312)">• nosniff, Referrer-Policy</text>
     <text style="font-size: 7.8px; font-family: 'DejaVu Sans'; fill: #222222" transform="translate(400.5 223.005844)">• client_max_body_size 64k</text>
     <text style="font-size: 7.8px; font-family: 'DejaVu Sans'; fill: #222222" transform="translate(400.5 233.653453)">• cổng publish duy nhất</text>
-    <text style="font-size: 7.8px; font-family: 'DejaVu Sans'; fill: #222222" transform="translate(400.5 243.550313)">  (cùng DB loopback)</text>
+    <text style="font-size: 7.8px; font-family: 'DejaVu Sans'; fill: #222222" transform="translate(400.5 243.550313)">  (DB, chain, lab không publish)</text>
     <text style="font-size: 7.8px; font-family: 'DejaVu Sans'; fill: #222222" transform="translate(400.5 253.600734)">• phục vụ DApp dist tĩnh</text>
     <text style="font-size: 7.8px; font-family: 'DejaVu Sans'; fill: #222222" transform="translate(400.5 264.073453)">• chuyển /api/* → api (nội bộ)</text>
     <text style="font-size: 7.8px; font-family: 'DejaVu Sans'; fill: #222222" transform="translate(400.5 274.009922)">• :8080 của api không publish</text>
-    <text style="font-size: 7.8px; font-family: 'DejaVu Sans'; fill: #222222" transform="translate(400.5 283.954313)">• mạng: edge + app</text>
+    <text style="font-size: 7.8px; font-family: 'DejaVu Sans'; fill: #222222" transform="translate(400.5 283.954313)">• mạng: edge + front</text>
    </g>
    <g id="text_25">
     <text style="font-weight: 700; font-size: 9.5px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #1e8449" x="622.8" y="141.499141" transform="rotate(-0 622.8 141.499141)">Z2 · BACKEND — tin cậy một phần</text>
@@ -462,14 +462,14 @@ z
     <text style="font-style: italic; font-size: 7.2px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #444444" x="622.8" y="161.796375" transform="rotate(-0 622.8 161.796375)">đọc plaintext order, trả phí gas; không có quyền rút token; Router không tin backend</text>
    </g>
    <g id="text_27">
-    <text style="font-weight: 700; font-size: 8.8px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #111111" x="639" y="188.486625" transform="rotate(-0 639 188.486625)">api (Fastify) · POST /orders, GET /config, /quote, /receiver-key</text>
+    <text style="font-weight: 700; font-size: 8.8px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #111111" x="639" y="188.486625" transform="rotate(-0 639 188.486625)">api (Fastify) · /orders · /config · /quote · /receiver-key · /auth/*</text>
    </g>
    <g id="text_28">
-    <text style="font-size: 7.8px; font-family: 'DejaVu Sans'; fill: #222222" transform="translate(639 202.093453)">SEC-C01  Receiver ECDH: giải mã JWE, kiểm tra epk ∈ P-256 trước khi nhân với khoá</text>
-    <text style="font-size: 7.8px; font-family: 'DejaVu Sans'; fill: #222222" transform="translate(639 211.990312)">SEC-L01  Verifier: low-s + range r,s → khôi phục signer == owner (theo profile)</text>
+    <text style="font-size: 7.8px; font-family: 'DejaVu Sans'; fill: #222222" transform="translate(639 202.093453)">SEC-C01  Receiver ECDH: giải mã JWE, kiểm tra epk ∈ P-256 trước khi nhân khoá</text>
+    <text style="font-size: 7.8px; font-family: 'DejaVu Sans'; fill: #222222" transform="translate(639 211.990312)">SEC-V01  Verifier lệnh + JWT ES256: low-s, range r,s, ghim alg/kid/iss/aud/exp</text>
     <text style="font-size: 7.8px; font-family: 'DejaVu Sans'; fill: #222222" transform="translate(639 222.311297)">header JWE allowlist · pin alg/enc/typ · từ chối khoá trùng (I8) · vòng đời khoá theo kid</text>
     <text style="font-size: 7.8px; font-family: 'DejaVu Sans'; fill: #222222" transform="translate(639 232.31175)">body ≤ 16 KB (413) · rate limit 30 req/10 s (429) · CORS chỉ origin loopback</text>
-    <text style="font-size: 7.8px; font-family: 'DejaVu Sans'; fill: #222222" transform="translate(639 242.703422)">idempotent theo orderHash · lỗi công khai chỉ code/message/requestId (API13) · mạng: app + rpc</text>
+    <text style="font-size: 7.8px; font-family: 'DejaVu Sans'; fill: #222222" transform="translate(639 242.703422)">idempotent theo orderHash · lỗi công khai chỉ code/message/requestId (API13) · mạng: front/app/rpc</text>
    </g>
    <g id="text_29">
     <text style="font-weight: 700; font-size: 8.8px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #111111" x="639" y="319.338625" transform="rotate(-0 639 319.338625)">relayer · khoá gas #2 (một khoá, một mục đích) · app + rpc</text>
@@ -487,7 +487,7 @@ z
     <text style="font-size: 7.8px; font-family: 'DejaVu Sans'; fill: #222222" transform="translate(639 456.130312)">không được mount thư mục secret (không có khoá gas)</text>
    </g>
    <g id="text_33">
-    <text style="font-weight: 700; font-size: 9.5px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #7d3c98" x="1162.8" y="143.350156" transform="rotate(-0 1162.8 143.350156)">Z3 · CHUỖI — anvil 31337</text>
+    <text style="font-weight: 700; font-size: 9.5px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #7d3c98" x="1162.8" y="143.350156" transform="rotate(-0 1162.8 143.350156)">Z3 · CHUỖI — anvil 31337 (trong compose)</text>
    </g>
    <g id="text_34">
     <text style="font-weight: 700; font-size: 8.8px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #111111" x="1179" y="179.485938" transform="rotate(-0 1179 179.485938)">SwapRouter (OZ ECDSA)</text>
@@ -498,7 +498,7 @@ z
     <text style="font-size: 7.8px; font-family: 'DejaVu Sans'; fill: #222222" transform="translate(1179 212.974312)">• nonce theo owner, deadline, pair,</text>
     <text style="font-size: 7.8px; font-family: 'DejaVu Sans'; fill: #222222" transform="translate(1179 223.472016)">  amountIn &gt; 0, minAmountOut</text>
     <text style="font-size: 7.8px; font-family: 'DejaVu Sans'; fill: #222222" transform="translate(1179 233.449922)">• low-s (SC12) · revert nguyên tử</text>
-    <text style="font-size: 7.8px; font-family: 'DejaVu Sans'; fill: #222222" transform="translate(1179 243.550313)">• tiêu nonce → chặn replay (SC02)</text>
+    <text style="font-size: 7.8px; font-family: 'DejaVu Sans'; fill: #222222" transform="translate(1179 243.550313)">• tiêu nonce → chặn replay (SC02, SEC-L01)</text>
     <text style="font-size: 7.8px; font-family: 'DejaVu Sans'; fill: #222222" transform="translate(1179 254.191219)">• KHÔNG tin backend · mạng: rpc</text>
    </g>
    <g id="text_36">
@@ -513,8 +513,8 @@ z
    <g id="text_39">
     <text style="font-size: 7.8px; font-family: 'DejaVu Sans'; fill: #222222" transform="translate(1179 413.389922)">• approve là giao dịch riêng của ví (Z1)</text>
     <text style="font-size: 7.8px; font-family: 'DejaVu Sans'; fill: #222222" transform="translate(1179 423.490312)">• token lab, không có giá trị thật</text>
-    <text style="font-size: 7.8px; font-family: 'DejaVu Sans'; fill: #222222" transform="translate(1179 433.630312)">• anvil chạy trên host, ngoài compose;</text>
-    <text style="font-size: 7.8px; font-family: 'DejaVu Sans'; fill: #222222" transform="translate(1179 443.951297)">  service nối qua host.docker.internal:8545</text>
+    <text style="font-size: 7.8px; font-family: 'DejaVu Sans'; fill: #222222" transform="translate(1179 433.474312)">• chain (anvil) + deployer one-shot</text>
+    <text style="font-size: 7.8px; font-family: 'DejaVu Sans'; fill: #222222" transform="translate(1179 443.81175)">  chạy trong compose, chỉ mạng rpc</text>
    </g>
    <g id="text_40">
     <text style="font-weight: 700; font-size: 9.5px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #9a7d0a" x="28.8" y="611.586172" transform="rotate(-0 28.8 611.586172)">Z4 · LAB &amp; CẤU HÌNH TRIỂN KHAI</text>
@@ -523,12 +523,12 @@ z
     <text style="font-style: italic; font-size: 7.2px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #444444" x="28.8" y="629.908875" transform="rotate(-0 28.8 629.908875)">tiến trình Python riêng, chỉ operator bật target lỗi; target lỗi không phải tham số API</text>
    </g>
    <g id="text_42">
-    <text style="font-weight: 700; font-size: 8.8px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #111111" x="45" y="652.987625" transform="rotate(-0 45 652.987625)">deploy/profiles/&lt;p&gt;.yaml — nguồn sự thật duy nhất cho 4 control</text>
+    <text style="font-weight: 700; font-size: 8.8px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #111111" x="45" y="652.987625" transform="rotate(-0 45 652.987625)">deploy/profiles/&lt;p&gt;.yaml — nguồn sự thật duy nhất cho 6 profile</text>
    </g>
    <g id="text_43">
-    <text style="font-size: 7.8px; font-family: 'DejaVu Sans'; fill: #222222" transform="translate(45 665.643422)">mỗi profile = compose project riêng → khoá, schema DB và evidence không trộn lẫn giữa các profile</text>
-    <text style="font-size: 7.8px; font-family: 'DejaVu Sans'; fill: #222222" transform="translate(45 675.225844)">standard / fixed: validate_point · nonce deterministic · enforce_low_s · build constant-time (disabled_controls = [])</text>
-    <text style="font-size: 7.8px; font-family: 'DejaVu Sans'; fill: #222222" transform="translate(45 685.822875)">vulnerable: SEC-C01 · SEC-E01 · SEC-L01 tắt + SEC-F01 bản dựng variable-time (disabled_controls liệt kê đủ 4)</text>
+    <text style="font-size: 7.8px; font-family: 'DejaVu Sans'; fill: #222222" transform="translate(45 665.643422)">mỗi profile = compose project ecclab-&lt;p&gt; riêng · make lab-switch PROFILE=&lt;p&gt; (đổi tuần tự)</text>
+    <text style="font-size: 7.8px; font-family: 'DejaVu Sans'; fill: #222222" transform="translate(45 675.682875)">standard / fixed: disabled_controls = [] · mỗi profile lỗi chỉ tắt đúng 1 control</text>
+    <text style="font-size: 7.8px; font-family: 'DejaVu Sans'; fill: #222222" transform="translate(45 685.365844)">D_missing_validation: SEC-C01 · E_nonce_bias: SEC-N01 · F_vulnerable_build: SEC-F01 · G_weak_policy: SEC-V01</text>
     <text style="font-size: 7.8px; font-family: 'DejaVu Sans'; fill: #222222" transform="translate(45 695.904984)">disabled_controls phải khớp tham số — kiểm chéo lúc khởi động (faults.ts); tên profile lạ bị từ chối</text>
     <text style="font-size: 7.8px; font-family: 'DejaVu Sans'; fill: #222222" transform="translate(45 706.044984)">SWAP_PROFILE cố định theo service trong compose; không header/query nào đổi được; DApp chỉ xem qua /config.faults</text>
    </g>
@@ -536,23 +536,23 @@ z
     <text style="font-weight: 700; font-size: 8.8px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #111111" x="45" y="800.486625" transform="rotate(-0 45 800.486625)">run_track / cycle · solver D · E · F · G · probe C · CVE adapter</text>
    </g>
    <g id="text_45">
-    <text style="font-size: 7.8px; font-family: 'DejaVu Sans'; fill: #222222" transform="translate(45 813.850312)">D oracle invalid-curve (cục bộ) → SEC-C01 · E HNP/lattice nonce lệch → SEC-E01 · F timing nhân vô hướng → SEC-F01</text>
-    <text style="font-size: 7.8px; font-family: 'DejaVu Sans'; fill: #222222" transform="translate(45 823.990313)">G differential verifier → SEC-L01 · evaluator độc lập: solver không đọc truth root (REQ-15/16/17) · manifest có hash</text>
+    <text style="font-size: 7.8px; font-family: 'DejaVu Sans'; fill: #222222" transform="translate(45 813.850312)">D oracle invalid-curve (cục bộ) → SEC-C01 · E HNP/lattice nonce lệch → SEC-N01 · F timing nhân vô hướng → SEC-F01</text>
+    <text style="font-size: 7.8px; font-family: 'DejaVu Sans'; fill: #222222" transform="translate(45 823.990313)">G differential 4 thư viện → SEC-V01 · evaluator độc lập: solver không đọc truth root (REQ-15/16/17) · manifest có hash</text>
    </g>
    <g id="text_46">
-    <text style="font-weight: 700; font-size: 8.8px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #111111" x="45" y="886.338625" transform="rotate(-0 45 886.338625)">compose: 1 project / profile · mạng edge / app / rpc / lab khai báo tường minh</text>
+    <text style="font-weight: 700; font-size: 8.8px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #111111" x="45" y="885.986625" transform="rotate(-0 45 885.986625)">compose: 1 project / profile · 5 mạng edge / front / app / rpc / lab (app, rpc internal)</text>
    </g>
    <g id="text_47">
-    <text style="font-size: 7.8px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #222222" x="45" y="899.39175" transform="rotate(-0 45 899.39175)">chỉ :8443 (edge) và 127.0.0.1:55432 (DB) được publish · CI chạy make test</text>
+    <text style="font-size: 7.8px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #222222" x="45" y="899.39175" transform="rotate(-0 45 899.39175)">chỉ :8443 (edge) được publish — DB, chain, lab không publish · CI chạy make test</text>
    </g>
    <g id="text_48">
     <text style="font-weight: 700; font-size: 9.5px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #5d6d7e" x="622.8" y="610.018672" transform="rotate(-0 622.8 610.018672)">Z5 · LƯU TRỮ</text>
    </g>
    <g id="text_49">
-    <text style="font-weight: 700; font-size: 8.8px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #111111" x="639" y="652.712625" transform="rotate(-0 639 652.712625)">PostgreSQL · 127.0.0.1:55432 (chỉ publish loopback) · mạng: app</text>
+    <text style="font-weight: 700; font-size: 8.8px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #111111" x="639" y="653.32175" transform="rotate(-0 639 653.32175)">PostgreSQL · không publish cổng · mạng: app</text>
    </g>
    <g id="text_50">
-    <text style="font-size: 7.8px; font-family: 'DejaVu Sans'; fill: #222222" transform="translate(639 665.281453)">1 schema / profile (search_path = standard | vulnerable | fixed) · bảng order, job, key_metadata</text>
+    <text style="font-size: 7.8px; font-family: 'DejaVu Sans'; fill: #222222" transform="translate(639 665.281453)">1 schema / profile (search_path = &lt;profile&gt;, 6 schema) · bảng order, job, key_metadata</text>
     <text style="font-size: 7.8px; font-family: 'DejaVu Sans'; fill: #222222" transform="translate(639 675.733453)">vòng đời khoá receiver: active → retiring (cửa sổ overlap) → retired</text>
     <text style="font-size: 7.8px; font-family: 'DejaVu Sans'; fill: #222222" transform="translate(639 685.521844)">trạng thái order: received → validated → submitted → confirmed | rejected</text>
     <text style="font-size: 7.8px; font-family: 'DejaVu Sans'; fill: #222222" transform="translate(639 695.614313)">advisory lock cho relayer (OPS10) · checkpoint cho indexer (OPS08)</text>
@@ -561,8 +561,8 @@ z
     <text style="font-weight: 700; font-size: 8.8px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #111111" x="639" y="787.987625" transform="rotate(-0 639 787.987625)">runtime/secrets/&lt;profile&gt;/ — git-ignored, quyền 0600 (SEC-S01)</text>
    </g>
    <g id="text_52">
-    <text style="font-size: 7.8px; font-family: 'DejaVu Sans'; fill: #222222" transform="translate(639 800.593453)">relayer.key → mount :ro cho relayer (hiện mount cả thư mục — điểm còn mở)</text>
-    <text style="font-size: 7.8px; font-family: 'DejaVu Sans'; fill: #222222" transform="translate(639 810.53175)">receiver/&lt;kid&gt;.jwk → api ghi (rw) · /receiver-key chỉ trả JWK công khai (API15)</text>
+    <text style="font-size: 7.8px; font-family: 'DejaVu Sans'; fill: #222222" transform="translate(639 800.39175)">relayer.key → chỉ relayer mount, :ro · api mount receiver/ và jwt/ (rw) · indexer không có secret</text>
+    <text style="font-size: 7.8px; font-family: 'DejaVu Sans'; fill: #222222" transform="translate(639 810.53175)">receiver/&lt;kid&gt;.jwk (P-256) · jwt/ khoá ký ES256 · /receiver-key chỉ trả JWK công khai (API15)</text>
     <text style="font-size: 7.8px; font-family: 'DejaVu Sans'; fill: #222222" transform="translate(639 820.931344)">tạo bởi scripts/ops/seed-secrets.sh · không bao giờ nằm trong image hoặc git</text>
    </g>
    <g id="text_53">
@@ -570,7 +570,7 @@ z
    </g>
    <g id="text_54">
     <text style="font-size: 7.8px; font-family: 'DejaVu Sans'; fill: #222222" transform="translate(639 876.694313)">corpus D1–D8 (data/public-corpus) · runs/ (evidence, manifest hash)</text>
-    <text style="font-size: 7.8px; font-family: 'DejaVu Sans'; fill: #222222" transform="translate(639 887.03175)">truth root chỉ evaluator đọc (REQ-15/16/17) · không chứa private key</text>
+    <text style="font-size: 7.8px; font-family: 'DejaVu Sans'; fill: #222222" transform="translate(639 887.03175)">truth root chỉ evaluator đọc (REQ-15/16/17) · log JSON lọc secret · image digest trong manifest</text>
    </g>
    <g id="patch_30">
     <path d="M 201.42 382.5 
@@ -583,7 +583,7 @@ Q 196.02 365.4 196.02 370.8
 L 196.02 377.1 
 Q 196.02 382.5 201.42 382.5 
 z
-" clip-path="url(#pd50613f86a)" style="fill: #c0392b; stroke: #c0392b; stroke-linejoin: miter"/>
+" clip-path="url(#pa80a805c70)" style="fill: #c0392b; stroke: #c0392b; stroke-linejoin: miter"/>
    </g>
    <g id="patch_31">
     <path d="M 1011.42 198 
@@ -596,7 +596,7 @@ Q 1006.02 180.9 1006.02 186.3
 L 1006.02 192.6 
 Q 1006.02 198 1011.42 198 
 z
-" clip-path="url(#pd50613f86a)" style="fill: #c0392b; stroke: #c0392b; stroke-linejoin: miter"/>
+" clip-path="url(#pa80a805c70)" style="fill: #c0392b; stroke: #c0392b; stroke-linejoin: miter"/>
    </g>
    <g id="patch_32">
     <path d="M 957.24 198 
@@ -609,7 +609,7 @@ Q 951.84 180.9 951.84 186.3
 L 951.84 192.6 
 Q 951.84 198 957.24 198 
 z
-" clip-path="url(#pd50613f86a)" style="fill: #c0392b; stroke: #c0392b; stroke-linejoin: miter"/>
+" clip-path="url(#pa80a805c70)" style="fill: #c0392b; stroke: #c0392b; stroke-linejoin: miter"/>
    </g>
    <g id="patch_33">
     <path d="M 1011.42 328.5 
@@ -622,20 +622,20 @@ Q 1006.02 311.4 1006.02 316.8
 L 1006.02 323.1 
 Q 1006.02 328.5 1011.42 328.5 
 z
-" clip-path="url(#pd50613f86a)" style="fill: #c0392b; stroke: #c0392b; stroke-linejoin: miter"/>
+" clip-path="url(#pa80a805c70)" style="fill: #c0392b; stroke: #c0392b; stroke-linejoin: miter"/>
    </g>
    <g id="patch_34">
-    <path d="M 1363.5 189 
+    <path d="M 1353.42 189 
 L 1392.3 189 
 Q 1397.7 189 1397.7 183.6 
 L 1397.7 177.3 
 Q 1397.7 171.9 1392.3 171.9 
-L 1363.5 171.9 
-Q 1358.1 171.9 1358.1 177.3 
-L 1358.1 183.6 
-Q 1358.1 189 1363.5 189 
+L 1353.42 171.9 
+Q 1348.02 171.9 1348.02 177.3 
+L 1348.02 183.6 
+Q 1348.02 189 1353.42 189 
 z
-" clip-path="url(#pd50613f86a)" style="fill: #c0392b; stroke: #c0392b; stroke-linejoin: miter"/>
+" clip-path="url(#pa80a805c70)" style="fill: #c0392b; stroke: #c0392b; stroke-linejoin: miter"/>
    </g>
    <g id="patch_35">
     <path d="M 479.34 661.5 
@@ -648,7 +648,7 @@ Q 473.94 644.4 473.94 649.8
 L 473.94 656.1 
 Q 473.94 661.5 479.34 661.5 
 z
-" clip-path="url(#pd50613f86a)" style="fill: #c0392b; stroke: #c0392b; stroke-linejoin: miter"/>
+" clip-path="url(#pa80a805c70)" style="fill: #c0392b; stroke: #c0392b; stroke-linejoin: miter"/>
    </g>
    <g id="patch_36">
     <path d="M 1016.46 796.5 
@@ -661,13 +661,13 @@ Q 1011.06 779.4 1011.06 784.8
 L 1011.06 791.1 
 Q 1011.06 796.5 1016.46 796.5 
 z
-" clip-path="url(#pd50613f86a)" style="fill: #c0392b; stroke: #c0392b; stroke-linejoin: miter"/>
+" clip-path="url(#pa80a805c70)" style="fill: #c0392b; stroke: #c0392b; stroke-linejoin: miter"/>
    </g>
    <g id="text_55">
-    <text style="font-weight: 700; font-size: 7px; font-family: 'DejaVu Sans'; text-anchor: middle; fill: #ffffff" x="220.86" y="375.768359" transform="rotate(-0 220.86 375.768359)">SEC-E01</text>
+    <text style="font-weight: 700; font-size: 7px; font-family: 'DejaVu Sans'; text-anchor: middle; fill: #ffffff" x="220.86" y="375.768359" transform="rotate(-0 220.86 375.768359)">SEC-N01</text>
    </g>
    <g id="text_56">
-    <text style="font-weight: 700; font-size: 7px; font-family: 'DejaVu Sans'; text-anchor: middle; fill: #ffffff" x="1030.86" y="191.268359" transform="rotate(-0 1030.86 191.268359)">SEC-L01</text>
+    <text style="font-weight: 700; font-size: 7px; font-family: 'DejaVu Sans'; text-anchor: middle; fill: #ffffff" x="1030.86" y="191.268359" transform="rotate(-0 1030.86 191.268359)">SEC-V01</text>
    </g>
    <g id="text_57">
     <text style="font-weight: 700; font-size: 7px; font-family: 'DejaVu Sans'; text-anchor: middle; fill: #ffffff" x="976.68" y="191.268359" transform="rotate(-0 976.68 191.268359)">SEC-C01</text>
@@ -676,10 +676,10 @@ z
     <text style="font-weight: 700; font-size: 7px; font-family: 'DejaVu Sans'; text-anchor: middle; fill: #ffffff" x="1030.86" y="321.768359" transform="rotate(-0 1030.86 321.768359)">SEC-S01</text>
    </g>
    <g id="text_59">
-    <text style="font-weight: 700; font-size: 7px; font-family: 'DejaVu Sans'; text-anchor: middle; fill: #ffffff" x="1377.9" y="182.268633" transform="rotate(-0 1377.9 182.268633)">low-s</text>
+    <text style="font-weight: 700; font-size: 7px; font-family: 'DejaVu Sans'; text-anchor: middle; fill: #ffffff" x="1372.86" y="182.268359" transform="rotate(-0 1372.86 182.268359)">SEC-L01</text>
    </g>
    <g id="text_60">
-    <text style="font-weight: 700; font-size: 7px; font-family: 'DejaVu Sans'; text-anchor: middle; fill: #ffffff" x="503.82" y="654.768633" transform="rotate(-0 503.82 654.768633)">4 control</text>
+    <text style="font-weight: 700; font-size: 7px; font-family: 'DejaVu Sans'; text-anchor: middle; fill: #ffffff" x="503.82" y="654.768633" transform="rotate(-0 503.82 654.768633)">6 profile</text>
    </g>
    <g id="text_61">
     <text style="font-weight: 700; font-size: 7px; font-family: 'DejaVu Sans'; text-anchor: middle; fill: #ffffff" x="1033.38" y="789.908633" transform="rotate(-0 1033.38 789.908633)">bí mật</text>
@@ -687,168 +687,168 @@ z
    <g id="patch_37">
     <path d="M 144 360 
 Q 144 346.5 144 334.677051 
-" clip-path="url(#pd50613f86a)" style="fill: none; stroke: #1b2631; stroke-width: 1.5; stroke-linecap: round"/>
+" clip-path="url(#pa80a805c70)" style="fill: none; stroke: #1b2631; stroke-width: 1.5; stroke-linecap: round"/>
     <path d="M 141.6 339.477051 
 L 144 334.677051 
 L 146.4 339.477051 
 z
-" clip-path="url(#pd50613f86a)" style="fill: #1b2631; stroke: #1b2631; stroke-width: 1.5; stroke-linecap: round"/>
+" clip-path="url(#pa80a805c70)" style="fill: #1b2631; stroke: #1b2631; stroke-width: 1.5; stroke-linecap: round"/>
    </g>
    <g id="patch_38">
     <path d="M 270 234 
 Q 333 234 394.322949 234 
-" clip-path="url(#pd50613f86a)" style="fill: none; stroke: #1b2631; stroke-width: 1.5; stroke-linecap: round"/>
+" clip-path="url(#pa80a805c70)" style="fill: none; stroke: #1b2631; stroke-width: 1.5; stroke-linecap: round"/>
     <path d="M 389.522949 231.6 
 L 394.322949 234 
 L 389.522949 236.4 
 z
-" clip-path="url(#pd50613f86a)" style="fill: #1b2631; stroke: #1b2631; stroke-width: 1.5; stroke-linecap: round"/>
+" clip-path="url(#pa80a805c70)" style="fill: #1b2631; stroke: #1b2631; stroke-width: 1.5; stroke-linecap: round"/>
    </g>
    <g id="patch_39">
     <path d="M 540 234 
 Q 576 234 610.322949 234 
-" clip-path="url(#pd50613f86a)" style="fill: none; stroke: #1b2631; stroke-width: 1.5; stroke-linecap: round"/>
+" clip-path="url(#pa80a805c70)" style="fill: none; stroke: #1b2631; stroke-width: 1.5; stroke-linecap: round"/>
     <path d="M 605.522949 231.6 
 L 610.322949 234 
 L 605.522949 236.4 
 z
-" clip-path="url(#pd50613f86a)" style="fill: #1b2631; stroke: #1b2631; stroke-width: 1.5; stroke-linecap: round"/>
+" clip-path="url(#pa80a805c70)" style="fill: #1b2631; stroke: #1b2631; stroke-width: 1.5; stroke-linecap: round"/>
    </g>
    <g id="patch_40">
     <path d="M 630 265.5 
 Q 585 265.5 541.677051 265.5 
-" clip-path="url(#pd50613f86a)" style="fill: none; stroke-dasharray: 5.55,2.4; stroke-dashoffset: 0; stroke: #148f77; stroke-width: 1.5; stroke-linecap: round"/>
+" clip-path="url(#pa80a805c70)" style="fill: none; stroke-dasharray: 5.55,2.4; stroke-dashoffset: 0; stroke: #148f77; stroke-width: 1.5; stroke-linecap: round"/>
     <path d="M 546.477051 267.9 
 L 541.677051 265.5 
 L 546.477051 263.1 
 z
-" clip-path="url(#pd50613f86a)" style="fill: #148f77; stroke-dasharray: 5.55,2.4; stroke-dashoffset: 0; stroke: #148f77; stroke-width: 1.5; stroke-linecap: round"/>
+" clip-path="url(#pa80a805c70)" style="fill: #148f77; stroke-dasharray: 5.55,2.4; stroke-dashoffset: 0; stroke: #148f77; stroke-width: 1.5; stroke-linecap: round"/>
    </g>
    <g id="patch_41">
     <path d="M 396 265.5 
 Q 333 265.5 271.677051 265.5 
-" clip-path="url(#pd50613f86a)" style="fill: none; stroke-dasharray: 5.55,2.4; stroke-dashoffset: 0; stroke: #148f77; stroke-width: 1.5; stroke-linecap: round"/>
+" clip-path="url(#pa80a805c70)" style="fill: none; stroke-dasharray: 5.55,2.4; stroke-dashoffset: 0; stroke: #148f77; stroke-width: 1.5; stroke-linecap: round"/>
     <path d="M 276.477051 267.9 
 L 271.677051 265.5 
 L 276.477051 263.1 
 z
-" clip-path="url(#pd50613f86a)" style="fill: #148f77; stroke-dasharray: 5.55,2.4; stroke-dashoffset: 0; stroke: #148f77; stroke-width: 1.5; stroke-linecap: round"/>
+" clip-path="url(#pa80a805c70)" style="fill: #148f77; stroke-dasharray: 5.55,2.4; stroke-dashoffset: 0; stroke: #148f77; stroke-width: 1.5; stroke-linecap: round"/>
    </g>
    <g id="patch_42">
     <path d="M 648 504 
 Q 648 549 648 592.322949 
-" clip-path="url(#pd50613f86a)" style="fill: none; stroke: #1b2631; stroke-width: 1.5; stroke-linecap: round"/>
+" clip-path="url(#pa80a805c70)" style="fill: none; stroke: #1b2631; stroke-width: 1.5; stroke-linecap: round"/>
     <path d="M 650.4 587.522949 
 L 648 592.322949 
 L 645.6 587.522949 
 z
-" clip-path="url(#pd50613f86a)" style="fill: #1b2631; stroke: #1b2631; stroke-width: 1.5; stroke-linecap: round"/>
+" clip-path="url(#pa80a805c70)" style="fill: #1b2631; stroke: #1b2631; stroke-width: 1.5; stroke-linecap: round"/>
    </g>
    <g id="patch_43">
     <path d="M 783 594 
 Q 783 549 783 505.677051 
-" clip-path="url(#pd50613f86a)" style="fill: none; stroke: #1b2631; stroke-width: 1.5; stroke-linecap: round"/>
+" clip-path="url(#pa80a805c70)" style="fill: none; stroke: #1b2631; stroke-width: 1.5; stroke-linecap: round"/>
     <path d="M 780.6 510.477051 
 L 783 505.677051 
 L 785.4 510.477051 
 z
-" clip-path="url(#pd50613f86a)" style="fill: #1b2631; stroke: #1b2631; stroke-width: 1.5; stroke-linecap: round"/>
+" clip-path="url(#pa80a805c70)" style="fill: #1b2631; stroke: #1b2631; stroke-width: 1.5; stroke-linecap: round"/>
    </g>
    <g id="patch_44">
     <path d="M 918 504 
 Q 918 549 918 592.322949 
-" clip-path="url(#pd50613f86a)" style="fill: none; stroke: #1b2631; stroke-width: 1.5; stroke-linecap: round"/>
+" clip-path="url(#pa80a805c70)" style="fill: none; stroke: #1b2631; stroke-width: 1.5; stroke-linecap: round"/>
     <path d="M 920.4 587.522949 
 L 918 592.322949 
 L 915.6 587.522949 
 z
-" clip-path="url(#pd50613f86a)" style="fill: #1b2631; stroke: #1b2631; stroke-width: 1.5; stroke-linecap: round"/>
+" clip-path="url(#pa80a805c70)" style="fill: #1b2631; stroke: #1b2631; stroke-width: 1.5; stroke-linecap: round"/>
    </g>
    <g id="patch_45">
     <path d="M 1062 351 
 Q 1116 319.5 1168.551399 288.845017 
-" clip-path="url(#pd50613f86a)" style="fill: none; stroke: #1b2631; stroke-width: 1.5; stroke-linecap: round"/>
+" clip-path="url(#pa80a805c70)" style="fill: none; stroke: #1b2631; stroke-width: 1.5; stroke-linecap: round"/>
     <path d="M 1163.19597 289.190529 
 L 1168.551399 288.845017 
 L 1165.61455 293.336668 
 z
-" clip-path="url(#pd50613f86a)" style="fill: #1b2631; stroke: #1b2631; stroke-width: 1.5; stroke-linecap: round"/>
+" clip-path="url(#pa80a805c70)" style="fill: #1b2631; stroke: #1b2631; stroke-width: 1.5; stroke-linecap: round"/>
    </g>
    <g id="patch_46">
     <path d="M 1170 310.5 
 Q 1116 378 1063.047645 444.190443 
-" clip-path="url(#pd50613f86a)" style="fill: none; stroke: #1b2631; stroke-width: 1.5; stroke-linecap: round"/>
+" clip-path="url(#pa80a805c70)" style="fill: none; stroke: #1b2631; stroke-width: 1.5; stroke-linecap: round"/>
     <path d="M 1067.920267 441.941541 
 L 1063.047645 444.190443 
 L 1064.172097 438.943005 
 z
-" clip-path="url(#pd50613f86a)" style="fill: #1b2631; stroke: #1b2631; stroke-width: 1.5; stroke-linecap: round"/>
+" clip-path="url(#pa80a805c70)" style="fill: #1b2631; stroke: #1b2631; stroke-width: 1.5; stroke-linecap: round"/>
    </g>
    <g id="line2d_1">
     <path d="M 540 706.5 
 L 585 706.5 
 L 585 229.5 
-" clip-path="url(#pd50613f86a)" style="fill: none; stroke-dasharray: 5.18,2.24; stroke-dashoffset: 0; stroke: #c0392b; stroke-width: 1.4"/>
+" clip-path="url(#pa80a805c70)" style="fill: none; stroke-dasharray: 5.18,2.24; stroke-dashoffset: 0; stroke: #c0392b; stroke-width: 1.4"/>
    </g>
    <g id="patch_47">
     <path d="M 585 229.5 
 Q 598.5 229.5 610.434752 229.5 
-" clip-path="url(#pd50613f86a)" style="fill: none; stroke: #c0392b; stroke-width: 1.4; stroke-linecap: round"/>
+" clip-path="url(#pa80a805c70)" style="fill: none; stroke: #c0392b; stroke-width: 1.4; stroke-linecap: round"/>
     <path d="M 605.634752 227.1 
 L 610.434752 229.5 
 L 605.634752 231.9 
 z
-" clip-path="url(#pd50613f86a)" style="fill: #c0392b; stroke: #c0392b; stroke-width: 1.4; stroke-linecap: round"/>
+" clip-path="url(#pa80a805c70)" style="fill: #c0392b; stroke: #c0392b; stroke-width: 1.4; stroke-linecap: round"/>
    </g>
    <g id="patch_48">
     <path d="M 216 126 
 Q 783 57.96 1348.334895 125.800187 
-" clip-path="url(#pd50613f86a)" style="fill: none; stroke-dasharray: 5.55,2.4; stroke-dashoffset: 0; stroke: #5d6d7e; stroke-width: 1.5; stroke-linecap: round"/>
+" clip-path="url(#pa80a805c70)" style="fill: none; stroke-dasharray: 5.55,2.4; stroke-dashoffset: 0; stroke: #5d6d7e; stroke-width: 1.5; stroke-linecap: round"/>
     <path d="M 1343.855035 122.845386 
 L 1348.334895 125.800187 
 L 1343.283138 127.611195 
 z
-" clip-path="url(#pd50613f86a)" style="fill: #5d6d7e; stroke-dasharray: 5.55,2.4; stroke-dashoffset: 0; stroke: #5d6d7e; stroke-width: 1.5; stroke-linecap: round"/>
+" clip-path="url(#pa80a805c70)" style="fill: #5d6d7e; stroke-dasharray: 5.55,2.4; stroke-dashoffset: 0; stroke: #5d6d7e; stroke-width: 1.5; stroke-linecap: round"/>
    </g>
    <g id="patch_49">
     <path d="M 540 1018.35 
 Q 576 1018.35 610.322949 1018.35 
-" clip-path="url(#pd50613f86a)" style="fill: none; stroke: #1b2631; stroke-width: 1.5; stroke-linecap: round"/>
+" clip-path="url(#pa80a805c70)" style="fill: none; stroke: #1b2631; stroke-width: 1.5; stroke-linecap: round"/>
     <path d="M 605.522949 1015.95 
 L 610.322949 1018.35 
 L 605.522949 1020.75 
 z
-" clip-path="url(#pd50613f86a)" style="fill: #1b2631; stroke: #1b2631; stroke-width: 1.5; stroke-linecap: round"/>
+" clip-path="url(#pa80a805c70)" style="fill: #1b2631; stroke: #1b2631; stroke-width: 1.5; stroke-linecap: round"/>
    </g>
    <g id="patch_50">
     <path d="M 810 1018.35 
 Q 846 1018.35 880.322949 1018.35 
-" clip-path="url(#pd50613f86a)" style="fill: none; stroke-dasharray: 5.55,2.4; stroke-dashoffset: 0; stroke: #148f77; stroke-width: 1.5; stroke-linecap: round"/>
+" clip-path="url(#pa80a805c70)" style="fill: none; stroke-dasharray: 5.55,2.4; stroke-dashoffset: 0; stroke: #148f77; stroke-width: 1.5; stroke-linecap: round"/>
     <path d="M 875.522949 1015.95 
 L 880.322949 1018.35 
 L 875.522949 1020.75 
 z
-" clip-path="url(#pd50613f86a)" style="fill: #148f77; stroke-dasharray: 5.55,2.4; stroke-dashoffset: 0; stroke: #148f77; stroke-width: 1.5; stroke-linecap: round"/>
+" clip-path="url(#pa80a805c70)" style="fill: #148f77; stroke-dasharray: 5.55,2.4; stroke-dashoffset: 0; stroke: #148f77; stroke-width: 1.5; stroke-linecap: round"/>
    </g>
    <g id="patch_51">
     <path d="M 1026 1018.35 
 Q 1062 1018.35 1096.322949 1018.35 
-" clip-path="url(#pd50613f86a)" style="fill: none; stroke-dasharray: 5.55,2.4; stroke-dashoffset: 0; stroke: #c0392b; stroke-width: 1.5; stroke-linecap: round"/>
+" clip-path="url(#pa80a805c70)" style="fill: none; stroke-dasharray: 5.55,2.4; stroke-dashoffset: 0; stroke: #c0392b; stroke-width: 1.5; stroke-linecap: round"/>
     <path d="M 1091.522949 1015.95 
 L 1096.322949 1018.35 
 L 1091.522949 1020.75 
 z
-" clip-path="url(#pd50613f86a)" style="fill: #c0392b; stroke-dasharray: 5.55,2.4; stroke-dashoffset: 0; stroke: #c0392b; stroke-width: 1.5; stroke-linecap: round"/>
+" clip-path="url(#pa80a805c70)" style="fill: #c0392b; stroke-dasharray: 5.55,2.4; stroke-dashoffset: 0; stroke: #c0392b; stroke-width: 1.5; stroke-linecap: round"/>
    </g>
    <g id="patch_52">
     <path d="M 1332 1018.35 
 Q 1368 1018.35 1402.322949 1018.35 
-" clip-path="url(#pd50613f86a)" style="fill: none; stroke-dasharray: 5.55,2.4; stroke-dashoffset: 0; stroke: #5d6d7e; stroke-width: 1.5; stroke-linecap: round"/>
+" clip-path="url(#pa80a805c70)" style="fill: none; stroke-dasharray: 5.55,2.4; stroke-dashoffset: 0; stroke: #5d6d7e; stroke-width: 1.5; stroke-linecap: round"/>
     <path d="M 1397.522949 1015.95 
 L 1402.322949 1018.35 
 L 1397.522949 1020.75 
 z
-" clip-path="url(#pd50613f86a)" style="fill: #5d6d7e; stroke-dasharray: 5.55,2.4; stroke-dashoffset: 0; stroke: #5d6d7e; stroke-width: 1.5; stroke-linecap: round"/>
+" clip-path="url(#pa80a805c70)" style="fill: #5d6d7e; stroke-dasharray: 5.55,2.4; stroke-dashoffset: 0; stroke: #5d6d7e; stroke-width: 1.5; stroke-linecap: round"/>
    </g>
    <g id="patch_53">
     <path d="M 144 358.65 
@@ -861,7 +861,7 @@ C 133.130201 340.187105 131.85 343.277782 131.85 346.5
 C 131.85 349.722218 133.130201 352.812895 135.408653 355.091347 
 C 137.687105 357.369799 140.777782 358.65 144 358.65 
 z
-" clip-path="url(#pd50613f86a)" style="fill: #1b2631; stroke: #ffffff; stroke-width: 1.2; stroke-linejoin: miter"/>
+" clip-path="url(#pa80a805c70)" style="fill: #1b2631; stroke: #ffffff; stroke-width: 1.2; stroke-linejoin: miter"/>
    </g>
    <g id="patch_54">
     <path d="M 333 246.15 
@@ -874,7 +874,7 @@ C 322.130201 227.687105 320.85 230.777782 320.85 234
 C 320.85 237.222218 322.130201 240.312895 324.408653 242.591347 
 C 326.687105 244.869799 329.777782 246.15 333 246.15 
 z
-" clip-path="url(#pd50613f86a)" style="fill: #1b2631; stroke: #ffffff; stroke-width: 1.2; stroke-linejoin: miter"/>
+" clip-path="url(#pa80a805c70)" style="fill: #1b2631; stroke: #ffffff; stroke-width: 1.2; stroke-linejoin: miter"/>
    </g>
    <g id="patch_55">
     <path d="M 576 246.15 
@@ -887,7 +887,7 @@ C 565.130201 227.687105 563.85 230.777782 563.85 234
 C 563.85 237.222218 565.130201 240.312895 567.408653 242.591347 
 C 569.687105 244.869799 572.777782 246.15 576 246.15 
 z
-" clip-path="url(#pd50613f86a)" style="fill: #1b2631; stroke: #ffffff; stroke-width: 1.2; stroke-linejoin: miter"/>
+" clip-path="url(#pa80a805c70)" style="fill: #1b2631; stroke: #ffffff; stroke-width: 1.2; stroke-linejoin: miter"/>
    </g>
    <g id="patch_56">
     <path d="M 648 561.15 
@@ -900,7 +900,7 @@ C 637.130201 542.687105 635.85 545.777782 635.85 549
 C 635.85 552.222218 637.130201 555.312895 639.408653 557.591347 
 C 641.687105 559.869799 644.777782 561.15 648 561.15 
 z
-" clip-path="url(#pd50613f86a)" style="fill: #1b2631; stroke: #ffffff; stroke-width: 1.2; stroke-linejoin: miter"/>
+" clip-path="url(#pa80a805c70)" style="fill: #1b2631; stroke: #ffffff; stroke-width: 1.2; stroke-linejoin: miter"/>
    </g>
    <g id="patch_57">
     <path d="M 783 561.15 
@@ -913,7 +913,7 @@ C 772.130201 542.687105 770.85 545.777782 770.85 549
 C 770.85 552.222218 772.130201 555.312895 774.408653 557.591347 
 C 776.687105 559.869799 779.777782 561.15 783 561.15 
 z
-" clip-path="url(#pd50613f86a)" style="fill: #1b2631; stroke: #ffffff; stroke-width: 1.2; stroke-linejoin: miter"/>
+" clip-path="url(#pa80a805c70)" style="fill: #1b2631; stroke: #ffffff; stroke-width: 1.2; stroke-linejoin: miter"/>
    </g>
    <g id="patch_58">
     <path d="M 918 561.15 
@@ -926,7 +926,7 @@ C 907.130201 542.687105 905.85 545.777782 905.85 549
 C 905.85 552.222218 907.130201 555.312895 909.408653 557.591347 
 C 911.687105 559.869799 914.777782 561.15 918 561.15 
 z
-" clip-path="url(#pd50613f86a)" style="fill: #1b2631; stroke: #ffffff; stroke-width: 1.2; stroke-linejoin: miter"/>
+" clip-path="url(#pa80a805c70)" style="fill: #1b2631; stroke: #ffffff; stroke-width: 1.2; stroke-linejoin: miter"/>
    </g>
    <g id="patch_59">
     <path d="M 1116 331.65 
@@ -939,7 +939,7 @@ C 1105.130201 313.187105 1103.85 316.277782 1103.85 319.5
 C 1103.85 322.722218 1105.130201 325.812895 1107.408653 328.091347 
 C 1109.687105 330.369799 1112.777782 331.65 1116 331.65 
 z
-" clip-path="url(#pd50613f86a)" style="fill: #1b2631; stroke: #ffffff; stroke-width: 1.2; stroke-linejoin: miter"/>
+" clip-path="url(#pa80a805c70)" style="fill: #1b2631; stroke: #ffffff; stroke-width: 1.2; stroke-linejoin: miter"/>
    </g>
    <g id="patch_60">
     <path d="M 1116 390.15 
@@ -952,7 +952,7 @@ C 1105.130201 371.687105 1103.85 374.777782 1103.85 378
 C 1103.85 381.222218 1105.130201 384.312895 1107.408653 386.591347 
 C 1109.687105 388.869799 1112.777782 390.15 1116 390.15 
 z
-" clip-path="url(#pd50613f86a)" style="fill: #1b2631; stroke: #ffffff; stroke-width: 1.2; stroke-linejoin: miter"/>
+" clip-path="url(#pa80a805c70)" style="fill: #1b2631; stroke: #ffffff; stroke-width: 1.2; stroke-linejoin: miter"/>
    </g>
    <g id="text_62">
     <text style="font-weight: 700; font-size: 7.2px; font-family: 'DejaVu Sans'; text-anchor: middle; fill: #ffffff" x="144" y="348.370312" transform="rotate(-0 144 348.370312)">1</text>
@@ -1142,24 +1142,24 @@ z
    </g>
    <g id="text_80">
     <g id="patch_71">
-     <path d="M 488.17625 83.822 
-L 951.82375 83.822 
-Q 953.49575 83.822 953.49575 82.15 
-L 953.49575 72.65 
-Q 953.49575 70.978 951.82375 70.978 
-L 488.17625 70.978 
-Q 486.50425 70.978 486.50425 72.65 
-L 486.50425 82.15 
-Q 486.50425 83.822 488.17625 83.822 
+     <path d="M 420.133688 83.822 
+L 1019.866313 83.822 
+Q 1021.538313 83.822 1021.538313 82.15 
+L 1021.538313 72.65 
+Q 1021.538313 70.978 1019.866313 70.978 
+L 420.133688 70.978 
+Q 418.461687 70.978 418.461687 72.65 
+L 418.461687 82.15 
+Q 418.461687 83.822 420.133688 83.822 
 z
 " style="fill: #ffffff; opacity: 0.95"/>
     </g>
-    <text style="font-size: 7.6px; font-family: 'DejaVu Sans'; text-anchor: middle; fill: #5d6d7e" x="720" y="79.825469" transform="rotate(-0 720 79.825469)">Ví / DApp nối RPC anvil (127.0.0.1:8545) trực tiếp — approve ERC20 là giao dịch riêng, đọc số dư; private key không rời ví</text>
+    <text style="font-size: 7.6px; font-family: 'DejaVu Sans'; text-anchor: middle; fill: #5d6d7e" x="720" y="79.825469" transform="rotate(-0 720 79.825469)">Ví / DApp nối RPC anvil trực tiếp (dev: make chain-up, 127.0.0.1:8545; chain trong compose chỉ ở mạng rpc) — approve ERC20 riêng; private key không rời ví</text>
    </g>
   </g>
  </g>
  <defs>
-  <clipPath id="pd50613f86a">
+  <clipPath id="pa80a805c70">
    <rect x="0" y="0" width="1440" height="1134"/>
   </clipPath>
  </defs>

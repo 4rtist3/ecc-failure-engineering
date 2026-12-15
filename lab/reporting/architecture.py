@@ -36,6 +36,14 @@ FLOW = "#1B2631"  # transaction path
 RESP = "#148F77"  # API response
 CONF = "#C0392B"  # profile / configuration
 RPC = "#5D6D7E"  # direct chain / simulation
+# The five trust zones of the Revised architecture (Proposal 2.1/7.8); EDGE is the published boundary between Z1 and Z2.
+ZONE_LABELS = {
+    Z1: "Z1 · NGƯỜI DÙNG",
+    Z2: "Z2 · BACKEND — tin cậy một phần",
+    Z3: "Z3 · CHUỖI — anvil 31337 (trong compose)",
+    Z4: "Z4 · LAB & CẤU HÌNH TRIỂN KHAI",
+    Z5: "Z5 · LƯU TRỮ",
+}
 plt.rcParams["font.family"] = "DejaVu Sans"
 plt.rcParams["svg.fonttype"] = "none"  # keep text as text in the SVG (editable)
 
@@ -134,12 +142,12 @@ def check_overflow(fig, ax, pad_units: float = 0.4) -> list[str]:
 # ----------------------------------------------------------------------------- figure 1: zones
 def draw_architecture(out_dir: Path = FIG_DIR) -> list[Path]:
     fig, ax = _canvas(160, 126)
-    ax.text(80, 124.2, "Kiến trúc triển khai — 5 vùng tin cậy, mỗi profile một stack riêng", fontsize=15, fontweight="bold", ha="center", va="center")
+    ax.text(80, 124.2, "Kiến trúc triển khai — 5 vùng tin cậy Z1–Z5, mỗi profile một stack riêng", fontsize=15, fontweight="bold", ha="center", va="center")
     ax.text(
         80,
         120.4,
-        "standard | vulnerable | fixed: 1 compose project · 1 schema DB · 1 thư mục secret · 1 file deploy/profiles/<p>.yaml —"
-        " lỗi mật mã chỉ bật qua profile (REQ-09), DApp không có nút bật/tắt",
+        "6 profile (standard · fixed · D_missing_validation · E_nonce_bias · F_vulnerable_build · G_weak_policy): 1 compose project ecclab-<p> · 1 schema DB · 1 thư mục secret —"
+        " mỗi profile lỗi tắt đúng 1 control, đổi tuần tự bằng make lab-switch (REQ-09), DApp không có nút bật/tắt",
         fontsize=8.6,
         color="#444",
         ha="center",
@@ -147,18 +155,18 @@ def draw_architecture(out_dir: Path = FIG_DIR) -> list[Path]:
     )
 
     # Z1 — user
-    zone(ax, 2, 70, 28, 42, "Z1 · NGƯỜI DÙNG", Z1)
+    zone(ax, 2, 70, 28, 42, ZONE_LABELS[Z1], Z1)
     component(
         ax, 4, 89, 24, 18.5, "DApp — React + wagmi",
         [
             "• không giữ private key",
-            "• không có nút bật/tắt lỗi (REQ-09)",
+            "• không có nút bật/tắt lỗi",
             "• GET /config: chainId, router, pool, faults",
-            "• GET /receiver-key: JWK công khai receiver",
-            "• GET /quote · mã hoá JWE ECDH-ES + A256GCM",
+            "• /receiver-key · /quote · JWE ECDH-ES",
+            "• đăng nhập ví → JWT ES256 (/auth/*)",
             "• POST /orders (epk tạm thời, P-256)",
             "• GET /orders/:orderHash → trạng thái",
-            "• ví lab mock: đọc /config.faults.signer",
+            "• lịch sử lệnh: Bearer JWT",
         ],
         Z1,
     )
@@ -185,25 +193,25 @@ def draw_architecture(out_dir: Path = FIG_DIR) -> list[Path]:
             "• nosniff, Referrer-Policy",
             "• client_max_body_size 64k",
             "• cổng publish duy nhất",
-            "  (cùng DB loopback)",
+            "  (DB, chain, lab không publish)",
             "• phục vụ DApp dist tĩnh",
             "• chuyển /api/* → api (nội bộ)",
             "• :8080 của api không publish",
-            "• mạng: edge + app",
+            "• mạng: edge + front",
         ],
         EDGE,
     )
 
     # Z2 — backend
-    zone(ax, 68, 70, 52, 42, "Z2 · BACKEND — tin cậy một phần", Z2, note="đọc plaintext order, trả phí gas; không có quyền rút token; Router không tin backend")
+    zone(ax, 68, 70, 52, 42, ZONE_LABELS[Z2], Z2, note="đọc plaintext order, trả phí gas; không có quyền rút token; Router không tin backend")
     component(
-        ax, 70, 93.5, 48, 13, "api (Fastify) · POST /orders, GET /config, /quote, /receiver-key",
+        ax, 70, 93.5, 48, 13, "api (Fastify) · /orders · /config · /quote · /receiver-key · /auth/*",
         [
-            "SEC-C01  Receiver ECDH: giải mã JWE, kiểm tra epk ∈ P-256 trước khi nhân với khoá",
-            "SEC-V01  Verifier: low-s + range r,s → khôi phục signer == owner (theo profile)",
+            "SEC-C01  Receiver ECDH: giải mã JWE, kiểm tra epk ∈ P-256 trước khi nhân khoá",
+            "SEC-V01  Verifier lệnh + JWT ES256: low-s, range r,s, ghim alg/kid/iss/aud/exp",
             "header JWE allowlist · pin alg/enc/typ · từ chối khoá trùng (I8) · vòng đời khoá theo kid",
             "body ≤ 16 KB (413) · rate limit 30 req/10 s (429) · CORS chỉ origin loopback",
-            "idempotent theo orderHash · lỗi công khai chỉ code/message/requestId (API13) · mạng: app + rpc",
+            "idempotent theo orderHash · lỗi công khai chỉ code/message/requestId (API13) · mạng: front/app/rpc",
         ],
         Z2,
         tags=["SEC-V01", "SEC-C01"],
@@ -228,7 +236,7 @@ def draw_architecture(out_dir: Path = FIG_DIR) -> list[Path]:
     )
 
     # Z3 — chain
-    zone(ax, 128, 70, 30, 42, "Z3 · CHUỖI — anvil 31337", Z3)
+    zone(ax, 128, 70, 30, 42, ZONE_LABELS[Z3], Z3)
     component(
         ax, 130, 90, 26, 17.5, "SwapRouter (OZ ECDSA)",
         [
@@ -237,11 +245,11 @@ def draw_architecture(out_dir: Path = FIG_DIR) -> list[Path]:
             "• nonce theo owner, deadline, pair,",
             "  amountIn > 0, minAmountOut",
             "• low-s (SC12) · revert nguyên tử",
-            "• tiêu nonce → chặn replay (SC02)",
+            "• tiêu nonce → chặn replay (SC02, SEC-L01)",
             "• KHÔNG tin backend · mạng: rpc",
         ],
         Z3,
-        tags=["low-s"],
+        tags=["SEC-L01"],
     )
     component(ax, 130, 84.5, 26, 4.5, "Pool constant-product x·y = k", ["invariant SC21: k không giảm, reserves = balance"], Z3)
     component(
@@ -249,46 +257,46 @@ def draw_architecture(out_dir: Path = FIG_DIR) -> list[Path]:
         [
             "• approve là giao dịch riêng của ví (Z1)",
             "• token lab, không có giá trị thật",
-            "• anvil chạy trên host, ngoài compose;",
-            "  service nối qua host.docker.internal:8545",
+            "• chain (anvil) + deployer one-shot",
+            "  chạy trong compose, chỉ mạng rpc",
         ],
         Z3,
     )
 
     # Z4 — lab & deployment config
-    zone(ax, 2, 22, 60, 38, "Z4 · LAB & CẤU HÌNH TRIỂN KHAI", Z4, note="tiến trình Python riêng, chỉ operator bật target lỗi; target lỗi không phải tham số API")
+    zone(ax, 2, 22, 60, 38, ZONE_LABELS[Z4], Z4, note="tiến trình Python riêng, chỉ operator bật target lỗi; target lỗi không phải tham số API")
     component(
-        ax, 4, 39.5, 56, 15.5, "deploy/profiles/<p>.yaml — nguồn sự thật duy nhất cho 4 control",
+        ax, 4, 39.5, 56, 15.5, "deploy/profiles/<p>.yaml — nguồn sự thật duy nhất cho 6 profile",
         [
-            "mỗi profile = compose project riêng → khoá, schema DB và evidence không trộn lẫn giữa các profile",
-            "standard / fixed: validate_point · nonce deterministic · enforce_low_s · build constant-time (disabled_controls = [])",
-            "vulnerable: SEC-C01 · SEC-N01 · SEC-V01 tắt + SEC-F01 bản dựng variable-time (disabled_controls liệt kê đủ 4)",
+            "mỗi profile = compose project ecclab-<p> riêng · make lab-switch PROFILE=<p> (đổi tuần tự)",
+            "standard / fixed: disabled_controls = [] · mỗi profile lỗi chỉ tắt đúng 1 control",
+            "D_missing_validation: SEC-C01 · E_nonce_bias: SEC-N01 · F_vulnerable_build: SEC-F01 · G_weak_policy: SEC-V01",
             "disabled_controls phải khớp tham số — kiểm chéo lúc khởi động (faults.ts); tên profile lạ bị từ chối",
             "SWAP_PROFILE cố định theo service trong compose; không header/query nào đổi được; DApp chỉ xem qua /config.faults",
         ],
         Z4,
-        tags=["4 control"],
+        tags=["6 profile"],
     )
     component(
         ax, 4, 30.5, 56, 8, "run_track / cycle · solver D · E · F · G · probe C · CVE adapter",
         [
             "D oracle invalid-curve (cục bộ) → SEC-C01 · E HNP/lattice nonce lệch → SEC-N01 · F timing nhân vô hướng → SEC-F01",
-            "G differential verifier → SEC-V01 · evaluator độc lập: solver không đọc truth root (REQ-15/16/17) · manifest có hash",
+            "G differential 4 thư viện → SEC-V01 · evaluator độc lập: solver không đọc truth root (REQ-15/16/17) · manifest có hash",
         ],
         Z4,
     )
     component(
-        ax, 4, 23.5, 56, 5.5, "compose: 1 project / profile · mạng edge / app / rpc / lab khai báo tường minh",
-        ["chỉ :8443 (edge) và 127.0.0.1:55432 (DB) được publish · CI chạy make test"],
+        ax, 4, 23.5, 56, 5.5, "compose: 1 project / profile · 5 mạng edge / front / app / rpc / lab (app, rpc internal)",
+        ["chỉ :8443 (edge) được publish — DB, chain, lab không publish · CI chạy make test"],
         Z4,
     )
 
     # Z5 — storage
-    zone(ax, 68, 22, 52, 38, "Z5 · LƯU TRỮ", Z5)
+    zone(ax, 68, 22, 52, 38, ZONE_LABELS[Z5], Z5)
     component(
-        ax, 70, 42.5, 48, 12.5, "PostgreSQL · 127.0.0.1:55432 (chỉ publish loopback) · mạng: app",
+        ax, 70, 42.5, 48, 12.5, "PostgreSQL · không publish cổng · mạng: app",
         [
-            "1 schema / profile (search_path = standard | vulnerable | fixed) · bảng order, job, key_metadata",
+            "1 schema / profile (search_path = <profile>, 6 schema) · bảng order, job, key_metadata",
             "vòng đời khoá receiver: active → retiring (cửa sổ overlap) → retired",
             "trạng thái order: received → validated → submitted → confirmed | rejected",
             "advisory lock cho relayer (OPS10) · checkpoint cho indexer (OPS08)",
@@ -298,8 +306,8 @@ def draw_architecture(out_dir: Path = FIG_DIR) -> list[Path]:
     component(
         ax, 70, 31.5, 48, 8.5, "runtime/secrets/<profile>/ — git-ignored, quyền 0600 (SEC-S01)",
         [
-            "relayer.key → mount :ro cho relayer (hiện mount cả thư mục — điểm còn mở)",
-            "receiver/<kid>.jwk → api ghi (rw) · /receiver-key chỉ trả JWK công khai (API15)",
+            "relayer.key → chỉ relayer mount, :ro · api mount receiver/ và jwt/ (rw) · indexer không có secret",
+            "receiver/<kid>.jwk (P-256) · jwt/ khoá ký ES256 · /receiver-key chỉ trả JWK công khai (API15)",
             "tạo bởi scripts/ops/seed-secrets.sh · không bao giờ nằm trong image hoặc git",
         ],
         Z5,
@@ -309,7 +317,7 @@ def draw_architecture(out_dir: Path = FIG_DIR) -> list[Path]:
         ax, 70, 23.5, 48, 8, "bằng chứng lab",
         [
             "corpus D1–D8 (data/public-corpus) · runs/ (evidence, manifest hash)",
-            "truth root chỉ evaluator đọc (REQ-15/16/17) · không chứa private key",
+            "truth root chỉ evaluator đọc (REQ-15/16/17) · log JSON lọc secret · image digest trong manifest",
         ],
         Z5,
     )
@@ -336,7 +344,7 @@ def draw_architecture(out_dir: Path = FIG_DIR) -> list[Path]:
     # wallet/DApp talk to the chain directly (approve, balances) — never through the backend
     arrow(
         ax, (24, 112), (150, 112), color=RPC, ls="--", rad=-0.06,
-        label="Ví / DApp nối RPC anvil (127.0.0.1:8545) trực tiếp — approve ERC20 là giao dịch riêng, đọc số dư; private key không rời ví",
+        label="Ví / DApp nối RPC anvil trực tiếp (dev: make chain-up, 127.0.0.1:8545; chain trong compose chỉ ở mạng rpc) — approve ERC20 riêng; private key không rời ví",
         label_xy=(80, 117.4), label_fs=7.6,
     )
 
@@ -380,7 +388,7 @@ def draw_transaction_flow(out_dir: Path = FIG_DIR) -> list[Path]:
     actors = [
         (12, "Ví + DApp", Z1, "Z1 · người dùng"),
         (36, "nginx :8443", EDGE, "biên · TLS, CSP, body ≤ 64 KB"),
-        (60, "api", Z2, "Z2 · receiver, verifier"),
+        (60, "api", Z2, "Z2 · receiver, verifier, JWT"),
         (86, "PostgreSQL", Z5, "Z5 · 1 schema / profile"),
         (112, "relayer", Z2, "Z2 · khoá gas #2"),
         (134, "indexer", Z2, "Z2 · đọc log"),
@@ -432,8 +440,8 @@ def draw_transaction_flow(out_dir: Path = FIG_DIR) -> list[Path]:
     ax.add_patch(FancyBboxPatch((2, 0.6), W - 4, 5.2, boxstyle="round,pad=0,rounding_size=0.8", fc="#FDEDEC", ec=CRIT, lw=1.2, zorder=3))
     ax.text(
         W / 2, 4.2,
-        "Ở profile vulnerable: ④ không kiểm tra điểm (SEC-C01 → oracle invalid-curve) · ② nonce msb_zero 8 bit (SEC-N01 → HNP/lattice)"
-        " · ⑤ chấp nhận high-s (SEC-V01; Router on-chain vẫn từ chối ⇒ relayer ghi rejected)",
+        "Mỗi profile tắt 1 control: D_missing_validation ④ (SEC-C01 → invalid-curve) · E_nonce_bias ② (SEC-N01 → HNP/lattice)"
+        " · G_weak_policy ⑤ (SEC-V01: high-s; Router on-chain vẫn từ chối ⇒ rejected) · F_vulnerable_build: timing build (SEC-F01)",
         fontsize=7.6, color="#7B241C", ha="center", va="center", zorder=5,
     )
     ax.text(
