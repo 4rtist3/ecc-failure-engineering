@@ -39,11 +39,28 @@ def test_network_zones_7_8():
     assert {"edge", "app", "rpc", "lab"} <= set(net)
     svcs = _compose("profiles.yml")["services"]
     for p in ("standard", "vulnerable", "fixed"):
-        assert set(svcs[f"relayer-{p}"]["networks"]) == {"rpc"}
+        # relayer needs app: it claims jobs + holds the advisory lock in Postgres (db lives on `app` only)
+        assert set(svcs[f"relayer-{p}"]["networks"]) == {"app", "rpc"}
         assert set(svcs[f"api-{p}"]["networks"]) == {"app", "rpc"}
         assert set(svcs[f"indexer-{p}"]["networks"]) == {"app", "rpc"}
         assert svcs[f"relayer-{p}"]["command"] == ["pnpm", "relayer"]
         assert svcs[f"relayer-{p}"]["depends_on"][f"api-{p}"]["condition"] == "service_healthy"
+
+
+def test_every_db_client_shares_a_network_with_db():
+    """Docker only resolves a service name between containers on a shared network: a backend service
+    whose DATABASE_URL targets `db` must be attached to at least one of db's networks, otherwise the
+    stack starts but the service cannot connect (regression guard: relayer used to be on `rpc` only)."""
+    db_nets = set(_compose("db.yml")["services"]["db"]["networks"])
+    svcs = _compose("profiles.yml")["services"]
+    clients = [
+        name
+        for name, svc in svcs.items()
+        if "@db:" in str(svc.get("environment", {}).get("DATABASE_URL", ""))
+    ]
+    assert len(clients) == 9, clients  # api/relayer/indexer x 3 profiles
+    for name in clients:
+        assert set(svcs[name]["networks"]) & db_nets, (name, svcs[name]["networks"], db_nets)
 
 
 def test_only_edge_and_loopback_db_are_published():

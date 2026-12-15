@@ -10,6 +10,27 @@
 
 ### a.1) Sơ đồ kiến trúc (5 vùng tin cậy — `docs/threat-model/threat-model.md`)
 
+![Kiến trúc triển khai — 5 vùng tin cậy](figures/architecture-zones.png)
+
+*Hình 1 — Kiến trúc triển khai (sinh từ `lab/reporting/architecture.py`, bản vector: `figures/architecture-zones.svg`).*
+
+**Đọc sơ đồ theo vùng:**
+
+| Vùng | Thành phần | Vì sao tồn tại riêng | Điểm tin cậy / ranh giới |
+|---|---|---|---|
+| **Z1 Người dùng** | Ví EOA (secp256k1), DApp React + wagmi | Private key chỉ nằm trong ví; DApp là mã chạy trong trình duyệt, không đáng tin với khoá | Ví ký EIP-712; DApp chỉ **đọc** `/config`, `/receiver-key`, `/quote`, `/orders/:orderHash` rồi mã hoá JWE và gửi. DApp **không** có nút bật/tắt lỗi (REQ-09). Ví nối RPC anvil trực tiếp (approve ERC20 là giao dịch riêng) — không qua backend |
+| **Biên (edge)** | nginx 1.27, cổng 8443 | Cô lập Internet với backend: TLS, CSP, giới hạn body | Cổng publish **duy nhất** (cùng DB loopback); `:8080` của api không được publish; mọi `/api/*` đi qua edge |
+| **Z2 Backend** | api (Fastify), relayer, indexer | Xử lý order và trả phí gas thay người dùng — nhưng **không có quyền rút token** | *Tin cậy một phần*: api đọc plaintext order và giữ khoá receiver; relayer giữ khoá gas; Router **không tin** backend. Mỗi service khai báo mạng tường minh (`app`, `rpc`) |
+| **Z3 Chuỗi** | anvil 31337, SwapRouter, Pool, LBA/LBB, Faucet | Nguồn sự thật về số dư, nonce đã tiêu, finality | Router tự xác minh lại **mọi** điều kiện ảnh hưởng token (signer, domain, nonce, deadline, pair, minAmountOut); revert nguyên tử. anvil chạy trên host, ngoài compose; service nối qua `host.docker.internal:8545` |
+| **Z5 Lưu trữ** | PostgreSQL, `runtime/secrets/<profile>/`, corpus/`runs/` | Tách dữ liệu và bí mật khỏi code; mỗi profile một schema, một thư mục secret | DB chỉ loopback (`127.0.0.1:55432`); api ghi bí mật (rw), relayer chỉ đọc (`:ro`), indexer không được mount; truth root chỉ evaluator đọc |
+| **Z4 Lab & cấu hình** | `deploy/profiles/<p>.yaml`, solver D/E/F/G, probe C, compose | Lỗi mật mã chỉ được bật ở **lúc deploy** qua profile, không phải tham số API; lab là tiến trình riêng | `disabled_controls` phải khớp tham số (kiểm chéo lúc khởi động); `SWAP_PROFILE` cố định theo service; không header/query nào đổi được |
+
+**Đường mũi tên:** đen = luồng giao dịch ①–⑧; xanh (nét đứt) = phản hồi API; đỏ (nét đứt) = cấu hình profile — chỉ đi **một chiều** từ file YAML vào backend lúc deploy; xám (nét đứt) = kết nối RPC trực tiếp của ví.
+**Viền đỏ + nhãn `SEC-xx`** = thành phần quan trọng về mặt bảo mật, được liệt kê ở mục a.3.
+
+<details>
+<summary>Bản ASCII của cùng sơ đồ (dùng khi không xem được ảnh)</summary>
+
 ```
  Z1 NGƯỜI DÙNG                    BIÊN (edge)                   Z2 BACKEND (mỗi profile 1 bộ)            Z3 CHUỒI
  ┌───────────────────┐          ┌──────────────────┐          ┌──────────────────────────────┐        ┌──────────────────┐
@@ -48,13 +69,33 @@
  └──────────────────────────────────────────────────────────┘
 ```
 
-Luồng giao dịch: **ví ký EIP-712 SwapOrder → DApp mã hoá JWE (ECDH-ES + A256GCM, P-256) bằng khoá
-công khai receiver → `POST /orders` → api giải mã, kiểm tra schema/cặp token, khôi phục signer ==
-owner (chính sách low-s), chèn idempotent theo `orderHash`, kiểm tra deadline/nonce on-chain →
-`validated` + tạo job trong một transaction → relayer mô phỏng rồi ký/gửi `executeSwap` → Router tự
-xác minh lại mọi điều kiện → indexer đọc `Swap` event → `confirmed`.**
+(`ro*` = cả thư mục được relayer mount `:ro` — xem mục b.4, điểm 7.)
 
-### a.2) Thành phần quan trọng về mặt bảo mật
+</details>
+
+### a.2) Luồng một lệnh swap — control bảo mật ở từng bước
+
+![Luồng một lệnh swap](figures/transaction-flow.png)
+
+*Hình 2 — Trình tự một lệnh swap (bản vector: `figures/transaction-flow.svg`).*
+
+| Bước | Ai làm gì | Control áp dụng | Nếu **bỏ** control (đúng là những gì profile `vulnerable` làm) |
+|---|---|---|---|
+| ① | DApp đọc `/config` (chainId, router, pool, token, faults) và `/receiver-key` (JWK công khai) | Chỉ đọc; không tham số nào đổi được profile (REQ-09) | — |
+| ② | Ví ký EIP-712 `SwapOrder` (8 trường + domain) | **SEC-E01**: nonce deterministic RFC 6979, không thiên lệch | Nonce `msb_zero` (8 bit cao = 0) → thu `(r, s, hash)` → HNP/lattice khôi phục private key ví (Track E, CVE-2024-31497) |
+| ③ | DApp mã hoá JWE Compact (ECDH-ES + A256GCM, P-256) và `POST /orders` | Edge: TLS, body ≤ 64 KB; api: body ≤ 16 KB (413), rate limit 30 req/10 s (429) | Oracle bị gọi vô hạn / DoS |
+| ④ | Receiver giải mã envelope | **SEC-C01**: kiểm tra `epk` nằm trên P-256 **trước** khi tính `Z = d·epk`; sai → `400 ENVELOPE_REJECTED` | Điểm off-curve bậc nhỏ `q` → trả về khác nhau khi đoán `d mod q` đúng/sai → oracle invalid-curve → CRT khôi phục `d` (Track D, CVE-2015-7940) |
+| ⑤ | Verifier khôi phục signer từ chữ ký | **SEC-L01**: `low-s` + range `r, s`; signer phải `== owner`; sai → `400 INVALID_REQUEST` / `422 ORDER_REJECTED` | Chấp nhận high-s → cùng order có chữ ký "khác" → griefing/chiếm `orderHash`; Router on-chain vẫn từ chối nên relayer ghi `rejected` (Track G) |
+| ⑥ | api đọc `nonces(owner)` + timestamp on-chain, rồi **một transaction** chèn order (idempotent theo `orderHash`) + job → `202 validated` | `expired` / `nonce_mismatch` bị từ chối sớm; gửi trùng trả về bản ghi cũ (API14) | Gửi lại order đã tiêu / chi tiêu hai lần |
+| ⑦ | Relayer claim job | Advisory lock singleton (OPS10), lease khi claim, kiểm tra genesis (API12) | Hai relayer gửi trùng; tx của chuỗi cũ phát lại lên chuỗi mới |
+| ⑧ | `eth_call` mô phỏng `executeSwap` | Revert ⇒ đánh dấu `rejected`, **không** gửi tx | Mất phí gas cho giao dịch chắc chắn fail |
+| ⑨ | Ký và gửi `executeSwap` | Khoá gas #2 — **một khoá một mục đích** (SEC-S01), mount `:ro`; lock giữ đến khi có receipt | Lộ khoá gas chỉ mất ETH lab, không đụng khoá receiver hay khoá ví |
+| ⑩ | Router tự xác minh signer, domain, nonce theo owner, deadline, pair, `amountIn > 0`, `minAmountOut`; tiêu nonce; swap | Lớp phòng thủ cuối — backend **không được tin**; revert nguyên tử; low-s (SC12) | Replay (SC02), sửa field (SC04), sai chainId/contract (SC05–07), slippage (SC14) |
+| ⑪⑫ | Indexer đọc event `Swap` → cập nhật order `confirmed` | Checkpoint + dedupe (OPS08); phát hiện chain reset (OPS09) | Bản ghi trùng / trạng thái sai sau reset |
+
+> Ghi chú về profile `vulnerable`: backend chấp nhận high-s ở ⑤ nhưng **Router on-chain vẫn từ chối** (OZ ECDSA) — nên tác động thật là griefing/DoS của order đó, không phải chi tiêu thay người dùng. Đây là điểm được ghi trung thực trong `docs/demo/fault-map.md`.
+
+### a.3) Thành phần quan trọng về mặt bảo mật
 
 | # | Thành phần | Vùng | Tài sản / điểm tin cậy bị chi phối | Control của đồ án | Vị trí mã nguồn chính |
 |---|---|---|---|---|---|
@@ -99,7 +140,7 @@ xác minh lại mọi điều kiện → indexer đọc `Swap` event → `confir
 | **Xoay khoá receiver** | Envelope cũ không giải được | Vòng đời `active → retiring (cửa sổ overlap) → retired`; key hết hạn bị thay khi khởi động | `API06_rotation_window`, `I7_expired_active_key_is_retired_and_replaced_on_startup` | Lịch xoay định kỳ + cảnh báo trước khi hết `retire_after` |
 | **Lỗi bị bật nhầm trên môi trường "sạch"** | Hệ thống thật mang lỗi | Tên profile hợp lệ (`unknown profile rejected at startup`); `disabled_controls` phải khớp tham số (file không gian dối được); profile cố định lúc khởi động, không header/query nào đổi được; **DApp không có nút bật lỗi** (chỉ hiển thị read-only) | `test/unit/faults.test.ts`, `lab/tests/test_ops_config.py::test_dapp_has_no_fault_toggle`, `::test_live_faults_follow_deployed_profile_only` | Ký/checksum file profile (`imageDigest`, `sha256` trong manifest); `standard` là mặc định |
 | **API bị lạm dụng làm oracle / DoS** | Rò rỉ bit khoá; cạn tài nguyên | Giới hạn body 16 KB (API08, 413); rate limit 30 yêu cầu/10 s cho `POST /orders` (429, không bypass bằng query string); lỗi công khai chỉ có `code/message/requestId`, không stack; CORS chỉ phản hồi origin loopback; nginx `client_max_body_size 64k` | `API08_body_too_large_413`, `API08_rate_limited_429`, `I1_rate_limit_not_bypassed_by_query_string`, `test/cors.test.ts` | Rate limit dùng store dùng chung (Redis) khi nhiều bản sao; rate limit theo `kid`; WAF ở biên |
-| **Tiết lộ qua web / mạng** | XSS, MITM, truy cập trực tiếp DB/relayer | TLS 1.2/1.3 ở edge; CSP (`default-src 'self'`, `connect-src` giới hạn), `X-Content-Type-Options`, `Referrer-Policy`; chỉ edge (8443) và DB loopback (127.0.0.1:55432) được publish; 4 vùng mạng edge/app/rpc/lab, service khai báo mạng tường minh; indexer **không được mount** thư mục secret (không có khoá gas); relayer nhận thư mục secret ở chế độ **chỉ đọc** và code chỉ đọc `relayer.key` | `test_only_edge_and_loopback_db_are_published`, `test_network_zones_7_8`, `deploy/nginx/edge.conf` | **Tách mount**: relayer hiện thấy cả `receiver/*.jwk` qua mount `:ro` của cả thư mục — chỉ mount đúng một tệp `relayer.key` để khoá receiver không nằm trong hệ thống file của relayer; chứng chỉ thật (hiện self-signed lab); bỏ `'unsafe-inline'` trong CSP (nonce/hash); mTLS giữa api và db |
+| **Tiết lộ qua web / mạng** | XSS, MITM, truy cập trực tiếp DB/relayer | TLS 1.2/1.3 ở edge; CSP (`default-src 'self'`, `connect-src` giới hạn), `X-Content-Type-Options`, `Referrer-Policy`; chỉ edge (8443) và DB loopback (127.0.0.1:55432) được publish; 4 vùng mạng edge/app/rpc/lab, service khai báo mạng tường minh (api/indexer: `app + rpc`; relayer: `app + rpc` — cần `app` để nối Postgres, nơi nó giữ advisory lock; edge: `edge + app`); guard mới: mọi service có `DATABASE_URL` phải chung ít nhất một mạng với `db` (vì khi vẽ sơ đồ phát hiện relayer chỉ ở `rpc` → không resolve được `db`); indexer **không được mount** thư mục secret (không có khoá gas); relayer nhận thư mục secret ở chế độ **chỉ đọc** và code chỉ đọc `relayer.key` | `test_only_edge_and_loopback_db_are_published`, `test_network_zones_7_8`, `test_every_db_client_shares_a_network_with_db`, `deploy/nginx/edge.conf` | **Tách mount**: relayer hiện thấy cả `receiver/*.jwk` qua mount `:ro` của cả thư mục — chỉ mount đúng một tệp `relayer.key` để khoá receiver không nằm trong hệ thống file của relayer; chứng chỉ thật (hiện self-signed lab); bỏ `'unsafe-inline'` trong CSP (nonce/hash); mTLS giữa api và db; **tách mạng `db` riêng** để relayer không phải chia mạng `app` với api/edge chỉ để nối Postgres |
 | **Nóng lỗi ẩn do test bị bỏ qua** | Lỗi chỉ phát hiện khi chạy thật | CI chạy `make test`; guard test kiến trúc; chạy đủ test slow | `.github/workflows/ci.yml`, `test_ci_runs_make_test` | Chạy CI trên x86_64 và arm64; dựng compose profile trong CI |
 
 ### b.4) Đánh giá tổng hợp
@@ -116,9 +157,11 @@ xác minh lại mọi điều kiện → indexer đọc `Swap` event → `confir
   6. **Stack compose** chưa kiểm chứng trên máy soạn thảo (không có Docker); CI chưa từng chạy xanh.
   7. **Least-privilege chưa triệt để ở relayer**: compose mount cả thư mục secret `:ro` cho relayer
      (code chỉ đọc `relayer.key`, nhưng tệp `receiver/*.jwk` vẫn nằm trong hệ thống file của nó) —
-     nên chỉ mount đúng một tệp `relayer.key`. (`*ro` trong sơ đồ.)
+     nên chỉ mount đúng một tệp `relayer.key` (ghi ngay trong thẻ bí mật ở Hình 1).
+  8. **Relayer phải nằm trên mạng `app`** để nối Postgres (db chỉ ở `app`): đã sửa từ `rpc` → `app + rpc`
+     kèm guard test; đề xuất tách mạng `db` riêng để thu hẹp phạm vi kết nối của relayer.
 
-### Bằng chứng (số đo thật tại commit `6c331aa`)
+### Bằng chứng (số đo thật trên `main`)
 
 | Bộ kiểm thử | Kết quả |
 |---|---|
@@ -127,5 +170,5 @@ xác minh lại mọi điều kiện → indexer đọc `Swap` event → `confir
 | DApp vitest (gồm `wagmi.test.ts` cho ví lab) | **132/132** |
 | `packages/crypto-vectors` (signer, policy) | **14/14** |
 | `packages/schemas` | **22/22** |
-| Python unit (`pytest -m "not slow"`) | **363/363** |
+| Python unit (`pytest -m "not slow"`, gồm `test_ops_config.py` 11/11 và `test_architecture_figures.py`) | **366/366** |
 | E2E sống (`scripts/e2e/dapp.sh`, `scripts/backend/smoke.sh`) | `standard` và `vulnerable` đều `confirmed` |

@@ -4,7 +4,9 @@
 # chain-facing state and evidence never mix. When a profile switches a fault off, the run manifest
 # records the controlId (see lab/run_track.py).
 #
-# Zones (7.8):  api -> app+rpc | relayer -> rpc | indexer -> app+rpc | db -> app | edge -> edge+app.
+# Zones (7.8):  api -> app+rpc | relayer -> app+rpc | indexer -> app+rpc | db -> app | edge -> edge+app.
+# relayer needs `app` because it claims jobs and holds the advisory lock in Postgres (db is only on
+# `app`); it still publishes no port and reads only relayer.key from the read-only secrets mount.
 # Only `edge` publishes a port (8443). DB is loopback-only; relayer/indexer hold no wallet key.
 #
 # Secrets live on the host under runtime/secrets/<profile>/ (git-ignored), created by
@@ -61,7 +63,7 @@ services:
     volumes:
       - ../../deployments:/app/deployments:ro
       - ../../runtime/secrets/standard:/secrets:ro                    # ro: gas key only, never writes
-    networks: [rpc]
+    networks: [app, rpc]
     depends_on:
       api-standard: { condition: service_healthy }   # api runs migrations + creates the receiver key first
 
@@ -133,7 +135,7 @@ services:
     volumes:
       - ../../deployments:/app/deployments:ro
       - ../../runtime/secrets/vulnerable:/secrets:ro                    # ro: gas key only, never writes
-    networks: [rpc]
+    networks: [app, rpc]
     depends_on:
       api-vulnerable: { condition: service_healthy }   # api runs migrations + creates the receiver key first
 
@@ -205,7 +207,7 @@ services:
     volumes:
       - ../../deployments:/app/deployments:ro
       - ../../runtime/secrets/fixed:/secrets:ro                    # ro: gas key only, never writes
-    networks: [rpc]
+    networks: [app, rpc]
     depends_on:
       api-fixed: { condition: service_healthy }   # api runs migrations + creates the receiver key first
 
