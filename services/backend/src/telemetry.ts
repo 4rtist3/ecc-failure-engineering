@@ -5,8 +5,12 @@ export const REDACTED = "[REDACTED]";
 // Key names (case-insensitive substrings) whose values are never logged.
 const SECRET_KEY = /(secret|passw|passwd|pwd|token|jwt|bearer|authori[sz]ation|cookie|credential|private|priv_?key|mnemonic|seed|signing|api[-_]?key|(^|[-_.])key$|[-_]key([-_]|$)|^d$)/i;
 
+// camelCase names (case-sensitive): relayerKey, accessKey, encKey, dbPass, signerSecret, ...
+const SECRET_CAMEL = /[a-z0-9](Key|Secret|Token|Password|Passwd|Pass|Pwd|Jwt)([A-Z0-9]|$)/;
+
 // Value patterns scrubbed out of free-text strings.
 const VALUE_PATTERNS: [RegExp, string][] = [
+  [/-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*?(-----END [A-Z0-9 ]*PRIVATE KEY-----|$)/g, REDACTED], // PEM block (also truncated)
   [/\b(Bearer|Basic)\s+[A-Za-z0-9._~+\/=-]+/gi, `$1 ${REDACTED}`],
   [/\beyJ[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]+\.?[A-Za-z0-9_-]*/g, REDACTED], // JWT-shaped
   [/\b(0x)?[0-9a-fA-F]{64}\b/g, REDACTED], // 32-byte hex: could be a private key, never a safe default
@@ -21,7 +25,8 @@ function scrubString(s: string): string {
 }
 
 export function redactSecrets(value: unknown, key = "", seen = new WeakSet<object>()): unknown {
-  if (key && SECRET_KEY.test(key)) return REDACTED;
+  if (key && (SECRET_KEY.test(key) || SECRET_CAMEL.test(key))) return REDACTED;
+  if (ArrayBuffer.isView(value) || value instanceof ArrayBuffer) return REDACTED; // raw bytes: could be key material
   if (typeof value === "string") {
     return ID_KEYS.has(key.toLowerCase()) ? scrubNonHex(value) : scrubString(value);
   }

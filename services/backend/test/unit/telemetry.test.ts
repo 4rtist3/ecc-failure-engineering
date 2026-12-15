@@ -56,3 +56,24 @@ test("telemetry_records_ids", () => {
   expect(typeof rec.ts).toBe("string");
   expect(lines[0]).not.toContain("leak");
 });
+
+test("redacts PEM private key blocks under benign keys", () => {
+  const pem = "-----BEGIN EC PRIVATE KEY-----\nMHcCAQEEIFAKEFAKEFAKE\n-----END EC PRIVATE KEY-----";
+  const out = redactSecrets({ note: `failed: ${pem} done`, message: pem }) as any;
+  expect(JSON.stringify(out)).not.toContain("FAKEFAKE");
+  expect(out.note).toContain(REDACTED);
+});
+
+test("redacts camelCase secret key names even with short non-hex values", () => {
+  const out = redactSecrets({ relayerKey: "abc", accessKey: "k1", deployerKey: "x", encKey: "y", dbPass: "p", order_hash: "0x" + "11".repeat(32), requestId: "r" }) as any;
+  for (const k of ["relayerKey", "accessKey", "deployerKey", "encKey", "dbPass"]) expect(out[k]).toBe(REDACTED);
+  expect(out.order_hash).toBe("0x" + "11".repeat(32));
+  expect(out.requestId).toBe("r");
+});
+
+test("redacts Buffer / typed-array bytes under benign keys", () => {
+  const out = redactSecrets({ blob: new Uint8Array([201, 202, 203, 204]), buf: Buffer.from([205, 206]) }) as any;
+  expect(out.blob).toBe(REDACTED);
+  expect(out.buf).toBe(REDACTED);
+  expect(JSON.stringify(out)).not.toMatch(/20[1-6]/);
+});
