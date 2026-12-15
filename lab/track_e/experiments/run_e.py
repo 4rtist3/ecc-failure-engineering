@@ -18,9 +18,13 @@ GRID = [
     {"model": "msb_zero", "curve": "toy32", "zero_msb_bits": 8, "count": 6},   # easy: recovers
     {"model": "msb_zero", "curve": "toy32", "zero_msb_bits": 8, "count": 4},   # hard: too few
     {"model": "msb_zero", "curve": "toy32", "zero_msb_bits": 6, "count": 8},   # more leaked bits
-    # Track E+ leak models on a real curve (secp256k1), 8 unknown nonce bits.
-    {"model": "msb_known", "curve": "secp256k1", "known_bits": 248, "count": 10},
-    {"model": "lsb_known", "curve": "secp256k1", "known_bits": 248, "count": 10},
+    # Track E+ leak models on a real curve (secp256k1): a SMALL leak, 8 known nonce bits per signature
+    # (248 of 256 bits stay hidden). The attack must aggregate ~256/8 signatures, so N matters:
+    # 24 sigs carry 192 bits < 256 (too few), 40 sigs carry 320 bits (enough).
+    {"model": "msb_known", "curve": "secp256k1", "known_bits": 8, "count": 24},
+    {"model": "msb_known", "curve": "secp256k1", "known_bits": 8, "count": 40},
+    {"model": "lsb_known", "curve": "secp256k1", "known_bits": 8, "count": 24},
+    {"model": "lsb_known", "curve": "secp256k1", "known_bits": 8, "count": 40},
 ]
 
 
