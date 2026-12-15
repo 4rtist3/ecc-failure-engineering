@@ -10,9 +10,9 @@ case "$PROFILE" in standard|fixed|D_missing_validation|E_nonce_bias|F_vulnerable
 # Public anvil dev key #2 — same account scripts/backend/smoke.sh and the e2e script use.
 DEFAULT_KEY=0x5de4111afa1a4b94908f83103eb1f1706367c2e68ca870fc3fb9a804cdab365a
 DIR="runtime/secrets/$PROFILE"
-# Per-service subdirs. receiver/ and jwt/ are written by the api container (uid 1000 = node): make them
-# writable by it; relayer.key stays 600. (The 0777 dirs sit under a 700 parent, so only the host user can reach them.)
-mkdir -p "$DIR/receiver" "$DIR/jwt"; chmod 700 "$DIR"; chmod 777 "$DIR/receiver" "$DIR/jwt"
+# Per-service subdirs, all 0700 and owned by the host user. api/relayer run as that uid (compose `user: ${UIDGID}`),
+# so nothing else (other uids, lab-runner, dashboard: they mount no secrets path) can read them.
+mkdir -p "$DIR/receiver" "$DIR/jwt"; chmod 700 "$DIR" "$DIR/receiver" "$DIR/jwt"
 if [ -s "$DIR/relayer.key" ]; then
   echo "relayer.key already present for '$PROFILE' (not overwritten)"
 else

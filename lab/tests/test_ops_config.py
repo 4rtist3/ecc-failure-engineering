@@ -136,6 +136,27 @@ def test_api_and_relayer_have_disjoint_secret_mounts():
         assert "runtime/secrets/${SWAP_PROFILE" in v
 
 
+def test_research_containers_cannot_reach_secrets_or_certs():
+    """lab-runner/dashboard run attack/research code: no mount may be the repo root or hold secrets/certs."""
+    svcs = _all_services()
+    for name in ("lab-runner", "dashboard"):
+        for v in svcs[name].get("volumes", []):
+            src = re.sub(r":/[^:]*(:ro)?$", "", v)
+            if src.startswith("deployments"):
+                continue
+            norm = __import__("os").path.normpath(src)
+            assert norm not in (".", "..", "../..", "../../"), (name, v)
+            assert "runtime" not in src and "secrets" not in src and "certs" not in src, (name, v)
+            assert not re.fullmatch(r"(\.\./)+\.?\.?/?", src), (name, v)
+    for name in ("api", "relayer"):
+        assert "UIDGID" in svcs[name]["user"], "api/relayer run as the uid owning the 0700 secret dirs"
+
+
+def test_secret_dirs_are_not_world_writable():
+    sh = (ROOT / "scripts" / "ops" / "seed-secrets.sh").read_text()
+    assert "777" not in sh and "chmod 700" in sh
+
+
 def test_relayer_key_is_read_only_and_secrets_stay_out_of_git():
     ignored = (ROOT / ".gitignore").read_text().split("\n")
     assert "runtime/" in ignored and "deploy/certs/" in ignored

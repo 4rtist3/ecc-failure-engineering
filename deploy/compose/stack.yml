@@ -68,6 +68,7 @@ services:
 
   api:
     image: ecclab/backend
+    user: "${UIDGID:-1000:1000}"   # = owner of the 0700 secret dirs (seed-secrets.sh)
     build: { context: ../.., dockerfile: services/backend/Dockerfile, target: runtime }
     restart: unless-stopped
     environment:
@@ -96,6 +97,7 @@ services:
 
   relayer:
     image: ecclab/backend
+    user: "${UIDGID:-1000:1000}"   # = owner of the 0700 secret dirs (seed-secrets.sh)
     build: { context: ../.., dockerfile: services/backend/Dockerfile, target: runtime }
     restart: unless-stopped
     command: ["pnpm", "relayer"]
@@ -136,7 +138,7 @@ services:
       api: { condition: service_healthy }
 
   # Research side: attack/experiment container. Reaches the chain (rpc) and the edge (as an external client);
-  # holds no service secret. Use: docker compose exec lab-runner python -m lab.run_track ...
+  # holds no service secret (no secrets/certs path is mounted). Use: docker compose exec lab-runner python -m lab.run_track ...
   lab-runner:
     image: ecclab/lab
     restart: unless-stopped
@@ -147,7 +149,11 @@ services:
       SWAP_PROFILE: ${SWAP_PROFILE:-standard}
       RPC_URL: http://chain:8545
     volumes:
-      - ../..:/w
+      # Narrow mounts only: NEVER the repo root (that would expose runtime/secrets and deploy/certs).
+      - ../../lab:/w/lab
+      - ../../runs:/w/runs
+      - ../../data:/w/data:ro
+      - ../profiles:/w/deploy/profiles:ro
       - deployments:/w/deployments:ro
     networks: [lab, rpc, edge]
 
