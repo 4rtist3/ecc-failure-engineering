@@ -48,7 +48,7 @@ export async function verifyJwt(token: string, ring: JwtKeyring, policy: VerifyP
     if (typeof payload.sub !== "string") throw new JwtError("sub missing");
     return { sub: payload.sub, kid };
   } catch (e) {
-    throw e instanceof JwtError ? e : new JwtError(String((e as Error)?.code ?? "invalid token"));
+    throw e instanceof JwtError ? e : new JwtError(String((e as { code?: string })?.code ?? "invalid token"));
   }
 }
 

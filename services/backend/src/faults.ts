@@ -151,8 +151,16 @@ export function loadFaults(profile: Profile, dir: string = process.env.PROFILES_
 }
 
 /**
- * JWT verifier policy, wired through SEC-V01 (R4): the same verifier flag that governs order
- * signatures. enforce_low_s=false (G_weak_policy) lets the JWT verifier accept non-canonical
- * (high-s) ES256 signatures. No separate control ID exists for JWT.
+ * SEC-V01 (verifier policy) is ONE control with two enforcement points, both driven by the same
+ * `verifier.*` section: the order-signature verifier (low-s + range) and the JWT ES256 verifier
+ * (canonical signature). No separate control ID exists for JWT (R4).
  */
-export const jwtCanonicalSignature = (f: FaultParams): boolean => f.verifier.enforce_low_s;
+export interface VerifierPolicy { orderLowS: boolean; orderRange: boolean; jwtCanonical: boolean }
+export const verifierPolicy = (f: Pick<FaultParams, "verifier">): VerifierPolicy => ({
+  orderLowS: f.verifier.enforce_low_s,
+  orderRange: f.verifier.check_range,
+  jwtCanonical: f.verifier.enforce_low_s,
+});
+
+/** JWT enforcement point of SEC-V01: enforce_low_s=false (G_weak_policy) accepts high-s ES256 signatures. */
+export const jwtCanonicalSignature = (f: FaultParams): boolean => verifierPolicy(f).jwtCanonical;

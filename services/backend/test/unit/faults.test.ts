@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { expect, test } from "vitest";
-import { controlsOff, loadFaults, parseProfile, PROFILES_DIR, SAFE_FAULTS, type FaultParams } from "../../src/faults.js";
+import { controlsOff, jwtCanonicalSignature, loadFaults, parseProfile, PROFILES_DIR, SAFE_FAULTS, verifierPolicy, type FaultParams } from "../../src/faults.js";
 
 const shipped = (p: string) => readFileSync(join(PROFILES_DIR, `${p}.yaml`), "utf8");
 
@@ -85,4 +85,27 @@ test("loadFaults reads PROFILES_DIR (used by tests and alternative deployments)"
   writeFileSync(join(dir, "standard.yaml"), shipped("fixed").replace("profile: fixed", "profile: standard"));
   expect(loadFaults("standard", dir)).toEqual({ ...loadFaults("fixed"), profile: "standard" });
   expect(() => loadFaults("vulnerable" as never, dir)).toThrow(/ENOENT/);
+});
+
+test("SEC-V01 is ONE control over two enforcement points: order signature policy and JWT canonical-signature policy", () => {
+  for (const p of ["standard", "fixed"]) {
+    const f = parseProfile(shipped(p), p as FaultParams["profile"]);
+    expect(verifierPolicy(f)).toEqual({ orderLowS: true, orderRange: true, jwtCanonical: true });
+    expect(jwtCanonicalSignature(f)).toBe(true);
+  }
+  const g = parseProfile(shipped("G_weak_policy"), "G_weak_policy");
+  expect(g.disabled_controls).toEqual(["SEC-V01"]);
+  const pol = verifierPolicy(g);
+  expect(pol.orderLowS).toBe(false); // order verifier loosened...
+  expect(pol.jwtCanonical).toBe(false); // ...by the same flag that loosens the JWT verifier
+  expect(jwtCanonicalSignature(g)).toBe(false);
+  // Flipping that single verifier flag is what moves BOTH enforcement points and nothing else.
+  const strict = { ...g, verifier: { ...g.verifier, enforce_low_s: true, check_range: true } };
+  expect(controlsOff(strict).size).toBe(0);
+  expect(verifierPolicy(strict).jwtCanonical).toBe(true);
+  // No other profile weakens either verifier point.
+  for (const p of ["D_missing_validation", "E_nonce_bias", "F_vulnerable_build"]) {
+    const f = parseProfile(shipped(p), p as FaultParams["profile"]);
+    expect(verifierPolicy(f).jwtCanonical && verifierPolicy(f).orderLowS).toBe(true);
+  }
 });
