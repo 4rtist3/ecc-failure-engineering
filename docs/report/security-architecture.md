@@ -1,0 +1,131 @@
+# Lựa chọn 2 — Cấu hình/triển khai và các thành phần quan trọng về mặt bảo mật
+
+> Đồ án: *ECC Cryptanalysis & Implementation Failure Engineering* (Topic 14) — sàn swap EVM cục bộ
+> (DApp → API backend → relayer → Router trên anvil) kèm lab nghiên cứu 4 track tấn công ECC (D/E/F/G).
+> Mọi con số dưới đây là số đo thật tại commit `6c331aa` (xem mục "Bằng chứng").
+
+---
+
+## a) Phác thảo kiến trúc hệ thống và xác định các thành phần quan trọng về mặt bảo mật
+
+### a.1) Sơ đồ kiến trúc (5 vùng tin cậy — `docs/threat-model/threat-model.md`)
+
+```
+ Z1 NGƯỜI DÙNG                    BIÊN (edge)                   Z2 BACKEND (mỗi profile 1 bộ)            Z3 CHUỒI
+ ┌───────────────────┐          ┌──────────────────┐          ┌──────────────────────────────┐        ┌──────────────────┐
+ │ DApp (React/wagmi)│  HTTPS   │ nginx 1.27 :8443 │          │ api (Fastify :8080)          │  JSON  │ anvil 31337      │
+ │  • đọc /config,   │ ───────► │ TLS 1.2/1.3      │ ───────► │  • Receiver ECDH (SEC-C01)    │ ─────► │  • SwapRouter    │
+ │    /quote         │          │ CSP, nosniff     │ /api/*   │  • Verifier (SEC-L01)         │  RPC   │  • Pool x·y=k    │
+ │  • ví ký EIP-712  │ ◄─────── │ body ≤ 64 KB     │ ◄─────── │  • rate limit 30/10s         │ ◄───── │  • LBA/LBB ERC20 │
+ │  • mã hoá JWE     │          │ chỉ edge + DB    │          │  • idempotent theo orderHash │        │  • Faucet         │
+ │    (ECDH-ES+GCM)  │          │ loopback được    │          ├──────────────────────────────┤        └────────▲─────────┘
+ │  • POST /orders   │          │ publish cổng     │          │ relayer  ── khoá gas (#2)    │   ký/gửi tx      │
+ └─────────┬─────────┘          └──────────────────┘          │  • lock singleton (OPS10)    │ ────────────────┘
+           │ private key                  ▲                    │  • simulate trước broadcast   │        │ events
+           │ KHÔNG rời ví                 │                    │  • kiểm tra genesis (API12)  │        ▼
+           ▼                              │                    ├──────────────────────────────┤ ┌──────────────────┐
+ ┌───────────────────┐                    │                    │ indexer                      │ │ indexer đọc log  │
+ │ Ví (EOA secp256k1)│                    │                    │  • checkpoint + dedupe (OPS08)│ │ → cập nhật       │
+ │ • injected (prod) │                    │                    │  • phát hiện chain reset     │ │ trạng thái order │
+ │ • mock lab (dev)  │                    │                    │   (OPS09)                    │ └──────────────────┘
+ └───────────────────┘                    │                    └──────────────┬───────────────┘
+                                           │                                   │
+ Z5 LƯU TRỮ                                │                    ┌──────────────▼───────────────┐
+ ┌──────────────────────────────────────┐  │                    │ PostgreSQL (127.0.0.1:55432) │
+ │ • runtime/secrets/<profile>/         │  │                    │  • 1 schema / profile        │
+ │   relayer.key (0600, ro với relayer) │──┘  mount read-only   │  • key_metadata (kid, vòng   │
+ │   receiver/<kid>.jwk (api ghi; ro*)  │                         │    đời active→retiring→retired)│
+ │ • corpus D1–D8, runs/ (evidence)      │                         └──────────────────────────────┘
+ │ • truth root (chỉ evaluator đọc)     │
+ └──────────────────────────────────────┘                         Z4 LAB (Python, tiến trình riêng)
+                                                                ┌──────────────────────────────────────┐
+ ┌──────────────────────────────────────────────────────────┐ │ run_track / cycle · solver D/E/F/G │
+ │ Ba profile triển khai — mỗi profile = 1 compose project, │ │ probe C timing (SEC-F01)           │
+ │ 1 schema DB, 1 thư mục secret, 1 file tham số duy nhất:  │ │ CVE adapter · evaluator            │
+ │ deploy/profiles/{standard,vulnerable,fixed}.yaml         │ └──────────────────────────────────────┘
+ │ (disabled_controls được kiểm chéo lúc khởi động; DApp    │
+ │  KHÔNG có nút bật/tắt lỗi — REQ-09)                      │
+ └──────────────────────────────────────────────────────────┘
+```
+
+Luồng giao dịch: **ví ký EIP-712 SwapOrder → DApp mã hoá JWE (ECDH-ES + A256GCM, P-256) bằng khoá
+công khai receiver → `POST /orders` → api giải mã, kiểm tra schema/cặp token, khôi phục signer ==
+owner (chính sách low-s), chèn idempotent theo `orderHash`, kiểm tra deadline/nonce on-chain →
+`validated` + tạo job trong một transaction → relayer mô phỏng rồi ký/gửi `executeSwap` → Router tự
+xác minh lại mọi điều kiện → indexer đọc `Swap` event → `confirmed`.**
+
+### a.2) Thành phần quan trọng về mặt bảo mật
+
+| # | Thành phần | Vùng | Tài sản / điểm tin cậy bị chi phối | Control của đồ án | Vị trí mã nguồn chính |
+|---|---|---|---|---|---|
+| 1 | **Receiver ECDH** (khoá tĩnh P-256, `kid`, giải mã JWE) | Z2 | Khoá bí mật `d` của receiver → bí mật của mọi envelope | **SEC-C01** (kiểm tra điểm epk nằm trên P-256) | `services/backend/src/envelope/{decrypt,p256}.ts`, `keys/receiverKeys.ts` |
+| 2 | **Bộ ký ECDSA của ví** (nonce `k` trên secp256k1) | Z1/Z4 | Private key ví | **SEC-E01** (nonce deterministic RFC 6979, không bias) | `packages/crypto-vectors/src/signer.ts`, `services/backend/src/cli/submit.ts`, `apps/dapp/src/wagmi.ts` |
+| 3 | **Verifier chữ ký** (backend + Router on-chain) | Z2/Z3 | Tính bất khả phủ/sống còn của order | **SEC-L01** (low-s + range) | `packages/crypto-vectors/src/policy.ts`, `services/backend/src/orders/validate.ts`, `contracts/src/SwapRouter.sol` (OZ ECDSA) |
+| 4 | **Nhân vô hướng / bài toán ECDLP** (probe C) | Z4 | Khoá lab signer; mô hình timing | **SEC-F01** (bản dựng constant-time) | `lab/track_f/probe/`, `lab/corpus/d6_probe.c` |
+| 5 | **Relayer** (khoá gas, ranh giới ký/gửi tx) | Z2 | ETH lab; tính đúng của trạng thái order | khoá một mục đích (SEC-S01), lock singleton (OPS10), genesis (API12), lease + simulate | `services/backend/src/relayer/{worker,rpc,reconcile}.ts` |
+| 6 | **Quản lý khoá & bí mật** (một khoá một mục đích; vòng đời) | Z2/Z5 | `relayer.key`, `receiver/*.jwk` | SEC-S01; xoay khoá có cửa sổ overlap (API06); JWK công khai không có trường private (API15) | `services/backend/src/keys/`, `scripts/ops/seed-secrets.sh`, `.gitignore` |
+| 7 | **Cấu hình triển khai** (profile YAML, compose, mạng) | Z4/Z5 | Việc lỗi có được bật hay không; ranh giới mạng | REQ-09/REQ-31: một file tham số/profile, kiểm chéo `disabled_controls`, DApp không có toggle | `deploy/profiles/*.yaml`, `services/backend/src/faults.ts`, `deploy/compose/*.yml`, `deploy/nginx/edge.conf` |
+| 8 | **Cổng API** (giới hạn, CORS, header JWE) | Z2 | Khả năng dùng API làm oracle; tiết lộ thông tin | allowlist header, từ chối khoá trùng (I8), pin alg/enc/typ (API03), body ≤ 16 KB (API08), rate limit 30/10 s | `services/backend/src/envelope/decrypt.ts`, `api/{limits,cors,errors}.ts` |
+| 9 | **Hợp đồng** Router/Pool/Token (bảo mật "đích") | Z3 | Số dư token, nonce theo owner | Router tự xác minh signer/domain/nonce/deadline/min-out; pool invariant | `contracts/src/`, `contracts/test/router/RouterSecurity.t.sol` |
+| 10 | **Toàn vẹn bằng chứng lab** (truth, manifest) | Z5 | Kết luận nghiên cứu có tái lập được | REQ-15/16/17: solver không đọc truth; evaluator độc lập; manifest có hash | `lab/run_track.py`, `lab/evaluator/`, `docs/experiments/truth-isolation.md` |
+
+---
+
+## b) Phân tích rủi ro bảo mật và biện pháp giảm thiểu đã áp dụng / đề xuất
+
+### b.1) Rủi ro mật mã triển khai (trọng tâm đồ án)
+
+| Rủi ro | Mô hình tấn công | Tài sản / hậu quả | Đã áp dụng | Bằng chứng | Đề xuất thêm |
+|---|---|---|---|---|---|
+| **D — Invalid-curve / small-subgroup** lên receiver ECDH tĩnh (CVE-2015-7940, CVE-2026-26007) | Gửi `epk` không nằm trên P-256 có bậc nhỏ `q`; quan sát 400/202 (`ENVELOPE_REJECTED` vs vượt qua GCM) → học `d mod q` → CRT khôi phục `d` | Khoá receiver → giải mã mọi envelope chụp được (không có quyền ký ví) | **SEC-C01**: kiểm tra `isOnP256(x, y)` trước khi chạm khoá; chuẩn hoá khoá header JWE (I8, API03); `/receiver-key` chỉ trả JWK công khai (API15) | `test/unit/envelope-legacy.test.ts` (oracle cấp 2 chỉ hiện khi tắt control), `test/faults-live.test.ts` (vulnerable: 400 `INVALID_REQUEST` khi đoán đúng, fixed: luôn `ENVELOPE_REJECTED`) | Dùng thư viện chuẩn (jose/WebCrypto) cho đường mã hoá; thêm **subgroup check** (P-256 có bậc nguyên tố nên tương đương, nhưng cần kiểm chứng khi đổi đường cong); giới hạn tỷ lệ truy vấn theo `kid`; cân nhắc ECDH **tạm thời** (forward secrecy) thay khoá tĩnh |
+| **E — Nonce ECDSA bị thiên lệch** (CVE-2024-31497 PuTTY) | Thu `(r, s, hash)` công khai; biết `k` có bit cao bằng 0 → HNP → LLL/BKZ khôi phục khoá ví | Private key ví → ký order/giao dịch thay chủ ví | **SEC-E01**: nonce RFC 6979 deterministic (không bias) | `packages/crypto-vectors/test/signer.test.ts` (bản lỗi: `k < 2^248` ở 24 chữ ký; bản chuẩn: khớp chữ ký viem), `test/faults-live.test.ts` | Không bao giờ tự viết bộ ký trong sản phẩm; dùng thư viện đã kiểm định (viem/@noble có audit); **khoá đã lộ phải xoay** (vá signer không làm khoá cũ bí mật trở lại) |
+| **F — Kênh phụ thời gian** (Minerva, TPM-FAIL, CVE-2024-13176) | Cùng host, đo thời gian nhân vô hướng theo bit của scalar | Khoá lab signer | **SEC-F01**: bản dựng constant-time (double-and-add constant-time / ladder Montgomery) | `lab/track_f`: `detected` (chênh median 1,84 ns, CI loại 0) → `not_detected` (chênh 0) sau vá; 100.000 vết đo thật (D6) | Đo trên host x86_64 pin core (hiện đo trên aarch64); thêm blinding khi ký; dùng triển khai constant-time đã audit |
+| **G — Chữ ký không chuẩn / malleability** (CVE-2026-33895 node-forge) | Biến đổi `(r,s,v)` → `(r, n−s, v')` (high-s) hoặc DER không chuẩn; replay | Backend nhận chữ ký "khác" cho cùng order → griefing/khóa `orderHash` | **SEC-L01**: backend từ chối high-s (`ORDER_REJECTED` 422); Router on-chain (OZ ECDSA) cũng từ chối | `test/faults-live.test.ts` (vulnerable: 202, relayer → `rejected` on-chain; fixed: 422), `SC12_high_s_bad_length_bad_v`, `test_replay_with_mutated_signature_bytes` | Luôn chuẩn hoá chữ ký về một dạng duy nhất trước khi lưu; chặn sớm ở biên (đã làm ở `fixed`); theo dõi `sigHash` riêng khỏi `orderHash` |
+
+### b.2) Rủi ro giao thức / logic
+
+| Rủi ro | Hậu quả | Đã áp dụng | Bằng chứng | Đề xuất thêm |
+|---|---|---|---|---|
+| **Replay / gửi lại order** | Chi tiêu hai lần | Nonce theo owner tiêu một lần trên Router; backend idempotent theo `orderHash`; từ chối order đã ở trạng thái khác `received` | `test_SC02_replay_same_order`, `test_SC03_two_orders_same_nonce`, `API10_twenty_concurrent_same_order`, `API14_resubmit_returns_existing_status` | Ghi nhận `_orderHash` đã tiêu thụ để phát hiện replay sớm |
+| **Đổi trường sau khi ký / sai domain** | Chuyển token đi chỗ khác | Router tự kiểm domain (chainId, verifyingContract, name/version), 8 trường order, deadline, minAmountOut | `SC04–SC07`, `SC08_deadline_boundaries`, `SC14_stale_quote_protected_by_min_out` | — |
+| **Front-run / MEV** (ngoài phạm vi) | Slippage | Chỉ có `minAmountOut` | — | Ghi nhận trong `docs/threat-model` §4; có thể thêm deadline ngắn + private relay |
+| **Relayer gửi lệnh sai / trùng / lên chuỗi sai** | Mất phí, trạng thái sai | Lock singleton (OPS10); kiểm tra genesis (API12); lease khi claim; `simulate` trước broadcast, revert → `rejected` không broadcast; reconcile không replay tx của genesis khác | `OPS01–OPS09`, `I2_old_transactions_are_never_replayed_on_a_reset_chain`, `simulation_revert_rejects_without_broadcast` | Ký gửi với nonce quản lý tập trung; cảnh báo khi `pending_unknown` tồn tại lâu |
+
+### b.3) Rủi ro khoá bí mật / cấu hình / vận hành
+
+| Rủi ro | Hậu quả | Đã áp dụng | Bằng chứng | Đề xuất thêm |
+|---|---|---|---|---|
+| **Lộ khoá gas / receiver** (trong image, git, log) | Tiêu ETH lab; giải mã envelope | Mỗi profile một thư mục secret (`runtime/secrets/<p>`, git-ignored), mount **chỉ đọc** với relayer; quyền `0600`; một khoá một mục đích (SEC-S01); log không chứa bí mật; `api` là dịch vụ duy nhất ghi secret | `test_relayer_key_is_read_only_and_secrets_stay_out_of_git`, `API13_logs_have_no_secrets`, `API15_public_jwk_has_no_private_fields` | Dùng khoá bí mật bên ngoài (Vault/KMS) cho môi trường thật; quét secret trong CI (gitleaks) |
+| **Xoay khoá receiver** | Envelope cũ không giải được | Vòng đời `active → retiring (cửa sổ overlap) → retired`; key hết hạn bị thay khi khởi động | `API06_rotation_window`, `I7_expired_active_key_is_retired_and_replaced_on_startup` | Lịch xoay định kỳ + cảnh báo trước khi hết `retire_after` |
+| **Lỗi bị bật nhầm trên môi trường "sạch"** | Hệ thống thật mang lỗi | Tên profile hợp lệ (`unknown profile rejected at startup`); `disabled_controls` phải khớp tham số (file không gian dối được); profile cố định lúc khởi động, không header/query nào đổi được; **DApp không có nút bật lỗi** (chỉ hiển thị read-only) | `test/unit/faults.test.ts`, `lab/tests/test_ops_config.py::test_dapp_has_no_fault_toggle`, `::test_live_faults_follow_deployed_profile_only` | Ký/checksum file profile (`imageDigest`, `sha256` trong manifest); `standard` là mặc định |
+| **API bị lạm dụng làm oracle / DoS** | Rò rỉ bit khoá; cạn tài nguyên | Giới hạn body 16 KB (API08, 413); rate limit 30 yêu cầu/10 s cho `POST /orders` (429, không bypass bằng query string); lỗi công khai chỉ có `code/message/requestId`, không stack; CORS chỉ phản hồi origin loopback; nginx `client_max_body_size 64k` | `API08_body_too_large_413`, `API08_rate_limited_429`, `I1_rate_limit_not_bypassed_by_query_string`, `test/cors.test.ts` | Rate limit dùng store dùng chung (Redis) khi nhiều bản sao; rate limit theo `kid`; WAF ở biên |
+| **Tiết lộ qua web / mạng** | XSS, MITM, truy cập trực tiếp DB/relayer | TLS 1.2/1.3 ở edge; CSP (`default-src 'self'`, `connect-src` giới hạn), `X-Content-Type-Options`, `Referrer-Policy`; chỉ edge (8443) và DB loopback (127.0.0.1:55432) được publish; 4 vùng mạng edge/app/rpc/lab, service khai báo mạng tường minh; indexer **không được mount** thư mục secret (không có khoá gas); relayer nhận thư mục secret ở chế độ **chỉ đọc** và code chỉ đọc `relayer.key` | `test_only_edge_and_loopback_db_are_published`, `test_network_zones_7_8`, `deploy/nginx/edge.conf` | **Tách mount**: relayer hiện thấy cả `receiver/*.jwk` qua mount `:ro` của cả thư mục — chỉ mount đúng một tệp `relayer.key` để khoá receiver không nằm trong hệ thống file của relayer; chứng chỉ thật (hiện self-signed lab); bỏ `'unsafe-inline'` trong CSP (nonce/hash); mTLS giữa api và db |
+| **Nóng lỗi ẩn do test bị bỏ qua** | Lỗi chỉ phát hiện khi chạy thật | CI chạy `make test`; guard test kiến trúc; chạy đủ test slow | `.github/workflows/ci.yml`, `test_ci_runs_make_test` | Chạy CI trên x86_64 và arm64; dựng compose profile trong CI |
+
+### b.4) Đánh giá tổng hợp
+
+- **Đã đóng (có bằng chứng tự động):** SEC-C01, SEC-E01, SEC-L01 ở profile `standard`/`fixed`;
+  replay/domain/nonce/min-out ở Router; lock/genesis/simulate ở relayer; giới hạn API; tách bí mật; zoning.
+  Vòng lặp đề bài chạy thật `make cycle` cho cả 4 track đều cho `fixed_verified`.
+- **Còn mở (ghi nhận trung thực):**
+  1. **Forward secrecy**: receiver dùng khoá ECDH tĩnh → nếu `d` lộ, mọi envelope đã chụp đều giải được.
+  2. **Chứng chỉ self-signed** và CSP còn `'unsafe-inline'` (chấp nhận được cho lab).
+  3. **Rate limit trong bộ nhớ** của một tiến trình — không dùng được khi chạy nhiều bản sao api.
+  4. **MEV/front-running** ngoài phạm vi (ghi trong threat model §4).
+  5. **Timing** mới đo trên aarch64; cần đo lại trên x86_64 pin core (ADR 0010).
+  6. **Stack compose** chưa kiểm chứng trên máy soạn thảo (không có Docker); CI chưa từng chạy xanh.
+  7. **Least-privilege chưa triệt để ở relayer**: compose mount cả thư mục secret `:ro` cho relayer
+     (code chỉ đọc `relayer.key`, nhưng tệp `receiver/*.jwk` vẫn nằm trong hệ thống file của nó) —
+     nên chỉ mount đúng một tệp `relayer.key`. (`*ro` trong sơ đồ.)
+
+### Bằng chứng (số đo thật tại commit `6c331aa`)
+
+| Bộ kiểm thử | Kết quả |
+|---|---|
+| `forge test` (Router/Pool/Token, 10 suite) | **48/48** |
+| backend vitest (api, orders, relayer, indexer, keys, limits, envelope, faults-live) | **117/117** |
+| DApp vitest (gồm `wagmi.test.ts` cho ví lab) | **132/132** |
+| `packages/crypto-vectors` (signer, policy) | **14/14** |
+| `packages/schemas` | **22/22** |
+| Python unit (`pytest -m "not slow"`) | **363/363** |
+| E2E sống (`scripts/e2e/dapp.sh`, `scripts/backend/smoke.sh`) | `standard` và `vulnerable` đều `confirmed` |

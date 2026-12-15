@@ -36,6 +36,9 @@ Bối cảnh, mục tiêu, phạm vi (sàn swap EVM cục bộ + lab ECC 4 track
 
 Phân loại thất bại triển khai: invalid-curve, small-subgroup, biased-nonce, timing, signature malleability.
 
+> Bài trả lời "Lựa chọn 2 — cấu hình/triển khai, thành phần quan trọng về bảo mật, rủi ro & giảm thiểu":
+> [`security-architecture.md`](security-architecture.md).
+
 > _[Phần văn xuôi: tác giả hoàn thiện]_
 
 ## Bốn track tấn công (D/E/F/G)
