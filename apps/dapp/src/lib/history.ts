@@ -1,5 +1,6 @@
 /** Owner order list + single order view (backend GET /wallets/:address/orders, GET /orders/:hash). */
 import { isAddress, isHash } from "viem";
+import { tokenFor } from "../auth/useSession.js";
 
 export interface OrderSummary {
   orderHash: string;
@@ -24,7 +25,10 @@ export function parseOrder(o: unknown): OrderSummary | null {
 
 export async function fetchOrders(baseUrl: string, owner: string, limit = 20, signal?: AbortSignal): Promise<OrderSummary[]> {
   if (!isAddress(owner, { strict: false })) throw new Error("owner address is invalid");
-  const res = await fetch(`${baseUrl}/wallets/${owner}/orders?limit=${limit}`, { signal });
+  const token = tokenFor(owner);
+  const headers: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {};
+  const res = await fetch(`${baseUrl}/wallets/${owner}/orders?limit=${limit}`, { signal, headers });
+  if (res.status === 401 || res.status === 403) throw new Error("cần đăng nhập bằng ví để xem lịch sử lệnh");
   if (!res.ok) throw new Error(`/wallets/:address/orders trả HTTP ${res.status}`);
   const body = (await res.json()) as { items?: unknown };
   if (!Array.isArray(body.items)) throw new Error("định dạng danh sách lệnh không hợp lệ");

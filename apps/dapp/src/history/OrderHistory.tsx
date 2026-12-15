@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import type { Hex } from "viem";
+import { useSession } from "../auth/useSession.js";
 import { fetchOrder, fetchOrders, shortHex, type OrderSummary } from "../lib/history.js";
 import { STATUS_VIEW, statusTone } from "../lib/lifecycle.js";
 
@@ -17,6 +18,7 @@ type State = { loading: true } | { loading: false; items: OrderSummary[]; error:
  * received → submitted → confirmed without pressing anything. */
 export function OrderHistory({ owner, baseUrl, refreshKey, pollMs = 5000 }: OrderHistoryProps) {
   const [state, setState] = useState<State>({ loading: true });
+  const { token } = useSession(); // refetch right after login/logout
   const [selected, setSelected] = useState<OrderSummary | null>(null);
 
   useEffect(() => {
@@ -34,7 +36,7 @@ export function OrderHistory({ owner, baseUrl, refreshKey, pollMs = 5000 }: Orde
     };
     void load();
     return () => { ctrl.abort(); if (timer) clearTimeout(timer); };
-  }, [owner, baseUrl, refreshKey, pollMs]);
+  }, [owner, baseUrl, refreshKey, pollMs, token]);
 
   async function pick(o: OrderSummary) {
     setSelected(o);

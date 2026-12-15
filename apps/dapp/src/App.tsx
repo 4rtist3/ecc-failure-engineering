@@ -8,6 +8,8 @@ import { TokenBalances } from "./wallet/TokenBalances.js";
 import { Faucet } from "./wallet/Faucet.js";
 import { PoolPanel } from "./pool/PoolPanel.js";
 import { SwapFlow } from "./swap/SwapFlow.js";
+import { LoginButton } from "./auth/LoginButton.js";
+import { logout } from "./auth/useSession.js";
 import { OrderHistory } from "./history/OrderHistory.js";
 import { HistoryPage } from "./history/HistoryPage.js";
 import { LiquidityPage } from "./liquidity/LiquidityPage.js";
@@ -39,6 +41,7 @@ export function App() {
   const chainId = useChainId();
   const { connect, connectors } = useConnect();
   const { disconnect } = useDisconnect();
+  useEffect(() => { logout(); }, [address]); // a session belongs to one wallet address
   const eth = useBalance({ address, query: { enabled: !!address } });
   const [config, setConfig] = useState<ConfigState>({ kind: "loading" });
   const [view, setView] = useState<View>("overview");
@@ -175,6 +178,7 @@ export function App() {
                     <NavLinks onNavigate={navigate} />
                   </div>
                   <div className="col-orders">
+                    <LoginButton baseUrl={BACKEND_URL} address={address} />
                     <OrderHistory owner={address} baseUrl={BACKEND_URL} refreshKey={accepted} />
                   </div>
                 </div>
@@ -184,7 +188,7 @@ export function App() {
 
           {view === "market" && (ready && cfg ? <Markets config={cfg} onSwap={() => navigate("swap")} /> : <NeedWallet cfg={cfg} />)}
           {view === "liquidity" && (ready && cfg && address ? <LiquidityPage owner={address} config={cfg} /> : <NeedWallet cfg={cfg} />)}
-          {view === "history" && (ready && cfg && address ? <HistoryPage owner={address} baseUrl={BACKEND_URL} refreshKey={accepted} /> : <NeedWallet cfg={cfg} />)}
+          {view === "history" && (ready && cfg && address ? <><LoginButton baseUrl={BACKEND_URL} address={address} /><HistoryPage owner={address} baseUrl={BACKEND_URL} refreshKey={accepted} /></> : <NeedWallet cfg={cfg} />)}
 
           {view === "lab" && <LabResults />}
         </main>
