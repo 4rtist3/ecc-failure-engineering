@@ -1,5 +1,6 @@
+"""V03 — single parameterized compose stack (5 trust zones) + CI runs `make test`."""
+
 import re
-"""V03 — docker compose profiles (standard/vulnerable/fixed) + CI runs `make test`."""
 
 from pathlib import Path
 
@@ -8,13 +9,16 @@ import yaml
 ROOT = Path(__file__).resolve().parents[2]
 
 
-def test_profiles_yaml_has_three_profiles():
-    doc = yaml.safe_load((ROOT / "deploy" / "compose" / "profiles.yml").read_text())
-    profiles = set()
-    for svc in doc.get("services", {}).values():
-        for p in svc.get("profiles", []):
-            profiles.add(p)
-    assert {"standard", "vulnerable", "fixed"} <= profiles
+def test_stack_is_one_parameterized_service_set():
+    """One set of services selected by SWAP_PROFILE + project name; no per-profile copies, no `vulnerable`."""
+    stack = _compose("stack.yml")
+    assert not (ROOT / "deploy" / "compose" / "profiles.yml").exists()
+    for name, svc in stack["services"].items():
+        assert "profiles" not in svc, f"{name}: compose profiles must not select the fault profile"
+        assert not re.search(r"-(standard|fixed|vulnerable)$", name), name
+    text = (ROOT / "deploy" / "compose" / "stack.yml").read_text()
+    assert "vulnerable" not in text.replace("F_vulnerable_build", "")
+    assert "SWAP_PROFILE" in text and "COMPOSE_PROJECT_NAME" in (ROOT / "Makefile").read_text()
 
 
 def test_ci_runs_make_test():
@@ -33,54 +37,115 @@ def _compose(name):
     return yaml.safe_load((ROOT / "deploy" / "compose" / name).read_text())
 
 
+def _all_services():
+    """db.yml + stack.yml + edge.yml merged by service name (what `docker compose -f a -f b -f c` sees)."""
+    out = {}
+    for f in ("db.yml", "stack.yml", "edge.yml"):
+        for name, svc in _compose(f)["services"].items():
+            out.setdefault(name, {}).update(svc)
+    return out
+
+
+def _nets(svc):
+    n = svc.get("networks", [])
+    return set(n if isinstance(n, list) else n.keys())
+
+
 def test_network_zones_7_8():
-    """Proposal 7.8: edge/app/rpc/lab zones; a service lists its networks explicitly."""
-    net = yaml.safe_load((ROOT / "deploy" / "compose" / "db.yml").read_text())["networks"]
-    assert {"edge", "app", "rpc", "lab"} <= set(net)
-    svcs = _compose("profiles.yml")["services"]
-    for p in ("standard", "vulnerable", "fixed"):
-        # relayer needs app: it claims jobs + holds the advisory lock in Postgres (db lives on `app` only)
-        assert set(svcs[f"relayer-{p}"]["networks"]) == {"app", "rpc"}
-        assert set(svcs[f"api-{p}"]["networks"]) == {"app", "rpc"}
-        assert set(svcs[f"indexer-{p}"]["networks"]) == {"app", "rpc"}
-        assert svcs[f"relayer-{p}"]["command"] == ["pnpm", "relayer"]
-        assert svcs[f"relayer-{p}"]["depends_on"][f"api-{p}"]["condition"] == "service_healthy"
+    """Proposal 7.8: five zones, listed explicitly per service; edge never touches `app`."""
+    net = _compose("stack.yml")["networks"]
+    assert set(net) == {"edge", "front", "app", "rpc", "lab"}
+    svcs = _all_services()
+    assert _nets(svcs["edge"]) == {"edge", "front"}
+    assert _nets(svcs["api"]) == {"front", "app", "rpc"}
+    # relayer needs app: it claims jobs + holds the advisory lock in Postgres (db lives on `app` only)
+    assert _nets(svcs["relayer"]) == {"app", "rpc"}
+    assert _nets(svcs["indexer"]) == {"app", "rpc"}
+    assert _nets(svcs["db"]) == {"app"}
+    assert svcs["relayer"]["command"] == ["pnpm", "relayer"]
+    assert svcs["relayer"]["depends_on"]["api"]["condition"] == "service_healthy"
+
+
+def test_edge_not_on_app_network():
+    svcs = _all_services()
+    assert _nets(svcs["edge"]) == {"edge", "front"}
+    assert "app" not in _nets(svcs["edge"]) and "rpc" not in _nets(svcs["edge"])
+    assert not (_nets(svcs["edge"]) & _nets(svcs["db"])), "edge must have no path to the database"
+
+
+def test_networks_are_project_scoped():
+    """A hardcoded `name: ecclab-app` would make two profiles share (and collide on) one network."""
+    for f in ("db.yml", "stack.yml", "edge.yml"):
+        for net, conf in (_compose(f).get("networks") or {}).items():
+            assert "name" not in (conf or {}), f"{f}: network {net} has a hardcoded name"
 
 
 def test_every_db_client_shares_a_network_with_db():
-    """Docker only resolves a service name between containers on a shared network: a backend service
-    whose DATABASE_URL targets `db` must be attached to at least one of db's networks, otherwise the
-    stack starts but the service cannot connect (regression guard: relayer used to be on `rpc` only)."""
-    db_nets = set(_compose("db.yml")["services"]["db"]["networks"])
-    svcs = _compose("profiles.yml")["services"]
-    clients = [
-        name
-        for name, svc in svcs.items()
-        if "@db:" in str(svc.get("environment", {}).get("DATABASE_URL", ""))
-    ]
-    assert len(clients) == 9, clients  # api/relayer/indexer x 3 profiles
+    """Docker only resolves a service name between containers on a shared network (regression guard:
+    relayer used to be on `rpc` only)."""
+    svcs = _all_services()
+    db_nets = _nets(svcs["db"])
+    clients = [n for n, s in svcs.items() if "@db:" in str(s.get("environment", {}).get("DATABASE_URL", ""))]
+    assert sorted(clients) == ["api", "indexer", "relayer"], clients
     for name in clients:
-        assert set(svcs[name]["networks"]) & db_nets, (name, svcs[name]["networks"], db_nets)
+        assert _nets(svcs[name]) & db_nets, name
 
 
-def test_only_edge_and_loopback_db_are_published():
-    published = []
-    for name in ("db.yml", "profiles.yml", "edge.yml"):
-        for svc in _compose(name)["services"].values():
-            for port in svc.get("ports", []):
-                published.append((name, port))
-    assert [(n, str(p)) for n, p in published] == [("db.yml", "127.0.0.1:55432:5432"), ("edge.yml", "8443:8443")]
+def test_only_edge_publishes_ports():
+    published = [(n, str(p)) for n, s in _all_services().items() for p in s.get("ports", [])]
+    assert len(published) == 1 and published[0][0] == "edge" and published[0][1].endswith(":8443"), published
+
+
+def test_db_not_published():
+    assert "ports" not in _all_services()["db"]
+
+
+def test_chain_and_lab_runner_services_exist():
+    svcs = _all_services()
+    assert {"edge", "api", "relayer", "indexer", "db", "chain", "deployer", "lab-runner", "dashboard"} <= set(svcs)
+    assert "ports" not in svcs["chain"], "anvil is reachable only on the rpc network"
+    assert _nets(svcs["chain"]) == {"rpc"}
+    assert svcs["chain"]["image"].startswith("ecclab/foundry")
+    assert svcs["lab-runner"]["image"].startswith("ecclab/lab") and "lab" in _nets(svcs["lab-runner"])
+    assert svcs["dashboard"]["image"].startswith("ecclab/lab") and _nets(svcs["dashboard"]) == {"lab"}
+    assert svcs["deployer"].get("restart") == "no"
+    # dashboard is evidence-read-only: every bind mount of runs/ or the source is :ro
+    runs = [v for v in svcs["dashboard"]["volumes"] if "runs" in v]
+    assert runs and all(v.endswith(":ro") for v in runs)
+
+
+def _mounts(svc, container_prefix):
+    return [v for v in svc.get("volumes", []) if v.split(":")[1].startswith(container_prefix)]
+
+
+def test_api_and_relayer_have_disjoint_secret_mounts():
+    svcs = _all_services()
+    api = _mounts(svcs["api"], "/secrets")
+    rel = _mounts(svcs["relayer"], "/secrets")
+    assert any("/receiver" in v and not v.endswith(":ro") for v in api), "api owns receiver/ (rw)"
+    assert any("/jwt" in v for v in api)
+    assert not any("relayer.key" in v for v in api), "api must not see the gas key"
+    assert len(rel) == 1 and "relayer.key" in rel[0] and rel[0].endswith(":ro"), rel
+    assert not any(v.rstrip("/").endswith(":/secrets") or v.endswith(":/secrets:ro") for v in api + rel), \
+        "no service mounts the whole secrets dir"
+    host = lambda vs: {v.split(":")[0] for v in vs}  # noqa: E731
+    assert not host(api) & host(rel)
+    assert not _mounts(svcs["indexer"], "/secrets"), "indexer holds no secret"
+    for v in api + rel:
+        assert "runtime/secrets/${SWAP_PROFILE" in v
 
 
 def test_relayer_key_is_read_only_and_secrets_stay_out_of_git():
-    svcs = _compose("profiles.yml")["services"]
-    for p in ("standard", "vulnerable", "fixed"):
-        rel = [v for v in svcs[f"relayer-{p}"]["volumes"] if v.endswith(":/secrets:ro")]
-        assert len(rel) == 1 and f"runtime/secrets/{p}" in rel[0]
-        api = [v for v in svcs[f"api-{p}"]["volumes"] if v.endswith(":/secrets")]
-        assert len(api) == 1, "api owns the receiver key dir (rw)"
     ignored = (ROOT / ".gitignore").read_text().split("\n")
     assert "runtime/" in ignored and "deploy/certs/" in ignored
+    sh = (ROOT / "scripts" / "ops" / "seed-secrets.sh").read_text()
+    assert "receiver" in sh and "jwt" in sh and "relayer.key" in sh
+
+
+def test_nginx_edge_rate_limits_and_proxies_api():
+    conf = (ROOT / "deploy" / "nginx" / "edge.conf").read_text()
+    assert "limit_req_zone" in conf and "limit_req zone=" in conf
+    assert "proxy_pass http://api:8080/" in conf
 
 
 #: Views that only DISPLAY which profile a past run used (the evidence bundle). They may name the
@@ -212,11 +277,9 @@ def test_live_faults_follow_deployed_profile_only():
     assert "`${baseUrl}/config`" in wagmi and "signerPolicyOf" in wagmi
     assert not any(w in wagmi for w in ("localStorage.", "sessionStorage.", "location.search", "URLSearchParams"))
 
-    # 4. Compose binds each api-<p> service to its matching SWAP_PROFILE and mounts deploy/profiles.
-    svcs = _compose("profiles.yml")["services"]
-    for p in ("standard", "vulnerable", "fixed"):
-        env = svcs[f"api-{p}"].get("environment", {})
-        if isinstance(env, list):
-            assert f"SWAP_PROFILE={p}" in env
-        else:
-            assert env.get("SWAP_PROFILE") == p
+    # 4. One compose stack: api/relayer/indexer all take the profile from SWAP_PROFILE (set per project by the
+    #    Makefile), never a hardcoded value, so `lab-up PROFILE=x` is the only switch.
+    svcs = _all_services()
+    for name in ("api", "relayer", "indexer"):
+        env = svcs[name].get("environment", {})
+        assert "SWAP_PROFILE" in env and "${SWAP_PROFILE" in str(env["SWAP_PROFILE"]), name
