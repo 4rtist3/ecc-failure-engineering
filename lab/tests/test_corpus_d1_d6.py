@@ -252,6 +252,11 @@ def test_cve_2019_9155_dossier_exists():
     assert any("CVE-2019-9155" in s for s in d["provenance"]["sources"])
     assert "feedback" in (d["root_cause"] + d["impact"]).lower()
     assert "CVE-2019-9155" in {m.cve for m in CATALOG}
+    # versions per NVD/OSV/GitLab/Snyk: affected <=4.2.0, fixed 4.2.1 (4.2.0 is CVE-2019-9154's fix)
+    assert d["affected"] == "<=4.2.0" and d["fixed"] == "4.2.1"
+    m = next(m for m in CATALOG if m.cve == "CVE-2019-9155")
+    assert (m.affected, m.fixed) == ("<=4.2.0", "4.2.1")
+    assert "NVD only" not in d["attempt"]["reason"]
 
 
 def test_d7_dossiers_have_revised_fields():

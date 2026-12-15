@@ -48,7 +48,7 @@ def _summ_fixed(cve: str, att: dict) -> tuple[str, str]:
     if cve == "CVE-2024-13176":
         return "n/a", "không đo trên host này: cần Linux x86_64 pin core (ADR 0010)"
     if cve == "CVE-2019-9155":
-        return "n/a", "literature_only: chưa dựng build OpenPGP.js <4.2.0 / 4.2.0 trong lab này"
+        return "n/a", "literature_only: chưa dựng build OpenPGP.js <=4.2.0 / 4.2.1 trong lab này"
     return "n/a", ""
 
 

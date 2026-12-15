@@ -68,7 +68,7 @@ def _live_attempts(root: Path) -> dict[str, dict]:
         "CVE-2024-31497": putty_p521.attempt(),
         "CVE-2024-13176": openssl_timing.attempt(),
         "CVE-2019-9155": {"tier": "literature_only",
-                          "reason": "documented from the Revised spec table and NVD only; "
+                          "reason": "documented from the Revised spec table and public advisories (OSV/GitLab/Snyk; OSV ties the fix to 4.3.0); "
                                     "no OpenPGP.js build or oracle was run in this lab"},
     }
 
