@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Create runtime/secrets/<profile>/relayer.key for the compose backend (Proposal 7.6: secret file
-# per service, never in Git/image). LAB ONLY: the default is anvil account #2's PUBLIC dev key,
+# Create runtime/secrets/<profile>/{receiver/,jwt/,relayer.key} for the compose stack (Proposal 7.6: secret per
+# service, never in Git/image). api mounts receiver/ + jwt/; relayer mounts ONLY relayer.key (read-only). LAB ONLY: the default is anvil account #2's PUBLIC dev key,
 # which only exists on the throw-away lab chain. An existing key file is never overwritten.
 # Usage: scripts/ops/seed-secrets.sh standard|fixed|D_missing_validation|E_nonce_bias|F_vulnerable_build|G_weak_policy
 set -euo pipefail
@@ -10,7 +10,9 @@ case "$PROFILE" in standard|fixed|D_missing_validation|E_nonce_bias|F_vulnerable
 # Public anvil dev key #2 — same account scripts/backend/smoke.sh and the e2e script use.
 DEFAULT_KEY=0x5de4111afa1a4b94908f83103eb1f1706367c2e68ca870fc3fb9a804cdab365a
 DIR="runtime/secrets/$PROFILE"
-mkdir -p "$DIR"; chmod 700 "$DIR"
+# Per-service subdirs. receiver/ and jwt/ are written by the api container (uid 1000 = node): make them
+# writable by it; relayer.key stays 600. (The 0777 dirs sit under a 700 parent, so only the host user can reach them.)
+mkdir -p "$DIR/receiver" "$DIR/jwt"; chmod 700 "$DIR"; chmod 777 "$DIR/receiver" "$DIR/jwt"
 if [ -s "$DIR/relayer.key" ]; then
   echo "relayer.key already present for '$PROFILE' (not overwritten)"
 else

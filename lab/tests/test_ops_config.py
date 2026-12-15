@@ -115,7 +115,8 @@ def test_chain_and_lab_runner_services_exist():
 
 
 def _mounts(svc, container_prefix):
-    return [v for v in svc.get("volumes", []) if v.split(":")[1].startswith(container_prefix)]
+    # the host part may hold `${SWAP_PROFILE:-standard}`, so take the container path from the right
+    return [v for v in svc.get("volumes", []) if re.search(r":(/[^:]*)(?::ro)?$", v).group(1).startswith(container_prefix)]
 
 
 def test_api_and_relayer_have_disjoint_secret_mounts():
@@ -128,7 +129,7 @@ def test_api_and_relayer_have_disjoint_secret_mounts():
     assert len(rel) == 1 and "relayer.key" in rel[0] and rel[0].endswith(":ro"), rel
     assert not any(v.rstrip("/").endswith(":/secrets") or v.endswith(":/secrets:ro") for v in api + rel), \
         "no service mounts the whole secrets dir"
-    host = lambda vs: {v.split(":")[0] for v in vs}  # noqa: E731
+    host = lambda vs: {re.sub(r":/[^:]*(:ro)?$", "", v) for v in vs}  # noqa: E731
     assert not host(api) & host(rel)
     assert not _mounts(svcs["indexer"], "/secrets"), "indexer holds no secret"
     for v in api + rel:

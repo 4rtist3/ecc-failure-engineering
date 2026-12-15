@@ -120,9 +120,10 @@ test-backend-smoke:
 # ---- Proposal 7.11 operator contract -----------------------------------------
 # PROFILE = deployment profile (standard|fixed|D_missing_validation|E_nonce_bias|F_vulnerable_build|G_weak_policy).
 # TRACK = D|E|F|G (`make cycle` picks the matching fault profile itself). One control off per profile.
-# LAB_RPC_URL = what the compose backend uses to reach anvil. For `make lab-up` on one Linux host:
-#   make chain-up ANVIL_HOST=bridge   (anvil binds the docker bridge gateway, not 0.0.0.0)
-#   make lab-up PROFILE=standard      (api + relayer + indexer + db + HTTPS edge :8443)
+# (LAB_RPC_URL is only for host-side tooling; the compose services talk to http://chain:8545 on the rpc network.)
+#   make lab-up PROFILE=standard      (chain + deployer + api + relayer + indexer + db + lab-runner + dashboard
+#                                      + HTTPS edge :8443; anvil runs in the stack, reachable only on the rpc network)
+# (`make chain-up` = host anvil for host-side dev/tests only; the compose stack does not use it.)
 PROFILE ?= standard
 PROFILES_OK := standard fixed D_missing_validation E_nonce_bias F_vulnerable_build G_weak_policy
 ifeq ($(filter $(PROFILE),$(PROFILES_OK)),)
@@ -130,8 +131,14 @@ $(error PROFILE must be one of: $(PROFILES_OK); got "$(PROFILE)")
 endif
 TRACK ?= D
 RUN_ID ?=
-export LAB_RPC_URL ?= http://host.docker.internal:8545
-COMPOSE = docker compose -p ecclab-$(PROFILE) -f deploy/compose/db.yml -f deploy/compose/profiles.yml -f deploy/compose/edge.yml --profile $(PROFILE)
+# ONE stack (deploy/compose/stack.yml) parameterised by SWAP_PROFILE; COMPOSE_PROJECT_NAME scopes containers,
+# networks and volumes per profile (no compose --profile, no -p). The same env feeds ${SWAP_PROFILE} in the YAML.
+export SWAP_PROFILE = $(PROFILE)
+# compose project names must be lowercase
+export COMPOSE_PROJECT_NAME = ecclab-$(shell echo $(PROFILE) | tr A-Z a-z)
+export UIDGID
+export GIT_COMMIT ?= $(shell git rev-parse HEAD 2>/dev/null || echo unknown)
+COMPOSE = docker compose -f deploy/compose/db.yml -f deploy/compose/stack.yml -f deploy/compose/edge.yml
 
 chain-up:
 	@ANVIL_HOST=$(ANVIL_HOST) bash scripts/chain/up.sh
@@ -142,7 +149,7 @@ seed-secrets:
 lab-config:
 	@$(COMPOSE) config -q && echo "compose config OK ($(PROFILE))"
 
-lab-up: seed-secrets lab-config
+lab-up: seed-secrets sol-libs lab-config
 	$(COMPOSE) up -d --build --wait
 	@echo "profile=$(PROFILE) up. DApp+API: https://127.0.0.1:8443  (build the DApp with VITE_BACKEND_URL=/api)"
 

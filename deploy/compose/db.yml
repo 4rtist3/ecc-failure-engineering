@@ -1,5 +1,7 @@
-# Local lab PostgreSQL. Credentials are lab-only defaults; the host port is loopback only.
-# Per-profile schemas are created by deploy/postgres/init-profiles.sql.
+# Lab PostgreSQL: zone `app` only, NO published port (reachable by api/relayer/indexer, never by edge).
+# One schema per profile is created by deploy/postgres/init-profiles.sql. Credentials are lab-only.
+# Networks and the rest of the stack live in stack.yml; the compose project (ecclab-<profile>) scopes
+# the volume and networks so two profiles never collide.
 services:
   db:
     image: postgres:16-alpine
@@ -7,8 +9,6 @@ services:
       POSTGRES_USER: ecclab
       POSTGRES_PASSWORD: ecclab
       POSTGRES_DB: ecclab
-    ports:
-      - "127.0.0.1:55432:5432"
     volumes:
       - ecclab-db:/var/lib/postgresql/data
       - ../postgres/init-profiles.sql:/docker-entrypoint-initdb.d/01-profiles.sql:ro
@@ -21,13 +21,3 @@ services:
 
 volumes:
   ecclab-db:
-
-networks:
-  app:
-    name: ecclab-app
-  rpc:
-    name: ecclab-rpc
-  lab:
-    name: ecclab-lab
-  edge:
-    name: ecclab-edge
