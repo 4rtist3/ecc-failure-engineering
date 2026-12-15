@@ -23,6 +23,7 @@ below is in ns (ticks converted via the timebase), labelled synthetic.
 `collector.collect_openssl_record()` emits this as one labelled record (`level=detection`,
 `not_rdtsc=true`, `counter_source`, `host_suitable_for_cve_timing=false`). A real reproduction needs an
 x86_64 host with RDTSC, a pinned core and ~10^5+ signatures. Measured numbers are in the Task 14 report.
+
 **Measured result (null):** on the real OpenSSL 3.0.15 (vulnerable) vs 3.0.16 (patched) P-521 signing builds, vuln ≈ patched — no detectable difference at this detection level (`detectable=false`; the ~0.15% mean gap is within the spread and the 40 ns counter resolution), so we claim neither that CVE-2024-13176 is nor is not observable here.
 
 The "synthetic controls" below remain synthetic calibration, separate from this OpenSSL measurement.
