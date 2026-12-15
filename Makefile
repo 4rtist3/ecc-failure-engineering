@@ -106,10 +106,10 @@ test-chain:
 	@bash scripts/chain/smoke.sh
 
 db-up:
-	docker compose -p ecclab -f deploy/compose/db.yml up -d --wait
+	docker compose -p ecclab -f deploy/compose/db.yml -f deploy/compose/db.dev.yml up -d --wait
 
 db-down:
-	docker compose -p ecclab -f deploy/compose/db.yml down
+	docker compose -p ecclab -f deploy/compose/db.yml -f deploy/compose/db.dev.yml down
 
 test-backend:
 	pnpm --filter @ecclab/backend test

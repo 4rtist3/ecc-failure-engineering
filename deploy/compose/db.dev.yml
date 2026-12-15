@@ -1,0 +1,9 @@
+# Dev/test override used ONLY by `make db-up`/`db-down`: makes the standalone db valid (defines the
+# `app` network that stack.yml normally provides) and reachable on loopback for the backend live tests.
+# Never part of COMPOSE (the lab stack): the prod db stays internal with no host port.
+services:
+  db:
+    ports: ["127.0.0.1:55432:5432"]
+
+networks:
+  app: {}
