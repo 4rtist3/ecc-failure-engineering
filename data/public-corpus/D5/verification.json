@@ -140,7 +140,7 @@
       "message_hex": "6563636c61622044352065643235353139206d657373616765",
       "pubkey_hex": "0475cb53d9f84ebb223191be6707937e2e120b495dd99d9b2adebe6502f1711a",
       "library": "pyca/cryptography",
-      "version": "reference"
+      "version": "50.0.2"
     },
     {
       "id": "G-ed25519-noncanon-0",
@@ -155,7 +155,7 @@
       "message_hex": "6563636c61622044352065643235353139206d657373616765",
       "pubkey_hex": "0475cb53d9f84ebb223191be6707937e2e120b495dd99d9b2adebe6502f1711a",
       "library": "pyca/cryptography",
-      "version": "reference"
+      "version": "50.0.2"
     },
     {
       "id": "G-jwt-valid-0",
@@ -170,7 +170,7 @@
       "now": 1800000000,
       "encoding_class": "jws-raw64",
       "library": "pyca/cryptography",
-      "version": "reference"
+      "version": "50.0.2"
     },
     {
       "id": "G-jwt-noncanon-0",
@@ -185,7 +185,7 @@
       "now": 1800000000,
       "encoding_class": "jws-raw64",
       "library": "pyca/cryptography",
-      "version": "reference"
+      "version": "50.0.2"
     },
     {
       "id": "G-jwt-algconf-0",
@@ -200,7 +200,7 @@
       "now": 1800000000,
       "encoding_class": "jws-raw64",
       "library": "pyca/cryptography",
-      "version": "reference"
+      "version": "50.0.2"
     },
     {
       "id": "G-jwt-expired-0",
@@ -215,7 +215,7 @@
       "now": 1800000000,
       "encoding_class": "jws-raw64",
       "library": "pyca/cryptography",
-      "version": "reference"
+      "version": "50.0.2"
     }
   ],
   "matrix": [
@@ -404,7 +404,7 @@
       "class": "valid",
       "scheme": "ed25519",
       "library": "pyca/cryptography",
-      "version": "reference",
+      "version": "50.0.2",
       "adapter": "ed25519_strict",
       "expected": "accept",
       "actual": "accept"
@@ -414,7 +414,7 @@
       "class": "non_canonical",
       "scheme": "ed25519",
       "library": "pyca/cryptography",
-      "version": "reference",
+      "version": "50.0.2",
       "adapter": "ed25519_strict",
       "expected": "reject",
       "actual": "reject"
@@ -424,7 +424,7 @@
       "class": "valid",
       "scheme": "jwt-es256",
       "library": "pyca/cryptography",
-      "version": "reference",
+      "version": "50.0.2",
       "adapter": "jwt_es256_strict",
       "expected": "accept",
       "actual": "accept"
@@ -434,7 +434,7 @@
       "class": "valid",
       "scheme": "jwt-es256",
       "library": "pyca/cryptography",
-      "version": "reference",
+      "version": "50.0.2",
       "adapter": "jwt_es256_weak",
       "expected": "accept",
       "actual": "accept"
@@ -444,7 +444,7 @@
       "class": "non_canonical",
       "scheme": "jwt-es256",
       "library": "pyca/cryptography",
-      "version": "reference",
+      "version": "50.0.2",
       "adapter": "jwt_es256_strict",
       "expected": "reject",
       "actual": "reject"
@@ -454,7 +454,7 @@
       "class": "non_canonical",
       "scheme": "jwt-es256",
       "library": "pyca/cryptography",
-      "version": "reference",
+      "version": "50.0.2",
       "adapter": "jwt_es256_weak",
       "expected": "reject",
       "actual": "accept"
@@ -464,7 +464,7 @@
       "class": "alg_confusion",
       "scheme": "jwt-es256",
       "library": "pyca/cryptography",
-      "version": "reference",
+      "version": "50.0.2",
       "adapter": "jwt_es256_strict",
       "expected": "reject",
       "actual": "reject"
@@ -474,7 +474,7 @@
       "class": "alg_confusion",
       "scheme": "jwt-es256",
       "library": "pyca/cryptography",
-      "version": "reference",
+      "version": "50.0.2",
       "adapter": "jwt_es256_weak",
       "expected": "reject",
       "actual": "reject"
@@ -484,7 +484,7 @@
       "class": "expired",
       "scheme": "jwt-es256",
       "library": "pyca/cryptography",
-      "version": "reference",
+      "version": "50.0.2",
       "adapter": "jwt_es256_strict",
       "expected": "reject",
       "actual": "reject"
@@ -494,7 +494,7 @@
       "class": "expired",
       "scheme": "jwt-es256",
       "library": "pyca/cryptography",
-      "version": "reference",
+      "version": "50.0.2",
       "adapter": "jwt_es256_weak",
       "expected": "reject",
       "actual": "reject"

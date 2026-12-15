@@ -19,6 +19,9 @@ from lab.track_g.adapters import (ed25519_na, ed25519_strict, jwt_es256_strict, 
                                   strict_evm)
 from lab.track_g.mutations.gen_mutations import generate
 
+import cryptography
+
+_CRYPTO_VERSION = cryptography.__version__
 ROOT = Path(__file__).resolve().parents[2]
 OUT_PATH = ROOT / "data" / "public-corpus" / "D5" / "verification.json"
 
@@ -34,7 +37,7 @@ def _ed25519_fixtures() -> list[dict]:
     s = int.from_bytes(sig[32:], "little")
     noncanon = sig[:32] + ((s + L) % (1 << 256)).to_bytes(32, "little")
     base = {"scheme": "ed25519", "message_hex": _ED_MSG.hex(), "pubkey_hex": pk.hex(),
-            "library": "pyca/cryptography", "version": "reference"}
+            "library": "pyca/cryptography", "version": _CRYPTO_VERSION}
     return [
         {"id": "G-ed25519-valid-0", "class": "valid", "encoding_class": "raw64", "canonical": True,
          "sig_hex": sig.hex(), "expected_policy": "accept", "cve_tag": None,
@@ -73,7 +76,7 @@ def _jwt_fixtures() -> list[dict]:
         return f"{h}.{c}.{_b64u(r.to_bytes(32, 'big') + s.to_bytes(32, 'big'))}"
 
     base = {"scheme": "jwt-es256", "pubkey_hex": pub.hex(), "now": _JWT_NOW, "encoding_class": "jws-raw64",
-            "library": "pyca/cryptography", "version": "reference"}
+            "library": "pyca/cryptography", "version": _CRYPTO_VERSION}
     ok, bad = _JWT_NOW + 3600, _JWT_NOW - 3600
     return [
         {"id": "G-jwt-valid-0", "class": "valid", "canonical": True, "token": token("ES256", ok),

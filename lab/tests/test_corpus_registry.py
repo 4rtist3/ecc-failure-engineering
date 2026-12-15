@@ -49,3 +49,13 @@ def test_write_registry_roundtrip(tmp_path):
     out = write_registry(ROOT, out=tmp_path / "registry.json")
     data = json.loads(out.read_text())
     assert {e["id"] for e in data["entries"]} == {f"D{i}" for i in range(1, 9)}
+
+
+def test_committed_registry_matches_corpus():
+    """A corpus change that forgets to regenerate registry.json (hashes/sizes) must fail CI."""
+    import json
+
+    committed = json.loads((ROOT / "data" / "public-corpus" / "registry.json").read_text())
+    fresh = json.loads(json.dumps(build_registry(ROOT)))
+    committed.pop("generated_at"), fresh.pop("generated_at")  # wall-clock stamp, not provenance
+    assert committed == fresh
