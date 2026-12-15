@@ -28,6 +28,12 @@ export interface AppDeps {
   auth?: AuthDeps & { store: ChallengeStore };
 }
 
+/** Number of proxies in front of the API (the nginx edge). */
+export const TRUSTED_PROXY_HOPS = 1;
+// Fastify 5 treats a bare numeric `trustProxy` as fail-closed (trusts nobody, so req.ip is always the proxy and
+// every client shares one rate-limit bucket); the equivalent bounded form is a hop predicate.
+const trustOneHop = (_addr: string, hop: number) => hop < TRUSTED_PROXY_HOPS;
+
 export const BODY_LIMIT_BYTES = 16 * 1024;
 
 export function buildApp(deps: AppDeps): FastifyInstance {
@@ -35,6 +41,9 @@ export function buildApp(deps: AppDeps): FastifyInstance {
     ...(deps.logger ? { loggerInstance: deps.logger } : { logger: false }),
     genReqId: () => randomUUID(),
     bodyLimit: BODY_LIMIT_BYTES,
+    // Exactly ONE trusted hop (the nginx edge, which sets X-Forwarded-For to the real peer). Never `true`: that trusts
+    // a client-forged left-most chain and lets an attacker pick its own rate-limit bucket.
+    trustProxy: trustOneHop,
   }) as unknown as FastifyInstance;
   corsLocal(app);
   rateLimitOrders(app, deps.rateLimit ?? { capacity: 30, windowMs: 10_000 });

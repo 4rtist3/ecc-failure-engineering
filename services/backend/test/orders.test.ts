@@ -62,8 +62,8 @@ describe("POST /orders", () => {
     const o = await makeOrder(cfg);
     const bad = { ...o.payload, order: { ...o.order, ...over } };
     const r = await post(await seal(bad, jwk, kid));
-    expect(r.statusCode).toBe(400);
-    expect(r.json().code).toBe("INVALID_REQUEST");
+    expect(r.statusCode).toBe(422); // post-parse failures are uniform (ORDER_REJECTED)
+    expect(r.json().code).toBe("ORDER_REJECTED");
     expect(await count("relay_jobs")).toBe(0);
   });
 

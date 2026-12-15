@@ -124,8 +124,8 @@ describe("live faults on the running backend (fault profiles vs fixed)", () => {
     const rRight = await vuln.app.inject({ method: "POST", url: "/orders", payload: { jwe: craftProbe(orderTwo, rightZ, vuln.kid, {}) } });
     expect(rWrong.statusCode).toBe(400);
     expect(rWrong.json().code).toBe("ENVELOPE_REJECTED");
-    expect(rRight.statusCode).toBe(400);
-    expect(rRight.json().code).toBe("INVALID_REQUEST"); // decrypted! → parity of receiver scalar learned
+    expect(rRight.statusCode).toBe(422);
+    expect(rRight.json().code).toBe("ORDER_REJECTED"); // decrypted! (post-parse refusal is uniform; still != ENVELOPE_REJECTED) → parity of receiver scalar learned
 
     // Probe 2 — with a genuine signed order inside: right Z → 202 Accepted, wrong Z → 400 ENVELOPE_REJECTED.
     const o = await makeOrder(vuln.cfg);

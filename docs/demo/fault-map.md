@@ -98,7 +98,7 @@ make lab-up PROFILE=fixed          # bản đối chứng đã vá
   2. Mã hóa bằng `AES-256-GCM` với khóa `CEK = ConcatKDF(Z, "A256GCM", 256)` (`services/backend/src/envelope/decrypt.ts:165`), trong đó `Z` là dự đoán cho `x(d·P)` ứng với một giá trị `r = d mod q`.
   3. **Kể cả khi plaintext chỉ là `{}` (không cần ký order hợp lệ):**
      - Đoán **sai** `Z` → AES-GCM tag sai → `HTTP 400`, `code: "ENVELOPE_REJECTED"`.
-     - Đoán **đúng** `Z` → giải mã **qua được AES-GCM** → rơi xuống kiểm tra schema `order-payload` → `HTTP 400`, `code: "INVALID_REQUEST"` (hoặc `HTTP 202` nếu bọc một order hợp lệ).
+     - Đoán **đúng** `Z` → giải mã **qua được AES-GCM** → rơi xuống kiểm tra schema `order-payload` → `HTTP 422`, `code: "ORDER_REJECTED"` (mọi lỗi sau khi parse envelope dùng chung một mã; khác `400 ENVELOPE_REJECTED`) (hoặc `HTTP 202` nếu bọc một order hợp lệ).
   4. Lặp qua nhiều đường cong giả có các ước nguyên tố nhỏ `q_i` (tích `∏ q_i > n_{P-256}`) rồi ghép bằng Định lý Số dư Trung Hoa (CRT) → khôi phục toàn bộ scalar bí mật `d` của receiver (và từ đó giải mã được mọi JWE đã chụp lại trên đường truyền).
 - **Cách vá / kiểm chứng lại:**
   - Chuyển `SWAP_PROFILE=fixed` (hoặc đặt `receiver.validate_point: true` + bỏ `SEC-C01` khỏi `disabled_controls` trong YAML, hoặc sửa code luôn gọi `decryptEnvelope` / thêm `isOnP256` trước `p256EcdhX`).

@@ -1,7 +1,9 @@
+import type { PublicClient } from "viem";
 import type { AppConfig } from "../config.js";
 import { transition } from "../db/orders.js";
 import type { Db } from "../db/pool.js";
 import type { RelayRpc } from "./rpc.js";
+import { advanceReceived } from "../orders/service.js";
 import { onExpectedChain } from "./worker.js";
 
 /**
@@ -11,10 +13,15 @@ import { onExpectedChain } from "./worker.js";
  * - receipt → confirmed | reverted (+ amountOut from the SwapExecuted log);
  * - tx unknown and its gasNonce unused → re-send the same raw tx;
  * - tx unknown and its gasNonce consumed by something else → rejected (dropped);
- * - any RPC error → leave the status as is.
+ * - any RPC error → leave the status as is;
+ * - `received` for longer than `stuckReceivedSecs` (the API's early chain check hit an RPC error and nobody
+ *   resubmitted) → re-run that check: validated + job, rejected, or stay received (re-touched so it is retried
+ *   every N seconds, not every pass). Needs `client`; skipped without it.
  * Returns how many orders changed.
  */
-export async function reconcile(deps: { db: Db; rpc: RelayRpc; cfg: AppConfig }): Promise<number> {
+export const STUCK_RECEIVED_SECS = 30;
+
+export async function reconcile(deps: { db: Db; rpc: RelayRpc; cfg: AppConfig; client?: PublicClient; stuckReceivedSecs?: number }): Promise<number> {
   const { db, rpc, cfg } = deps;
   if (!(await onExpectedChain(rpc, cfg))) return 0;
   const genesis = cfg.genesisHash.toLowerCase();
@@ -29,6 +36,7 @@ export async function reconcile(deps: { db: Db; rpc: RelayRpc; cfg: AppConfig })
     )
   ).rows;
   let changed = 0;
+  if (deps.client) changed += await revisitStuckReceived({ db, cfg, client: deps.client }, deps.stuckReceivedSecs ?? STUCK_RECEIVED_SECS);
   const settle = async (id: number, to: "confirmed" | "reverted", txHash: string, amountOut?: bigint) => {
     if (await transition(db, id, ["submitted", "pending_unknown"], to, to === "reverted" ? "transaction reverted on chain" : undefined)) changed++;
     await db.query("UPDATE transaction_attempts SET status = 'mined' WHERE tx_hash = $1", [txHash]);
@@ -58,6 +66,29 @@ export async function reconcile(deps: { db: Db; rpc: RelayRpc; cfg: AppConfig })
       }
     } catch {
       // RPC down or flaky: keep the current status and try again on the next pass
+    }
+  }
+  return changed;
+}
+
+async function revisitStuckReceived(deps: { db: Db; cfg: AppConfig; client: PublicClient }, olderThanSecs: number): Promise<number> {
+  const stuck = (
+    await deps.db.query(
+      `SELECT id::int AS id, payload FROM orders
+       WHERE status = 'received' AND updated_at < now() - ($1::int * interval '1 second')
+       ORDER BY id`,
+      [olderThanSecs],
+    )
+  ).rows;
+  let changed = 0;
+  for (const r of stuck) {
+    try {
+      const o = r.payload.order;
+      const out = await advanceReceived(deps, r.id, { owner: o.owner, nonce: BigInt(o.nonce), deadline: BigInt(o.deadline) });
+      if (out.orderStatus === "received") await deps.db.query("UPDATE orders SET updated_at = now() WHERE id = $1 AND status = 'received'", [r.id]);
+      else changed++;
+    } catch {
+      // malformed stored payload or DB hiccup: leave it, next pass retries
     }
   }
   return changed;

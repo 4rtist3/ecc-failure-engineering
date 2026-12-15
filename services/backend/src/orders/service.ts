@@ -20,7 +20,52 @@ export type SubmitResult =
   | { status: 202; orderHash: string; orderStatus: OrderStatus }
   | { status: 400 | 422; code: "INVALID_REQUEST" | "ENVELOPE_REJECTED" | "ORDER_REJECTED"; reason: string };
 
-/** decrypt → validate → idempotent insert (received) → early chain checks → validated + job, or rejected. */
+/** The single public outcome of any post-parse failure. `reason` is for server logs only. */
+const POST_PARSE_REFUSAL = (reason: string): SubmitResult => ({ status: 422, code: "ORDER_REJECTED", reason });
+
+export type AdvanceOutcome = { orderStatus: OrderStatus };
+
+/**
+ * Early chain checks for a `received` order (deadline, on-chain nonce), then validated + job in one transaction
+ * (a crash cannot leave a validated order with no job) or rejected. RPC trouble keeps it `received`.
+ * Shared by the POST path and by reconcile's re-visit of stuck `received` orders.
+ */
+export async function advanceReceived(
+  deps: { db: Db; cfg: AppConfig; client: PublicClient },
+  id: number,
+  o: { owner: `0x${string}`; nonce: bigint; deadline: bigint },
+): Promise<AdvanceOutcome> {
+  let reason: string | null = null;
+  try {
+    const [block, onchainNonce] = await Promise.all([
+      deps.client.getBlock(),
+      deps.client.readContract({ address: deps.cfg.router, abi: routerAbi, functionName: "nonces", args: [o.owner] }),
+    ]);
+    if (o.deadline < block.timestamp) reason = "expired";
+    else if (o.nonce !== onchainNonce) reason = "nonce_mismatch";
+  } catch {
+    // RPC trouble is not the user's fault: keep it received; a later pass may validate it.
+    return { orderStatus: "received" };
+  }
+  const current = async (): Promise<AdvanceOutcome> => ({ orderStatus: (await getOrderById(deps.db, id))?.status ?? "received" });
+  if (reason) {
+    if (await transition(deps.db, id, ["received"], "rejected", reason)) return { orderStatus: "rejected" };
+    return current();
+  }
+  const won = await withTransaction(deps.db, async (tx) => {
+    if (!(await transition(tx, id, ["received"], "validated"))) return false;
+    await enqueue(tx, id);
+    return true;
+  });
+  return won ? { orderStatus: "validated" } : current();
+}
+
+/**
+ * decrypt → validate → idempotent insert (received) → early chain checks → validated + job, or rejected.
+ * The envelope/body failures stay distinct (a caller must learn the envelope was malformed); once the envelope
+ * parsed, EVERY failure (schema, policy, lookup, storage) collapses to one code/status so the response does
+ * not reveal which internal step refused. The precise reason goes to the server log only.
+ */
 export async function submitOrder(deps: SubmitDeps, compactJwe: unknown): Promise<SubmitResult> {
   const now = deps.now ?? (() => new Date());
   if (typeof compactJwe !== "string") return { status: 400, code: "INVALID_REQUEST", reason: "jwe_not_string" };
@@ -30,46 +75,23 @@ export async function submitOrder(deps: SubmitDeps, compactJwe: unknown): Promis
     ? await decryptEnvelope(compactJwe, (kid) => resolveDecryptionKey(deps.db, deps.cfg.secretsDir, kid, now()))
     : await decryptEnvelopeLegacy(compactJwe, (kid) => resolveReceiverPrivateJwk(deps.db, deps.cfg.secretsDir, kid, now()));
   if (!env.ok) return { status: 400, code: "ENVELOPE_REJECTED", reason: (env as { reason: EnvelopeRejectReason }).reason };
-  const v = await validatePayload(env.payload, deps.cfg);
-  if (!v.ok) return { status: v.code === "INVALID_REQUEST" ? 400 : 422, code: v.code, reason: v.reason };
-
-  const ins = await insertOrder(deps.db, {
-    chainId: deps.cfg.chainId,
-    router: deps.cfg.router,
-    orderHash: v.orderHash,
-    owner: v.owner,
-    orderNonce: v.order.nonce.toString(),
-    payload: env.payload,
-  });
-  // A duplicate still in `received` (earlier chain check hit an RPC error) gets re-checked: resubmitting is the user's retry.
-  if (!ins.inserted && ins.status !== "received") return { status: 202, orderHash: v.orderHash, orderStatus: ins.status };
-
-  let reason: string | null = null;
   try {
-    const [block, onchainNonce] = await Promise.all([
-      deps.client.getBlock(),
-      deps.client.readContract({ address: deps.cfg.router, abi: routerAbi, functionName: "nonces", args: [v.owner] }),
-    ]);
-    if (v.order.deadline < block.timestamp) reason = "expired";
-    else if (v.order.nonce !== onchainNonce) reason = "nonce_mismatch";
-  } catch {
-    // RPC trouble is not the user's fault: keep it received; a later pass may validate it.
-    return { status: 202, orderHash: v.orderHash, orderStatus: "received" };
+    const v = await validatePayload(env.payload, deps.cfg);
+    if (!v.ok) return POST_PARSE_REFUSAL(v.reason);
+
+    const ins = await insertOrder(deps.db, {
+      chainId: deps.cfg.chainId,
+      router: deps.cfg.router,
+      orderHash: v.orderHash,
+      owner: v.owner,
+      orderNonce: v.order.nonce.toString(),
+      payload: env.payload,
+    });
+    // A duplicate still in `received` (earlier chain check hit an RPC error) gets re-checked: resubmitting is the user's retry.
+    if (!ins.inserted && ins.status !== "received") return { status: 202, orderHash: v.orderHash, orderStatus: ins.status };
+    const out = await advanceReceived(deps, ins.id, { owner: v.owner as `0x${string}`, nonce: v.order.nonce, deadline: v.order.deadline });
+    return { status: 202, orderHash: v.orderHash, orderStatus: out.orderStatus };
+  } catch (err) {
+    return POST_PARSE_REFUSAL(`internal:${(err as Error)?.message ?? "error"}`);
   }
-  if (reason) {
-    if (await transition(deps.db, ins.id, ["received"], "rejected", reason)) return { status: 202, orderHash: v.orderHash, orderStatus: "rejected" };
-    const cur = await getOrderById(deps.db, ins.id);
-    return { status: 202, orderHash: v.orderHash, orderStatus: cur?.status ?? "received" };
-  }
-  // validated + job in one transaction, so a crash cannot leave a validated order with no job.
-  const won = await withTransaction(deps.db, async (tx) => {
-    if (!(await transition(tx, ins.id, ["received"], "validated"))) return false;
-    await enqueue(tx, ins.id);
-    return true;
-  });
-  if (!won) {
-    const cur = await getOrderById(deps.db, ins.id);
-    return { status: 202, orderHash: v.orderHash, orderStatus: cur?.status ?? "received" };
-  }
-  return { status: 202, orderHash: v.orderHash, orderStatus: "validated" };
 }
