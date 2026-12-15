@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import os
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -28,6 +29,19 @@ class RunMeta:
     outcome: str | None
     budget_seconds: float
     seed_policy: str
+
+
+_DIGEST_PREFIX = "DOCKER_IMAGE_DIGEST_"
+
+
+def image_digests(env: dict | None = None) -> dict[str, str]:
+    """service -> image digest from DOCKER_IMAGE_DIGEST_<SERVICE> (the compose stack passes them in).
+
+    `DOCKER_IMAGE_DIGEST_LAB_RUNNER` -> service "lab-runner". Empty values are skipped.
+    """
+    env = os.environ if env is None else env
+    return {k[len(_DIGEST_PREFIX):].lower().replace("_", "-"): v.strip()
+            for k, v in sorted(env.items()) if k.startswith(_DIGEST_PREFIX) and v.strip()}
 
 
 def sha256_file(path: Path) -> str:
@@ -62,6 +76,8 @@ def write_manifest(run_dir: Path, meta: RunMeta) -> Path:
         })
     manifest = {**asdict(meta), "created_at": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
                 "artifacts": artifacts}
+    if images := image_digests():  # additive: omitted when the stack passed no digests
+        manifest["images"] = images
     out = run_dir / MANIFEST_NAME
     out.write_text(json.dumps(manifest, indent=2) + "\n")
     return out

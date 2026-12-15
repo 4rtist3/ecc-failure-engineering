@@ -14,6 +14,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from lab.common.environment import REPO_ROOT
+from lab.common.manifest import image_digests
 from lab.common.faults import PROFILES, load_profile
 
 ROOT = REPO_ROOT  # the one definition of "repo root" — never count parents[] here
@@ -67,6 +68,8 @@ def write_aggregate_manifest(run_dir: Path, root: Path, *, track: str, profile: 
         "fault_params": fault_params,
         "attack_succeeded": attack_succeeded,
     }
+    if images := image_digests():  # additive: provenance of the images the run executed against
+        manifest["images"] = images
     out = run_dir / "manifest.json"
     out.write_text(json.dumps(manifest, indent=2) + "\n")
     return out

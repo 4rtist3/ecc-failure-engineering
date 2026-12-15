@@ -13,7 +13,8 @@
 #   relayer  : relayer.key ONLY, read-only. Neither service mounts the whole secrets directory.
 #   indexer  : no secret.
 #
-# Telemetry service + image-digest manifest: Task 8 (seam: add services here, attach to `app`/`rpc`).
+# Telemetry: structured, secret-redacting JSON logs on stdout (services/backend/src/telemetry.ts); no extra service.
+# Image digests: DOCKER_IMAGE_DIGEST_<SERVICE> passed to lab-runner -> run manifest `images`.
 # No YAML anchors on purpose: nested merge keys (`<<:`) trip docker compose's cycle check.
 services:
 
@@ -148,6 +149,11 @@ services:
     environment:
       SWAP_PROFILE: ${SWAP_PROFILE:-standard}
       RPC_URL: http://chain:8545
+      # image provenance recorded in the run manifest (`images`); exported by the operator, empty = omitted
+      DOCKER_IMAGE_DIGEST_API: ${DOCKER_IMAGE_DIGEST_API:-}
+      DOCKER_IMAGE_DIGEST_RELAYER: ${DOCKER_IMAGE_DIGEST_RELAYER:-}
+      DOCKER_IMAGE_DIGEST_INDEXER: ${DOCKER_IMAGE_DIGEST_INDEXER:-}
+      DOCKER_IMAGE_DIGEST_LAB_RUNNER: ${DOCKER_IMAGE_DIGEST_LAB_RUNNER:-}
     volumes:
       # Narrow mounts only: NEVER the repo root (that would expose runtime/secrets and deploy/certs).
       - ../../lab:/w/lab

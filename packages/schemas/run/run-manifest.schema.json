@@ -96,6 +96,14 @@
       "type": "number",
       "exclusiveMinimum": 0
     },
+    "images": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string",
+        "minLength": 1
+      },
+      "description": "service -> container image digest (from DOCKER_IMAGE_DIGEST_<SERVICE>); optional provenance"
+    },
     "seed_policy": {
       "enum": [
         "solver_only",

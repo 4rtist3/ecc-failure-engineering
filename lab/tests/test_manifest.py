@@ -82,3 +82,36 @@ def test_rejects_symlink_out(tmp_path):
 def test_missing_manifest(tmp_path):
     run_dir = _run(tmp_path)
     assert any("manifest" in e for e in verify_manifest(run_dir))
+
+
+DIGEST_A = "sha256:" + "a" * 64
+DIGEST_B = "sha256:" + "b" * 64
+
+
+def test_manifest_records_image_digests(tmp_path, monkeypatch):
+    monkeypatch.setenv("DOCKER_IMAGE_DIGEST_API", DIGEST_A)
+    monkeypatch.setenv("DOCKER_IMAGE_DIGEST_LAB_RUNNER", DIGEST_B)
+    monkeypatch.setenv("DOCKER_IMAGE_DIGEST_EMPTY", "")
+    run_dir = _run(tmp_path)
+    manifest = json.loads(write_manifest(run_dir, _meta()).read_text())
+    assert manifest["images"] == {"api": DIGEST_A, "lab-runner": DIGEST_B}
+    assert validate("run-manifest", manifest) == []
+    assert verify_manifest(run_dir) == []
+
+
+def test_manifest_without_digest_env_omits_images(tmp_path, monkeypatch):
+    for k in [k for k in os.environ if k.startswith("DOCKER_IMAGE_DIGEST_")]:
+        monkeypatch.delenv(k)
+    manifest = json.loads(write_manifest(_run(tmp_path), _meta()).read_text())
+    assert "images" not in manifest
+    assert validate("run-manifest", manifest) == []
+
+
+def test_aggregate_manifest_records_image_digests(tmp_path, monkeypatch):
+    from lab.run_track import write_aggregate_manifest
+    monkeypatch.setenv("DOCKER_IMAGE_DIGEST_API", DIGEST_A)
+    d = tmp_path / "r"
+    d.mkdir()
+    mf = write_aggregate_manifest(d, tmp_path, track="D", profile="standard", status="completed",
+                                  outcome="blocked", sample_count=1)
+    assert json.loads(mf.read_text())["images"] == {"api": DIGEST_A}
