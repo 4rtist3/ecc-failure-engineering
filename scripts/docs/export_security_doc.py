@@ -11,7 +11,7 @@ Tooling (document export only — deliberately NOT a lab dependency):
     uv pip install --python /tmp/ecclab-venv/bin/python python-docx reportlab
 Run (needs matplotlib only for the DejaVu fonts, or pass --font-dir):
     /tmp/ecclab-venv/bin/python scripts/docs/export_security_doc.py
-    → docs/report/security-architecture.docx, docs/report/security-architecture.pdf
+    → the .docx and .pdf next to the source in docs/report/ (generated on demand; not committed)
 """
 from __future__ import annotations
 

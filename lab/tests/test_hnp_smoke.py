@@ -4,7 +4,11 @@ import pytest
 
 from lab.common.curves import load_d1
 from lab.common.ec import mul
-from lab.spikes.hnp_smoke import biased_signatures, recover_key_hnp
+from lab.track_e.hnp import biased_signatures, recover_msb
+
+
+def recover_key_hnp(c, Q, sigs, zero_msb_bits):
+    return recover_msb(c, Q, sigs, zero_msb_bits)[0]  # (d | None, meta)
 
 
 @pytest.mark.slow

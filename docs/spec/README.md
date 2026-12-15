@@ -6,7 +6,6 @@ phạm vi cần ghi lại trong `docs/requirements/requirements-map.md` và ADR 
 | File | Vai trò | Ghi chú |
 |---|---|---|
 | `Proposal_Master_Topic14_ECC_Format_v2.docx` | Đề xuất cao học (Master's Proposal): 5 vùng tin cậy, 6 CVE, Tracks D/E/F/G, phương pháp thống kê, deliverables, roadmap 7 tuần, kiến trúc 7.1–7.11 | Bản chuẩn để đối chiếu phạm vi cao học |
-| `Proposal_Master_Topic14_ECC.docx` | Bản sao của `Format_v2` | **Trùng byte-for-byte** (md5 `a1b3dd5dd9e06f2cb079ab650c2772b6`); giữ làm bản lưu, không dùng làm nguồn thứ hai |
 | `Topic_14_ECC_Cryptanalysis_Work_Factor_Invalid_Curve_CVE_Revised.docx` | Bản mô tả đề tài revised: W_eff, Tracks A–G, schema corpus D1–D7, metrics, checklist 17 mục, kế hoạch 12 tuần | Bổ sung/khác biệt: 7 CVE (thêm CVE-2019-9155), yêu cầu plots + CPU cycles + responsible-use note |
 
 ## Quy tắc ưu tiên khi hai bản khác nhau
@@ -16,11 +15,12 @@ phạm vi cần ghi lại trong `docs/requirements/requirements-map.md` và ADR 
 3. Mọi khác biệt (ví dụ 6 vs 7 CVE, D2 = benchmark vs golden vectors) phải được ghi trong
    `requirements-map.md` kèm lý do chọn, không để hai tài liệu mâu thuẫn ngầm.
 
+Bản sao không hậu tố `_Format_v2` (sha256 `9271fd37…`, trùng byte với `Format_v2`) đã bị xóa khỏi repo.
+
 ## Kiểm tra toàn vẹn
 
 ```bash
 md5sum docs/spec/*.docx
-# a1b3dd5dd9e06f2cb079ab650c2772b6  Proposal_Master_Topic14_ECC.docx
 # a1b3dd5dd9e06f2cb079ab650c2772b6  Proposal_Master_Topic14_ECC_Format_v2.docx
 # d053ad698cd9158f743bb4e80508718b  Topic_14_ECC_Cryptanalysis_Work_Factor_Invalid_Curve_CVE_Revised.docx
 ```
@@ -31,7 +31,7 @@ md5sum docs/spec/*.docx
 |---|---|---|
 | 7.2 Corpus D1–D7 + quy tắc run (run_id, track, profile, source_type, seed, hash) | `data/public-corpus/D1–D8`, `lab/corpus/*`, `lab/run_track.py` | `lab/tests/test_corpus_d1_d6.py`, `test_run_track.py` |
 | 7.4 DApp: ví, faucet, số dư, quote, approve, ký, gửi; Router/Pool swap + thanh khoản | `apps/dapp/src`, `contracts/src` | 93 vitest + typecheck + build; `contracts/test` |
-| 7.4 Ba profile, không có nút bật lỗi cho người dùng | `deploy/profiles/{standard,vulnerable,fixed}.yaml`, `lab/common/faults.py` | `test_faults.py`, `test_ops_config.py::test_dapp_has_no_fault_toggle` |
+| 7.4 Ba profile, không có nút bật lỗi cho người dùng | `deploy/profiles/*.yaml` (sáu profile), `lab/common/faults.py` | `test_faults.py`, `test_ops_config.py::test_dapp_has_no_fault_toggle` |
 | 7.5 Bảng kết quả lab: chọn run, xem D–G trước/sau vá | tab “Kết quả lab (chỉ đọc)” (`apps/dapp/src/lab`), `lab/reporting/dashboard.py` | `LabResults.test.tsx`, `test_dashboard.py` |
 | 7.6 Giao tiếp HTTPS, mạng edge/app/rpc/lab, chỉ edge publish | `deploy/compose/*.yml`, `deploy/nginx/edge.conf` | `test_ops_config.py` (zone, publish, secret ro) |
 | 7.7 Ontology thực thể/quan hệ/ràng buộc | `ontology/system.yaml` | `test_ontology.py` |

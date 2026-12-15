@@ -9,7 +9,8 @@ const post = (a: ReturnType<typeof app>, xff: string) =>
 describe("rate limit keys on the real client IP", () => {
   test("rate_limit_uses_client_ip_not_proxy", async () => {
     const a = app(2);
-    // nginx appends the real peer ($proxy_add_x_forwarded_for): the RIGHT-most entry is the trusted one.
+    // The edge sets X-Forwarded-For to $remote_addr (see the nginx assertion below), so one trusted hop is the real
+    // peer; if the header ever arrives with extra hops, the RIGHT-most entry is still the trusted one.
     // An attacker prepending fresh fake hops must stay in the same bucket.
     const codes = [];
     for (let i = 0; i < 4; i++) codes.push((await post(a, `9.9.9.${i}, 203.0.113.7`)).statusCode);

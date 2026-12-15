@@ -37,7 +37,7 @@ export async function reconcile(deps: { db: Db; rpc: RelayRpc; cfg: AppConfig; c
     )
   ).rows;
   let changed = 0;
-  if (deps.client) changed += await revisitStuckReceived({ db, cfg, client: deps.client }, deps.stuckReceivedSecs ?? STUCK_RECEIVED_SECS);
+  if (deps.client) changed += await revisitStuckReceived({ db, cfg, client: deps.client, telemetry: deps.telemetry }, deps.stuckReceivedSecs ?? STUCK_RECEIVED_SECS);
   const settle = async (id: number, to: "confirmed" | "reverted", txHash: string, amountOut?: bigint) => {
     if (await transition(db, id, ["submitted", "pending_unknown"], to, to === "reverted" ? "transaction reverted on chain" : undefined)) {
       changed++;
@@ -75,7 +75,7 @@ export async function reconcile(deps: { db: Db; rpc: RelayRpc; cfg: AppConfig; c
   return changed;
 }
 
-async function revisitStuckReceived(deps: { db: Db; cfg: AppConfig; client: PublicClient }, olderThanSecs: number): Promise<number> {
+async function revisitStuckReceived(deps: { db: Db; cfg: AppConfig; client: PublicClient; telemetry?: Telemetry }, olderThanSecs: number): Promise<number> {
   const stuck = (
     await deps.db.query(
       `SELECT id::int AS id, payload FROM orders
@@ -91,8 +91,9 @@ async function revisitStuckReceived(deps: { db: Db; cfg: AppConfig; client: Publ
       const out = await advanceReceived(deps, r.id, { owner: o.owner, nonce: BigInt(o.nonce), deadline: BigInt(o.deadline) });
       if (out.orderStatus === "received") await deps.db.query("UPDATE orders SET updated_at = now() WHERE id = $1 AND status = 'received'", [r.id]);
       else changed++;
-    } catch {
-      // malformed stored payload or DB hiccup: leave it, next pass retries
+    } catch (e) {
+      // malformed stored payload or DB hiccup: leave it, next pass retries (but leave a trace, not a silent swallow)
+      deps.telemetry?.record({ event: "revisit_received_failed", level: "warn", order_id: r.id, error: e instanceof Error ? e.message : String(e) });
     }
   }
   return changed;

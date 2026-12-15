@@ -1,8 +1,8 @@
 """Task 7 — Track E E06: fixed signer (deterministic nonce) re-test."""
 
-from lab.common.curves import load_d1
 import hashlib
 
+from lab.common.curves import load_d1
 from lab.common.ecdsa import rfc6979_k, sign, verify
 from lab.track_e.experiments.fixed.run_fixed import deterministic_signatures, retest
 

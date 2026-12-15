@@ -1,6 +1,6 @@
 # Lựa chọn 2 — Cấu hình/triển khai và các thành phần quan trọng về mặt bảo mật
 
-<!-- export:skip -->**Bản gộp một file để nộp:** [`security-architecture.docx`](security-architecture.docx) · [`security-architecture.pdf`](security-architecture.pdf) (ảnh nhúng; sinh lại bằng `scripts/docs/export_security_doc.py`).
+<!-- export:skip -->**Bản gộp một file để nộp:** file Word/PDF (ảnh nhúng) được sinh từ tài liệu này bằng `scripts/docs/export_security_doc.py`; không lưu trong repo.
 
 > Đồ án: *ECC Cryptanalysis & Implementation Failure Engineering* (Topic 14) — sàn swap EVM cục bộ
 > (DApp → API backend → relayer → Router trên anvil) kèm lab nghiên cứu 4 track tấn công ECC (D/E/F/G).
@@ -63,9 +63,9 @@
  └──────────────────────────────────────┘                         Z4 LAB (Python, tiến trình riêng)
                                                                 ┌──────────────────────────────────────┐
  ┌──────────────────────────────────────────────────────────┐ │ run_track / cycle · solver D/E/F/G │
- │ Ba profile triển khai — mỗi profile = 1 compose project, │ │ probe C timing (SEC-F01)           │
+ │ Sáu profile; một bộ service chọn bằng SWAP_PROFILE,  │ │ probe C timing (SEC-F01)           │
  │ 1 schema DB, 1 thư mục secret, 1 file tham số duy nhất:  │ │ CVE adapter · evaluator            │
- │ deploy/profiles/{standard,vulnerable,fixed}.yaml         │ └──────────────────────────────────────┘
+ │ deploy/profiles/{standard,fixed,D_…,E_…,F_…,G_…}.yaml   │ └──────────────────────────────────────┘
  │ (disabled_controls được kiểm chéo lúc khởi động; DApp    │
  │  KHÔNG có nút bật/tắt lỗi — REQ-09)                      │
  └──────────────────────────────────────────────────────────┘
@@ -81,7 +81,7 @@
 
 *Hình 2 — Trình tự một lệnh swap (bản vector: `figures/transaction-flow.svg`).*
 
-| Bước | Ai làm gì | Control áp dụng | Nếu **bỏ** control (đúng là những gì profile `vulnerable` làm) |
+| Bước | Ai làm gì | Control áp dụng | Nếu **bỏ** control (đúng là những gì các profile lỗi `D_missing_validation`, `E_nonce_bias`, `G_weak_policy` làm) |
 |---|---|---|---|
 | ① | DApp đọc `/config` (chainId, router, pool, token, faults) và `/receiver-key` (JWK công khai) | Chỉ đọc; không tham số nào đổi được profile (REQ-09) | — |
 | ② | Ví ký EIP-712 `SwapOrder` (8 trường + domain) | **SEC-E01**: nonce deterministic RFC 6979, không thiên lệch | Nonce `msb_zero` (8 bit cao = 0) → thu `(r, s, hash)` → HNP/lattice khôi phục private key ví (Track E, CVE-2024-31497) |
@@ -95,7 +95,7 @@
 | ⑩ | Router tự xác minh signer, domain, nonce theo owner, deadline, pair, `amountIn > 0`, `minAmountOut`; tiêu nonce; swap | Lớp phòng thủ cuối — backend **không được tin**; revert nguyên tử; low-s (SC12) | Replay (SC02), sửa field (SC04), sai chainId/contract (SC05–07), slippage (SC14) |
 | 11–12 | Indexer đọc event `Swap` → cập nhật order `confirmed` | Checkpoint + dedupe (OPS08); phát hiện chain reset (OPS09) | Bản ghi trùng / trạng thái sai sau reset |
 
-> Ghi chú về profile `vulnerable`: backend chấp nhận high-s ở ⑤ nhưng **Router on-chain vẫn từ chối** (OZ ECDSA) — nên tác động thật là griefing/DoS của order đó, không phải chi tiêu thay người dùng. Đây là điểm được ghi trung thực trong `docs/demo/fault-map.md`.
+> Ghi chú về profile `G_weak_policy`: backend chấp nhận high-s ở ⑤ nhưng **Router on-chain vẫn từ chối** (OZ ECDSA) — nên tác động thật là griefing/DoS của order đó, không phải chi tiêu thay người dùng. Đây là điểm được ghi trung thực: xem mục Track G trong `docs/demo/demo-15-20.md`.
 
 ### a.3) Thành phần quan trọng về mặt bảo mật
 
@@ -173,4 +173,4 @@
 | `packages/crypto-vectors` (signer, policy) | **14/14** |
 | `packages/schemas` | **22/22** |
 | Python unit (`pytest -m "not slow"`, gồm `test_ops_config.py` 11/11 và `test_architecture_figures.py`) | **366/366** |
-| E2E sống (`scripts/e2e/dapp.sh`, `scripts/backend/smoke.sh`) | `standard` và `vulnerable` đều `confirmed` |
+| E2E sống (`scripts/e2e/dapp.sh`, `scripts/backend/smoke.sh`) | `standard` và các profile lỗi đều `confirmed` trên happy path |

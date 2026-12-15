@@ -5,7 +5,7 @@
 **Context:** Khôi phục khóa ECDSA từ nonce rò là bài Hidden Number Problem, giải bằng rút gọn lattice. Cần chọn embedding, leak model đầu tiên, cách xác nhận "recovered" thật, và phạm vi demo tác động.
 
 **Decision:**
-- **Lattice:** Boneh–Venkatesan / Howgrave-Graham–Smart với **Kannan embedding**, scale `n` để nguyên, dim `m+2`; rút gọn **LLL rồi BKZ** (fpylll). Nâng từ spike M1 (`lab/spikes/hnp_smoke.py`).
+- **Lattice:** Boneh–Venkatesan / Howgrave-Graham–Smart với **Kannan embedding**, scale `n` để nguyên, dim `m+2`; rút gọn **LLL rồi BKZ** (fpylll). Nâng từ spike M1 (đã gộp vào `lab/track_e/hnp.py`; `lab/tests/test_hnp_smoke.py` giữ làm smoke test).
 - **Leak model đầu tiên:** `msb_zero` (top `b` bit của k = 0). Các model khác (lsb/bounded/bias) khai báo trong taxonomy, giải sau; `reuse` thuộc baseline C (dạng đóng, không lattice).
 - **Xác nhận recovered bắt buộc holdout:** evaluator xác minh `dG==Q` **và** ký message holdout mới — không công nhận candidate chỉ khớp training (E04/EV09).
 - **Vá nonce ≠ cứu khóa:** fixed signer tất định chỉ chặn rò tương lai; khóa đã lộ vẫn lộ (`old_key_still_exposed`).

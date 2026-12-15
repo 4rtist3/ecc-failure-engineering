@@ -1,6 +1,6 @@
 """Hidden Number Problem core for Track E: biased-nonce ECDSA signing and lattice key recovery.
 
-Promoted from the M1 spike (lab/spikes/hnp_smoke.py). Signing is plain Python (no library), so
+Promoted from the M1 HNP smoke spike (since removed; `lab/tests/test_hnp_smoke.py` now exercises this module). Signing is plain Python (no library), so
 the nonce bias is exactly as stated. Recovery uses the Boneh–Venkatesan / Howgrave-Graham–Smart
 lattice with a Kannan embedding, reduced by LLL (fpylll); recentering in lattice.py removes the need for BKZ.
 

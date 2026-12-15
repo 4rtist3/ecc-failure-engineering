@@ -146,7 +146,11 @@ def openssl(f):
         p = subprocess.run(cmd, capture_output=True, text=True, timeout=30)
     if p.returncode == 0 and ("Verified Successfully" in p.stdout or "Verified OK" in p.stdout):  # pkeyutl / dgst wording
         return "accept", None
-    if p.returncode in (0, 1):  # verification failure or malformed signature rejected by libcrypto
+    # rc 1 is also what a key-load / usage error returns, so only call it a reject when openssl says the
+    # SIGNATURE failed: "Signature Verification Failure" (pkeyutl), "Verification failure" / "Error verifying data"
+    # (dgst: bad or malformed DER sig), "Error reading signature file" (unparseable sig). Anything else is an error.
+    out = (p.stdout + p.stderr).lower()
+    if p.returncode in (0, 1) and any(m in out for m in ("verification failure", "error verifying data", "error reading signature")):
         return "reject", None
     return "error", f"openssl exit {p.returncode}"
 
