@@ -9,6 +9,10 @@ demo là của tác giả hoàn thiện** — marker `[Phần văn xuôi: tác g
 - Khung luận văn: `uv run python -m lab.reporting.thesis` → `docs/report/report.md`
 - So sánh vulnerable/fixed: `uv run python -m lab.reporting.before_after`
 - Dashboard chỉ đọc: `uv run python -m lab.reporting.dashboard` → `runtime/dashboard/index.html`
+- Sơ đồ Lựa chọn 2 (kiến trúc + luồng lệnh swap): `python -m lab.reporting.architecture` → `docs/report/figures/*.png|svg`.
+- Bản gộp để nộp (Word + PDF, ảnh nhúng, bảng rộng ở trang ngang): nguồn là `security-architecture.md`;
+  cài tool xuất `uv pip install --python <venv>/bin/python python-docx reportlab` rồi
+  `python scripts/docs/export_security_doc.py` → `docs/report/security-architecture.{docx,pdf}`.
 
 ## Vòng lặp đề bài (mục tiêu gốc)
 - Xem lỗi đang bật ở đâu: `cat deploy/profiles/vulnerable.yaml` (một file parameter cho mỗi profile).
@@ -26,6 +30,9 @@ demo là của tác giả hoàn thiện** — marker `[Phần văn xuôi: tác g
 - `portfolio.md` — tổng hợp run/CVE/corpus.
 - `slides-outline.md` — outline slide (tác giả dựng slide thật).
 - `demo-script.md` — kịch bản demo chạy thật (các lệnh có thật trong repo).
+- `security-architecture.md` — bài Lựa chọn 2 (kiến trúc, thành phần bảo mật, rủi ro & giảm thiểu);
+  `security-architecture.docx` / `.pdf` — bản gộp một file (sinh, không sửa tay).
+- `fault-map.md` nằm ở `docs/demo/` — bản đồ lỗi sống theo profile.
 
 ## Hạ tầng bàn giao
 - Compose profiles: `deploy/compose/profiles.yml` (standard/vulnerable/fixed).

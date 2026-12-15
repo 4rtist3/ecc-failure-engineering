@@ -1,5 +1,7 @@
 # Lựa chọn 2 — Cấu hình/triển khai và các thành phần quan trọng về mặt bảo mật
 
+<!-- export:skip -->**Bản gộp một file để nộp:** [`security-architecture.docx`](security-architecture.docx) · [`security-architecture.pdf`](security-architecture.pdf) (ảnh nhúng; sinh lại bằng `scripts/docs/export_security_doc.py`).
+
 > Đồ án: *ECC Cryptanalysis & Implementation Failure Engineering* (Topic 14) — sàn swap EVM cục bộ
 > (DApp → API backend → relayer → Router trên anvil) kèm lab nghiên cứu 4 track tấn công ECC (D/E/F/G).
 > Mọi con số dưới đây là số đo thật tại commit `6c331aa` (xem mục "Bằng chứng").
@@ -91,7 +93,7 @@
 | ⑧ | `eth_call` mô phỏng `executeSwap` | Revert ⇒ đánh dấu `rejected`, **không** gửi tx | Mất phí gas cho giao dịch chắc chắn fail |
 | ⑨ | Ký và gửi `executeSwap` | Khoá gas #2 — **một khoá một mục đích** (SEC-S01), mount `:ro`; lock giữ đến khi có receipt | Lộ khoá gas chỉ mất ETH lab, không đụng khoá receiver hay khoá ví |
 | ⑩ | Router tự xác minh signer, domain, nonce theo owner, deadline, pair, `amountIn > 0`, `minAmountOut`; tiêu nonce; swap | Lớp phòng thủ cuối — backend **không được tin**; revert nguyên tử; low-s (SC12) | Replay (SC02), sửa field (SC04), sai chainId/contract (SC05–07), slippage (SC14) |
-| ⑪⑫ | Indexer đọc event `Swap` → cập nhật order `confirmed` | Checkpoint + dedupe (OPS08); phát hiện chain reset (OPS09) | Bản ghi trùng / trạng thái sai sau reset |
+| 11–12 | Indexer đọc event `Swap` → cập nhật order `confirmed` | Checkpoint + dedupe (OPS08); phát hiện chain reset (OPS09) | Bản ghi trùng / trạng thái sai sau reset |
 
 > Ghi chú về profile `vulnerable`: backend chấp nhận high-s ở ⑤ nhưng **Router on-chain vẫn từ chối** (OZ ECDSA) — nên tác động thật là griefing/DoS của order đó, không phải chi tiêu thay người dùng. Đây là điểm được ghi trung thực trong `docs/demo/fault-map.md`.
 
