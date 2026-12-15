@@ -24,6 +24,11 @@ if [ -z "$OLD" ]; then
     *) echo "no $STATE and several stacks running ($RUNNING ); run make lab-down PROFILE=<p> for each, then retry" >&2; exit 1 ;;
   esac
 fi
+if [ -n "$OLD" ] && [ -z "$($DOCKER ps -q --filter "label=com.docker.compose.project=ecclab-$(echo "$OLD" | tr A-Z a-z)" 2>/dev/null)" ]; then
+  # stale state file (lab-down / crash / reboot): nothing live to export or tear down -> do not abort the switch
+  echo "stale $STATE (profile=$OLD is not running); skipping export/down for it"
+  OLD=""
+fi
 MAKE_BIN="${MAKE:-make}"
 DRY="${LAB_SWITCH_DRY_RUN:-0}"
 run() { if [ "$DRY" = 1 ]; then echo "+ $*"; else "$@"; fi; }

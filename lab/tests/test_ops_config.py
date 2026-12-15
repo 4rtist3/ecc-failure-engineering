@@ -340,3 +340,12 @@ def test_lab_up_records_running_profile_and_switch_never_silently_skips():
     assert "pg_dump" in sh and "aborting switch" in sh
     assert not [l for l in sh.splitlines() if "pg_dump" in l and "|| true" in l]  # dump failure is loud
     assert mk.splitlines()[0].count("lab-switch") == 1
+
+
+def test_lab_switch_stale_state_file_does_not_abort():
+    """State file naming a stack that is no longer running must skip export/down, not abort on pg_dump."""
+    sh = (ROOT / "scripts/ops/lab-switch.sh").read_text()
+    guard = sh.find("stale $STATE")
+    assert 0 < guard < sh.find("# STEP export-evidence")
+    assert 'OLD=""' in sh[guard : guard + 200]
+    assert "com.docker.compose.project=ecclab-$(echo \"$OLD\"" in sh[:guard]  # running-container check precedes it
