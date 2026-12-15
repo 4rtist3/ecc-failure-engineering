@@ -18,3 +18,62 @@ def test_one_trace_per_operation_and_timer_unit():
 def test_compile_produces_executable():
     exe = compile_probe()
     assert exe.exists()
+
+
+# ---- Task 14: OpenSSL vuln/patched adapter, detection-level, honestly labelled ----
+import json
+import platform
+
+import pytest
+
+from lab.track_f import openssl_adapter
+from lab.track_f.collector import collect_openssl_record
+
+ARM_HOST = {"host": {"machine": "aarch64"}, "host_suitable_for_cve_timing": False,
+            "timer": {"timer": "arm_cntvct_el0", "resolution_ns": 40.0}}
+
+
+def _sample_stats():
+    def s(ver, med):
+        return {"openssl": ver, "counter": "arm_cntvct_el0", "counter_hz": 25_000_000, "n": 100,
+                "median_ticks": med, "p10_ticks": med - 5, "p90_ticks": med + 5,
+                "median_ns": med * 40.0, "tick_resolution_ns": 40.0}
+    return {"vuln": s("OpenSSL 3.0.15", 1000), "patched": s("OpenSSL 3.0.16", 1100)}
+
+
+def test_openssl_adapter_measures_both_builds(tmp_path):
+    if not openssl_adapter.builds_available():
+        pytest.skip("needs ecclab/openssl image (deploy/docker/openssl.Dockerfile); shape covered below")
+    stats = openssl_adapter.measure_both(iters=300, workdir=tmp_path)
+    assert set(stats) == {"vuln", "patched"}
+    for st in stats.values():
+        assert st["n"] == 300 and st["median_ticks"] > 0 and st["median_ns"] > 0
+    assert "3.0.15" in stats["vuln"]["openssl"] and "3.0.16" in stats["patched"]["openssl"]
+
+
+def test_adapter_shape_and_missing_build_fails_loudly(tmp_path):
+    assert openssl_adapter.summarize([10, 20, 30, 40, 50], 25_000_000)["median_ns"] == 30 * 40.0
+    d = openssl_adapter.detect_difference(_sample_stats())
+    assert d["detectable"] and d["median_diff_ns"] < 0
+    with pytest.raises(FileNotFoundError):  # never fakes a missing build
+        openssl_adapter.measure_both(root=tmp_path)
+
+
+def test_label_marks_arm_counter_not_rdtsc():
+    rec = collect_openssl_record(stats=_sample_stats(), host=ARM_HOST)
+    assert rec["host_suitable_for_cve_timing"] is False
+    assert rec["level"] == "detection" and rec["not_rdtsc"] is True
+    assert "cntvct" in rec["counter_source"] or "clock_gettime" in rec["counter_source"]
+    assert rec["key_extraction_attempted"] is False
+    assert set(rec["builds"]) == {"vuln", "patched"} and rec["cve"] == "CVE-2024-13176"
+    # honesty: the record never claims rdtsc as its source or a key recovery
+    flat = json.dumps({k: v for k, v in rec.items() if k != "limitations"}).lower()
+    assert "rdtsc" not in flat.replace("not_rdtsc", "")
+    assert "key recovered" not in flat and rec["key_recovered"] is False
+
+
+def test_live_host_label_when_arm():
+    if platform.machine() not in ("aarch64", "arm64"):
+        pytest.skip("not an ARM host")
+    rec = collect_openssl_record(stats=_sample_stats())
+    assert rec["host_suitable_for_cve_timing"] is False

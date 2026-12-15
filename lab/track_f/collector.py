@@ -54,3 +54,32 @@ def collect(target: str, scale: int, trials: int, bits: str, binary: Path | None
         r.update({"timer_unit": "ns", "target": target, "scale": scale})
         rows.append(r)
     return rows
+
+
+def collect_openssl_record(stats: dict | None = None, host: dict | None = None, iters: int = 3000) -> dict:
+    """One labelled record: ECDSA-sign timing on the vulnerable (3.0.15) vs patched (3.0.16) OpenSSL.
+
+    DETECTION LEVEL, NOT RDTSC: the counter is the host's coarse one (ARM `cntvct_el0` / clock_gettime),
+    and no key is extracted. `stats` may be injected (tests); otherwise both builds are measured live.
+    """
+    from lab.track_f import openssl_adapter
+    from lab.track_f.environment import describe_timing_host
+
+    stats = stats or openssl_adapter.measure_both(iters=iters)
+    host = host or describe_timing_host()
+    counter = stats["vuln"]["counter"]
+    return {
+        "cve": "CVE-2024-13176",
+        "level": "detection",
+        "not_rdtsc": True,
+        "counter_source": counter,
+        "counter_hz": stats["vuln"]["counter_hz"],
+        "host": host["host"],
+        "host_suitable_for_cve_timing": bool(host["host_suitable_for_cve_timing"]),
+        "key_extraction_attempted": False,
+        "key_recovered": False,
+        "builds": stats,
+        "difference": openssl_adapter.detect_difference(stats),
+        "limitations": "coarse non-cycle counter, no core pinning/turbo control; a difference here is a "
+        "detection-level signal, not an RDTSC measurement and not a key recovery",
+    }

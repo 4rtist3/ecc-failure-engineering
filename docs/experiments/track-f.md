@@ -3,12 +3,27 @@
 ## Host limitation (read first)
 
 The proposal requires a **Linux x86_64** host with core pinning and turbo disabled for faithful
-CVE timing measurement. This run is on **Apple M1 (arm64, macOS)**, timer `mach_absolute_time`
+CVE timing measurement. The original synthetic-control run was on **Apple M1 (arm64, macOS)**; the OpenSSL adapter was run on an **aarch64 Linux** host (same conclusion), timer `mach_absolute_time`
 with resolution **41.67 ns/tick** (timebase 125/3) and no core-pinning control, so
 `environment.json` records `host_suitable_for_cve_timing=false`. We therefore run the **full
 methodology on synthetic controls** and **do not** claim a real-CVE measurement; the real-host
 measurement is left incomplete (a future Linux x86_64 host / M8 historical corpus). Every number
 below is in ns (ticks converted via the timebase), labelled synthetic.
+
+## What is and is not measured (honest scope)
+
+| Claim | Status |
+|---|---|
+| Real OpenSSL ECDSA signing timed on a **vulnerable (3.0.15)** and a **patched (3.0.16)** build (CVE-2024-13176) | **Measured** (`lab/track_f/openssl_adapter.py`, builds from `deploy/docker/openssl.Dockerfile`, P-521) |
+| Counter | ARM generic timer `cntvct_el0` (aarch64) or `clock_gettime`; coarse, **NOT RDTSC**, not a cycle counter |
+| `host_suitable_for_cve_timing` | **false** (ARM host, no pinning/turbo control) |
+| Level | **detection only**: do the two builds' sign-time distributions differ? |
+| Key extraction / HNP recovery from real OpenSSL timings | **Not done, not claimed** (`key_extraction_attempted=false`, `key_recovered=false`) |
+
+`collector.collect_openssl_record()` emits this as one labelled record (`level=detection`,
+`not_rdtsc=true`, `counter_source`, `host_suitable_for_cve_timing=false`). A real reproduction needs an
+x86_64 host with RDTSC, a pinned core and ~10^5+ signatures. Measured numbers are in the Task 14 report.
+The "synthetic controls" below remain synthetic calibration, separate from this OpenSSL measurement.
 
 ## F01 — Standardized host + calibration
 
