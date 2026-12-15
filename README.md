@@ -1,21 +1,107 @@
 # ecc-failure-engineering
 
-Topic 14 — ECC Cryptanalysis & Implementation Failure Engineering (NT2205).
+Topic 14 — ECC Cryptanalysis, Work Factor, Invalid-Curve and CVE Failure Engineering (NT2205, cao học).
+Một sàn swap Web3 cục bộ có chủ đích cài lỗi ECC theo từng profile; tấn công, đổi profile, tấn công lại.
 
-Plans: docs/plans/
+Mọi thứ chạy trong Docker. `make test` chạy toàn bộ bộ test trong container. Kịch bản demo: `docs/demo/demo-15-20.md`.
 
-## Bàn giao (handoff — M9)
+## 1. Kiến trúc: 5 vùng tin cậy
 
-Đồ án môn mật mã học, chạy cục bộ. Toàn bộ test: `make test`. Theo mốc: `make test-m5 … test-m9`.
+```
+ Z1 Người dùng          Biên            Z2 Backend (tin cậy một phần)        Z3 Chuỗi
+ DApp + ví EOA  --HTTPS-> edge nginx -> api ----------------------------+     chain (anvil) + deployer
+ (secp256k1,     :8443     [edge,front]  [front,app,rpc]               |     Router / Pool / Token
+  JWT login)     (cổng     /orders /quote /receiver-key /auth/*        +---> [rpc, internal]
+                 duy nhất  relayer [app,rpc]  indexer [app,rpc]        |
+                 publish)       |                                      |
+                                v                                      |
+ Z5 Lưu trữ  [app, internal]  Postgres (1 schema / profile), secret theo service, corpus, evidence, telemetry
+ Z4 Lab      [lab]            lab-runner (tấn công, evaluator) + dashboard chỉ đọc; deploy/profiles/<p>.yaml
+```
 
-**Báo cáo & dashboard (sinh từ artifact thật, không số tay):**
-- `uv run python -m lab.reporting.portfolio` → `docs/report/portfolio.md` (tổng hợp run/CVE/corpus)
-- `uv run python -m lab.reporting.thesis` → `docs/report/report.md` (khung luận văn 40–60 trang; văn xuôi do tác giả hoàn thiện)
-- `uv run python -m lab.reporting.before_after` (so sánh vulnerable/fixed từ dossier CVE)
-- `uv run python -m lab.reporting.dashboard` → `runtime/dashboard/index.html` (chỉ đọc; hiện cả run failed/timed_out; chặn path traversal)
+| Vùng | Thành phần (compose) | Mạng | Ghi chú |
+|---|---|---|---|
+| Z1 | DApp (React + wagmi), ví EOA | edge (từ ngoài) | Không giữ private key, không có nút bật/tắt lỗi |
+| Z2 | `edge` (nginx), `api`, `relayer`, `indexer` | edge, front, app, rpc | api: JWE P-256, verifier lệnh, JWT ES256. Relayer chỉ đọc `relayer.key` (ro) |
+| Z3 | `chain` (anvil), `deployer` (one-shot) | rpc (internal) | Router tự xác minh, không tin backend |
+| Z4 | `lab-runner`, `dashboard` | lab (+rpc, edge cho lab-runner) | Không mount secret; dashboard chỉ đọc evidence |
+| Z5 | `db` (Postgres), corpus, evidence | app (internal) | Truth chỉ evaluator đọc; log JSON đã lọc secret |
 
-**CVE historical & corpus:** `uv run python -m lab.cve.run_h --live` → 6 dossier `data/public-corpus/D7/` + registry.
+`app` và `rpc` là mạng internal; chỉ `edge` publish cổng (8443). Một stack tham số hóa bởi `PROFILE`
+(`COMPOSE_PROJECT_NAME=ecclab-<profile>`): hai profile không bao giờ trộn. Sơ đồ chi tiết:
+`docs/report/figures/architecture-zones.png` (sinh bởi `lab/reporting/architecture.py`).
 
-**Hạ tầng:** compose profiles `deploy/compose/profiles.yml` (standard/fixed + 4 profile lỗi theo track D/E/F/G — compose sẽ được viết lại ở Task 3; không có nút bật lỗi); CI `.github/workflows/ci.yml` (chạy `make test`); backup/restore `scripts/ops/backup.sh|restore.sh`; clean-rebuild `scripts/ops/clean-rebuild.sh`.
+Ba ngữ cảnh ECC thật: ví/lệnh swap (secp256k1, EIP-712) · kênh lệnh mã hóa (P-256 ECDH-ES/JWE) · token API (JWT ES256 qua `/auth/challenge` + `/auth/token`, chữ ký EIP-191 của ví).
 
-**Gate:** `docs/experiments/Q0..Q6-*.md`. Slide/demo: `docs/report/slides-outline.md`, `docs/report/demo-script.md` (lệnh thật; slide/video do tác giả hoàn thiện).
+## 2. Profile và control
+
+Mỗi profile lỗi tắt đúng một control (`deploy/profiles/<profile>.yaml`; `disabled_controls` được kiểm chéo với tham số).
+
+| Profile | Control tắt | Track |
+|---|---|---|
+| `standard`, `fixed` | không | — |
+| `D_missing_validation` | `SEC-C01` | D |
+| `E_nonce_bias` | `SEC-N01` | E |
+| `F_vulnerable_build` | `SEC-F01` | F |
+| `G_weak_policy` | `SEC-V01` | G |
+
+Control không bao giờ tắt: `SEC-L01` (nonce/domain ở Router), `SEC-E01` (manifest + hash + tách ground truth), `SEC-S01` (secret mount theo service).
+
+## 3. Bản đồ Revised → repo
+
+Bản chuẩn: `docs/spec/Topic_14_ECC_Cryptanalysis_Work_Factor_Invalid_Curve_CVE_Revised.docx`. Cây thư mục không đổi theo §18, chỉ ánh xạ.
+
+| Revised | Nội dung | Nằm ở |
+|---|---|---|
+| §1 chuỗi mô hình | System → Asset/Key → Threat → Requirement → Curve → Implementation → Evidence → Mitigation → Re-test | `ontology/system.yaml` (`chain`), tab "Kết quả lab" |
+| §3 System context | sàn swap, ba ngữ cảnh ECC | `apps/`, `services/backend/`, `contracts/` |
+| §4 Work factor | baseline ECDLP / invalid-curve / nonce reuse | `lab/baselines/`, `lab/work_factor.py` |
+| §5 Unsafe curves | corpus D1 (curve dạy học), D2 (benchmark), D4 (điểm) | `data/public-corpus/D1`, `D2`, `D4` |
+| §6 Invalid-curve | Track D | `lab/track_d/`, `docs/experiments/track-d.md` |
+| §7 Nonce failures | Track E, HNP/lattice, RFC 6979, on-chain | `lab/track_e/`, `docs/experiments/track-e.md`, `track-e-plus.md` |
+| §8 Side channel | Track F | `lab/track_f/`, `docs/experiments/track-f.md` |
+| §9 Signature/token verify | Track G, JWT ES256 | `lab/track_g/`, `services/backend/src/auth/`, `docs/experiments/track-g.md` |
+| §10 CVE matrix | 7 dossier CVE | `data/public-corpus/D7/`, `lab/cve/`, `docs/experiments/track-h.md` |
+| §12 Corpus | D1–D8 | `data/public-corpus/`, `registry.json` |
+| §13 Evaluation | manifest, truth isolation, độc lập cross-check | `lab/evaluator/`, `docs/experiments/truth-isolation.md` |
+| §18 Repo structure | | bảng này |
+
+CVE trong D7: CVE-2015-7940, CVE-2016-9121, CVE-2019-9155, CVE-2024-13176, CVE-2024-31497, CVE-2026-26007, CVE-2026-33895.
+
+## 4. Track ↔ thành phần ↔ profile
+
+| Track | Thành phần hệ thống | Profile lỗi | Control | Nhãn lỗi → `fixed` | Giới hạn trung thực |
+|---|---|---|---|---|---|
+| D | receiver ECDH trong `api` | `D_missing_validation` | `SEC-C01` | `recovered` → `blocked` | Toy curve P-256-shaped |
+| E | signer ví lab | `E_nonce_bias` | `SEC-N01` | `recovered` → `blocked` | Lab secp256k1/toy; RFC 6979 là bản vá |
+| F | build timing (OpenSSL 3.0.15 vs 3.0.16, CVE-2024-13176) | `F_vulnerable_build` | `SEC-F01` | `detected` → `not_detected` | Mức phát hiện, ARM `cntvct_el0`, không RDTSC; đo thật cho kết quả null |
+| G | verifier lệnh + JWT trong `api` | `G_weak_policy` | `SEC-V01` | `accepted_invalid` → `enforced` | Vi phân 4 thư viện (pyca, secp256k1, OpenSSL, Bouncy Castle) |
+
+## 5. Lệnh
+
+Tên lệnh theo Proposal §7.11. `PROFILE` ∈ `standard fixed D_missing_validation E_nonce_bias F_vulnerable_build G_weak_policy`; `TRACK` ∈ `D E F G`.
+
+```bash
+make doctor                               # kiểm tra toolchain
+make images                               # build image lab/foundry/backend/edge
+make test                                 # toàn bộ test trong container (pytest, forge, vitest)
+make lab-up PROFILE=standard              # dựng stack; HTTPS edge :8443
+make lab-switch PROFILE=D_missing_validation   # đổi profile tuần tự (xuất evidence, down, up, healthcheck)
+make run-track TRACK=D PROFILE=D_missing_validation   # một tấn công vào một profile
+make cycle TRACK=D                        # lỗi -> fixed, cùng tấn công, ra verdict
+make report RUN_ID=<tên thư mục trong runs/cycles/>
+make dashboard                            # dashboard chỉ đọc + bundle cho DApp
+make lab-down                             # dừng stack; make reset-demo xóa volume (xuất evidence trước)
+```
+
+Chain/DB trên host cho phát triển: `make chain-up`, `make seed-demo`, `make smoke`, `make db-up`, `make test-backend-smoke`.
+Giai đoạn kiểm thử: `make test-m5` … `make test-m9`.
+
+Báo cáo sinh từ artifact thật: `uv run python -m lab.reporting.portfolio`, `lab.reporting.dashboard`,
+`lab.reporting.architecture` (sơ đồ). CVE historical: `uv run python -m lab.cve.run_h --live`.
+
+## 6. Tài liệu
+
+- Demo 15–20 phút: `docs/demo/demo-15-20.md` · thiết kế bám Revised: `docs/superpowers/specs/2026-12-15-revised-alignment-design.md`
+- Thực nghiệm: `docs/experiments/` (track-d/e/f/g/h, truth-isolation) · threat model: `docs/threat-model/` · ADR: `docs/adr/`
+- Phạm vi sử dụng có trách nhiệm: `docs/report/responsible-use.md`. Mọi tấn công chỉ nhắm vào hệ thống lab cục bộ.
