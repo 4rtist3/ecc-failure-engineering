@@ -12,7 +12,7 @@ export function corsLocal(app: FastifyInstance): void {
     reply.header("Access-Control-Allow-Origin", origin);
     reply.header("Vary", "Origin");
     reply.header("Access-Control-Allow-Methods", "GET,POST,OPTIONS");
-    reply.header("Access-Control-Allow-Headers", "content-type");
+    reply.header("Access-Control-Allow-Headers", "content-type, authorization");
     reply.header("Access-Control-Max-Age", "600");
     if (req.method === "OPTIONS") {
       await reply.code(204).send();
