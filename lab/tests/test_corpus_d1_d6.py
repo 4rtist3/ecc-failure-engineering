@@ -272,3 +272,18 @@ def test_registry_covers_d1_to_d8_with_artifacts():
     assert {e["id"] for e in reg["entries"]} == {f"D{i}" for i in range(1, 9)}
     for e in reg["entries"]:
         assert e["artifacts"], f"{e['id']} has no artifact"
+
+
+def test_d2_cpu_cycles_measured_or_labelled_null():
+    d2 = json.loads((ROOT / "data/public-corpus/D2/ecdlp-benchmarks.json").read_text())
+    m = d2["measurement"]
+    assert d2["trials"]
+    if m.get("cpu_cycles_counter"):  # measured: every row non-null, counter type labelled
+        assert m["cpu_cycles_counter"]["type"]
+        for r in d2["trials"]:
+            assert r["cpu_cycles"] is not None and r["cpu_cycles"] > 0
+            assert r["cpu_cycles_counter"] == m["cpu_cycles_counter"]["type"]
+    else:  # honest null: must say why
+        assert m.get("cpu_cycles_null_reason")
+        for r in d2["trials"]:
+            assert r["cpu_cycles"] is None and r["cpu_cycles_null_reason"]

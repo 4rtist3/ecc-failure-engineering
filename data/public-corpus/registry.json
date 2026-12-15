@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-15T22:23:39Z",
+  "generated_at": "2026-12-15T23:01:03Z",
   "entries": [
     {
       "id": "D1",
@@ -25,8 +25,8 @@
         {
           "artifact_id": "D2-ecdlp-benchmarks",
           "relative_path": "data/public-corpus/D2/ecdlp-benchmarks.json",
-          "sha256": "932fa26fb10b8d21dd8ddecfe9d6a160542e3d637129fc156a65db832a234995",
-          "size": 50924,
+          "sha256": "faf4d0eb9acdde6abb636ad6f8974d393bae70d01d173ccdf1852fc5d32f6f5a",
+          "size": 86967,
           "media_type": "application/json"
         }
       ]
@@ -70,8 +70,8 @@
         {
           "artifact_id": "D5-verification",
           "relative_path": "data/public-corpus/D5/verification.json",
-          "sha256": "8f8306d0c49a2bcb319dd081fe8743e1c9f95c0a4a3df1b3b713af4e7b9974c4",
-          "size": 17258,
+          "sha256": "f4203c9431b2f68446560cf6bf3b1a4ad36d4d1c1fed34a581791f4bc63dfff2",
+          "size": 24519,
           "media_type": "application/json"
         }
       ]
