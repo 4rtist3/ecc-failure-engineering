@@ -149,3 +149,10 @@ export function parseProfile(text: string, name: Profile): FaultParams {
 export function loadFaults(profile: Profile, dir: string = process.env.PROFILES_DIR ?? PROFILES_DIR): FaultParams {
   return parseProfile(readFileSync(join(dir, `${profile}.yaml`), "utf8"), profile);
 }
+
+/**
+ * JWT verifier policy, wired through SEC-V01 (R4): the same verifier flag that governs order
+ * signatures. enforce_low_s=false (G_weak_policy) lets the JWT verifier accept non-canonical
+ * (high-s) ES256 signatures. No separate control ID exists for JWT.
+ */
+export const jwtCanonicalSignature = (f: FaultParams): boolean => f.verifier.enforce_low_s;

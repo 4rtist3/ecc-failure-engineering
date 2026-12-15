@@ -1,14 +1,21 @@
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import { buildApp } from "../src/api/app.js";
+import { MemoryChallengeStore } from "../src/auth/challenge.js";
+import { issueToken } from "../src/auth/token.js";
+import { STRICT } from "../src/auth/verify.js";
+import { newJwtKeyring } from "../src/keys/jwtKeys.js";
 import { backendFixture } from "./helpers/backend.js";
 
 let fx: Awaited<ReturnType<typeof backendFixture>>;
 let app: ReturnType<typeof buildApp>;
+let token: string;
 const OWNER = "0x70997970C51812dc3A010C7d01b50e0d17dc79C8";
 
 beforeEach(async () => {
   fx = await backendFixture();
-  app = buildApp({ cfg: fx.cfg, client: fx.client, db: fx.db.pool });
+  const ring = newJwtKeyring();
+  app = buildApp({ cfg: fx.cfg, client: fx.client, db: fx.db.pool, auth: { ring, policy: STRICT, now: () => new Date(), store: new MemoryChallengeStore() } });
+  token = await issueToken(ring, OWNER, new Date());
   await app.ready();
 });
 afterEach(async () => {
@@ -26,7 +33,8 @@ async function seedOrders(k: number, start = 0) {
     );
   }
 }
-const get = (url: string) => app.inject({ method: "GET", url });
+// /wallets/:address/orders needs a JWT whose sub is the address (covered in test/unit/auth.test.ts); /orders/:hash does not.
+const get = (url: string) => app.inject({ method: "GET", url, headers: { authorization: `Bearer ${token}` } });
 
 describe("history API", () => {
   test("get_order_by_hash", async () => {

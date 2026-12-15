@@ -4,6 +4,9 @@ import type { Logger } from "pino";
 import type { PublicClient } from "viem";
 import type { AppConfig } from "../config.js";
 import type { Db } from "../db/pool.js";
+import type { ChallengeStore } from "../auth/challenge.js";
+import type { AuthDeps } from "../auth/verify.js";
+import { authRoutes } from "./routes/auth.js";
 import { historyRoutes } from "./routes/history.js";
 import { orderRoutes } from "./routes/orders.js";
 import { receiverKeyRoutes } from "./routes/receiverKey.js";
@@ -21,6 +24,8 @@ export interface AppDeps {
   now?: () => Date;
   logger?: Logger;
   rateLimit?: RateLimit;
+  /** JWT login: keyring + verifier policy + challenge store. Without it /auth is absent and history is closed. */
+  auth?: AuthDeps & { store: ChallengeStore };
 }
 
 export const BODY_LIMIT_BYTES = 16 * 1024;
@@ -46,7 +51,10 @@ export function buildApp(deps: AppDeps): FastifyInstance {
   if (deps.db) {
     receiverKeyRoutes(app, deps.db, now);
     orderRoutes(app, deps.cfg, deps.db, deps.client, now);
-    historyRoutes(app, deps.cfg, deps.db);
+    historyRoutes(app, deps.cfg, deps.db, deps.auth);
+  }
+  if (deps.auth) {
+    authRoutes(app, deps.auth.store, deps.auth);
   }
   return app;
 }

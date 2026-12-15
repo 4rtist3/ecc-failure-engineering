@@ -3,6 +3,7 @@ import type { AppConfig } from "../../config.js";
 import { getOrderByHash, listByOwner, type OrderRow } from "../../db/orders.js";
 import type { Db } from "../../db/pool.js";
 import { isAddress, isHash } from "../../util/uint.js";
+import { requireJwt, type AuthDeps } from "../../auth/verify.js";
 import { sendError } from "../errors.js";
 
 const view = (o: OrderRow) => ({
@@ -28,7 +29,7 @@ function decodeCursor(c: unknown): { createdAtUs: string; id: number } | null | 
   return { createdAtUs: us, id: Number(id) };
 }
 
-export function historyRoutes(app: FastifyInstance, cfg: AppConfig, db: Db) {
+export function historyRoutes(app: FastifyInstance, cfg: AppConfig, db: Db, auth?: AuthDeps) {
   app.get("/orders/:hash", async (req, reply) => {
     const { hash } = req.params as { hash: string };
     if (!isHash(hash)) return sendError(req, reply, 400, "INVALID_REQUEST", "order hash must be 0x + 64 hex");
@@ -37,10 +38,12 @@ export function historyRoutes(app: FastifyInstance, cfg: AppConfig, db: Db) {
     return view(o);
   });
 
-  app.get("/wallets/:address/orders", async (req, reply) => {
+  // Order history is private to its owner: valid JWT whose sub === :address (no auth wired = closed).
+  app.get("/wallets/:address/orders", { preHandler: requireJwt(auth) }, async (req, reply) => {
     const { address } = req.params as { address: string };
     const q = req.query as Record<string, unknown>;
     if (!isAddress(address)) return sendError(req, reply, 400, "INVALID_REQUEST", "address must be 0x + 40 hex");
+    if ((req as any).jwtSub !== address.toLowerCase()) return sendError(req, reply, 403, "FORBIDDEN", "token subject does not match address");
     const limitRaw = q.limit ?? "20";
     const limit = typeof limitRaw === "string" && /^\d{1,3}$/.test(limitRaw) ? Number(limitRaw) : NaN;
     if (!(limit >= 1 && limit <= 100)) return sendError(req, reply, 400, "INVALID_REQUEST", "limit must be 1..100");
