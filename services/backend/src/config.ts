@@ -12,7 +12,7 @@ export interface TokenInfo {
 }
 
 export type { Profile };
-const PROFILES: Profile[] = ["standard", "vulnerable", "fixed"];
+const PROFILES: Profile[] = ["standard", "fixed", "D_missing_validation", "E_nonce_bias", "F_vulnerable_build", "G_weak_policy"];
 
 export interface AppConfig {
   chainId: number;

@@ -1,6 +1,6 @@
 """The Topic 14 loop in one command: `make cycle TRACK=D`.
 
-1. attack the VULNERABLE target   (deploy/profiles/vulnerable.yaml)
+1. attack the per-track FAULT target (deploy/profiles/<PROFILE_TRACK[track]>.yaml — exactly one control off)
 2. switch the parameter → FIXED   (deploy/profiles/fixed.yaml)
 3. replay the SAME attack          (solver, corpus, seed, budget unchanged)
 
@@ -21,6 +21,8 @@ from lab.common.environment import REPO_ROOT
 from lab.common.paths import next_run_name
 from lab.run_track import write_aggregate_manifest
 
+# One profile per track: each switches exactly ONE control off (Proposal 7.8 / 7.10).
+PROFILE_TRACK = {"D": "D_missing_validation", "E": "E_nonce_bias", "F": "F_vulnerable_build", "G": "G_weak_policy"}
 ROOT = REPO_ROOT  # the one definition of "repo root" — never count parents[] here
 VERDICT_VI = {
     "fixed_verified": "Tấn công thành công ở bản lỗi và bị chặn ở bản vá",
@@ -32,7 +34,8 @@ VERDICT_VI = {
 def run_cycle(track: str, runs_root: Path, truth_root: Path) -> dict:
     from lab.run_track import run_track
 
-    before = run_track(track, "vulnerable", runs_root, truth_root)
+    fault_profile = PROFILE_TRACK[track]
+    before = run_track(track, fault_profile, runs_root, truth_root)
     after = run_track(track, "fixed", runs_root, truth_root)
     if not before["attack_succeeded"]:
         verdict = "attack_never_worked"
@@ -46,10 +49,10 @@ def run_cycle(track: str, runs_root: Path, truth_root: Path) -> dict:
     out_dir.mkdir(parents=True, exist_ok=True)
     out = {
         "track": track, "verdict": verdict, "verdict_vi": VERDICT_VI[verdict],
-        "before": {**before, "profile": "vulnerable"},
+        "before": {**before, "profile": fault_profile},
         "after": {**after, "profile": "fixed"},
         "attack_unchanged": True,
-        "parameter_changed": "deploy/profiles/vulnerable.yaml → deploy/profiles/fixed.yaml",
+        "parameter_changed": f"deploy/profiles/{fault_profile}.yaml → deploy/profiles/fixed.yaml",
     }
     (out_dir / "cycle.json").write_text(json.dumps(out, indent=2) + "\n")
     mf = write_aggregate_manifest(out_dir, runs_root.resolve().parent, track=track, profile="cycle",

@@ -27,7 +27,7 @@ def _x_only(truth_dir):
 
 
 def test_solver_recovers_against_vulnerable_oracle(tmp_path):
-    res = run_oracle_experiment(_cfg("vulnerable"), DTarget(), _vuln, evaluate_key_recovery,
+    res = run_oracle_experiment(_cfg("D_missing_validation"), DTarget(), _vuln, evaluate_key_recovery,
                                 runs_root=tmp_path / "runs", truth_root=tmp_path / "truth", max_queries=100000)
     ev = json.loads((res.run_dir / "evaluation.json").read_text())
     assert ev["outcome"] == "recovered" and ev["verified"] is True
@@ -41,7 +41,7 @@ def test_solver_not_recovered_against_fixed_oracle(tmp_path):
 
 
 def test_solver_reports_partial_not_a_guess_under_ambiguity(tmp_path):
-    res = run_oracle_experiment(_cfg("vulnerable"), DTarget(), _x_only, evaluate_key_recovery,
+    res = run_oracle_experiment(_cfg("D_missing_validation"), DTarget(), _x_only, evaluate_key_recovery,
                                 runs_root=tmp_path / "runs", truth_root=tmp_path / "truth", max_queries=100000)
     cand = json.loads((res.run_dir / "candidate.json").read_text())
     assert cand["d"] is None

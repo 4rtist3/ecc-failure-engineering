@@ -118,11 +118,16 @@ test-backend-smoke:
 	@bash scripts/backend/smoke.sh
 
 # ---- Proposal 7.11 operator contract -----------------------------------------
-# PROFILE = deployment profile (standard|vulnerable|fixed). TRACK = D|E|F|G. One fault per run.
+# PROFILE = deployment profile (standard|fixed|D_missing_validation|E_nonce_bias|F_vulnerable_build|G_weak_policy).
+# TRACK = D|E|F|G (`make cycle` picks the matching fault profile itself). One control off per profile.
 # LAB_RPC_URL = what the compose backend uses to reach anvil. For `make lab-up` on one Linux host:
 #   make chain-up ANVIL_HOST=bridge   (anvil binds the docker bridge gateway, not 0.0.0.0)
 #   make lab-up PROFILE=standard      (api + relayer + indexer + db + HTTPS edge :8443)
 PROFILE ?= standard
+PROFILES_OK := standard fixed D_missing_validation E_nonce_bias F_vulnerable_build G_weak_policy
+ifeq ($(filter $(PROFILE),$(PROFILES_OK)),)
+$(error PROFILE must be one of: $(PROFILES_OK); got "$(PROFILE)")
+endif
 TRACK ?= D
 RUN_ID ?=
 export LAB_RPC_URL ?= http://host.docker.internal:8545

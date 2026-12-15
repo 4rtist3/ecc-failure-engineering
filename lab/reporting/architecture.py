@@ -172,7 +172,7 @@ def draw_architecture(out_dir: Path = FIG_DIR) -> list[Path]:
             "• private key không rời ví",
         ],
         Z1,
-        tags=["SEC-E01"],
+        tags=["SEC-N01"],
     )
 
     # Edge
@@ -200,13 +200,13 @@ def draw_architecture(out_dir: Path = FIG_DIR) -> list[Path]:
         ax, 70, 93.5, 48, 13, "api (Fastify) · POST /orders, GET /config, /quote, /receiver-key",
         [
             "SEC-C01  Receiver ECDH: giải mã JWE, kiểm tra epk ∈ P-256 trước khi nhân với khoá",
-            "SEC-L01  Verifier: low-s + range r,s → khôi phục signer == owner (theo profile)",
+            "SEC-V01  Verifier: low-s + range r,s → khôi phục signer == owner (theo profile)",
             "header JWE allowlist · pin alg/enc/typ · từ chối khoá trùng (I8) · vòng đời khoá theo kid",
             "body ≤ 16 KB (413) · rate limit 30 req/10 s (429) · CORS chỉ origin loopback",
             "idempotent theo orderHash · lỗi công khai chỉ code/message/requestId (API13) · mạng: app + rpc",
         ],
         Z2,
-        tags=["SEC-L01", "SEC-C01"],
+        tags=["SEC-V01", "SEC-C01"],
     )
     component(
         ax, 70, 82, 48, 10, "relayer · khoá gas #2 (một khoá, một mục đích) · app + rpc",
@@ -262,7 +262,7 @@ def draw_architecture(out_dir: Path = FIG_DIR) -> list[Path]:
         [
             "mỗi profile = compose project riêng → khoá, schema DB và evidence không trộn lẫn giữa các profile",
             "standard / fixed: validate_point · nonce deterministic · enforce_low_s · build constant-time (disabled_controls = [])",
-            "vulnerable: SEC-C01 · SEC-E01 · SEC-L01 tắt + SEC-F01 bản dựng variable-time (disabled_controls liệt kê đủ 4)",
+            "vulnerable: SEC-C01 · SEC-N01 · SEC-V01 tắt + SEC-F01 bản dựng variable-time (disabled_controls liệt kê đủ 4)",
             "disabled_controls phải khớp tham số — kiểm chéo lúc khởi động (faults.ts); tên profile lạ bị từ chối",
             "SWAP_PROFILE cố định theo service trong compose; không header/query nào đổi được; DApp chỉ xem qua /config.faults",
         ],
@@ -272,8 +272,8 @@ def draw_architecture(out_dir: Path = FIG_DIR) -> list[Path]:
     component(
         ax, 4, 30.5, 56, 8, "run_track / cycle · solver D · E · F · G · probe C · CVE adapter",
         [
-            "D oracle invalid-curve (cục bộ) → SEC-C01 · E HNP/lattice nonce lệch → SEC-E01 · F timing nhân vô hướng → SEC-F01",
-            "G differential verifier → SEC-L01 · evaluator độc lập: solver không đọc truth root (REQ-15/16/17) · manifest có hash",
+            "D oracle invalid-curve (cục bộ) → SEC-C01 · E HNP/lattice nonce lệch → SEC-N01 · F timing nhân vô hướng → SEC-F01",
+            "G differential verifier → SEC-V01 · evaluator độc lập: solver không đọc truth root (REQ-15/16/17) · manifest có hash",
         ],
         Z4,
     )
@@ -402,13 +402,13 @@ def draw_transaction_flow(out_dir: Path = FIG_DIR) -> list[Path]:
 
     # 1 — read deployment facts (public key + profile faults, read-only)
     arrow(ax, (12, 89), (60, 89), number=1, label="GET /config (chainId, router, pool, token, faults — chỉ đọc) · GET /receiver-key (JWK công khai receiver)")
-    # 2 — wallet signs (SEC-E01 lives here)
-    self_arrow(12, 82, 2, "ví ký EIP-712 SwapOrder (8 trường + domain) — nonce RFC 6979 (SEC-E01)")
+    # 2 — wallet signs (SEC-N01 lives here)
+    self_arrow(12, 82, 2, "ví ký EIP-712 SwapOrder (8 trường + domain) — nonce RFC 6979 (SEC-N01)")
     # 3 — submit
     arrow(ax, (12, 75), (60, 75), number=3, label="POST /orders — JWE Compact ECDH-ES + A256GCM (P-256) · body ≤ 16 KB · rate limit 30 req/10 s")
     # 4/5 — receiver + verifier
     self_arrow(60, 68, 4, "SEC-C01 receiver: kiểm tra epk nằm trên P-256 trước khi tính Z = d·epk — sai → 400 ENVELOPE_REJECTED")
-    self_arrow(60, 61, 5, "SEC-L01 verifier: low-s + range r,s → khôi phục signer == owner — sai → 400 INVALID_REQUEST / 422 ORDER_REJECTED")
+    self_arrow(60, 61, 5, "SEC-V01 verifier: low-s + range r,s → khôi phục signer == owner — sai → 400 INVALID_REQUEST / 422 ORDER_REJECTED")
     # 6 — persist atomically
     arrow(ax, (60, 54), (86, 54), number=6, label="kiểm tra deadline / nonce on-chain, rồi một transaction: chèn order (idempotent theo orderHash) + job")
     arrow(ax, (86, 51.2), (60, 51.2), color=RESP, ls="--", label="OK", label_xy=(73, 51.2))
@@ -432,8 +432,8 @@ def draw_transaction_flow(out_dir: Path = FIG_DIR) -> list[Path]:
     ax.add_patch(FancyBboxPatch((2, 0.6), W - 4, 5.2, boxstyle="round,pad=0,rounding_size=0.8", fc="#FDEDEC", ec=CRIT, lw=1.2, zorder=3))
     ax.text(
         W / 2, 4.2,
-        "Ở profile vulnerable: ④ không kiểm tra điểm (SEC-C01 → oracle invalid-curve) · ② nonce msb_zero 8 bit (SEC-E01 → HNP/lattice)"
-        " · ⑤ chấp nhận high-s (SEC-L01; Router on-chain vẫn từ chối ⇒ relayer ghi rejected)",
+        "Ở profile vulnerable: ④ không kiểm tra điểm (SEC-C01 → oracle invalid-curve) · ② nonce msb_zero 8 bit (SEC-N01 → HNP/lattice)"
+        " · ⑤ chấp nhận high-s (SEC-V01; Router on-chain vẫn từ chối ⇒ relayer ghi rejected)",
         fontsize=7.6, color="#7B241C", ha="center", va="center", zorder=5,
     )
     ax.text(

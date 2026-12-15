@@ -35,19 +35,19 @@ def test_track_d_fixed_side_blocks_the_same_attack(tmp_path):
 
 
 def test_track_d_vulnerable_side_leaks_to_the_solver(tmp_path):
-    res = run("D", "vulnerable", tmp_path / "runs", tmp_path / "truth")
+    res = run("D", "D_missing_validation", tmp_path / "runs", tmp_path / "truth")
     assert (res["outcome"], res["attack_succeeded"]) == ("recovered", True)
     mf = _one(tmp_path.glob("runs/track-d/*/manifest.json"))
-    assert mf["controls"]["disabled"] == ["SEC-C01", "SEC-E01", "SEC-F01", "SEC-L01"]  # sorted ids: D, E, F, G
+    assert mf["controls"]["disabled"] == ["SEC-C01"]  # exactly one control per fault profile
 
 
 def test_track_g_policy_comes_from_the_profile_file(tmp_path):
-    v = run("G", "vulnerable", tmp_path / "runs", tmp_path / "truth")
+    v = run("G", "G_weak_policy", tmp_path / "runs", tmp_path / "truth")
     assert v["attack_succeeded"] is True and v["outcome"] == "accepted_invalid"
     f = run("G", "fixed", tmp_path / "runs", tmp_path / "truth")
     assert (f["outcome"], f["attack_succeeded"]) == ("enforced", False)
     fixed_mf = [json.loads(p.read_text()) for p in tmp_path.glob("runs/track-g/*/manifest.json")]
-    assert sorted(m["profile"] for m in fixed_mf) == ["fixed", "vulnerable"]
+    assert sorted(m["profile"] for m in fixed_mf) == ["G_weak_policy", "fixed"]
 
 
 @pytest.mark.parametrize("track", ["D", "G"])
@@ -84,7 +84,7 @@ def test_track_f_loop_plumbing_without_a_compiler(tmp_path, monkeypatch):
         return [{"trace_id": i, "bit": int(b), "ns": 50_000 + (leak if b == "1" else 0)} for i, b in enumerate(bits)]
 
     monkeypatch.setattr(collect_run, "collect", fake_collect)
-    v = run("F", "vulnerable", tmp_path / "runs", tmp_path / "truth")
+    v = run("F", "F_vulnerable_build", tmp_path / "runs", tmp_path / "truth")
     f = run("F", "fixed", tmp_path / "runs", tmp_path / "truth")
     assert seen == ["vuln", "ct"], "timing.build must be mapped to a probe target, not passed through"
     assert (v["outcome"], v["attack_succeeded"]) == ("detected", True)
@@ -115,7 +115,7 @@ def test_track_e_verification_uses_the_candidate_not_the_metadata(tmp_path, monk
     monkeypatch.setattr(run_e, "recover_msb", fake_recover)
     monkeypatch.setattr(run_e, "biased_signatures", lambda _c, n, bits, seed: (d, Q, [("h", "r", "s")] * n))
 
-    out = run_e.run_profile("vulnerable", [1, 2], None)
+    out = run_e.run_profile("E_nonce_bias", [1, 2], None)
     assert out["recovered"] == 2 and out["trials"] == 2, "a correct candidate must be verified"
     assert out["success_rate"] == 1.0
 
@@ -125,14 +125,14 @@ def test_track_e_verification_uses_the_candidate_not_the_metadata(tmp_path, monk
 
     # a candidate that is not the key: claimed, not verified, and counted as a rejected claim
     monkeypatch.setattr(run_e, "recover_msb", lambda *_a, **_k: (d + 1, {"lattice_dim": 8}))
-    out = run_e.run_profile("vulnerable", [1], None)
+    out = run_e.run_profile("E_nonce_bias", [1], None)
     assert out["rows"][0] == {"seed": 1, "solver_claimed": True, "verified": False}
     assert out["claims_rejected"] == 1
 
 
 @pytest.mark.skipif(_no_fpylll(), reason="needs fpylll (the real lattice solver)")
 def test_track_e_real_loop_vulnerable_side_is_recovered_then_fixed_blocks(tmp_path):
-    v = run("E", "vulnerable", tmp_path / "runs", tmp_path / "truth")
+    v = run("E", "E_nonce_bias", tmp_path / "runs", tmp_path / "truth")
     assert (v["outcome"], v["attack_succeeded"]) == ("recovered", True)
     f = run("E", "fixed", tmp_path / "runs", tmp_path / "truth")
     assert (f["outcome"], f["attack_succeeded"]) == ("blocked", False)

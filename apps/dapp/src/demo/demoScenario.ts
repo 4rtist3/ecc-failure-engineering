@@ -4,6 +4,7 @@
  *  nothing here writes to the chain or to the backend. */
 import type { View } from "../overview/Overview.js";
 import type { LabRun } from "../lib/labRuns.js";
+import { isFaultProfile } from "../lib/config.js";
 
 export interface DemoState {
   /** Wallet connected on the lab chain. */
@@ -79,9 +80,9 @@ export const DEMO_STEPS: DemoStep[] = [
   },
   {
     id: "attack", title: "Tấn công bản lỗi", view: "lab",
-    line: "Mở trang Kết quả lab, lọc profile “vulnerable”, mở một run có attack_succeeded = true.",
-    narrator: "Giờ là phần mật mã. Mỗi profile là một file parameter. Ở bản lỗi, bốn control bị tắt: nhận điểm ngoài curve khi giải mã, nonce MSB bằng 0, build variable-time, verifier nhận chữ ký tương đương. Cùng tấn công chạy trên target đó thì xuyên qua — hồi được khóa, đo được timing, chữ ký không hợp lệ vẫn được nhận.",
-    hint: "Lọc “profile” = vulnerable; bấm run_id để mở manifest: fault_params, attack_succeeded, số mẫu, ngân sách.",
+    line: "Mở trang Kết quả lab, lọc profile của một track lỗi (vd. “D_missing_validation”), mở một run có attack_succeeded = true.",
+    narrator: "Giờ là phần mật mã. Mỗi profile là một file parameter. Mỗi track có một profile lỗi, tắt đúng một control: nhận điểm ngoài curve khi giải mã, nonce MSB bằng 0, build variable-time, verifier nhận chữ ký tương đương. Cùng tấn công chạy trên target đó thì xuyên qua — hồi được khóa, đo được timing, chữ ký không hợp lệ vẫn được nhận.",
+    hint: "Lọc “profile” = D_missing_validation (hoặc E_/F_/G_); bấm run_id để mở manifest: fault_params, attack_succeeded, số mẫu, ngân sách.",
     done: (s) => s.attackShown,
   },
   {
@@ -97,7 +98,7 @@ export const DEMO_STEPS: DemoStep[] = [
  *  and a verified cycle (faulty → parameter change → same attack blocked). Read-only. */
 export function evidenceFlags(runs: LabRun[]): Pick<DemoState, "attackShown" | "fixedShown"> {
   return {
-    attackShown: runs.some((r) => r.profile === "vulnerable" && r.attack_succeeded === true),
+    attackShown: runs.some((r) => isFaultProfile(r.profile) && r.attack_succeeded === true),
     fixedShown: runs.some((r) => r.outcome === "fixed_verified"),
   };
 }

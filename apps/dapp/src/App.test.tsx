@@ -82,7 +82,7 @@ describe("App", () => {
   it("opens the demo script drawer from the topbar; it navigates and tracks the session", async () => {
     stub((url) => new Response(JSON.stringify(url.includes("lab-runs")
       ? { generated_at: "t", figures: [], runs: [
-        { run_id: "D-1", track: "D", profile: "vulnerable", status: "completed", outcome: "recovered", attack_succeeded: true },
+        { run_id: "D-1", track: "D", profile: "D_missing_validation", status: "completed", outcome: "recovered", attack_succeeded: true },
         { run_id: "D-2", track: "D", profile: "cycle", status: "completed", outcome: "fixed_verified" },
       ] }
       : CONFIG), { status: 200 }));
@@ -128,7 +128,7 @@ describe("App", () => {
 
   it("opens the read-only lab evidence tab", async () => {
     stub((url) => new Response(JSON.stringify(url.includes("lab-runs")
-      ? { generated_at: "t", figures: [], runs: [{ run_id: "D-1", track: "D", profile: "vulnerable", status: "completed", outcome: "recovered", sample_count: 1 }] }
+      ? { generated_at: "t", figures: [], runs: [{ run_id: "D-1", track: "D", profile: "D_missing_validation", status: "completed", outcome: "recovered", sample_count: 1 }] }
       : CONFIG), { status: 200 }));
     renderApp();
     fireEvent.click(screen.getByRole("button", { name: /kết quả lab/i }));
@@ -139,7 +139,7 @@ describe("App", () => {
   it("lands on the overview and shows the loop with the real verdicts (no write control)", async () => {
     stub((url) => new Response(JSON.stringify(url.includes("lab-runs")
       ? { generated_at: "t", figures: [], runs: [
-        { run_id: "D-1", track: "D", profile: "vulnerable", status: "completed", outcome: "recovered", attack_succeeded: true },
+        { run_id: "D-1", track: "D", profile: "D_missing_validation", status: "completed", outcome: "recovered", attack_succeeded: true },
         { run_id: "D-2", track: "D", profile: "fixed", status: "completed", outcome: "blocked", attack_succeeded: false },
         { run_id: "D-3", track: "D", profile: "cycle", status: "completed", outcome: "fixed_verified" },
         { run_id: "E-1", track: "E", profile: "cycle", status: "completed", outcome: "not_fixed" },

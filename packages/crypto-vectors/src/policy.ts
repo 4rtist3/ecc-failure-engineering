@@ -5,7 +5,7 @@ import { recoverStrict } from "./strict.js";
 export const SECP256K1_N = 0xfffffffffffffffffffffffffffffffebaaedce6af48a03bbfd25e8cd0364141n;
 export const HALF_N = SECP256K1_N >> 1n;
 
-/** Signature policy of a verifier — exactly the knobs a deployment profile can switch (SEC-L01). */
+/** Signature policy of a verifier — exactly the knobs a deployment profile can switch (SEC-V01). */
 export interface VerifierPolicy {
   /** Reject s > n/2 (EIP-2): off → a signature and its high-s twin are both accepted. */
   enforce_low_s: boolean;
@@ -14,7 +14,7 @@ export interface VerifierPolicy {
 }
 
 /**
- * secp256k1 recovery of an EIP-712 digest under a signature policy (SEC-L01).
+ * secp256k1 recovery of an EIP-712 digest under a signature policy (SEC-V01).
  *
  * With every control on this IS recoverStrict (it calls it). Switching a control off removes
  * exactly that one check and nothing else — the lax combinations exist so a deployed profile

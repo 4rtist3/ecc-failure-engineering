@@ -1,7 +1,10 @@
 """Fault parameters per deployment profile (deploy/profiles/<profile>.yaml).
 
-This is the single switch an operator edits: vulnerable.yaml switches lab faults ON, fixed.yaml
-turns them OFF, standard.yaml is the shipped configuration. Targets (receiver, signer, verifier,
+This is the single switch an operator edits: each per-track profile (D_missing_validation,
+E_nonce_bias, F_vulnerable_build, G_weak_policy) switches EXACTLY ONE control OFF, fixed.yaml has
+all controls ON, standard.yaml is the shipped configuration. Control IDs follow Proposal 7.8:
+SEC-C01 point validation, SEC-N01 signer nonce, SEC-F01 constant-time, SEC-V01 verifier policy
+(SEC-L01 Router nonce/domain and SEC-E01 manifest/hash/truth isolation are never lab faults). Targets (receiver, signer, verifier,
 timing build) read these values; attacks never do — the same solver, corpus, seed and budget is
 replayed against both sides, so a before/after difference can only come from the parameter change.
 """
@@ -15,7 +18,7 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
 PROFILES_DIR = ROOT / "deploy" / "profiles"
-PROFILES = ("standard", "vulnerable", "fixed")
+PROFILES = ("standard", "fixed", "D_missing_validation", "E_nonce_bias", "F_vulnerable_build", "G_weak_policy")
 NONCES = ("deterministic", "msb_zero")
 BUILDS = ("vuln", "fixed")
 
@@ -64,9 +67,9 @@ class FaultParams:
         if not self.receiver.validate_point:
             off.add("SEC-C01")
         if self.signer.nonce != "deterministic":
-            off.add("SEC-E01")
+            off.add("SEC-N01")
         if not (self.verifier.enforce_low_s and self.verifier.check_range):
-            off.add("SEC-L01")
+            off.add("SEC-V01")
         if self.timing.build != "fixed":
             off.add("SEC-F01")
         return off

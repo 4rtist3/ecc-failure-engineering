@@ -86,7 +86,7 @@ def test_relayer_key_is_read_only_and_secrets_stay_out_of_git():
 #: Views that only DISPLAY which profile a past run used (the evidence bundle). They may name the
 #: profile; they still may not store, switch or send one (checked below like every other file).
 # demo/demoScenario.ts: the presenter script points at the evidence view's profile FILTER ("lọc profile
-# vulnerable"); it only names the label, holds no control and makes no request.
+# D_missing_validation"); it only names the label, holds no control and makes no request.
 READ_ONLY_EVIDENCE = {"lab/trackInfo.ts", "lab/LabResults.tsx", "overview/Overview.tsx", "demo/demoScenario.ts"}
 
 
@@ -95,8 +95,11 @@ def test_dapp_has_no_fault_toggle():
     only appear as read-only data: the /config type, the pool panel label, and the lab evidence views."""
     src = ROOT / "apps" / "dapp" / "src"
     files = [p for p in src.rglob("*") if p.suffix in {".ts", ".tsx"} and ".test." not in p.name]
-    hits = {p for p in files if "vulnerable" in p.read_text().lower()}
-    assert {p.relative_to(src).as_posix() for p in hits} == {"lib/config.ts", "pool/PoolPanel.tsx"} | READ_ONLY_EVIDENCE
+    from lab.common.faults import PROFILES
+    needles = [n.lower() for n in PROFILES if n not in ("standard", "fixed")] + ["vulnerable"]
+    hits = {p for p in files if any(n in p.read_text().lower() for n in needles)}
+    assert {p.relative_to(src).as_posix() for p in hits} <= {"lib/config.ts", "pool/PoolPanel.tsx"} | READ_ONLY_EVIDENCE
+    assert {"lib/config.ts", "pool/PoolPanel.tsx"} <= {p.relative_to(src).as_posix() for p in hits}
     for p in hits:
         text = p.read_text()
         assert "SWAP_PROFILE" not in text and "localStorage" not in text and "sessionStorage" not in text

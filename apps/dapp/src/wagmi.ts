@@ -52,7 +52,7 @@ export function shouldSignLocally(current: SignerFault, from: string | undefined
 /**
  * DEV wallet (VITE_DEV_WALLET): the loopback mock connector, except that the lab account signs
  * EIP-712 locally under the deployed nonce policy instead of asking anvil (whose unlocked-account
- * signing is always deterministic). With SEC-E01 off (profile signer.nonce=msb_zero) every order
+ * signing is always deterministic). With SEC-N01 off (profile signer.nonce=msb_zero) every order
  * this wallet signs carries a biased nonce — whoever uses it is the victim of Track E. The policy
  * is a property of the environment read from /config; the UI has no control for it.
  */

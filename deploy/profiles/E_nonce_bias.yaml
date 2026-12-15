@@ -1,0 +1,21 @@
+# Fault parameters of the "E_nonce_bias" profile — the ONLY thing an operator edits to switch a fault
+# on/off (Topic 14 goal: hệ thống có sẵn lỗi → tấn công → chỉnh parameter → tấn công lại thất bại).
+# Loaded by lab/common/faults.py and read by every track target (receiver, signer, verifier,
+# timing build). `disabled_controls` is checked against the values: the file cannot lie about
+# which control is off. The attack (solver, corpus, seed, budget) never reads this file.
+profile: E_nonce_bias
+
+# Track E scenario: exactly ONE control off — SEC-N01 (signer nonce). Everything else is as fixed.yaml.
+receiver:
+  validate_point: true
+signer:
+  nonce: msb_zero              # SEC-N01 off: top bits of k biased -> HNP/lattice
+  zero_msb_bits: 8
+  curve: toy32
+  samples: 6
+verifier:
+  enforce_low_s: true
+  check_range: true
+timing:
+  build: fixed
+disabled_controls: [SEC-N01]

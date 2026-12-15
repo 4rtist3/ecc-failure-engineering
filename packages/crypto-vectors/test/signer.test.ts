@@ -36,7 +36,7 @@ function nonceUsed(d: Hex, sig: Hex): { k: bigint; size: bigint } {
   return { k, size: k < SECP256K1_N - k ? k : SECP256K1_N - k };
 }
 
-describe("lab wallet — SEC-E01", () => {
+describe("lab wallet — SEC-N01", () => {
   test("explicit-nonce ECDSA is a valid, low-s signature", () => {
     for (let i = 0; i < 5; i++) {
       const sig = signDigestWithNonce(digest, SK, biasedNonce(1));
@@ -82,7 +82,7 @@ describe("lab wallet — SEC-E01", () => {
   });
 });
 
-describe("verifier policy — SEC-L01", () => {
+describe("verifier policy — SEC-V01", () => {
   const twin = (sig: Hex): Hex => {
     const { r, s, v } = parseSignature(sig);
     const s2 = SECP256K1_N - BigInt(s);

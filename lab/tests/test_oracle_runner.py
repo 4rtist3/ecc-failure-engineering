@@ -14,12 +14,12 @@ _TRANSCRIPT_KEYS = {"type", "point", "guess", "accept", "served"}
 
 
 def _cfg(budget=30.0):
-    return RunConfig("D", "vulnerable", "synthetic", "toy-p256-shaped", 1, 1, budget,
+    return RunConfig("D", "D_missing_validation", "synthetic", "toy-p256-shaped", 1, 1, budget,
                      "lab.tests.fakes.solver_oracle_probe")
 
 
 def _real_cfg(budget=60.0):
-    return RunConfig("D", "vulnerable", "synthetic", "toy-p256-shaped", 1, 1, budget,
+    return RunConfig("D", "D_missing_validation", "synthetic", "toy-p256-shaped", 1, 1, budget,
                      "lab.track_d.solver.solve_d")
 
 

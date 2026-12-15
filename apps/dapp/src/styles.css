@@ -160,7 +160,7 @@ select.input { appearance: none; padding-right: 2rem; background-image: linear-g
 .dot.ok { background: var(--up); box-shadow: 0 0 0 3px var(--up-soft); }
 .dot.bad { background: var(--down); box-shadow: 0 0 0 3px var(--down-soft); }
 .dot.pending { background: var(--pending); box-shadow: 0 0 0 3px var(--pending-soft); }
-.profile-vulnerable { color: var(--down); }
+.profile-D_missing_validation, .profile-E_nonce_bias, .profile-F_vulnerable_build, .profile-G_weak_policy { color: var(--down); }
 .profile-fixed { color: var(--up); }
 .profile-standard { color: var(--accent); }
 .profile-cycle { color: var(--accent-2); }

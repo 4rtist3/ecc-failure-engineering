@@ -15,7 +15,7 @@ describe("parseConfig", () => {
     expect(c.router).toBe("0x5FbDB2315678afecb367f032d93F642f64180aa3");
     expect(c.tokenB.decimals).toBe(6);
   });
-  it.each(["vulnerable", "fixed"])("accepts the %s profile as data only", (p) => {
+  it.each(["D_missing_validation", "E_nonce_bias", "F_vulnerable_build", "G_weak_policy", "fixed"])("accepts the %s profile as data only", (p) => {
     expect(parseConfig({ ...OK, profile: p }).profile).toBe(p);
   });
   it.each([

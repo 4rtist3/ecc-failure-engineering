@@ -8,12 +8,12 @@ profile: fixed
 receiver:
   validate_point: true         # SEC-C01 on: reject off-curve / wrong-subgroup points before d·P
 signer:
-  nonce: deterministic         # SEC-E01 on: full-range nonce (RFC 6979-style), no bias to exploit
+  nonce: deterministic         # SEC-N01 on: full-range nonce (RFC 6979-style), no bias to exploit
   zero_msb_bits: 0
   curve: toy32
   samples: 6
 verifier:
-  enforce_low_s: true          # SEC-L01 on: strict low-s policy
+  enforce_low_s: true          # SEC-V01 on: strict low-s policy
   check_range: true
 timing:
   build: fixed                 # SEC-F01 on: constant-time build

@@ -81,7 +81,7 @@ describe("devWalletAccount (dev-only mock wallet selector)", () => {
   });
 });
 
-describe("lab wallet nonce policy (SEC-E01) — read from /config, never from the app", () => {
+describe("lab wallet nonce policy (SEC-N01) — read from /config, never from the app", () => {
   it("shouldSignLocally: only the lab account, only under the biased build", () => {
     expect(shouldSignLocally({ nonce: "msb_zero", zero_msb_bits: 8 }, ANVIL_DEV_ACCOUNT, ANVIL_DEV_ACCOUNT)).toBe(true);
     expect(shouldSignLocally({ nonce: "msb_zero", zero_msb_bits: 8 }, ANVIL_DEV_ACCOUNT.toLowerCase(), ANVIL_DEV_ACCOUNT)).toBe(true);

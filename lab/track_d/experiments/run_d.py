@@ -1,4 +1,4 @@
-"""Track D D05: run the same input/budget against the vulnerable and fixed receivers and
+"""Track D D05: run the same input/budget against the D_missing_validation and fixed receivers and
 compare query cost and outcome. Recovering the receiver's static ECDH key breaks the
 confidentiality of JWE envelopes addressed to it; it does NOT expose the wallet signing key.
 """
@@ -43,7 +43,7 @@ def _out_dir(runs_root: Path) -> Path:
 
 def run_side(profile: str, runs_root: Path, truth_root: Path, *, seed: int, budget: float, max_queries: int) -> dict:
     """One receiver configuration only (Proposal 7.10: mỗi lần thử chỉ bật lỗi liên quan).
-    profile=vulnerable → no point validation; profile=fixed → validates before d·P."""
+    profile=D_missing_validation → no point validation; profile=fixed → validates before d·P."""
     from lab.common.faults import load_profile
 
     validate = load_profile(profile).receiver.validate_point
@@ -56,10 +56,10 @@ def run_side(profile: str, runs_root: Path, truth_root: Path, *, seed: int, budg
 
 
 def compare(runs_root: Path, truth_root: Path, *, seed: int, budget: float, max_queries: int) -> dict:
-    vulnerable = _run("vulnerable", False, runs_root, truth_root, seed=seed, budget=budget, max_queries=max_queries)
+    faulty = _run("D_missing_validation", False, runs_root, truth_root, seed=seed, budget=budget, max_queries=max_queries)
     fixed = _run("fixed", True, runs_root, truth_root, seed=seed, budget=budget, max_queries=max_queries)
     out = {
-        "vulnerable": vulnerable,
+        "D_missing_validation": faulty,
         "fixed": fixed,
         "impact": {"breaks": "confidentiality_envelope", "not": "wallet_authorization"},
     }

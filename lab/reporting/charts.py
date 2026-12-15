@@ -106,7 +106,7 @@ def chart_track_e_sweep(rows: list[dict], out: Path) -> Path:
 
 def chart_track_d_queries(comparison: dict, out: Path) -> Path:
     fig, ax = plt.subplots(figsize=(5.6, 3.8))
-    labels = ["vulnerable", "fixed"]
+    labels = [k for k in comparison if k not in ("fixed", "impact")][:1] + ["fixed"]  # fault profile (D_missing_validation), then fixed
     vals = [comparison.get(k, {}).get("oracle_queries", 0) for k in labels]
     ax.bar(labels, vals, color=[_PALETTE[1], _PALETTE[2]])
     ax.set_ylabel("oracle queries")

@@ -37,7 +37,7 @@ def test_track_e_and_d_charts(tmp_path):
             {"config": {"model": "msb_zero", "curve": "toy32", "zero_msb_bits": 8, "count": 6},
              "success_rate": 1.0, "ci_low": 0.7, "ci_high": 1.0}]
     _png(chart_track_e_sweep(rows, tmp_path / "e.png"))
-    _png(chart_track_d_queries({"vulnerable": {"oracle_queries": 100}, "fixed": {"oracle_queries": 0}}, tmp_path / "d.png"))
+    _png(chart_track_d_queries({"D_missing_validation": {"oracle_queries": 100}, "fixed": {"oracle_queries": 0}}, tmp_path / "d.png"))
 
 
 def test_dashboard_embeds_figures(tmp_path):

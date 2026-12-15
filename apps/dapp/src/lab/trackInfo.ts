@@ -27,7 +27,7 @@ export const TRACKS: Record<string, TrackInfo> = {
   E: {
     title: "Nonce bias → HNP + LLL",
     target: "Signer (ECDSA)",
-    control: "SEC-E01",
+    control: "SEC-N01",
     parameter: "signer.nonce",
     vulnerable: "msb_zero",
     fixed: "deterministic",
@@ -49,7 +49,7 @@ export const TRACKS: Record<string, TrackInfo> = {
   G: {
     title: "Verifier chấp nhận chữ ký tương đương",
     target: "Verifier",
-    control: "SEC-L01",
+    control: "SEC-V01",
     parameter: "verifier.enforce_low_s",
     vulnerable: "false",
     fixed: "true",

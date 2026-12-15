@@ -1,5 +1,5 @@
 import { BACKEND_URL, labChain } from "../chain.js";
-import type { AppConfig } from "../lib/config.js";
+import { isFaultProfile, type AppConfig } from "../lib/config.js";
 import { newestFirst, type LabRun } from "../lib/labRuns.js";
 import type { LabBundleState } from "../lab/useLabBundle.js";
 import { TRACKS } from "../lab/trackInfo.js";
@@ -33,7 +33,7 @@ export function Overview({ config, lab, onNavigate, onRetry, demo, onOpenDemo }:
   const runs = lab.kind === "ready" ? lab.data.runs : [];
   const cycles = runs.filter((r) => r.profile === "cycle");
   const verified = cycles.filter((r) => r.outcome === "fixed_verified").length;
-  const through = runs.filter((r) => r.profile === "vulnerable" && r.attack_succeeded === true).length;
+  const through = runs.filter((r) => isFaultProfile(r.profile) && r.attack_succeeded === true).length;
   const blocked = runs.filter((r) => r.profile === "fixed" && r.attack_succeeded === false).length;
 
   const backend = config.kind === "ready" ? { tone: "ok" as const, text: "đang chạy" }
@@ -50,7 +50,7 @@ export function Overview({ config, lab, onNavigate, onRetry, demo, onOpenDemo }:
           <div className="loop-step">
             <span className="loop-num">1</span>
             <b>Lỗi đang bật</b>
-            <span><code style={{ background: "rgba(255,255,255,.18)" }}>vulnerable.yaml</code> tắt 4 control: SEC-C01, SEC-E01, SEC-L01, SEC-F01</span>
+            <span>mỗi track một profile (<code style={{ background: "rgba(255,255,255,.18)" }}>D_missing_validation</code>, <code style={{ background: "rgba(255,255,255,.18)" }}>E_nonce_bias</code>, <code style={{ background: "rgba(255,255,255,.18)" }}>F_vulnerable_build</code>, <code style={{ background: "rgba(255,255,255,.18)" }}>G_weak_policy</code>) tắt đúng một control: SEC-C01, SEC-N01, SEC-F01, SEC-V01</span>
           </div>
           <div className="loop-step">
             <span className="loop-num">2</span>
@@ -62,7 +62,7 @@ export function Overview({ config, lab, onNavigate, onRetry, demo, onOpenDemo }:
           <div className="loop-step">
             <span className="loop-num">3</span>
             <b>Đổi parameter</b>
-            <span><code style={{ background: "rgba(255,255,255,.18)" }}>vulnerable.yaml → fixed.yaml</code>. Không sửa tấn công, không đổi corpus, seed hay ngân sách.</span>
+            <span><code style={{ background: "rgba(255,255,255,.18)" }}>&lt;track&gt;.yaml → fixed.yaml</code>. Không sửa tấn công, không đổi corpus, seed hay ngân sách.</span>
           </div>
           <div className="loop-step">
             <span className="loop-num">4</span>
@@ -182,8 +182,8 @@ export function Overview({ config, lab, onNavigate, onRetry, demo, onOpenDemo }:
         </Card>
         <Card title="Người vận hành chạy vòng lặp thế nào" description="Các lệnh này ở terminal, không có trong UI. Tấn công không bao giờ đọc file parameter.">
           <ol className="steps-list">
-            <li><div><b>Xem lỗi đang bật</b><p><code>cat deploy/profiles/vulnerable.yaml</code></p></div></li>
-            <li><div><b>Tấn công bản lỗi</b><p><code>make run-track TRACK=D PROFILE=vulnerable</code></p></div></li>
+            <li><div><b>Xem lỗi đang bật</b><p><code>cat deploy/profiles/D_missing_validation.yaml</code></p></div></li>
+            <li><div><b>Tấn công bản lỗi</b><p><code>make run-track TRACK=D PROFILE=D_missing_validation</code></p></div></li>
             <li><div><b>Chạy cả vòng, cùng tấn công</b><p><code>make cycle TRACK=D</code> — E, F, G tương tự. Verdict <code>fixed_verified</code> = đạt.</p></div></li>
             <li><div><b>Đưa bằng chứng vào DApp</b><p><code>make dashboard</code> rồi build lại DApp.</p></div></li>
             <li><div><b>Kiểm thử lại toàn bộ</b><p><code>make test-all</code> và <code>make test-slow</code>.</p></div></li>

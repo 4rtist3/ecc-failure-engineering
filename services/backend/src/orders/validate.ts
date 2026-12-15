@@ -29,7 +29,7 @@ export type ValidationResult =
   | { ok: false; code: "INVALID_REQUEST" | "ORDER_REJECTED"; reason: string };
 
 /** Schema (incl. uint256 range) → pair → EIP-712 digest → signer recovery under the deployed
- * verifier policy (SEC-L01) == owner. */
+ * verifier policy (SEC-V01) == owner. */
 export async function validatePayload(payload: unknown, cfg: AppConfig): Promise<ValidationResult> {
   const errors = validateSchema("order-payload", payload);
   if (!errors.ok) return { ok: false, code: "INVALID_REQUEST", reason: "schema" };
@@ -55,8 +55,8 @@ export async function validatePayload(payload: unknown, cfg: AppConfig): Promise
   const orderHash = hashTypedData({ domain: orderDomain(cfg), types: orderTypes, primaryType: "SwapOrder", message: order });
   let signer: string;
   try {
-    // SEC-L01 follows the deployed profile: standard/fixed enforce low-s + range (= recoverStrict);
-    // vulnerable drops enforce_low_s so a malleable high-s twin passes the backend verifier.
+    // SEC-V01 follows the deployed profile: standard/fixed enforce low-s + range (= recoverStrict);
+    // G_weak_policy drops enforce_low_s so a malleable high-s twin passes the backend verifier.
     signer = await recoverWithPolicy(orderHash, p.signature, cfg.faults.verifier);
   } catch {
     return { ok: false, code: "ORDER_REJECTED", reason: "signature_policy" };

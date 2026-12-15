@@ -31,8 +31,11 @@
     "profile": {
       "enum": [
         "standard",
-        "vulnerable",
-        "fixed"
+        "fixed",
+        "D_missing_validation",
+        "E_nonce_bias",
+        "F_vulnerable_build",
+        "G_weak_policy"
       ]
     },
     "source_type": {

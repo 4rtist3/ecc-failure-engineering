@@ -3,10 +3,10 @@ import { privateKeyToAccount } from "viem/accounts";
 import { HALF_N, SECP256K1_N } from "./policy.js";
 
 /**
- * The lab WALLET's signing primitive (SEC-E01) — the counterpart of the verifier policy.
+ * The lab WALLET's signing primitive (SEC-N01) — the counterpart of the verifier policy.
  *
  * `nonce: "deterministic"` → the ordinary path (viem, RFC 6979): full-range nonce, nothing to exploit.
- * `nonce: "msb_zero"`      → SEC-E01 off: k is drawn from [1, 2^(256−b)), i.e. its top b bits are
+ * `nonce: "msb_zero"`      → SEC-N01 off: k is drawn from [1, 2^(256−b)), i.e. its top b bits are
  *   always zero. Every (h, r, s) then says "k was small", and a few dozen such signatures are an
  *   instance of the Hidden Number Problem — the lattice of Track E recovers d (lab/track_e).
  * Which build is in use is decided by the deployed profile only (deploy/profiles/<p>.yaml →
@@ -92,7 +92,7 @@ const invN = (a: bigint): bigint => {
   return r;
 };
 
-/** SEC-E01 off: uniform k in [1, 2^(256−bits)) — top `bits` bits zero, never zero itself. */
+/** SEC-N01 off: uniform k in [1, 2^(256−bits)) — top `bits` bits zero, never zero itself. */
 export function biasedNonce(bits: number): bigint {
   if (!Number.isInteger(bits) || bits < 1 || bits > 128) throw new RangeError("zero_msb_bits must be an integer in [1, 128]");
   for (;;) {

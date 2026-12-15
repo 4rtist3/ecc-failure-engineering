@@ -70,7 +70,7 @@ def test_dashboard_escapes_html(tmp_path):
 
 
 def _manifest(**extra) -> dict:
-    return {"run_id": "x", "track": "D", "profile": "vulnerable", "status": "completed", "outcome": "recovered",
+    return {"run_id": "x", "track": "D", "profile": "D_missing_validation", "status": "completed", "outcome": "recovered",
             "sample_count": 1, "created_at": "2026-12-08T00:00:00+00:00", **extra}
 
 
@@ -87,8 +87,8 @@ def test_bundle_reads_the_manifest_shapes_the_pipeline_really_writes(tmp_path):
     dirs = {
         "D-raw-vuln": (runs / "D-raw-vuln", dict(run_id="D-raw-vuln")),                                   # recovered
         "D-raw-fix": (runs / "D-raw-fix", dict(run_id="D-raw-fix", profile="fixed", outcome="not_recovered")),
-        "side": (runs / "track-d" / "t1", dict(run_id="D-side", profile="vulnerable", outcome="recovered",
-                                               attack_succeeded=True, controls={"disabled": ["SEC-C01", "SEC-E01"]})),
+        "side": (runs / "track-d" / "t1", dict(run_id="D-side", profile="D_missing_validation", outcome="recovered",
+                                               attack_succeeded=True, controls={"disabled": ["SEC-C01"]})),
         "cycle": (runs / "cycles" / "D-t2", dict(run_id="D-cycle", profile="cycle", outcome="fixed_verified",
                                                  attack_succeeded=None, controls=None)),
         "failed": (runs / "F-t3", dict(run_id="F-failed", track="F", status="failed", outcome="failed")),
@@ -103,7 +103,7 @@ def test_bundle_reads_the_manifest_shapes_the_pipeline_really_writes(tmp_path):
     assert rows["D-raw-vuln"]["attack_succeeded"] is True, "evaluator outcome 'recovered' = the attack got through"
     assert rows["D-raw-fix"]["attack_succeeded"] is False
     assert rows["D-side"]["attack_succeeded"] is True
-    assert rows["D-side"]["disabled_control"] == "SEC-C01, SEC-E01"
+    assert rows["D-side"]["disabled_control"] == "SEC-C01"
     assert rows["D-cycle"]["attack_succeeded"] is None and rows["D-cycle"]["outcome"] == "fixed_verified"
     assert rows["D-cycle"]["disabled_control"] is None
     assert rows["F-failed"]["attack_succeeded"] is None, "a failed run decides nothing"

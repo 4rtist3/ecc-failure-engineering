@@ -6,6 +6,7 @@ import {
 } from "../lib/labRuns.js";
 import { Badge, Card, Dot, Empty, Icon, Segmented, Skeleton, when } from "../ui.js";
 import { FIGURE_CAPTIONS, TRACKS, TRACK_TITLES } from "./trackInfo.js";
+import { FAULT_PROFILE_BY_TRACK, isFaultProfile } from "../lib/config.js";
 
 export interface LabResultsProps { url?: string }
 
@@ -19,7 +20,7 @@ type Tone = "ok" | "pending" | "bad" | "neutral" | "accent";
 
 /** Profile → colour: the faulty build reads as a warning, the patched one as safe. */
 function profileTone(p: string): Tone {
-  if (p === "vulnerable") return "bad";
+  if (isFaultProfile(p)) return "bad";
   if (p === "fixed") return "ok";
   if (p === "cycle") return "accent";
   return "neutral";
@@ -147,7 +148,7 @@ export function LabResults({ url = LAB_RUNS_URL }: LabResultsProps) {
           <div className="track-grid">
             {tracks.map((t) => {
               const info = TRACKS[t];
-              const vuln = latest(ready.runs, t, "vulnerable");
+              const vuln = latest(ready.runs, t, FAULT_PROFILE_BY_TRACK[t] ?? "");
               const fix = latest(ready.runs, t, "fixed");
               const cycle = latest(ready.runs, t, "cycle");
               return (
@@ -167,7 +168,7 @@ export function LabResults({ url = LAB_RUNS_URL }: LabResultsProps) {
                   )}
                   <div className="pair" data-testid={`lab-pair-${t}`}>
                     <div className="pair-side">
-                      <small>vulnerable</small>
+                      <small>{FAULT_PROFILE_BY_TRACK[t] ?? "bản lỗi"}</small>
                       {vuln
                         ? <Badge tone={outcomeTone(vuln.outcome, vuln.attack_succeeded)} className="mono">{vuln.outcome}</Badge>
                         : <span className="muted-side">chưa có run</span>}

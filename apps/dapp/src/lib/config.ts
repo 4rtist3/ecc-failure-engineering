@@ -2,8 +2,16 @@
  * a half-loaded or wrong manifest must show an error, not a broken swap form. */
 import { getAddress, isAddress, type Hex } from "viem";
 
-export type Profile = "standard" | "vulnerable" | "fixed";
-export const PROFILES: Profile[] = ["standard", "vulnerable", "fixed"];
+export type FaultProfile = "D_missing_validation" | "E_nonce_bias" | "F_vulnerable_build" | "G_weak_policy";
+export type Profile = "standard" | "fixed" | FaultProfile;
+export const PROFILES: Profile[] = ["standard", "fixed", "D_missing_validation", "E_nonce_bias", "F_vulnerable_build", "G_weak_policy"];
+/** One fault profile per track — each switches exactly ONE control off (mirror of lab/cycle.py PROFILE_TRACK). */
+export const FAULT_PROFILE_BY_TRACK: Record<string, FaultProfile> = {
+  D: "D_missing_validation", E: "E_nonce_bias", F: "F_vulnerable_build", G: "G_weak_policy",
+};
+const FAULT_PROFILES = new Set<string>(Object.values(FAULT_PROFILE_BY_TRACK));
+/** True for a profile with a lab fault switched on (everything except standard / fixed / cycle). */
+export const isFaultProfile = (p: string): boolean => FAULT_PROFILES.has(p);
 
 export interface TokenInfo { address: Hex; symbol: string; decimals: number }
 

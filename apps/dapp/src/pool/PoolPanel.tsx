@@ -3,7 +3,7 @@ import { POLL } from "../lib/wagmiQuery.js";
 import type { Hex } from "viem";
 import { poolAbi } from "../abis.js";
 import { formatUnits } from "../lib/amount.js";
-import type { Profile, TokenInfo } from "../lib/config.js";
+import { isFaultProfile, type Profile, type TokenInfo } from "../lib/config.js";
 import { poolOrder } from "../lib/liquidity.js";
 import { Badge, Card, Dot, Stat } from "../ui.js";
 
@@ -11,13 +11,19 @@ export interface PoolPanelProps { pool: Hex; tokens: [TokenInfo, TokenInfo]; cha
 
 export const PROFILE_LABEL: Record<Profile, string> = {
   standard: "standard — bản chuẩn",
-  vulnerable: "vulnerable — có lỗi lab, do operator bật",
+  D_missing_validation: "D_missing_validation — tắt SEC-C01 (point validation)",
+  E_nonce_bias: "E_nonce_bias — tắt SEC-N01 (nonce signer)",
+  F_vulnerable_build: "F_vulnerable_build — tắt SEC-F01 (constant-time)",
+  G_weak_policy: "G_weak_policy — tắt SEC-V01 (verifier policy)",
   fixed: "fixed — đã vá",
 };
 
 const PROFILE_HINT: Record<Profile, string> = {
   standard: "không bật lỗi nào",
-  vulnerable: "lỗi lab đang bật — chỉ để tấn công trong lab",
+  D_missing_validation: "một lỗi lab đang bật — chỉ để tấn công trong lab",
+  E_nonce_bias: "một lỗi lab đang bật — chỉ để tấn công trong lab",
+  F_vulnerable_build: "một lỗi lab đang bật — chỉ để tấn công trong lab",
+  G_weak_policy: "một lỗi lab đang bật — chỉ để tấn công trong lab",
   fixed: "đã vá",
 };
 
@@ -34,7 +40,7 @@ export function PoolPanel({ pool, tokens, chainId, profile }: PoolPanelProps) {
       label="pool"
       title={<>Pool <span className="mono">{a.symbol}/{b.symbol}</span></>}
       description="Constant-product, phí 3/1000. LP token chính là contract pool."
-      actions={<><Dot tone={reserves.data ? "ok" : "pending"} /><Badge tone={profile === "vulnerable" ? "bad" : profile === "fixed" ? "ok" : "neutral"}>profile {profile}</Badge></>}
+      actions={<><Dot tone={reserves.data ? "ok" : "pending"} /><Badge tone={isFaultProfile(profile) ? "bad" : profile === "fixed" ? "ok" : "neutral"}>profile {profile}</Badge></>}
     >
       <div className="stats">
         <Stat label={`Reserve ${a.symbol}`} value={r ? formatUnits(r[0], a.decimals) : "…"} testid="reserve-0" />

@@ -5,9 +5,9 @@ from lab.track_d.experiments.run_d import compare
 
 def test_compare_shows_vulnerable_recovers_fixed_does_not(tmp_path):
     out = compare(tmp_path / "runs", tmp_path / "truth", seed=1, budget=60.0, max_queries=100000)
-    assert out["vulnerable"]["outcome"] == "recovered"
+    assert out["D_missing_validation"]["outcome"] == "recovered"
     assert out["fixed"]["outcome"] == "not_recovered"
-    assert out["vulnerable"]["oracle_queries"] > 0
+    assert out["D_missing_validation"]["oracle_queries"] > 0
     assert out["fixed"]["residues_recovered"] == 0
 
 

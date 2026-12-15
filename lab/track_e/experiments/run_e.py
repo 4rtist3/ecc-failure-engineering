@@ -46,7 +46,7 @@ def _trial(cfg, seed) -> bool:
 
 
 # The attack's assumption is fixed and profile-independent: "top 8 nonce bits are zero".
-# vulnerable.yaml makes that true (signer.nonce=msb_zero, 8 bits); fixed.yaml makes it false.
+# E_nonce_bias.yaml makes that true (signer.nonce=msb_zero, 8 bits); fixed.yaml makes it false.
 ATTACK_ZERO_MSB_BITS = 8
 
 

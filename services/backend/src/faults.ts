@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-export type Profile = "standard" | "vulnerable" | "fixed";
+export type Profile = "standard" | "fixed" | "D_missing_validation" | "E_nonce_bias" | "F_vulnerable_build" | "G_weak_policy";
 
 /**
  * Fault parameters of the deployed profile — the SAME file the lab reads
@@ -37,8 +37,8 @@ const BUILDS: TimingBuild[] = ["vuln", "fixed"];
 export function controlsOff(f: Omit<FaultParams, "disabled_controls" | "profile">): Set<string> {
   const off = new Set<string>();
   if (!f.receiver.validate_point) off.add("SEC-C01");
-  if (f.signer.nonce !== "deterministic") off.add("SEC-E01");
-  if (!(f.verifier.enforce_low_s && f.verifier.check_range)) off.add("SEC-L01");
+  if (f.signer.nonce !== "deterministic") off.add("SEC-N01");
+  if (!(f.verifier.enforce_low_s && f.verifier.check_range)) off.add("SEC-V01");
   if (f.timing.build !== "fixed") off.add("SEC-F01");
   return off;
 }

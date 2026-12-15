@@ -21,7 +21,7 @@ test("profile defaults to standard and is returned by config", () => {
   expect(load(undefined).profile).toBe("standard");
 });
 
-test.each(["standard", "vulnerable", "fixed"])("profile %s is accepted", (p) => {
+test.each(["standard", "fixed", "D_missing_validation", "E_nonce_bias", "F_vulnerable_build", "G_weak_policy"])("profile %s is accepted", (p) => {
   expect(load(p).profile).toBe(p as Profile);
 });
 

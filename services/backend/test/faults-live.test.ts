@@ -87,26 +87,30 @@ afterAll(async () => {
   for (const fn of cleanups.reverse()) await fn();
 });
 
-describe("live faults on the running backend (SWAP_PROFILE=vulnerable vs fixed)", () => {
+describe("live faults on the running backend (fault profiles vs fixed)", () => {
   test("/config publishes the active faults section and leaks no private material", async () => {
-    const vuln = await startProfile("vulnerable");
+    const expected: Record<string, [string, Record<string, unknown>]> = {
+      D_missing_validation: ["SEC-C01", { receiver: { validate_point: false } }],
+      E_nonce_bias: ["SEC-N01", { signer: { nonce: "msb_zero", zero_msb_bits: 8 } }],
+      F_vulnerable_build: ["SEC-F01", { timing: { build: "vuln" } }],
+      G_weak_policy: ["SEC-V01", { verifier: { enforce_low_s: false, check_range: true } }],
+    };
     const fixed = await startProfile("fixed");
-
-    const vConf = (await vuln.app.inject({ method: "GET", url: "/config" })).json();
     const fConf = (await fixed.app.inject({ method: "GET", url: "/config" })).json();
-
-    expect(vConf.profile).toBe("vulnerable");
-    expect(vConf.faults.disabled_controls).toEqual(["SEC-C01", "SEC-E01", "SEC-F01", "SEC-L01"]);
-    expect(vConf.faults.receiver).toEqual({ validate_point: false });
-    expect(vConf.faults.signer).toMatchObject({ nonce: "msb_zero", zero_msb_bits: 8 });
-    expect(vConf.faults.verifier).toEqual({ enforce_low_s: false, check_range: true });
     expect(fConf.profile).toBe("fixed");
     expect(fConf.faults.disabled_controls).toEqual([]);
-    expect(JSON.stringify(vConf)).not.toMatch(/relayer|privateKey|secret|"d":/i);
+    for (const [profile, [control, section]] of Object.entries(expected)) {
+      const t = await startProfile(profile as never);
+      const conf = (await t.app.inject({ method: "GET", url: "/config" })).json();
+      expect(conf.profile).toBe(profile);
+      expect(conf.faults.disabled_controls).toEqual([control]); // exactly one control off per profile
+      expect(conf.faults).toMatchObject(section);
+      expect(JSON.stringify(conf)).not.toMatch(/relayer|privateKey|secret|"d":/i);
+    }
   });
 
-  test("SEC-C01 live over HTTP: off-curve order-2 point is an oracle on vulnerable, refused on fixed", async () => {
-    const vuln = await startProfile("vulnerable");
+  test("SEC-C01 live over HTTP: off-curve order-2 point is an oracle on D_missing_validation, refused on fixed", async () => {
+    const vuln = await startProfile("D_missing_validation");
     const fixed = await startProfile("fixed");
 
     const orderTwo = { x: 1n, y: 0n };
@@ -135,8 +139,8 @@ describe("live faults on the running backend (SWAP_PROFILE=vulnerable vs fixed)"
     expect(fRes.json().code).toBe("ENVELOPE_REJECTED");
   });
 
-  test("SEC-L01 live over HTTP: high-s twin accepted by vulnerable backend (202), rejected by fixed (400), reverted on-chain", async () => {
-    const vuln = await startProfile("vulnerable");
+  test("SEC-V01 live over HTTP: high-s twin accepted by G_weak_policy backend (202), rejected by fixed (400), reverted on-chain", async () => {
+    const vuln = await startProfile("G_weak_policy");
     const fixed = await startProfile("fixed");
 
     const o = await makeOrder(vuln.cfg);
@@ -158,15 +162,15 @@ describe("live faults on the running backend (SWAP_PROFILE=vulnerable vs fixed)"
     expect(row.status).toBe("rejected");
   });
 
-  test("SEC-E01 live via CLI: cliSubmit against vulnerable produces biased nonces (8 MSB = 0); against fixed produces RFC6979", async () => {
-    const vuln = await startProfile("vulnerable");
+  test("SEC-N01 live via CLI: cliSubmit against E_nonce_bias produces biased nonces (8 MSB = 0); against fixed produces RFC6979", async () => {
+    const vuln = await startProfile("E_nonce_bias");
     const fixed = await startProfile("fixed");
 
     const vUrl = await vuln.app.listen({ host: "127.0.0.1", port: 0 });
     const fUrl = await fixed.app.listen({ host: "127.0.0.1", port: 0 });
     await approveRouter(vuln.cfg, OWNER_PK);
 
-    // Submit 4 orders via the CLI against the vulnerable deployment; inspect the stored signatures.
+    // Submit 4 orders via the CLI against the E_nonce_bias deployment; inspect the stored signatures.
     const acct = privateKeyToAccount(OWNER_PK);
     for (let i = 0; i < 4; i++) {
       const res = await cliSubmit({ apiUrl: vUrl, rpcUrl: vuln.cfg.rpcUrl, privateKey: OWNER_PK, from: "LBA", amount: `${i + 1}` });

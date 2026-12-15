@@ -22,7 +22,7 @@ const getJson = async (url: string) => {
 };
 
 /** CLI client: config + receiver key from the API, approve if needed, sign EIP-712 with the lab
- * wallet build the environment publishes (/config.faults.signer — SEC-E01), encrypt, POST. */
+ * wallet build the environment publishes (/config.faults.signer — SEC-N01), encrypt, POST. */
 export async function cliSubmit(a: SubmitArgs): Promise<{ orderHash: string; status: string }> {
   const conf = await getJson(`${a.apiUrl}/config`);
   const rk = await getJson(`${a.apiUrl}/receiver-key`);

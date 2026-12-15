@@ -1,4 +1,4 @@
-"""Operator entry point for `make run-track TRACK=D PROFILE=vulnerable|fixed|standard`.
+"""Operator entry point for `make run-track TRACK=D PROFILE=<profile>` (standard|fixed|D_missing_validation|E_nonce_bias|F_vulnerable_build|G_weak_policy).
 
 Runs ONE attack against the target built with deploy/profiles/<profile>.yaml and writes a run
 manifest next to its evidence (fault_params, attack_succeeded). `lab.cycle` runs both sides.
@@ -77,7 +77,7 @@ def run_track(track: str, profile: str, runs_root: Path, truth_root: Path) -> di
     if track not in TRACKS:
         raise SystemExit(f"track must be one of {TRACKS}")
     if profile not in PROFILES:
-        raise SystemExit("profile must be standard|vulnerable|fixed")
+        raise SystemExit(f"profile must be one of {PROFILES}")
     runs_root.mkdir(parents=True, exist_ok=True)
     truth_root.mkdir(parents=True, exist_ok=True)
     # Proposal 7.10: one fault configuration per run. Every target reads deploy/profiles/<profile>.yaml;

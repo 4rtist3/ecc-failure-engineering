@@ -1,0 +1,21 @@
+# Fault parameters of the "D_missing_validation" profile — the ONLY thing an operator edits to switch a fault
+# on/off (Topic 14 goal: hệ thống có sẵn lỗi → tấn công → chỉnh parameter → tấn công lại thất bại).
+# Loaded by lab/common/faults.py and read by every track target (receiver, signer, verifier,
+# timing build). `disabled_controls` is checked against the values: the file cannot lie about
+# which control is off. The attack (solver, corpus, seed, budget) never reads this file.
+profile: D_missing_validation
+
+# Track D scenario: exactly ONE control off — SEC-C01 (ECDH point validation). Everything else is as fixed.yaml.
+receiver:
+  validate_point: false       # SEC-C01 off: ECDH accepts points not on the curve -> invalid-curve oracle
+signer:
+  nonce: deterministic
+  zero_msb_bits: 0
+  curve: toy32
+  samples: 6
+verifier:
+  enforce_low_s: true
+  check_range: true
+timing:
+  build: fixed
+disabled_controls: [SEC-C01]

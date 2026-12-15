@@ -1,0 +1,21 @@
+# Fault parameters of the "F_vulnerable_build" profile — the ONLY thing an operator edits to switch a fault
+# on/off (Topic 14 goal: hệ thống có sẵn lỗi → tấn công → chỉnh parameter → tấn công lại thất bại).
+# Loaded by lab/common/faults.py and read by every track target (receiver, signer, verifier,
+# timing build). `disabled_controls` is checked against the values: the file cannot lie about
+# which control is off. The attack (solver, corpus, seed, budget) never reads this file.
+profile: F_vulnerable_build
+
+# Track F scenario: exactly ONE control off — SEC-F01 (constant-time). Everything else is as fixed.yaml.
+receiver:
+  validate_point: true
+signer:
+  nonce: deterministic
+  zero_msb_bits: 0
+  curve: toy32
+  samples: 6
+verifier:
+  enforce_low_s: true
+  check_range: true
+timing:
+  build: vuln                  # SEC-F01 off: variable-time scalar multiplication
+disabled_controls: [SEC-F01]

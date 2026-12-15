@@ -7,11 +7,11 @@ import { LabResults } from "./LabResults.js";
 // attack_succeeded + controls.disabled; a raw generic-runner run has only the evaluator outcome;
 // a cycle manifest carries the verdict.
 const bundle = { generated_at: "2026-12-08T00:00:00Z", figures: ["cve-status.png"], runs: [
-  { run_id: "D-raw-vuln", track: "D", profile: "vulnerable", status: "completed", outcome: "recovered", sample_count: 1, attack_succeeded: true, controls: null, disabled_control: null, created_at: "2026-12-08T04:00:00Z" },
-  { run_id: "D-vuln", track: "D", profile: "vulnerable", status: "completed", outcome: "recovered", sample_count: 111, attack_succeeded: true, controls: { disabled: ["SEC-C01", "SEC-E01"] }, created_at: "2026-12-08T04:00:01Z" },
+  { run_id: "D-raw-vuln", track: "D", profile: "D_missing_validation", status: "completed", outcome: "recovered", sample_count: 1, attack_succeeded: true, controls: null, disabled_control: null, created_at: "2026-12-08T04:00:00Z" },
+  { run_id: "D-vuln", track: "D", profile: "D_missing_validation", status: "completed", outcome: "recovered", sample_count: 111, attack_succeeded: true, controls: { disabled: ["SEC-C01"] }, created_at: "2026-12-08T04:00:01Z" },
   { run_id: "D-fix", track: "D", profile: "fixed", status: "completed", outcome: "blocked", sample_count: 111, attack_succeeded: false, controls: { disabled: [] }, created_at: "2026-12-08T04:00:01Z" },
   { run_id: "D-cycle", track: "D", profile: "cycle", status: "completed", outcome: "fixed_verified", sample_count: 2, attack_succeeded: null, controls: null, created_at: "2026-12-08T04:00:02Z" },
-  { run_id: "E-20261207", track: "E", profile: "vulnerable", status: "timed_out", outcome: "not_recovered", sample_count: 10 },
+  { run_id: "E-20261207", track: "E", profile: "E_nonce_bias", status: "timed_out", outcome: "not_recovered", sample_count: 10 },
 ] };
 
 afterEach(() => vi.unstubAllGlobals());
@@ -25,8 +25,8 @@ describe("LabResults (read-only evidence table)", () => {
     expect(screen.getByTestId("lab-track-D")).toHaveTextContent("4 run");
     expect(screen.getByTestId("lab-track-E")).toHaveTextContent("1 run · 1 lỗi/timeout");
     // the manifest's own control list is what the column shows (the old code read a key that never existed)
-    expect(screen.getByText("SEC-C01, SEC-E01")).toBeInTheDocument();
-    expect(screen.getAllByText("thành công")).toHaveLength(2);   // vulnerable side: the attack got through
+    expect(screen.getAllByText("SEC-C01").length).toBeGreaterThanOrEqual(2);   // track card + the table cell
+    expect(screen.getAllByText("thành công")).toHaveLength(2);   // fault-profile side: the attack got through
     expect(screen.getAllByText("bị chặn")).toHaveLength(2);       // fixed side: outcome label + attack badge
     // the verdict is labelled in Vietnamese, with the raw code kept, and sits on top (newest first)
     expect(screen.getByText("đã vá — tấn công bị chặn")).toBeInTheDocument();
@@ -40,7 +40,7 @@ describe("LabResults (read-only evidence table)", () => {
     expect(await screen.findAllByTestId("lab-row")).toHaveLength(5);
     fireEvent.click(screen.getByRole("button", { name: /^Track D$/i }));
     expect(screen.getAllByTestId("lab-row")).toHaveLength(4);
-    expect(screen.queryByText("SEC-C01, SEC-E01")).toBeInTheDocument();
+    expect(screen.queryAllByText("SEC-C01").length).toBeGreaterThan(0);
     fireEvent.change(screen.getByLabelText("lọc theo profile"), { target: { value: "fixed" } });
     expect(screen.getAllByTestId("lab-row")).toHaveLength(1);
     expect(screen.getByTestId("lab-row")).toHaveTextContent("D-fix");
@@ -54,7 +54,7 @@ describe("LabResults (read-only evidence table)", () => {
     expect(screen.getAllByTestId("lab-row")).toHaveLength(1);
   });
 
-  it("pairs the vulnerable and fixed side of a track from the runs and expands a row", async () => {
+  it("pairs the fault-profile and fixed side of a track from the runs and expands a row", async () => {
     stub(bundle);
     render(<LabResults url="/lab/lab-runs.json" />);
     const pair = await screen.findByTestId("lab-pair-D");
