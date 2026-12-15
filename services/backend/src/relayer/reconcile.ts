@@ -3,6 +3,7 @@ import type { AppConfig } from "../config.js";
 import { transition } from "../db/orders.js";
 import type { Db } from "../db/pool.js";
 import type { RelayRpc } from "./rpc.js";
+import type { Telemetry } from "../telemetry.js";
 import { advanceReceived } from "../orders/service.js";
 import { onExpectedChain } from "./worker.js";
 
@@ -21,7 +22,7 @@ import { onExpectedChain } from "./worker.js";
  */
 export const STUCK_RECEIVED_SECS = 30;
 
-export async function reconcile(deps: { db: Db; rpc: RelayRpc; cfg: AppConfig; client?: PublicClient; stuckReceivedSecs?: number }): Promise<number> {
+export async function reconcile(deps: { db: Db; rpc: RelayRpc; cfg: AppConfig; client?: PublicClient; stuckReceivedSecs?: number; telemetry?: Telemetry }): Promise<number> {
   const { db, rpc, cfg } = deps;
   if (!(await onExpectedChain(rpc, cfg))) return 0;
   const genesis = cfg.genesisHash.toLowerCase();
@@ -38,7 +39,10 @@ export async function reconcile(deps: { db: Db; rpc: RelayRpc; cfg: AppConfig; c
   let changed = 0;
   if (deps.client) changed += await revisitStuckReceived({ db, cfg, client: deps.client }, deps.stuckReceivedSecs ?? STUCK_RECEIVED_SECS);
   const settle = async (id: number, to: "confirmed" | "reverted", txHash: string, amountOut?: bigint) => {
-    if (await transition(db, id, ["submitted", "pending_unknown"], to, to === "reverted" ? "transaction reverted on chain" : undefined)) changed++;
+    if (await transition(db, id, ["submitted", "pending_unknown"], to, to === "reverted" ? "transaction reverted on chain" : undefined)) {
+      changed++;
+      deps.telemetry?.record({ event: "tx_settled", tx_hash: txHash, status: to, test_result: to });
+    }
     await db.query("UPDATE transaction_attempts SET status = 'mined' WHERE tx_hash = $1", [txHash]);
     if (amountOut !== undefined) await db.query("UPDATE orders SET amount_out = $2 WHERE id = $1", [id, amountOut.toString()]);
   };
