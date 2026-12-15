@@ -76,3 +76,19 @@ def test_loop_output_named_sweep_json_is_not_mistaken_for_the_e05_sweep(tmp_path
     assert is_e05_sweep({"rows": [_sweep_row(6)]}) is True
     write_charts(tmp_path, doc_dir=tmp_path / "figs", dash_dir=tmp_path / "dash")
     assert (tmp_path / "figs" / "track-e-success-vs-n.png").exists()
+
+
+def test_success_vs_n_chart_written(tmp_path):
+    from lab.reporting.charts import chart_success_vs_n
+
+    rows = [{"N": n, "trials": 5, "recovered": k, "rate": k / 5, "ci_low": 0.0, "ci_high": 1.0}
+            for n, k in [(56, 0), (60, 2), (64, 5)]]
+    _png(chart_success_vs_n(rows, tmp_path / "track-e-success-vs-n.png"))
+
+
+def test_success_vs_q_chart_written(tmp_path):
+    from lab.reporting.charts import chart_success_vs_q
+
+    rows = [{"Q": q, "trials": 5, "recovered": k, "rate": k / 5, "ci_low": 0.0, "ci_high": 1.0}
+            for q, k in [(50, 0), (5000, 5)]]
+    _png(chart_success_vs_q(rows, tmp_path / "track-d-success-vs-q.png"))

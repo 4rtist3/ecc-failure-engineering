@@ -68,6 +68,20 @@ def compare(runs_root: Path, truth_root: Path, *, seed: int, budget: float, max_
     return out
 
 
+def sweep_q(budgets: list[int], seeds: list[int], runs_root: Path, truth_root: Path) -> list[dict]:
+    """Success rate of the invalid-curve attack on the VULNERABLE receiver as the oracle-query budget Q varies."""
+    from lab.track_e.experiments.run_e import sweep_rows
+
+    def trial(q: int, seed: int) -> bool:
+        side = _run("D_missing_validation", False, runs_root, truth_root, seed=seed, budget=120.0, max_queries=q)
+        return side["outcome"] == "recovered"
+
+    rows = sweep_rows(budgets, trial, seeds, "Q")
+    out_dir = _out_dir(runs_root)
+    (out_dir / "sweep_q.json").write_text(json.dumps({"seeds": seeds, "rows": rows}, indent=2) + "\n")
+    return rows
+
+
 if __name__ == "__main__":
     from lab.common.environment import REPO_ROOT
 

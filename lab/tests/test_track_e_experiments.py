@@ -1,5 +1,7 @@
 """Task 6 — Track E sweep E05 (success rate + Wilson CI, failures kept)."""
 
+import pytest
+
 from lab.track_e.experiments.run_e import GRID, sweep
 
 
@@ -27,3 +29,30 @@ def test_grid_leak_bits_are_meaningful():
         if "known_bits" in g:
             bitlen = curves[g["curve"]].n.bit_length()
             assert g["known_bits"] < bitlen - 16, g  # not "almost the whole nonce is known"
+
+
+ROW_KEYS = {"N", "trials", "recovered", "rate", "ci_low", "ci_high"}
+
+
+@pytest.mark.slow
+def test_e_sweep_covers_N_around_60_p521(tmp_path):
+    from lab.track_e.experiments.run_e import sweep_n_p521
+
+    rows = sweep_n_p521(seeds=[1, 2, 3], runs_root=tmp_path)
+    ns = [r["N"] for r in rows]
+    assert min(ns) < 60 < max(ns) and 60 in ns
+    for r in rows:
+        assert ROW_KEYS <= set(r)
+        assert r["trials"] == 3 and 0 <= r["recovered"] <= 3
+        assert r["ci_low"] <= r["rate"] <= r["ci_high"]
+    assert list(tmp_path.glob("track-e/*/sweep_n.json"))
+
+
+def test_ctf_corpus_leak_is_meaningful():
+    import inspect
+    import re
+
+    from lab.track_e import ctf_corpus
+
+    for bits in re.findall(r"known_bits=(\d+)", inspect.getsource(ctf_corpus.build)):
+        assert int(bits) <= 12

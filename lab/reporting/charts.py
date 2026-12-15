@@ -116,6 +116,35 @@ def chart_track_d_queries(comparison: dict, out: Path) -> Path:
     return _save(fig, out)
 
 
+def _rate_chart(rows: list[dict], key: str, xlabel: str, title: str, out: Path, color: str, xlog: bool = False) -> Path:
+    """Success rate with 95% Wilson CI vs `key` for sweep rows {key, trials, recovered, rate, ci_low, ci_high}."""
+    fig, ax = plt.subplots(figsize=(6.4, 4.0))
+    rs = sorted(rows, key=lambda r: r[key])
+    xs = [r[key] for r in rs]
+    ys = [r["rate"] for r in rs]
+    lo = [max(0.0, r["rate"] - r["ci_low"]) for r in rs]
+    hi = [max(0.0, r["ci_high"] - r["rate"]) for r in rs]
+    ax.errorbar(xs, ys, yerr=[lo, hi], marker="o", capsize=3, color=color)
+    if xlog:
+        ax.set_xscale("log")
+    ax.set_ylim(-0.05, 1.05)
+    ax.set_xlabel(xlabel)
+    ax.set_ylabel("key recovery success rate")
+    ax.set_title(title)
+    ax.grid(alpha=0.25)
+    return _save(fig, out)
+
+
+def chart_success_vs_n(rows: list[dict], out: Path) -> Path:
+    return _rate_chart(rows, "N", "signature count N (P-521, 9 known nonce bits each; bound ~58)",
+                       "Track E — HNP success vs N (95% Wilson CI)", out, _PALETTE[0])
+
+
+def chart_success_vs_q(rows: list[dict], out: Path) -> Path:
+    return _rate_chart(rows, "Q", "oracle query budget Q (log)", "Track D — invalid-curve success vs Q (95% Wilson CI)",
+                       out, _PALETTE[1], xlog=True)
+
+
 def _latest(root: Path, pattern: str) -> Path | None:
     matches = sorted(root.glob(pattern))
     return matches[-1] if matches else None
@@ -160,9 +189,15 @@ def write_charts(root: Path = ROOT, doc_dir: Path | None = None, dash_dir: Path 
     reg_path = root / "data/public-corpus/registry.json"
     if reg_path.exists():
         emit("corpus-coverage.png", chart_corpus_coverage, json.loads(reg_path.read_text()))
+    _, sweep_n = _latest_matching(root / "runs", "track-e/*/sweep_n.json", lambda d: isinstance(d, dict) and bool(d.get("rows")))
     _, sweep = _latest_matching(root / "runs", "track-e/*/sweep.json", is_e05_sweep)
-    if sweep:
+    if sweep_n:  # the P-521 N-around-the-bound sweep owns this figure; else fall back to the E05 grid
+        emit("track-e-success-vs-n.png", chart_success_vs_n, sweep_n["rows"])
+    elif sweep:
         emit("track-e-success-vs-n.png", chart_track_e_sweep, sweep["rows"])
+    _, sweep_q = _latest_matching(root / "runs", "track-d/*/sweep_q.json", lambda d: isinstance(d, dict) and bool(d.get("rows")))
+    if sweep_q:
+        emit("track-d-success-vs-q.png", chart_success_vs_q, sweep_q["rows"])
     comp = _latest(root / "runs", "track-d/*/comparison.json")
     if comp:
         emit("track-d-queries.png", chart_track_d_queries, json.loads(comp.read_text()))

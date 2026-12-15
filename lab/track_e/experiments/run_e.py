@@ -107,6 +107,44 @@ def sweep(seeds: list[int], runs_root: Path | None = None) -> list[dict]:
     return rows
 
 
+# P-521 with PuTTY's 9 zero top nonce bits: each signature leaks ~9 bits, so the information-theoretic
+# bound is ~521/9 ≈ 58 signatures. The N grid straddles it (and the practical LLL threshold above it).
+P521_ZERO_MSB_BITS = 9
+P521_N_GRID = [56, 58, 60, 62, 64]
+
+
+def _trial_p521(n_sigs: int, seed: int) -> bool:
+    from lab.common.ec import mul
+    from lab.track_e.lattice import hnp_from_msb, recover_hnp
+
+    c = load_d1()["P-521"]
+    d, Q, sigs = biased_signatures(c, n_sigs, P521_ZERO_MSB_BITS, seed)
+    t, a, B = hnp_from_msb(c, sigs, P521_ZERO_MSB_BITS)
+    cand, _ = recover_hnp(c, Q, t, a, B, recenter=True)
+    return cand is not None and cand == d and mul(c, cand, c.G) == Q  # independent d·G == Q check
+
+
+def sweep_rows(values, trial, seeds, key: str) -> list[dict]:
+    """Shared sweep-row builder: {key, trials, recovered, rate, ci_low, ci_high} (Wilson 95%).
+    Reused by the Track D query-budget sweep so the CI math lives in one place (lab.common.stats)."""
+    rows = []
+    for v in values:
+        recovered = sum(bool(trial(v, s)) for s in seeds)
+        lo, hi = wilson_interval(recovered, len(seeds))
+        rows.append({key: v, "trials": len(seeds), "recovered": recovered, "rate": recovered / len(seeds),
+                     "ci_low": round(lo, 4), "ci_high": round(hi, 4)})
+    return rows
+
+
+def sweep_n_p521(seeds: list[int], runs_root: Path | None = None, ns: list[int] | None = None) -> list[dict]:
+    rows = sweep_rows(ns or P521_N_GRID, _trial_p521, seeds, "N")
+    if runs_root is not None:
+        out_dir = new_run_dir(runs_root / "track-e")
+        (out_dir / "sweep_n.json").write_text(json.dumps(
+            {"curve": "P-521", "zero_msb_bits": P521_ZERO_MSB_BITS, "seeds": seeds, "rows": rows}, indent=2) + "\n")
+    return rows
+
+
 if __name__ == "__main__":
     from lab.common.environment import REPO_ROOT
 
