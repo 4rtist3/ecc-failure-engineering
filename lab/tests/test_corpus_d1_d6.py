@@ -88,7 +88,7 @@ def test_d4_point_validation_fields():
 
 
 def test_d5_matrix_and_ed25519():
-    assert len(D5["fixtures"]) == 8
+    assert len(D5["fixtures"]) == 12
     strict = {(r["fixture_id"], r["adapter"]): r["actual"] for r in D5["matrix"]}
     assert strict[("G-valid-0", "strict")] == "accept"
     assert strict[("G-malleable-0", "strict")] == "reject"

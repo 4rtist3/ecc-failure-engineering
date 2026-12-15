@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "description": "D5: signature/verifier differential corpus (EVM strict/lax + Ed25519 canonical/non-canonical).",
+  "description": "D5: signature/verifier differential corpus (EVM strict/lax + Ed25519 canonical/non-canonical + JWT ES256 valid/high-s/alg-confusion/expired).",
   "source_type": "synthetic",
   "fixtures": [
     {
@@ -17,6 +17,8 @@
       "expected_policy": "accept",
       "cve_tag": null,
       "provenance": "canonical low-s signature over the order digest",
+      "library": "lab.common.secp256k1",
+      "version": "reference",
       "sig": {
         "r": "72755344734863258241129448830907440486518580885409585171428987078642338982540",
         "s": "42029121149159078344095690392789579447806035410555097424057841720348356283900",
@@ -37,6 +39,8 @@
       "expected_policy": "reject",
       "cve_tag": "CVE-2026-33895",
       "provenance": "high-s twin s' = n - s (malleable)",
+      "library": "lab.common.secp256k1",
+      "version": "reference",
       "sig": {
         "r": "72755344734863258241129448830907440486518580885409585171428987078642338982540",
         "s": "73762968088157117079475294615898328405031528868519806958547321421169805210437",
@@ -57,6 +61,8 @@
       "expected_policy": "reject",
       "cve_tag": null,
       "provenance": "s = 0 (out of range)",
+      "library": "lab.common.secp256k1",
+      "version": "reference",
       "sig": {
         "r": "72755344734863258241129448830907440486518580885409585171428987078642338982540",
         "s": "0",
@@ -77,6 +83,8 @@
       "expected_policy": "reject",
       "cve_tag": null,
       "provenance": "recipient changed after signing; signature over original digest",
+      "library": "lab.common.secp256k1",
+      "version": "reference",
       "sig": {
         "r": "72755344734863258241129448830907440486518580885409585171428987078642338982540",
         "s": "42029121149159078344095690392789579447806035410555097424057841720348356283900",
@@ -97,6 +105,8 @@
       "expected_policy": "reject",
       "cve_tag": null,
       "provenance": "DER encoding where strict EVM policy expects 65-byte raw",
+      "library": "lab.common.secp256k1",
+      "version": "reference",
       "sig_bytes_hex": "3045022100a0da10d9dc00a73b1ec0494ec0f49e353be844992c9fd7d115a8117e030d6a8c02205ceba3babe9600effe06cdeef46a645f7a94d0f1fa4c4f9bcafba968f3428dfc"
     },
     {
@@ -113,6 +123,8 @@
       "expected_policy": "reject",
       "cve_tag": null,
       "provenance": "63-byte truncated signature",
+      "library": "lab.common.secp256k1",
+      "version": "reference",
       "sig_bytes_hex": "a0da10d9dc00a73b1ec0494ec0f49e353be844992c9fd7d115a8117e030d6a8c5ceba3babe9600effe06cdeef46a645f7a94d0f1fa4c4f9bcafba968f3428d"
     },
     {
@@ -144,6 +156,66 @@
       "pubkey_hex": "0475cb53d9f84ebb223191be6707937e2e120b495dd99d9b2adebe6502f1711a",
       "library": "pyca/cryptography",
       "version": "reference"
+    },
+    {
+      "id": "G-jwt-valid-0",
+      "class": "valid",
+      "canonical": true,
+      "token": "eyJhbGciOiJFUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImQ1In0.eyJpc3MiOiJlY2NsYWItYXBpIiwiYXVkIjoiZWNjbGFiLWRhcHAiLCJzdWIiOiIweDcwOTk3OTcwYzUxODEyZGMzYTAxMGM3ZDAxYjUwZTBkMTdkYzc5YzgiLCJleHAiOjE4MDAwMDM2MDB9.W5WmPOzoST8-2T6XKaH7K9zX2hIirMy9_2911zJ8oT5KktoZCnKEtR1wvTllhByzYF_akHqPzBBn-FmPHoa7lw",
+      "expected_policy": "accept",
+      "cve_tag": null,
+      "provenance": "valid ES256 token, canonical low-s",
+      "scheme": "jwt-es256",
+      "pubkey_hex": "043d19d4976f9ee9ca9d852820e5c1dd784dd09ef26966da1d6d3a19c5c4fe27422bc2290a105ae614e19b9a55c9f516d810caa80af4f8962fc6a469f1b8cc9d9e",
+      "now": 1800000000,
+      "encoding_class": "jws-raw64",
+      "library": "pyca/cryptography",
+      "version": "reference"
+    },
+    {
+      "id": "G-jwt-noncanon-0",
+      "class": "non_canonical",
+      "canonical": false,
+      "token": "eyJhbGciOiJFUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImQ1In0.eyJpc3MiOiJlY2NsYWItYXBpIiwiYXVkIjoiZWNjbGFiLWRhcHAiLCJzdWIiOiIweDcwOTk3OTcwYzUxODEyZGMzYTAxMGM3ZDAxYjUwZTBkMTdkYzc5YzgiLCJleHAiOjE4MDAwMDM2MDB9.W5WmPOzoST8-2T6XKaH7K9zX2hIirMy9_2911zJ8oT61bSXl9Y17S-KPQsaae-NMXIcgHSyH0nSLwXEz3dxpug",
+      "expected_policy": "reject",
+      "cve_tag": null,
+      "provenance": "genuine signature malleated to (r, n-s); accepted only when SEC-V01 is OFF",
+      "scheme": "jwt-es256",
+      "pubkey_hex": "043d19d4976f9ee9ca9d852820e5c1dd784dd09ef26966da1d6d3a19c5c4fe27422bc2290a105ae614e19b9a55c9f516d810caa80af4f8962fc6a469f1b8cc9d9e",
+      "now": 1800000000,
+      "encoding_class": "jws-raw64",
+      "library": "pyca/cryptography",
+      "version": "reference"
+    },
+    {
+      "id": "G-jwt-algconf-0",
+      "class": "alg_confusion",
+      "canonical": false,
+      "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImQ1In0.eyJpc3MiOiJlY2NsYWItYXBpIiwiYXVkIjoiZWNjbGFiLWRhcHAiLCJzdWIiOiIweDcwOTk3OTcwYzUxODEyZGMzYTAxMGM3ZDAxYjUwZTBkMTdkYzc5YzgiLCJleHAiOjE4MDAwMDM2MDB9.QXAk1Bso9VJ58LDY80dTXMnIys9vjOHGQ8eldS-GFFhlt3cnKEPydSjMq-c94b3zE4e6vVzeQ8bhn7TlhIHTew",
+      "expected_policy": "reject",
+      "cve_tag": null,
+      "provenance": "header alg downgraded to HS256 (alg-confusion); pinned alg stays ON",
+      "scheme": "jwt-es256",
+      "pubkey_hex": "043d19d4976f9ee9ca9d852820e5c1dd784dd09ef26966da1d6d3a19c5c4fe27422bc2290a105ae614e19b9a55c9f516d810caa80af4f8962fc6a469f1b8cc9d9e",
+      "now": 1800000000,
+      "encoding_class": "jws-raw64",
+      "library": "pyca/cryptography",
+      "version": "reference"
+    },
+    {
+      "id": "G-jwt-expired-0",
+      "class": "expired",
+      "canonical": true,
+      "token": "eyJhbGciOiJFUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImQ1In0.eyJpc3MiOiJlY2NsYWItYXBpIiwiYXVkIjoiZWNjbGFiLWRhcHAiLCJzdWIiOiIweDcwOTk3OTcwYzUxODEyZGMzYTAxMGM3ZDAxYjUwZTBkMTdkYzc5YzgiLCJleHAiOjE3OTk5OTY0MDB9.bJdrMz2Qj5Hjy1egmeIZABYOqyOyWcQcWXiCJt_vEs1AIABc7a0xA_9fBt5J69n3c49asSvCoc2BUK6dXRXwwg",
+      "expected_policy": "reject",
+      "cve_tag": null,
+      "provenance": "valid canonical signature but exp is in the past; exp check stays ON",
+      "scheme": "jwt-es256",
+      "pubkey_hex": "043d19d4976f9ee9ca9d852820e5c1dd784dd09ef26966da1d6d3a19c5c4fe27422bc2290a105ae614e19b9a55c9f516d810caa80af4f8962fc6a469f1b8cc9d9e",
+      "now": 1800000000,
+      "encoding_class": "jws-raw64",
+      "library": "pyca/cryptography",
+      "version": "reference"
     }
   ],
   "matrix": [
@@ -151,6 +223,8 @@
       "fixture_id": "G-valid-0",
       "class": "valid",
       "scheme": "secp256k1",
+      "library": "lab.common.secp256k1",
+      "version": "reference",
       "adapter": "strict",
       "expected": "accept",
       "actual": "accept"
@@ -159,6 +233,8 @@
       "fixture_id": "G-valid-0",
       "class": "valid",
       "scheme": "secp256k1",
+      "library": "lab.common.secp256k1",
+      "version": "reference",
       "adapter": "lax",
       "expected": "accept",
       "actual": "accept"
@@ -167,6 +243,8 @@
       "fixture_id": "G-valid-0",
       "class": "valid",
       "scheme": "secp256k1",
+      "library": "lab.common.secp256k1",
+      "version": "reference",
       "adapter": "ed25519_na",
       "expected": "accept",
       "actual": "n_a"
@@ -175,6 +253,8 @@
       "fixture_id": "G-malleable-0",
       "class": "malleable",
       "scheme": "secp256k1",
+      "library": "lab.common.secp256k1",
+      "version": "reference",
       "adapter": "strict",
       "expected": "reject",
       "actual": "reject"
@@ -183,6 +263,8 @@
       "fixture_id": "G-malleable-0",
       "class": "malleable",
       "scheme": "secp256k1",
+      "library": "lab.common.secp256k1",
+      "version": "reference",
       "adapter": "lax",
       "expected": "reject",
       "actual": "accept"
@@ -191,6 +273,8 @@
       "fixture_id": "G-malleable-0",
       "class": "malleable",
       "scheme": "secp256k1",
+      "library": "lab.common.secp256k1",
+      "version": "reference",
       "adapter": "ed25519_na",
       "expected": "reject",
       "actual": "n_a"
@@ -199,6 +283,8 @@
       "fixture_id": "G-range-0",
       "class": "range",
       "scheme": "secp256k1",
+      "library": "lab.common.secp256k1",
+      "version": "reference",
       "adapter": "strict",
       "expected": "reject",
       "actual": "reject"
@@ -207,6 +293,8 @@
       "fixture_id": "G-range-0",
       "class": "range",
       "scheme": "secp256k1",
+      "library": "lab.common.secp256k1",
+      "version": "reference",
       "adapter": "lax",
       "expected": "reject",
       "actual": "reject"
@@ -215,6 +303,8 @@
       "fixture_id": "G-range-0",
       "class": "range",
       "scheme": "secp256k1",
+      "library": "lab.common.secp256k1",
+      "version": "reference",
       "adapter": "ed25519_na",
       "expected": "reject",
       "actual": "n_a"
@@ -223,6 +313,8 @@
       "fixture_id": "G-field-0",
       "class": "field",
       "scheme": "secp256k1",
+      "library": "lab.common.secp256k1",
+      "version": "reference",
       "adapter": "strict",
       "expected": "reject",
       "actual": "reject"
@@ -231,6 +323,8 @@
       "fixture_id": "G-field-0",
       "class": "field",
       "scheme": "secp256k1",
+      "library": "lab.common.secp256k1",
+      "version": "reference",
       "adapter": "lax",
       "expected": "reject",
       "actual": "reject"
@@ -239,6 +333,8 @@
       "fixture_id": "G-field-0",
       "class": "field",
       "scheme": "secp256k1",
+      "library": "lab.common.secp256k1",
+      "version": "reference",
       "adapter": "ed25519_na",
       "expected": "reject",
       "actual": "n_a"
@@ -247,6 +343,8 @@
       "fixture_id": "G-encoding-0",
       "class": "encoding",
       "scheme": "secp256k1",
+      "library": "lab.common.secp256k1",
+      "version": "reference",
       "adapter": "strict",
       "expected": "reject",
       "actual": "reject"
@@ -255,6 +353,8 @@
       "fixture_id": "G-encoding-0",
       "class": "encoding",
       "scheme": "secp256k1",
+      "library": "lab.common.secp256k1",
+      "version": "reference",
       "adapter": "lax",
       "expected": "reject",
       "actual": "reject"
@@ -263,6 +363,8 @@
       "fixture_id": "G-encoding-0",
       "class": "encoding",
       "scheme": "secp256k1",
+      "library": "lab.common.secp256k1",
+      "version": "reference",
       "adapter": "ed25519_na",
       "expected": "reject",
       "actual": "n_a"
@@ -271,6 +373,8 @@
       "fixture_id": "G-length-0",
       "class": "length",
       "scheme": "secp256k1",
+      "library": "lab.common.secp256k1",
+      "version": "reference",
       "adapter": "strict",
       "expected": "reject",
       "actual": "reject"
@@ -279,6 +383,8 @@
       "fixture_id": "G-length-0",
       "class": "length",
       "scheme": "secp256k1",
+      "library": "lab.common.secp256k1",
+      "version": "reference",
       "adapter": "lax",
       "expected": "reject",
       "actual": "reject"
@@ -287,6 +393,8 @@
       "fixture_id": "G-length-0",
       "class": "length",
       "scheme": "secp256k1",
+      "library": "lab.common.secp256k1",
+      "version": "reference",
       "adapter": "ed25519_na",
       "expected": "reject",
       "actual": "n_a"
@@ -295,6 +403,8 @@
       "fixture_id": "G-ed25519-valid-0",
       "class": "valid",
       "scheme": "ed25519",
+      "library": "pyca/cryptography",
+      "version": "reference",
       "adapter": "ed25519_strict",
       "expected": "accept",
       "actual": "accept"
@@ -303,7 +413,89 @@
       "fixture_id": "G-ed25519-noncanon-0",
       "class": "non_canonical",
       "scheme": "ed25519",
+      "library": "pyca/cryptography",
+      "version": "reference",
       "adapter": "ed25519_strict",
+      "expected": "reject",
+      "actual": "reject"
+    },
+    {
+      "fixture_id": "G-jwt-valid-0",
+      "class": "valid",
+      "scheme": "jwt-es256",
+      "library": "pyca/cryptography",
+      "version": "reference",
+      "adapter": "jwt_es256_strict",
+      "expected": "accept",
+      "actual": "accept"
+    },
+    {
+      "fixture_id": "G-jwt-valid-0",
+      "class": "valid",
+      "scheme": "jwt-es256",
+      "library": "pyca/cryptography",
+      "version": "reference",
+      "adapter": "jwt_es256_weak",
+      "expected": "accept",
+      "actual": "accept"
+    },
+    {
+      "fixture_id": "G-jwt-noncanon-0",
+      "class": "non_canonical",
+      "scheme": "jwt-es256",
+      "library": "pyca/cryptography",
+      "version": "reference",
+      "adapter": "jwt_es256_strict",
+      "expected": "reject",
+      "actual": "reject"
+    },
+    {
+      "fixture_id": "G-jwt-noncanon-0",
+      "class": "non_canonical",
+      "scheme": "jwt-es256",
+      "library": "pyca/cryptography",
+      "version": "reference",
+      "adapter": "jwt_es256_weak",
+      "expected": "reject",
+      "actual": "accept"
+    },
+    {
+      "fixture_id": "G-jwt-algconf-0",
+      "class": "alg_confusion",
+      "scheme": "jwt-es256",
+      "library": "pyca/cryptography",
+      "version": "reference",
+      "adapter": "jwt_es256_strict",
+      "expected": "reject",
+      "actual": "reject"
+    },
+    {
+      "fixture_id": "G-jwt-algconf-0",
+      "class": "alg_confusion",
+      "scheme": "jwt-es256",
+      "library": "pyca/cryptography",
+      "version": "reference",
+      "adapter": "jwt_es256_weak",
+      "expected": "reject",
+      "actual": "reject"
+    },
+    {
+      "fixture_id": "G-jwt-expired-0",
+      "class": "expired",
+      "scheme": "jwt-es256",
+      "library": "pyca/cryptography",
+      "version": "reference",
+      "adapter": "jwt_es256_strict",
+      "expected": "reject",
+      "actual": "reject"
+    },
+    {
+      "fixture_id": "G-jwt-expired-0",
+      "class": "expired",
+      "scheme": "jwt-es256",
+      "library": "pyca/cryptography",
+      "version": "reference",
+      "adapter": "jwt_es256_weak",
       "expected": "reject",
       "actual": "reject"
     }

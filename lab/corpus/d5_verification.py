@@ -7,12 +7,16 @@ accept/reject matrix is data — not prose.
 """
 
 import argparse
+import base64
 import hashlib
 import json
 from pathlib import Path
 
+from cryptography.hazmat.primitives import hashes, serialization
+from cryptography.hazmat.primitives.asymmetric import ec, utils
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
-from lab.track_g.adapters import ed25519_na, ed25519_strict, lax_evm, strict_evm
+from lab.track_g.adapters import (ed25519_na, ed25519_strict, jwt_es256_strict, jwt_es256_weak, lax_evm,
+                                  strict_evm)
 from lab.track_g.mutations.gen_mutations import generate
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -41,6 +45,51 @@ def _ed25519_fixtures() -> list[dict]:
     ]
 
 
+_JWT_SEED = hashlib.sha256(b"D5-jwt-es256-seed").digest()
+_JWT_NOW = 1_800_000_000  # fixed evaluation time so expiry cases are deterministic
+
+
+def _b64u(b: bytes) -> str:
+    return base64.urlsafe_b64encode(b).rstrip(b"=").decode()
+
+
+def _jwt_fixtures() -> list[dict]:
+    """ES256 access-token cases for the backend JWT verifier (SEC-V01 canonical-signature point)."""
+    n = 0xFFFFFFFF00000000FFFFFFFFFFFFFFFFBCE6FAADA7179E84F3B9CAC2FC632551
+    sk = ec.derive_private_key(int.from_bytes(_JWT_SEED, "big") % (n - 1) + 1, ec.SECP256R1())
+    pub = sk.public_key().public_bytes(serialization.Encoding.X962, serialization.PublicFormat.UncompressedPoint)
+
+    def token(alg: str, exp: int, *, high_s: bool = False) -> str:
+        h = _b64u(json.dumps({"alg": alg, "typ": "JWT", "kid": "d5"}, separators=(",", ":")).encode())
+        c = _b64u(json.dumps({"iss": "ecclab-api", "aud": "ecclab-dapp",
+                              "sub": "0x70997970c51812dc3a010c7d01b50e0d17dc79c8", "exp": exp},
+                             separators=(",", ":")).encode())
+        r, s = utils.decode_dss_signature(
+            sk.sign(f"{h}.{c}".encode(), ec.ECDSA(hashes.SHA256(), deterministic_signing=True)))
+        if s > n >> 1:
+            s = n - s  # canonical low-s baseline
+        if high_s:
+            s = n - s
+        return f"{h}.{c}.{_b64u(r.to_bytes(32, 'big') + s.to_bytes(32, 'big'))}"
+
+    base = {"scheme": "jwt-es256", "pubkey_hex": pub.hex(), "now": _JWT_NOW, "encoding_class": "jws-raw64",
+            "library": "pyca/cryptography", "version": "reference"}
+    ok, bad = _JWT_NOW + 3600, _JWT_NOW - 3600
+    return [
+        {"id": "G-jwt-valid-0", "class": "valid", "canonical": True, "token": token("ES256", ok),
+         "expected_policy": "accept", "cve_tag": None, "provenance": "valid ES256 token, canonical low-s", **base},
+        {"id": "G-jwt-noncanon-0", "class": "non_canonical", "canonical": False,
+         "token": token("ES256", ok, high_s=True), "expected_policy": "reject", "cve_tag": None,
+         "provenance": "genuine signature malleated to (r, n-s); accepted only when SEC-V01 is OFF", **base},
+        {"id": "G-jwt-algconf-0", "class": "alg_confusion", "canonical": False, "token": token("HS256", ok),
+         "expected_policy": "reject", "cve_tag": None,
+         "provenance": "header alg downgraded to HS256 (alg-confusion); pinned alg stays ON", **base},
+        {"id": "G-jwt-expired-0", "class": "expired", "canonical": True, "token": token("ES256", bad),
+         "expected_policy": "reject", "cve_tag": None,
+         "provenance": "valid canonical signature but exp is in the past; exp check stays ON", **base},
+    ]
+
+
 def _encoding(f: dict) -> str:
     if "sig_bytes_hex" in f:
         return "der" if f.get("class") == "encoding" else "raw63"
@@ -61,6 +110,7 @@ def build_d5() -> dict:
             "expected_policy": f["expected_policy"],
             "cve_tag": "CVE-2026-33895" if f["class"] == "malleable" else None,
             "provenance": f["provenance"],
+            "library": "lab.common.secp256k1", "version": "reference",
         }
         if "sig" in f:
             row["sig"] = f["sig"]
@@ -68,18 +118,21 @@ def build_d5() -> dict:
             row["sig_bytes_hex"] = f["sig_bytes_hex"]
         fixtures.append(row)
     fixtures.extend(_ed25519_fixtures())
+    fixtures.extend(_jwt_fixtures())
     rows = []
     for f in fixtures:
         if f["scheme"] == "ed25519":
             verdicts = {"ed25519_strict": ed25519_strict(f)}
+        elif f["scheme"] == "jwt-es256":
+            verdicts = {"jwt_es256_strict": jwt_es256_strict(f), "jwt_es256_weak": jwt_es256_weak(f)}
         else:
             verdicts = {"strict": strict_evm(f), "lax": lax_evm(f), "ed25519_na": ed25519_na(f)}
         for adapter, actual in verdicts.items():
             rows.append({"fixture_id": f["id"], "class": f["class"], "scheme": f["scheme"],
-                         "adapter": adapter, "expected": f["expected_policy"], "actual": actual})
+                         "library": f["library"], "version": f["version"], "adapter": adapter, "expected": f["expected_policy"], "actual": actual})
     return {
         "schema_version": 1,
-        "description": "D5: signature/verifier differential corpus (EVM strict/lax + Ed25519 canonical/non-canonical).",
+        "description": "D5: signature/verifier differential corpus (EVM strict/lax + Ed25519 canonical/non-canonical + JWT ES256 valid/high-s/alg-confusion/expired).",
         "source_type": "synthetic",
         "fixtures": fixtures,
         "matrix": rows,

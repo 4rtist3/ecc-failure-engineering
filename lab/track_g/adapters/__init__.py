@@ -59,6 +59,65 @@ def ed25519_strict(f) -> Verdict:
         return "reject"
 
 
+_P256_N = 0xFFFFFFFF00000000FFFFFFFFFFFFFFFFBCE6FAADA7179E84F3B9CAC2FC632551
+
+
+def _b64u(x: str) -> bytes:
+    import base64
+
+    return base64.urlsafe_b64decode(x + "=" * (-len(x) % 4))
+
+
+def jwt_es256_policy(f, *, enforce_low_s: bool) -> Verdict:
+    """JWT ES256 verifier mirroring services/backend/src/auth/verify.ts.
+
+    `enforce_low_s` is the JWT enforcement point of SEC-V01 (the same verifier flag that governs
+    the order verifier's low-s check). Pinned alg, kid-less single key, iss/aud/exp stay ON
+    regardless: the weakness is exactly one control.
+    """
+    if f.get("scheme") != "jwt-es256":
+        return "n_a"
+    import json
+
+    from cryptography.exceptions import InvalidSignature
+    from cryptography.hazmat.primitives import hashes
+    from cryptography.hazmat.primitives.asymmetric import ec, utils
+
+    parts = f["token"].split(".")
+    if len(parts) != 3:
+        return "reject"
+    header, claims = json.loads(_b64u(parts[0])), json.loads(_b64u(parts[1]))
+    if header.get("alg") != "ES256":
+        return "reject"
+    if claims.get("iss") != "ecclab-api" or claims.get("aud") != "ecclab-dapp" or "sub" not in claims:
+        return "reject"
+    if int(claims.get("exp", 0)) <= int(f["now"]):
+        return "reject"
+    sig = _b64u(parts[2])
+    if len(sig) != 64:
+        return "reject"
+    r, s = int.from_bytes(sig[:32], "big"), int.from_bytes(sig[32:], "big")
+    if not (0 < r < _P256_N and 0 < s < _P256_N):
+        return "reject"
+    if enforce_low_s and s > _P256_N >> 1:
+        return "reject"
+    pk = ec.EllipticCurvePublicKey.from_encoded_point(ec.SECP256R1(), bytes.fromhex(f["pubkey_hex"]))
+    try:
+        pk.verify(utils.encode_dss_signature(r, s), f"{parts[0]}.{parts[1]}".encode(), ec.ECDSA(hashes.SHA256()))
+        return "accept"
+    except InvalidSignature:
+        return "reject"
+
+
+def jwt_es256_strict(f) -> Verdict:
+    return jwt_es256_policy(f, enforce_low_s=True)
+
+
+def jwt_es256_weak(f) -> Verdict:
+    """SEC-V01 OFF (G_weak_policy): canonical-signature check dropped."""
+    return jwt_es256_policy(f, enforce_low_s=False)
+
+
 def run_adapter(fn, f) -> Verdict:
     try:
         return fn(f)

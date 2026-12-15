@@ -43,3 +43,68 @@ def test_matrix_has_four_verdict_vocabulary():
     rows = matrix(generate(), {"strict": strict_evm, "lax": lax_evm, "ed25519": ed25519_na})
     assert {r["verdict"] for r in rows} <= {"accept", "reject", "error", "n_a"}
     assert len(rows) == 3 * len(generate())
+
+
+# ---- SEC-V01: one control, two enforcement points (order verifier + JWT verifier) ----------------
+import json
+from pathlib import Path
+
+from lab.common.faults import PROFILES, load_profile
+from lab.corpus.d5_verification import build_d5
+from lab.track_g.adapters import jwt_es256_policy
+
+_ROOT = Path(__file__).resolve().parents[2]
+
+
+def _jwt(cls):
+    return next(f for f in build_d5()["fixtures"] if f["scheme"] == "jwt-es256" and f["class"] == cls)
+
+
+def test_sec_v01_covers_order_and_jwt():
+    from lab.track_g.adapters import profile_evm
+
+    order_hi = _one("malleable")
+    jwt_hi = _jwt("non_canonical")
+    jwt_ok = _jwt("valid")
+    for name in PROFILES:
+        p = load_profile(name)
+        v = p.verifier
+        order = profile_evm(order_hi, enforce_low_s=v.enforce_low_s, check_range=v.check_range)
+        jwt = jwt_es256_policy(jwt_hi, enforce_low_s=v.enforce_low_s)
+        sec_v01_off = "SEC-V01" in p.weak()
+        # one flag loosens BOTH verifiers, or neither
+        assert (order == "accept") == sec_v01_off, name
+        assert (jwt == "accept") == sec_v01_off, name
+        # a genuine canonical token stays accepted everywhere
+        assert jwt_es256_policy(jwt_ok, enforce_low_s=v.enforce_low_s) == "accept"
+    assert load_profile("G_weak_policy").weak() == {"SEC-V01"}
+    assert load_profile("standard").weak() == set() == load_profile("fixed").weak()
+
+
+def test_alg_confusion_and_expired_rejected_even_when_weak():
+    # SEC-V01 off loosens ONLY the canonical-signature check; pinned alg and exp stay on.
+    for cls in ("alg_confusion", "expired"):
+        assert jwt_es256_policy(_jwt(cls), enforce_low_s=False) == "reject"
+        assert jwt_es256_policy(_jwt(cls), enforce_low_s=True) == "reject"
+
+
+def test_d5_has_jwt_es256_cases():
+    d5 = build_d5()
+    jwt = [f for f in d5["fixtures"] if f["scheme"] == "jwt-es256"]
+    assert {f["class"] for f in jwt} == {"valid", "non_canonical", "alg_confusion", "expired"}
+    rows = {(r["fixture_id"], r["adapter"]): r for r in d5["matrix"] if r["scheme"] == "jwt-es256"}
+    for f in jwt:
+        assert rows[(f["id"], "jwt_es256_strict")]["actual"] == f["expected_policy"]
+    nc = _jwt("non_canonical")
+    assert rows[(nc["id"], "jwt_es256_weak")]["actual"] == "accept"  # the SEC-V01-off differential
+    assert rows[(nc["id"], "jwt_es256_strict")]["actual"] == "reject"
+
+
+def test_d5_rows_carry_library_version():
+    d5 = build_d5()
+    for f in d5["fixtures"]:
+        assert f.get("library") and f.get("version"), f["id"]
+    for r in d5["matrix"]:
+        assert r.get("library") and r.get("version"), r
+    committed = json.loads((_ROOT / "data/public-corpus/D5/verification.json").read_text())
+    assert committed == json.loads(json.dumps(d5))  # committed artifact is regenerated
