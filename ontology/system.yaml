@@ -54,7 +54,27 @@ entities:
     relations: [Evidence belongsTo Experiment]
   - id: Control
     attributes: [controlId, serviceId, imageDigest, zone]
-    ids: [SEC-L01, SEC-C01, SEC-S01, SEC-E01]
+    ids: [SEC-L01, SEC-C01, SEC-E01, SEC-S01, SEC-N01, SEC-F01, SEC-V01]
+    notes: Định nghĩa đầy đủ ở mục `controls` bên dưới; profile lỗi tắt đúng một control (mục `profiles`).
+  - id: SessionToken
+    attributes: [kid, iss, aud, sub, exp, algorithm]
+    algorithm: ES256
+    curve: P-256
+    purpose: api-token-signing
+    notes: >-
+      JWT ES256 cấp sau POST /auth/challenge + POST /auth/token (chữ ký EIP-191 của ví) — ngữ cảnh ECC thứ ba
+      (ví secp256k1, kênh lệnh P-256 ECDH-ES/JWE, token ES256). Khóa ký riêng mục đích api-token-signing.
+      Verifier ghim alg/kid/curve/iss/aud/exp; kiểm soát bởi SEC-V01.
+    relations: [SessionToken authenticatesTo Wallet, SessionToken signedBy Key, SessionToken verifiedBy Verifier]
+  - id: Zone
+    attributes: [zoneId, name, networks, trust]
+    zones:
+      - {id: Z1, name: Người dùng, networks: [edge], components: [DApp, Wallet], trust: user-owned}
+      - {id: Z2, name: Backend, networks: [edge, front, app, rpc], components: [edge, api, relayer, indexer], trust: partially-trusted}
+      - {id: Z3, name: Chuỗi, networks: [rpc], components: [chain, deployer, Router, Pool, Token], trust: source-of-truth}
+      - {id: Z4, name: Lab, networks: [lab, rpc, edge], components: [lab-runner, dashboard], trust: deliberately-unsafe-targets}
+      - {id: Z5, name: Lưu trữ, networks: [app], components: [db, corpus, evidence, telemetry], trust: evaluator-only-truth}
+    notes: Năm vùng tin cậy (Proposal §2.1) ánh xạ lên năm mạng compose edge/front/app/rpc/lab; chỉ edge publish cổng.
   - id: Deployment
     attributes: [deploymentId, profile, imageDigest, zone]
   - id: Service
@@ -63,7 +83,7 @@ entities:
     attributes: [hostId, os, arch, cpu]
   - id: Network
     attributes: [networkId, zone]
-    zones: [edge, app, rpc, lab]
+    zones: [edge, front, app, rpc, lab]
   - id: Policy
     attributes: [policyId, source, destination, port]
   - id: Asset
@@ -87,6 +107,11 @@ relations:
   - {id: R15, from: Service, to: Host, type: deployedOn}
   - {id: R16, from: Service, to: Network, type: joins}
   - {id: R17, from: Policy, to: Service, type: allows}
+  - {id: R18, from: SessionToken, to: Wallet, type: authenticatesTo, note: sub = địa chỉ ví}
+  - {id: R19, from: SessionToken, to: Key, type: signedBy, note: purpose api-token-signing}
+  - {id: R20, from: SessionToken, to: Verifier, type: verifiedBy, note: SEC-V01 (alg/kid/iss/aud/exp, low-s)}
+  - {id: R21, from: Service, to: Zone, type: runsIn}
+  - {id: R22, from: Control, to: Zone, type: enforcedIn}
 
 constraints:
   - id: C01
@@ -109,4 +134,68 @@ constraints:
     text: >-
       Khi profile lỗi tắt một control, phải ghi controlId vào run manifest; DApp không có nút
       bật lỗi.
-    controls: [SEC-L01, SEC-C01, SEC-S01, SEC-E01]
+    controls: [SEC-L01, SEC-C01, SEC-E01, SEC-S01, SEC-N01, SEC-F01, SEC-V01]
+
+# Control ID (Proposal §7.8 giữ nguyên nghĩa; N/F/V là ID mới cho lỗi còn lại) -> vùng, nơi thi hành, track kiểm thử.
+controls:
+  - {id: SEC-L01, zone: Z3, enforced_in: Router (nonce theo owner + domain EIP-712), track: null, switchable: false, note: không bao giờ tắt}
+  - {id: SEC-C01, zone: Z2, enforced_in: api receiver (TLS + validate_point), track: D, switchable: true}
+  - {id: SEC-E01, zone: Z5, enforced_in: run manifest + hash + tách ground truth, track: null, switchable: false}
+  - {id: SEC-S01, zone: Z2, enforced_in: secret mount theo service + quyền DB, track: null, switchable: false}
+  - {id: SEC-N01, zone: Z1, enforced_in: signer ví (nonce RFC 6979), track: E, switchable: true}
+  - {id: SEC-F01, zone: Z4, enforced_in: lab-target timing build (constant-time), track: F, switchable: true}
+  - {id: SEC-V01, zone: Z2, enforced_in: verifier lệnh + JWT (enforce_low_s, check_range), track: G, switchable: true}
+
+# Sáu profile triển khai: mỗi profile lỗi tắt đúng MỘT control (deploy/profiles/<id>.yaml).
+profiles:
+  - {id: standard, disables: []}
+  - {id: fixed, disables: []}
+  - {id: D_missing_validation, disables: [SEC-C01]}
+  - {id: E_nonce_bias, disables: [SEC-N01]}
+  - {id: F_vulnerable_build, disables: [SEC-F01]}
+  - {id: G_weak_policy, disables: [SEC-V01]}
+
+# Xương sống mô hình (Revised §1): chín bước, từ hệ thống tới kiểm thử lại. Mỗi track điền đủ chín bước.
+chain:
+  steps: [System, Asset/Key, Threat, Requirement, Curve/Algorithm, Implementation, Evidence, Mitigation, Re-test]
+  tracks:
+    D:
+      - receiver ECDH trong api
+      - khóa receiver P-256 (receiver-ecdh)
+      - invalid-curve / subgroup oracle
+      - SEC-C01 validate_point
+      - P-256 (toy P-256-shaped trong lab)
+      - profile D_missing_validation
+      - runs/track-d (nhãn recovered)
+      - validate_point=true (profile fixed)
+      - cùng tấn công → blocked
+    E:
+      - signer ví lab
+      - khóa ví secp256k1 (wallet-signing)
+      - nonce lệch → Hidden Number Problem
+      - SEC-N01 nonce deterministic
+      - ECDSA secp256k1 / toy; P-521 cho đối chiếu PuTTY
+      - profile E_nonce_bias
+      - runs/track-e (sweep N, Wilson CI, tác động on-chain)
+      - RFC 6979 + xoay khóa + thu hồi allowance
+      - cùng tấn công → blocked
+    F:
+      - lab-target timing (OpenSSL 3.0.15 / 3.0.16)
+      - khóa ký ECDSA P-521
+      - rò rỉ thời gian nhân vô hướng (CVE-2024-13176)
+      - SEC-F01 constant-time
+      - ECDSA P-521
+      - profile F_vulnerable_build
+      - runs/track-f (mức phát hiện, bộ đếm ARM cntvct_el0, KHÔNG RDTSC)
+      - bản dựng đã vá
+      - đo lại cùng probe → not_detected
+    G:
+      - verifier lệnh + JWT trong api
+      - chữ ký ES256 / ECDSA secp256k1
+      - malleability high-s, range r/s
+      - SEC-V01 enforce_low_s, check_range
+      - secp256k1 + P-256; vi phân 4 thư viện
+      - profile G_weak_policy
+      - runs/track-g + D5 (pyca, secp256k1, OpenSSL, Bouncy Castle)
+      - enforce_low_s=true
+      - cùng corpus → enforced

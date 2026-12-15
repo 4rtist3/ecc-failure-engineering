@@ -40,3 +40,25 @@ def test_constraints_cover_controls():
     cids = {c["id"] for c in o["constraints"]}
     assert {"C01", "C02", "C03", "C04"} <= cids
     assert all(c["controls"] for c in o["constraints"])
+
+
+def test_ontology_has_session_token_and_zones():
+    o = _load()
+    ents = {e["id"]: e for e in o["entities"]}
+    assert "SessionToken" in ents and ents["SessionToken"]["algorithm"] == "ES256"
+    assert ents["SessionToken"]["purpose"] == "api-token-signing"
+    zones = ents["Zone"]["zones"]
+    assert [z["id"] for z in zones] == ["Z1", "Z2", "Z3", "Z4", "Z5"]
+    controls = {c["id"]: c for c in o["controls"]}
+    assert set(controls) == {"SEC-L01", "SEC-C01", "SEC-E01", "SEC-S01", "SEC-N01", "SEC-F01", "SEC-V01"}
+    assert set(ents["Control"]["ids"]) == set(controls)
+    # every profile's disabled control is a declared control; standard/fixed disable none
+    assert {p["id"]: p["disables"] for p in o["profiles"]} == {
+        "standard": [], "fixed": [], "D_missing_validation": ["SEC-C01"], "E_nonce_bias": ["SEC-N01"],
+        "F_vulnerable_build": ["SEC-F01"], "G_weak_policy": ["SEC-V01"],
+    }
+    chain = o["chain"]["steps"]
+    assert len(chain) == 9 and chain[0] == "System" and chain[-1] == "Re-test"
+    assert set(o["chain"]["tracks"]) == {"D", "E", "F", "G"}
+    assert all(len(t) == 9 for t in o["chain"]["tracks"].values())
+    assert any(r["type"] == "authenticatesTo" for r in o["relations"])
