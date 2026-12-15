@@ -1,14 +1,14 @@
-"""Track E E06: re-test the attack against a FIXED signer that uses deterministic (RFC6979-style)
+"""Track E E06: re-test the attack against a FIXED signer that uses deterministic (RFC 6979)
 nonces with no MSB bias. The HNP lattice, built on a false bound, does not recover the key within
 budget. This is recorded as a budget limit, NOT as 'the key was saved': patching the nonce only
 prevents FUTURE leakage — a key already exposed by biased signatures stays compromised.
 """
 
 import hashlib
-import hmac
 
 from lab.common.curves import load_d1
 from lab.common.ec import mul
+from lab.common.ecdsa import rfc6979_k
 from lab.track_e.hnp import recover_msb
 
 
@@ -18,21 +18,18 @@ def _msg_hash(c, i: int) -> int:
 
 
 def deterministic_signatures(c, count: int, seed: int):
-    """ECDSA with a deterministic, full-entropy nonce k = HMAC(d, msg) mod n (no MSB bias)."""
+    """ECDSA with a deterministic, full-entropy nonce k = RFC 6979 HMAC_DRBG(d, H(msg)) (no MSB bias)."""
     import random
 
     d = 1 + random.Random(seed).randrange(1, c.n - 1)
     Q = mul(c, d, c.G)
-    dk = str(d).encode()
     sigs = []
     i = 0
     n = c.n
     while len(sigs) < count:
         h = _msg_hash(c, i)
-        k = int.from_bytes(hmac.new(dk, f"{h}-{i}".encode(), hashlib.sha256).digest(), "big") % n
+        k = rfc6979_k(d, h, n, hashlib.sha256)
         i += 1
-        if k == 0:
-            continue
         R = mul(c, k, c.G)
         r = R[0] % n
         s = pow(k, -1, n) * (h + r * d) % n

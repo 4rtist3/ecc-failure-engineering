@@ -17,3 +17,13 @@ def test_sweep_reports_rate_and_ci_including_failures(tmp_path):
         assert r["trials"] == 5
         assert r["ci_low"] <= r["success_rate"] <= r["ci_high"]
         assert r["failures_kept"] is True
+
+
+def test_grid_leak_bits_are_meaningful():
+    from lab.common.curves import load_d1
+
+    curves = load_d1()
+    for g in GRID:
+        if "known_bits" in g:
+            bitlen = curves[g["curve"]].n.bit_length()
+            assert g["known_bits"] < bitlen - 16, g  # not "almost the whole nonce is known"
