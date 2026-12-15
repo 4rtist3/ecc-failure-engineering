@@ -11,7 +11,6 @@
       "signer_version": "lab-biased-signer/1.0",
       "nonce_class": "msb_zero_9",
       "leaked_bits_class": "msb_zero_9",
-      "seed": 20240415,
       "count": 80,
       "key_id": "sha256:42fca232881e321ca0a15216aa017c0f",
       "pubkey": {
@@ -500,7 +499,7 @@
           "repeated_r": false
         }
       ],
-      "ground_truth": "not stored; regenerate from seed with lab.track_e.hnp.biased_signatures"
+      "ground_truth": "withheld (key, nonces and generation seed are not published); verify a claimed key by dG == Q"
     },
     {
       "set_id": "D3-toy32-msb8-40",
@@ -510,7 +509,6 @@
       "signer_version": "lab-biased-signer/1.0",
       "nonce_class": "msb_zero_8",
       "leaked_bits_class": "msb_zero_8",
-      "seed": 7,
       "count": 40,
       "key_id": "sha256:7a5fd9ba215e83038d84e551fd4ac9f3",
       "pubkey": {
@@ -759,7 +757,7 @@
           "repeated_r": false
         }
       ],
-      "ground_truth": "not stored; regenerate from seed with lab.track_e.hnp.biased_signatures"
+      "ground_truth": "withheld (key, nonces and generation seed are not published); verify a claimed key by dG == Q"
     }
   ]
 }

@@ -50,7 +50,8 @@ def test_count_points_rejects_large_p():
         count_points(2**22 + 15, 1, 1)
 
 
-@pytest.mark.parametrize("name", sorted(D1), ids=str)
+# unsafe-* are deliberately non-prime-order / singular teaching curves (see test_corpus_d1_d6).
+@pytest.mark.parametrize("name", sorted(n for n in D1 if not n.startswith("unsafe-")), ids=str)
 def test_d1_curves_consistent(name):
     c = D1[name]
     assert is_on_curve(c, c.G)

@@ -6,7 +6,7 @@ from lab.cve.run_h import build_dossiers, summarize_status
 
 CVES = {
     "CVE-2015-7940", "CVE-2016-9121", "CVE-2024-31497",
-    "CVE-2024-13176", "CVE-2026-26007", "CVE-2026-33895",
+    "CVE-2024-13176", "CVE-2026-26007", "CVE-2026-33895", "CVE-2019-9155",
 }
 
 
@@ -21,9 +21,9 @@ def _fake_attempts():
     }
 
 
-def test_build_dossiers_six_valid():
+def test_build_dossiers_seven_valid():
     ds = build_dossiers(_fake_attempts())
-    assert len(ds) == 6
+    assert len(ds) == 7
     assert {d["cve"] for d in ds} == CVES
     for d in ds:
         assert d["status"] in ("reproduced", "partially_reproduced", "literature_only", "blocked")
@@ -49,8 +49,8 @@ def test_summary_counts():
     summary = summarize_status(ds)
     assert summary["reproduced"] == 2
     assert summary["partially_reproduced"] == 3
-    assert summary["literature_only"] == 1
-    assert sum(summary.values()) == 6
+    assert summary["literature_only"] == 2
+    assert sum(summary.values()) == 7
 
 
 def test_blocked_on_attempt_error():

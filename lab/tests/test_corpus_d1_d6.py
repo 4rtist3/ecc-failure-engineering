@@ -30,11 +30,47 @@ def test_d1_minimum_fields_and_generator_on_curve():
                 "largest_prime_factor", "category"}
     for c in D1["curves"]:
         assert required <= set(c)
-        assert c["discriminant_ok"] is True
+        assert c["discriminant_ok"] is (c["category"] != "singular")
         assert c["generator_on_curve"] is True
         assert point_on_curve(int(c["p"]), int(c["a"]), int(c["b"]), int(c["Gx"]), int(c["Gy"]))
         assert int(c["#E"]) == int(c["subgroup_n"]) * int(c["cofactor_h"])
         assert int(c["largest_prime_factor"]) <= int(c["subgroup_n"])
+
+
+D1_CATEGORIES = {"toy", "standard", "smooth", "anomalous", "singular", "supersingular"}
+
+
+def test_d1_has_unsafe_teaching_curves():
+    from lab.common.curves import count_points
+    by_cat = {}
+    for c in D1["curves"]:
+        assert c["category"] in D1_CATEGORIES
+        by_cat.setdefault(c["category"], []).append(c)
+    for cat in ("smooth", "anomalous", "singular", "supersingular"):
+        assert by_cat.get(cat), f"missing {cat} teaching curve"
+        for c in by_cat[cat]:
+            assert c["unsafe_reason"] and len(c["unsafe_reason"]) > 20
+            assert int(c["p"]) < 2**22  # toy size: teaching case only
+    # smooth: #E factors into tiny primes, so Pohlig-Hellman collapses the work
+    c = by_cat["smooth"][0]
+    p = int(c["p"])
+    N = count_points(p, int(c["a"]), int(c["b"]))
+    assert N == int(c["#E"]) and max(factorize(N)) <= 23 and int(c["largest_prime_factor"]) <= 13
+    # anomalous: #E(F_p) = p
+    c = by_cat["anomalous"][0]
+    assert count_points(int(c["p"]), int(c["a"]), int(c["b"])) == int(c["p"]) == int(c["#E"])
+    assert c["anomalous"] is True and c["analysis_only"] is True
+    # singular: discriminant 0 mod p
+    c = by_cat["singular"][0]
+    p, a, b = int(c["p"]), int(c["a"]), int(c["b"])
+    assert (4 * a**3 + 27 * b * b) % p == 0 and c["discriminant_ok"] is False
+    # supersingular: #E = p + 1 (trace 0), embedding degree <= 2
+    c = by_cat["supersingular"][0]
+    p = int(c["p"])
+    assert count_points(p, int(c["a"]), int(c["b"])) == p + 1 == int(c["#E"])
+    assert c["embedding_degree"] <= 2 and c["analysis_only"] is True
+    # safe/regular curves are not flagged as anomalous
+    assert not any(x.get("anomalous") for x in D1["curves"] if x["category"] in ("toy", "standard"))
 
 
 def test_d1_toy_factorization_is_correct():
@@ -62,7 +98,7 @@ def test_d2_slope_grows_with_n():
 def test_d3_has_two_sets_and_no_ground_truth():
     assert {s["set_id"] for s in D3["sets"]} == {s[0] for s in SETS}
     text = json.dumps(D3)
-    for forbidden in ('"d":', '"k":', '"private_key"', '"nonce":'):
+    for forbidden in ('"d":', '"k":', '"private_key"', '"nonce":', '"seed"'):
         assert forbidden not in text
     curves = load_d1()
     for s in D3["sets"]:
@@ -71,6 +107,31 @@ def test_d3_has_two_sets_and_no_ground_truth():
         assert point_on_curve(c.p, c.a, c.b, int(s["pubkey"]["x"]), int(s["pubkey"]["y"]))
         for sig in s["signatures"]:
             assert 0 < int(sig["r"]) < c.n and 0 < int(sig["s"]) < c.n
+
+
+def test_d3_public_artifact_has_no_key_seed():
+    """Truth isolation: the key-generation seed regenerates d and the nonces, so it must not ship."""
+    def keys(o):
+        if isinstance(o, dict):
+            for k, v in o.items():
+                yield k
+                yield from keys(v)
+        elif isinstance(o, list):
+            for v in o:
+                yield from keys(v)
+    for k in keys(D3):
+        assert "seed" not in k.lower() and "private" not in k.lower() and k not in ("d", "k", "nonce")
+    for s in D3["sets"]:
+        seed = SETS_BY_ID[s["set_id"]]
+        if seed > 10**6:  # short seeds would match digits inside big integers by chance
+            assert str(seed) not in json.dumps(s)
+        assert "pubkey" in s and s["signatures"]  # the solver still has what it needs
+    # evaluator-side check still possible: regenerating internally gives dG == Q
+    from lab.common.ec import mul
+    from lab.track_e.hnp import biased_signatures
+    c = load_d1()["toy32"]
+    d, Q, _ = biased_signatures(c, 3, 8, SETS_BY_ID["D3-toy32-msb8-40"])
+    assert mul(c, d, c.G) == Q
 
 
 def test_d3_regenerates_identical_signatures_from_seed():
@@ -166,6 +227,31 @@ def test_d6_builder_native_small_run_matches_the_committed_shape(tmp_path):
     assert meta["collector"] == "native-c" and meta["compiler"]
     assert all(isinstance(r["cpu_cycles"], int) for r in rows) if meta["cycles_counter"] != "none" else True
     assert {k for k in rows[0]} == {k for k in D6[0]}  # same shape as the committed corpus
+
+
+SETS_BY_ID = {s[0]: s[4] for s in SETS}
+
+
+def test_d7_dossiers_have_precondition_root_cause_impact():
+    paths = sorted((ROOT / "data/public-corpus/D7").glob("CVE-*.json"))
+    assert len(paths) == 7
+    for path in paths:
+        d = json.loads(path.read_text())
+        for k in ("precondition", "root_cause", "impact"):
+            assert isinstance(d[k], str) and d[k].strip(), (path.name, k)
+    for m in CATALOG:
+        assert m.precondition and m.root_cause and m.impact
+
+
+def test_cve_2019_9155_dossier_exists():
+    d = json.loads((ROOT / "data/public-corpus/D7/CVE-2019-9155.json").read_text())
+    assert d["cve"] == "CVE-2019-9155" and "OpenPGP.js" in d["component"]
+    assert d["track"] == "D" and d["language"] == "javascript"
+    assert "invalid" in d["vuln_class"].lower()
+    assert d["status"] == "literature_only" and d["evidence"]["kind"] == "none"  # no repro claimed
+    assert any("CVE-2019-9155" in s for s in d["provenance"]["sources"])
+    assert "feedback" in (d["root_cause"] + d["impact"]).lower()
+    assert "CVE-2019-9155" in {m.cve for m in CATALOG}
 
 
 def test_d7_dossiers_have_revised_fields():

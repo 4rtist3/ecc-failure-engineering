@@ -1,4 +1,4 @@
-"""H04 — orchestrate the six CVE dossiers (D7) and the corpus registry.
+"""H04 — orchestrate the seven CVE dossiers (D7) and the corpus registry.
 
 `build_dossiers(attempts)` is pure: it maps each catalog CVE's attempt result to an evidence
 record and lets the dossier status guard derive the honest status. `run(live=...)` either runs
@@ -67,11 +67,14 @@ def _live_attempts(root: Path) -> dict[str, dict]:
         "CVE-2026-26007": pyca_cryptography.attempt(rt / "pyca"),
         "CVE-2024-31497": putty_p521.attempt(),
         "CVE-2024-13176": openssl_timing.attempt(),
+        "CVE-2019-9155": {"tier": "literature_only",
+                          "reason": "documented from the Revised spec table and NVD only; "
+                                    "no OpenPGP.js build or oracle was run in this lab"},
     }
 
 
 def run(live: bool, out: Path, root: Path | None = None) -> dict:
-    """Write the six dossiers, summary.json and the registry. live => run real reproductions."""
+    """Write the seven dossiers, summary.json and the registry. live => run real reproductions."""
     root = root or Path(__file__).resolve().parents[2]
     out = Path(out)
     d7 = out / "D7"

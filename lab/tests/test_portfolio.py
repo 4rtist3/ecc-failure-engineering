@@ -48,7 +48,7 @@ def test_track_summary_counts(tmp_path):
 
 def test_cve_summary_matches_real_d7():
     s = cve_summary(ROOT / "data" / "public-corpus" / "D7")
-    assert sum(s.values()) == 6
+    assert sum(s.values()) == 7
     assert s.get("reproduced", 0) == 2
 
 

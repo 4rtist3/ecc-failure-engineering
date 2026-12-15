@@ -8,8 +8,8 @@ def _meta():
     return CATALOG[0]
 
 
-def test_catalog_six_entries_provenance():
-    assert len(CATALOG) == 6
+def test_catalog_seven_entries_provenance():
+    assert len(CATALOG) == 7
     cves = {m.cve for m in CATALOG}
     assert cves == {
         "CVE-2015-7940",
@@ -18,6 +18,7 @@ def test_catalog_six_entries_provenance():
         "CVE-2024-13176",
         "CVE-2026-26007",
         "CVE-2026-33895",
+        "CVE-2019-9155",
     }
     for m in CATALOG:
         assert isinstance(m, CveMeta)

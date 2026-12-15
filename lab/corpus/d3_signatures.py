@@ -3,7 +3,10 @@
 Two **synthetic, class-level** sets:
   * P-521 with the PuTTY 9-bit zero-MSB bias (CVE-2024-31497 class, not a PuTTY binary);
   * toy32 with the same leak model for fast regression.
-Ground truth (private key, nonce) is NOT written: it is regenerable from the committed seed.
+Truth isolation: neither the ground truth (private key, nonces) NOR the key-generation seed that
+regenerates it is written to the public artifact; `SETS` seeds are generator-side inputs only. The
+public set carries what a solver legitimately needs (pubkey Q, signatures, leak class); the evaluator
+checks a claimed key by dG == Q. Regeneration stays deterministic for the generator's own tests.
 Each set carries key_id, curve, signer_version, nonce_class, leaked_bits_class, pubkey and
 signatures (msg_hash, r, s, repeated_r).
 """
@@ -54,12 +57,11 @@ def build_set(set_id: str, curve_name: str, count: int, zero_msb_bits: int, seed
         "signer_version": "lab-biased-signer/1.0",
         "nonce_class": f"msb_zero_{zero_msb_bits}",
         "leaked_bits_class": f"msb_zero_{zero_msb_bits}",
-        "seed": seed,
         "count": len(signatures),
         "key_id": _key_id(Q),
         "pubkey": {"x": str(Q[0]), "y": str(Q[1])},
         "signatures": signatures,
-        "ground_truth": "not stored; regenerate from seed with lab.track_e.hnp.biased_signatures",
+        "ground_truth": "withheld (key, nonces and generation seed are not published); verify a claimed key by dG == Q",
     }
 
 

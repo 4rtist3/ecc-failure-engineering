@@ -1,4 +1,4 @@
-"""H01 — the six CVE metadata entries with provenance verified from original advisories.
+"""H01 — the seven CVE metadata entries with provenance verified from original advisories.
 
 Affected/fixed versions are taken from NVD / CERT-EU / vendor advisories, NOT from the
 proposal. Notably go-jose's fix is 1.0.4 (the proposal's 1.0.5 was a Debian packaging
@@ -126,5 +126,19 @@ CATALOG: list[CveMeta] = [
         precondition="node-forge 0.7.4-1.3.3 verifies an Ed25519 signature with S >= L.",
         root_cause="Non-canonical scalar S is accepted.",
         impact="Signature malleability; replay/dedup policy bypass, not private-key recovery.",
+    ),
+    CveMeta(
+        cve="CVE-2019-9155",
+        component="OpenPGP.js",
+        language="javascript",
+        affected="<4.2.0",
+        fixed="4.2.0",
+        vuln_class="invalid-curve attack on ECDH decryption: forged messages + decryption feedback form a key-recovery oracle",
+        track="D",
+        sources=("https://nvd.nist.gov/vuln/detail/CVE-2019-9155",),
+        cwe="CWE-20",
+        precondition="Attacker can submit forged OpenPGP messages with off-curve ECDH points and observe whether decryption succeeds or fails.",
+        root_cause="Forged messages plus decryption feedback enabled an invalid-curve attack (point not validated against the expected curve).",
+        impact="Application feedback turns malformed-point handling into a practical adaptive oracle for recovering the ECDH private key.",
     ),
 ]

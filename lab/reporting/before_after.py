@@ -9,7 +9,7 @@ import json
 from pathlib import Path
 
 _ORDER = ["CVE-2015-7940", "CVE-2016-9121", "CVE-2024-31497",
-          "CVE-2024-13176", "CVE-2026-26007", "CVE-2026-33895"]
+          "CVE-2024-13176", "CVE-2026-26007", "CVE-2026-33895", "CVE-2019-9155"]
 
 
 def _summ_vuln(cve: str, att: dict) -> str:
@@ -47,6 +47,8 @@ def _summ_fixed(cve: str, att: dict) -> tuple[str, str]:
         return "46.0.5 / receiver có subgroup-check: từ chối điểm bậc nhỏ", "class-level trên receiver Track D; không dựng witness SECT binary"
     if cve == "CVE-2024-13176":
         return "n/a", "không đo trên host này: cần Linux x86_64 pin core (ADR 0010)"
+    if cve == "CVE-2019-9155":
+        return "n/a", "literature_only: chưa dựng build OpenPGP.js <4.2.0 / 4.2.0 trong lab này"
     return "n/a", ""
 
 
@@ -60,7 +62,7 @@ def comparison(d7_dir: Path) -> list[dict]:
         d = json.loads(p.read_text())
         att = d.get("attempt", {})
         fixed, note = _summ_fixed(cve, att)
-        if cve == "CVE-2024-13176":
+        if cve in ("CVE-2024-13176", "CVE-2019-9155"):
             vuln = "n/a"
         else:
             vuln = _summ_vuln(cve, att)

@@ -65,6 +65,49 @@ def point_on_curve(p: int, a: int, b: int, x: int, y: int) -> bool:
     return (y * y - (x * x * x + a * x + b)) % p == 0
 
 
+CATEGORIES = ("toy", "standard", "smooth", "anomalous", "singular", "supersingular")
+
+# Unsafe TOY teaching curves (Revised §12 D1 / §5). Classification + why it is unsafe only:
+# anomalous and supersingular stay ANALYSIS-ONLY (no Smart / MOV implementation here). Every entry
+# is checked independently in lab/tests/test_corpus_d1_d6.py (brute-force #E, discriminant, p+1).
+TEACHING_CURVES: list[dict] = [
+    {"name": "unsafe-smooth20", "category": "smooth", "source": "teaching", "generator": "search+brute-count",
+     "p": "935447", "a": "792489", "b": "135848", "Gx": "1", "Gy": "297162", "n": "26000", "h": "36",
+     "analysis_only": False,
+     "unsafe_reason": "#E = 936000 = 2^6*3^2*5^3*13 is smooth: Pohlig-Hellman splits the ECDLP into "
+                      "subproblems of size <= 13, so generic work collapses to ~sqrt(13) per factor."},
+    {"name": "unsafe-anomalous13", "category": "anomalous", "source": "teaching", "generator": "search+brute-count",
+     "p": "4801", "a": "4067", "b": "1498", "Gx": "3", "Gy": "982", "n": "4801", "h": "1",
+     "analysis_only": True,
+     "unsafe_reason": "#E(F_p) = p (trace 1): the p-adic lift of Smart's attack maps the ECDLP to an "
+                      "addition in F_p, solvable in polynomial time. Classification only; no attack implemented."},
+    {"name": "unsafe-singular14", "category": "singular", "source": "teaching", "generator": "construction",
+     "p": "10007", "a": "9932", "b": "250", "Gx": "1", "Gy": "265", "n": "1112", "h": "9",
+     "analysis_only": True,
+     "unsafe_reason": "4a^3+27b^2 = 0 mod p (y^2 = (x-5)^2(x+10)): the curve is a nodal cubic, not an "
+                      "elliptic curve; its nonsingular points form a multiplicative-type group "
+                      "(order p+1 here, non-split node) where the DLP is a finite-field DLP. Must be rejected."},
+    {"name": "unsafe-supersingular14", "category": "supersingular", "source": "teaching", "generator": "construction",
+     "p": "10007", "a": "0", "b": "1", "Gx": "1", "Gy": "2641", "n": "834", "h": "12",
+     "analysis_only": True,
+     "unsafe_reason": "p = 2 mod 3 and y^2 = x^3 + 1 give #E = p + 1 (trace 0, supersingular): embedding "
+                      "degree <= 2, so MOV/Frey-Ruck transfers the ECDLP to F_{p^2}. Classification only; "
+                      "no pairing attack implemented."},
+]
+
+
+def embedding_degree(p: int, n: int, limit: int = 12) -> int | None:
+    """Smallest k <= limit with p^k = 1 (mod n); None when the embedding degree exceeds `limit`."""
+    if n < 2:
+        return None
+    x = 1
+    for k in range(1, limit + 1):
+        x = x * p % n
+        if x == 1:
+            return k
+    return None
+
+
 def enrich_curve(entry: dict) -> dict:
     p, a, b = int(entry["p"]), int(entry["a"]), int(entry["b"])
     n, h = int(entry["n"]), int(entry["h"])
@@ -74,7 +117,7 @@ def enrich_curve(entry: dict) -> dict:
     out = dict(entry)
     out.update({
         "curve_id": entry["name"],
-        "category": "toy" if entry["name"].startswith("toy") else "standard",
+        "category": entry.get("category") or ("toy" if entry["name"].startswith("toy") else "standard"),
         "weierstrass": True,
         "discriminant_ok": discriminant_ok(p, a, b),
         "generator_on_curve": point_on_curve(p, a, b, gx, gy),
@@ -84,13 +127,17 @@ def enrich_curve(entry: dict) -> dict:
         "n_prime": is_probable_prime(n),
         "largest_prime_factor": str(largest) if largest is not None else None,
         "generic_security_bits": round(n.bit_length() / 2, 1),
+        "anomalous": n * h == p,
+        "embedding_degree": embedding_degree(p, n) if discriminant_ok(p, a, b) else None,
     })
     return out
 
 
 def build_d1(path: Path = D1_PATH) -> dict:
     data = json.loads(path.read_text())
-    return {**data, "curves": [enrich_curve(e) for e in data["curves"]]}
+    # Teaching entries are authoritative in TEACHING_CURVES: replace (never duplicate) on re-run.
+    raw = [e for e in data["curves"] if e.get("source") != "teaching"] + TEACHING_CURVES
+    return {**data, "curves": [enrich_curve(e) for e in raw]}
 
 
 def write_d1(path: Path = D1_PATH, out: Path | None = None) -> Path:

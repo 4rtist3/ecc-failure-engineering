@@ -81,7 +81,7 @@ def _milestones_table() -> str:
 def _figures_markdown(fig_dir: Path) -> str:
     captions = {
         "baseline-scaling.png": "Baseline A — median group operations vs √n",
-        "cve-status.png": "Trạng thái tái hiện 6 CVE (D7)",
+        "cve-status.png": "Trạng thái tái hiện 7 CVE (D7)",
         "corpus-coverage.png": "Số artifact của corpus D1–D8",
         "track-e-success-vs-n.png": "Track E — success rate theo N (95% CI)",
         "track-d-queries.png": "Track D — chi phí truy vấn trước/sau vá",
@@ -106,7 +106,7 @@ def build_thesis(root: Path) -> str:
            "do tác giả hoàn thiện. Mọi số liệu truy được tới `runs/` và `data/public-corpus/`; không chứa "
            "private key.\n"]
 
-    out.append(f"\n## {CHAPTERS[0]}\n\nBối cảnh, mục tiêu, phạm vi (sàn swap EVM cục bộ + lab ECC 4 track + 6 CVE).\n")
+    out.append(f"\n## {CHAPTERS[0]}\n\nBối cảnh, mục tiêu, phạm vi (sàn swap EVM cục bộ + lab ECC 4 track + 7 CVE).\n")
     out.append(_AUTHOR)
 
     out.append(f"\n## {CHAPTERS[1]}\n\nĐường cong elliptic, ECDLP, ECDH, ECDSA, HNP.\n")

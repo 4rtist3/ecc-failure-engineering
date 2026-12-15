@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-15T19:18:01Z",
+  "generated_at": "2026-12-15T19:44:59Z",
   "entries": [
     {
       "id": "D1",
@@ -10,8 +10,8 @@
         {
           "artifact_id": "D1-curves",
           "relative_path": "data/public-corpus/D1/curves.json",
-          "sha256": "96bc96ac95b274fc3ffc2514843930cc0d294393cda5297bc4ae692946317247",
-          "size": 7142,
+          "sha256": "01967ead8c50818694e514853362e84bf287507ac6d2a69356b14c7be079ef8e",
+          "size": 11126,
           "media_type": "application/json"
         }
       ]
@@ -40,8 +40,8 @@
         {
           "artifact_id": "D3-biased-signatures",
           "relative_path": "data/public-corpus/D3/biased-signatures.json",
-          "sha256": "0981043eef517b6fcf264075da9093761b05155711523e9b9ba34a1b845ca564",
-          "size": 49067,
+          "sha256": "83a4e384748e6118b6d43e4f403d24c7386e2ba6fecfb5c3babbd20a5099437a",
+          "size": 49070,
           "media_type": "application/json"
         }
       ]
@@ -102,7 +102,7 @@
       "id": "D7",
       "label": "historical",
       "source_type": "cve-dossiers",
-      "description": "Six historical CVE dossiers with reproduction status",
+      "description": "Seven historical CVE dossiers with reproduction status",
       "artifacts": [
         {
           "artifact_id": "D7-CVE-2015-7940",
@@ -144,6 +144,13 @@
           "relative_path": "data/public-corpus/D7/CVE-2026-33895.json",
           "sha256": "09547adbb8b417b259b5e8c78ef00068b0ce6239d0c7970376c8b6ddb910db8d",
           "size": 1149,
+          "media_type": "application/json"
+        },
+        {
+          "artifact_id": "D7-CVE-2019-9155",
+          "relative_path": "data/public-corpus/D7/CVE-2019-9155.json",
+          "sha256": "9e35adfa46bf09289dd8a5f263fe8941a5f5a5536e82637430d28bc770ff9733",
+          "size": 1172,
           "media_type": "application/json"
         }
       ]

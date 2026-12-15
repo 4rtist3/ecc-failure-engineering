@@ -19,7 +19,7 @@ CORPUS_LABELS: dict[str, tuple[str, str, str]] = {
     "D4": ("synthetic", "generated-invalid-curve-points", "Invalid-curve / small-subgroup point-validation corpus (Track D)"),
     "D5": ("synthetic", "generated-verifier-mutations", "Signature/verifier differential corpus (Track G policy matrix)"),
     "D6": ("synthetic", "collected-timing-traces", "Timing trace corpus, 100 000 traces (Track F): native C probe, real wall time + hardware counter; synthetic workload standing in for a scalar multiplication, not a CVE measurement"),
-    "D7": ("historical", "cve-dossiers", "Six historical CVE dossiers with reproduction status"),
+    "D7": ("historical", "cve-dossiers", "Seven historical CVE dossiers with reproduction status"),
     "D8": ("ctf-style", "generated-lattice-challenges", "ECDSA nonce-leak lattice challenges (Track E+): MSB/LSB/window/linear"),
 }
 
@@ -42,6 +42,7 @@ _ARTIFACTS: dict[str, list[str]] = {
             "CVE-2024-13176",
             "CVE-2026-26007",
             "CVE-2026-33895",
+            "CVE-2019-9155",
         )
     ],
     "D8": [

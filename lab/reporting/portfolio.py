@@ -1,6 +1,6 @@
 """L06 (full) — portfolio reproducibility report, aggregated only from real artifacts.
 
-Reads run manifests under runs/, the six CVE dossiers under data/public-corpus/D7/, and the
+Reads run manifests under runs/, the CVE dossiers under data/public-corpus/D7/, and the
 corpus registry. It surfaces only whitelisted manifest fields (run_id/track/profile/status/
 outcome) — never raw observation payloads — so no private key can leak (same invariant as
 lab/reporting/report.py). Runs with status failed/timed_out/cancelled are shown, not hidden.
@@ -65,7 +65,7 @@ def track_summary(runs: list[dict]) -> dict:
 
 
 def cve_summary(d7_dir: Path) -> dict:
-    """status -> count over the six CVE dossiers."""
+    """status -> count over the CVE dossiers."""
     counts: dict[str, int] = defaultdict(int)
     for p in sorted(d7_dir.glob("CVE-*.json")):
         try:
