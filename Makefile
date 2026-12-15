@@ -150,6 +150,8 @@ lab-config:
 	@$(COMPOSE) config -q && echo "compose config OK ($(PROFILE))"
 
 lab-up: seed-secrets sol-libs lab-config
+	# build FIRST, then read image ids: the manifest must attest to the image that actually runs, not a previous build
+	$(COMPOSE) build
 	@eval "$$(DOCKER='$(DOCKER)' bash scripts/ops/image-digests.sh)"; $(COMPOSE) up -d --build --wait
 	@echo "profile=$(PROFILE) up. DApp+API: https://127.0.0.1:8443  (build the DApp with VITE_BACKEND_URL=/api)"
 	@mkdir -p runtime && printf '%s\n' '$(PROFILE)' > runtime/current-profile

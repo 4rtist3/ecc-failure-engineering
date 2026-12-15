@@ -63,7 +63,7 @@ export async function advanceReceived(
 /**
  * decrypt → validate → idempotent insert (received) → early chain checks → validated + job, or rejected.
  * The envelope/body failures stay distinct (a caller must learn the envelope was malformed); once the envelope
- * parsed, EVERY failure (schema, policy, lookup, storage) collapses to one code/status so the response does
+ * parsed, every PAYLOAD refusal (schema, pair, policy, signature) collapses to one code/status so the response does
  * not reveal which internal step refused. The precise reason goes to the server log only.
  */
 export async function submitOrder(deps: SubmitDeps, compactJwe: unknown): Promise<SubmitResult> {
@@ -75,23 +75,27 @@ export async function submitOrder(deps: SubmitDeps, compactJwe: unknown): Promis
     ? await decryptEnvelope(compactJwe, (kid) => resolveDecryptionKey(deps.db, deps.cfg.secretsDir, kid, now()))
     : await decryptEnvelopeLegacy(compactJwe, (kid) => resolveReceiverPrivateJwk(deps.db, deps.cfg.secretsDir, kid, now()));
   if (!env.ok) return { status: 400, code: "ENVELOPE_REJECTED", reason: (env as { reason: EnvelopeRejectReason }).reason };
+  // Only PAYLOAD refusals map to the uniform 422. Anything thrown by storage/RPC after this point is a server fault:
+  // it propagates to the error handler (500 TEMPORARILY_UNAVAILABLE, opaque), and once the order is stored a later
+  // failure must never tell the client "rejected" (reconcile will still relay the stored `received` order).
+  let v;
   try {
-    const v = await validatePayload(env.payload, deps.cfg);
-    if (!v.ok) return POST_PARSE_REFUSAL(v.reason);
-
-    const ins = await insertOrder(deps.db, {
-      chainId: deps.cfg.chainId,
-      router: deps.cfg.router,
-      orderHash: v.orderHash,
-      owner: v.owner,
-      orderNonce: v.order.nonce.toString(),
-      payload: env.payload,
-    });
-    // A duplicate still in `received` (earlier chain check hit an RPC error) gets re-checked: resubmitting is the user's retry.
-    if (!ins.inserted && ins.status !== "received") return { status: 202, orderHash: v.orderHash, orderStatus: ins.status };
-    const out = await advanceReceived(deps, ins.id, { owner: v.owner as `0x${string}`, nonce: v.order.nonce, deadline: v.order.deadline });
-    return { status: 202, orderHash: v.orderHash, orderStatus: out.orderStatus };
-  } catch (err) {
-    return POST_PARSE_REFUSAL(`internal:${(err as Error)?.message ?? "error"}`);
+    v = await validatePayload(env.payload, deps.cfg);
+  } catch {
+    return POST_PARSE_REFUSAL("validate_error"); // fixed token: raw error text never reaches logs
   }
+  if (!v.ok) return POST_PARSE_REFUSAL(v.reason);
+
+  const ins = await insertOrder(deps.db, {
+    chainId: deps.cfg.chainId,
+    router: deps.cfg.router,
+    orderHash: v.orderHash,
+    owner: v.owner,
+    orderNonce: v.order.nonce.toString(),
+    payload: env.payload,
+  });
+  // A duplicate still in `received` (earlier chain check hit an RPC error) gets re-checked: resubmitting is the user's retry.
+  if (!ins.inserted && ins.status !== "received") return { status: 202, orderHash: v.orderHash, orderStatus: ins.status };
+  const out = await advanceReceived(deps, ins.id, { owner: v.owner as `0x${string}`, nonce: v.order.nonce, deadline: v.order.deadline });
+  return { status: 202, orderHash: v.orderHash, orderStatus: out.orderStatus };
 }

@@ -39,7 +39,6 @@ describe("post-parse error uniformity", () => {
       ["pair", () => m.validate.mockResolvedValue({ ok: false, code: "ORDER_REJECTED", reason: "pair" })],
       ["signature_policy", () => m.validate.mockResolvedValue({ ok: false, code: "ORDER_REJECTED", reason: "signature_policy" })],
       ["validate_throws", () => m.validate.mockRejectedValue(new Error("boom"))],
-      ["storage_lookup_throws", () => m.insert.mockRejectedValue(new Error("db down"))],
     ];
     const seen = new Set<string>();
     for (const [name, arrange] of causes) {
@@ -52,6 +51,25 @@ describe("post-parse error uniformity", () => {
       expect(JSON.stringify(r.body)).not.toMatch(/schema|pair|boom|db down|signature_policy/);
     }
     expect(seen.size).toBe(1);
+  });
+
+  test("storage_throw_before_any_state_change_is_500_not_422", async () => {
+    m.insert.mockRejectedValue(new Error("db down postgres://u:pw@h/db"));
+    const r = await post("a.b.c.d.e");
+    expect(r.status).toBe(500);
+    expect(r.body.code).toBe("TEMPORARILY_UNAVAILABLE");
+    expect(JSON.stringify(r.body)).not.toMatch(/db down|postgres/);
+  });
+
+  test("insert_ok_then_advance_throws_is_not_reported_rejected", async () => {
+    // insert succeeds; the chain check path throws from the DB (getOrderById after a lost transition)
+    m.insert.mockResolvedValue({ id: 1, inserted: true, status: "received" });
+    const c: any = { getBlock: async () => ({ timestamp: 1n }), readContract: async () => 1n }; // nonce 1 == order nonce 1
+    const app = buildApp({ cfg, client: c, db: { query: async () => { throw new Error("db down"); } } as any });
+    const r = await app.inject({ method: "POST", url: "/orders", payload: { jwe: "a.b.c.d.e" } });
+    await app.close();
+    expect(r.statusCode).toBe(500);
+    expect(r.json().code).not.toBe("ORDER_REJECTED");
   });
 
   test("envelope_and_body_errors_stay_distinct_from_post_parse", async () => {
