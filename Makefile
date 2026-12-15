@@ -150,7 +150,7 @@ lab-config:
 	@$(COMPOSE) config -q && echo "compose config OK ($(PROFILE))"
 
 lab-up: seed-secrets sol-libs lab-config
-	$(COMPOSE) up -d --build --wait
+	@eval "$$(DOCKER='$(DOCKER)' bash scripts/ops/image-digests.sh)"; $(COMPOSE) up -d --build --wait
 	@echo "profile=$(PROFILE) up. DApp+API: https://127.0.0.1:8443  (build the DApp with VITE_BACKEND_URL=/api)"
 	@mkdir -p runtime && printf '%s\n' '$(PROFILE)' > runtime/current-profile
 
@@ -177,7 +177,7 @@ cycle:
 	uv run python -m lab.cycle --track $(TRACK)
 
 run-track:
-	uv run python -m lab.run_track --track $(TRACK) --profile $(PROFILE)
+	@eval "$$(DOCKER='$(DOCKER)' bash scripts/ops/image-digests.sh)"; uv run python -m lab.run_track --track $(TRACK) --profile $(PROFILE)
 
 report:
 	uv run python -m lab.cli report --run-id $(RUN_ID)
