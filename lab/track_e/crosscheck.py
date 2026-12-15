@@ -7,7 +7,7 @@ reference). What IS run is a second, independent solver written for this check: 
 production path (`lattice.recover_hnp`) uses fpylll on a Kannan-embedding SVP lattice. Same inputs
 (t, a, B), different code and different lattice — agreement is then meaningful evidence.
 
-Result: {"status": "agree" | "disagree" | "unavailable", ...}. `disagree` is a failure of one solver.
+Result: {"status": "agree" | "disagree", "external_status": "unavailable"}. `disagree` is a failure of one solver.
 """
 
 from fractions import Fraction
@@ -73,17 +73,18 @@ def independent_recover(n: int, t, a, B: int):
 
 
 def cross_check(seed: int = 5, count: int = 5, zero_msb_bits: int = 128) -> dict:
-    """Synthetic HNP on secp256k1 (top `zero_msb_bits` nonce bits zero), solved two independent ways."""
-    try:
-        c = load_d1()["secp256k1"]
-        d, Q, sigs = biased_signatures(c, count, zero_msb_bits, seed)
-        t, a, B = hnp_from_msb(c, sigs, zero_msb_bits)
-        ours, _ = recover_hnp(c, Q, t, a, B, recenter=True)
-        theirs = independent_recover(c.n, t, a, B)
-    except Exception as exc:  # noqa: BLE001 - a missing/broken independent solver is "unavailable", not "agree"
-        return {"status": "unavailable", "reason": f"{type(exc).__name__}: {exc}"[:300], "external": EXTERNAL}
+    """Synthetic HNP on secp256k1 (top `zero_msb_bits` nonce bits zero), solved two independent ways.
+
+    The in-tree independent solver is always available: its failure is `disagree` and its crashes propagate
+    (never masked as `unavailable`). Only the EXTERNAL reference is `unavailable` (reported in `external`)."""
+    c = load_d1()["secp256k1"]
+    d, Q, sigs = biased_signatures(c, count, zero_msb_bits, seed)
+    t, a, B = hnp_from_msb(c, sigs, zero_msb_bits)
+    ours, _ = recover_hnp(c, Q, t, a, B, recenter=True)
+    theirs = independent_recover(c.n, t, a, B)
     ok = theirs is not None and 0 < theirs < c.n and mul(c, theirs, c.G) == Q
-    base = {"ours": ours, "independent": theirs if ok else None, "external": EXTERNAL,
+    base = {"ours": ours, "independent": theirs if ok else None,
+            "external": EXTERNAL, "external_status": "unavailable",
             "independent_solver": "exact-rational LLL + Babai CVP (in-tree, fpylll-free)",
             "n_sigs": count, "zero_msb_bits": zero_msb_bits}
     if ok and ours == d == theirs:

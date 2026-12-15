@@ -45,6 +45,10 @@ def test_e_sweep_covers_N_around_60_p521(tmp_path):
         assert ROW_KEYS <= set(r)
         assert r["trials"] == 3 and 0 <= r["recovered"] <= 3
         assert r["ci_low"] <= r["rate"] <= r["ci_high"]
+    # non-vacuous: the sweep must actually SHOW the transition (below the LLL threshold fails, above succeeds)
+    by_n = {r["N"]: r for r in rows}
+    assert by_n[min(ns)]["rate"] == 0.0, rows
+    assert by_n[max(ns)]["rate"] > 0.0 and by_n[max(ns)]["rate"] > by_n[min(ns)]["rate"], rows
     assert list(tmp_path.glob("track-e/*/sweep_n.json"))
 
 

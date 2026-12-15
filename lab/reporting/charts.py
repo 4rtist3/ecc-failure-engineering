@@ -98,7 +98,7 @@ def chart_track_e_sweep(rows: list[dict], out: Path) -> Path:
     ax.set_ylim(-0.05, 1.05)
     ax.set_xlabel("signature sample size N")
     ax.set_ylabel("key recovery success rate")
-    ax.set_title("Track E — HNP success rate vs N (95% Wilson CI)")
+    ax.set_title("Track E — E05 grid (toy32 / secp256k1 leak models): HNP success vs N (95% Wilson CI)", fontsize=9)
     ax.grid(alpha=0.25)
     ax.legend(fontsize=7)
     return _save(fig, out)
