@@ -1,4 +1,4 @@
-.PHONY: images image-lab image-foundry image-backend image-edge images-ensure sol-libs test test-py-c test-sol-c test-ts-c test-host doctor test-ts test-py test-sol test-slow test-m5 test-m6 test-dapp test-m7 test-m8 test-m9 test-eplus test-dapp-e2e chain-down chain-reset test-chain db-up db-down test-backend test-backend-smoke chain-up seed-secrets lab-config lab-down lab-switch lab-logs seed-demo smoke lab-switch cycle run-track report reset-demo dashboard
+.PHONY: images image-lab image-foundry image-backend image-edge images-ensure sol-libs test test-py-c test-sol-c test-ts-c test-host doctor test-ts test-py test-sol test-slow test-m5 test-m6 test-dapp test-m7 test-m8 test-m9 test-eplus test-dapp-e2e chain-down chain-reset test-chain db-up db-down test-backend test-backend-smoke chain-up seed-secrets lab-config lab-down lab-logs seed-demo smoke lab-switch cycle run-track report reset-demo dashboard
 
 doctor:
 	@bash scripts/doctor/doctor.sh
@@ -152,6 +152,7 @@ lab-config:
 lab-up: seed-secrets sol-libs lab-config
 	$(COMPOSE) up -d --build --wait
 	@echo "profile=$(PROFILE) up. DApp+API: https://127.0.0.1:8443  (build the DApp with VITE_BACKEND_URL=/api)"
+	@mkdir -p runtime && printf '%s\n' '$(PROFILE)' > runtime/current-profile
 
 lab-down:
 	$(COMPOSE) down

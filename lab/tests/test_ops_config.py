@@ -328,3 +328,15 @@ def test_cycle_attacks_track_profile():
     src = (ROOT / "lab/cycle.py").read_text()
     assert "run_track(track, fault_profile" in src and 'run_track(track, "fixed"' in src
     assert '"vulnerable"' not in src
+
+
+def test_lab_up_records_running_profile_and_switch_never_silently_skips():
+    mk = (ROOT / "Makefile").read_text()
+    up = mk.split("\nlab-up:")[1].split("\nlab-down:")[0]
+    assert "runtime/current-profile" in up.strip().splitlines()[-1]
+    sh = (ROOT / "scripts/ops/lab-switch.sh").read_text()
+    assert "com.docker.compose.project=ecclab-" in sh and "several stacks running" in sh  # detects when no state file
+    assert "ecclab/lab" in sh and "backup.sh" not in sh.replace("# ", "")  # export runs in the lab image
+    assert "pg_dump" in sh and "aborting switch" in sh
+    assert not [l for l in sh.splitlines() if "pg_dump" in l and "|| true" in l]  # dump failure is loud
+    assert mk.splitlines()[0].count("lab-switch") == 1

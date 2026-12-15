@@ -7,14 +7,46 @@ cd "$(dirname "$0")/../.."
 NEW="${1:?profile: standard|fixed|D_missing_validation|E_nonce_bias|F_vulnerable_build|G_weak_policy}"
 [ -f "deploy/profiles/$NEW.yaml" ] || { echo "unknown profile: $NEW" >&2; exit 2; }
 STATE=runtime/current-profile
+DOCKER="${DOCKER:-$(docker info >/dev/null 2>&1 && echo docker || echo sudo docker)}"
+PROFILES="standard fixed D_missing_validation E_nonce_bias F_vulnerable_build G_weak_policy"
 OLD="$(cat "$STATE" 2>/dev/null || true)"
+if [ -z "$OLD" ]; then
+  # No state file (stack was started some other way): detect a running ecclab-<profile> project, never skip silently.
+  RUNNING=""
+  for p in $PROFILES; do
+    n="$(echo "$p" | tr A-Z a-z)"
+    if [ -n "$($DOCKER ps -q --filter "label=com.docker.compose.project=ecclab-$n" 2>/dev/null)" ]; then RUNNING="$RUNNING $p"; fi
+  done
+  set -- $RUNNING
+  case $# in
+    0) ;;
+    1) OLD="$1"; echo "no $STATE; detected running profile=$OLD" ;;
+    *) echo "no $STATE and several stacks running ($RUNNING ); run make lab-down PROFILE=<p> for each, then retry" >&2; exit 1 ;;
+  esac
+fi
 MAKE_BIN="${MAKE:-make}"
 DRY="${LAB_SWITCH_DRY_RUN:-0}"
 run() { if [ "$DRY" = 1 ]; then echo "+ $*"; else "$@"; fi; }
 
 # STEP export-evidence: keep the OLD profile's evidence (runs/ + corpus, DB dump if up) under runs/ before it is wiped.
 if [ -n "$OLD" ]; then
-  run bash scripts/ops/backup.sh "runs/switch/${OLD}-$(date -u +%Y%m%dT%H%M%SZ).tar.gz"
+  TS="$(date -u +%Y%m%dT%H%M%SZ)"
+  OUT="runs/switch/${OLD}-${TS}.tar.gz"
+  run mkdir -p runs/switch
+  # evidence tarball built in the lab image (everything runs in Docker), bind-mounting the worktree
+  run $DOCKER run --rm --init --user "$(id -u):$(id -g)" -v "$PWD":/w -w /w ecclab/lab python -m lab.ops.backup "$OUT"
+  # DB dump from the OLD project's db container; a failure aborts the switch (evidence must not be lost silently)
+  if [ "$DRY" = 1 ]; then
+    echo "+ docker compose exec -T db pg_dump (project ecclab-$OLD) > ${OUT%.tar.gz}.sql"
+  else
+    export SWAP_PROFILE="$OLD" COMPOSE_PROJECT_NAME="ecclab-$(echo "$OLD" | tr A-Z a-z)"
+    if ! $DOCKER compose -f deploy/compose/db.yml -f deploy/compose/stack.yml -f deploy/compose/edge.yml \
+         exec -T db pg_dump -U ecclab ecclab > "${OUT%.tar.gz}.sql"; then
+      echo "ERROR: DB dump of profile=$OLD failed; aborting switch before teardown (evidence kept running)." >&2
+      rm -f "${OUT%.tar.gz}.sql"; exit 1
+    fi
+    unset SWAP_PROFILE COMPOSE_PROJECT_NAME
+  fi
 fi
 
 # STEP lab-down: stop the old stack (project ecclab-<old>); its volumes go, evidence is already exported.
