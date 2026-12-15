@@ -29,7 +29,6 @@ from lab.track_e.hnp import biased_signatures, recover_msb
 # anvil's well-known PUBLIC dev keys (same ones scripts/chain/{reset,smoke}.sh use).
 PK_DEPLOYER = "0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80"
 PK_RELAYER = "0x5de4111afa1a4b94908f83103eb1f1706367c2e68ca870fc3fb9a804cdab365a"
-ATTACKER_RECIPIENT = "0x000000000000000000000000000000000000dEaD"
 ONE_ETH = 10**18
 AMOUNT_IN = 10**18  # 1 LBA (tokenA has 18 decimals)
 
@@ -51,19 +50,6 @@ def _order(owner: str, token_a: str, token_b: str, recipient: str, nonce: int, d
     }
 
 
-@pytest.fixture(scope="session")
-def recovered_account(lab_chain):
-    """A key recovered via the real Track E HNP/lattice attack (not a pre-chosen stand-in) —
-    "If you can cheaply chain it to a real recovery, fine" (task ruling). Uses the same small,
-    fast config as Task 8's test_recovered_secp256k1_key_signs_holdout_order (60 sigs, 8 zero
-    MSB bits): seconds, not the full slow lattice sweep."""
-    c = load_d1()["secp256k1"]
-    d, Q, sigs = biased_signatures(c, count=60, zero_msb_bits=8, seed=2026)
-    found, _ = recover_msb(c, Q, sigs, zero_msb_bits=8)
-    assert found == d  # independent check: the attack actually recovered the real key
-    return Account.from_key(found.to_bytes(32, "big"))
-
-
 def _fund_and_approve(rpc, manifest, account_address, private_key, funder_key=PK_RELAYER):
     rpc.set_balance(account_address, ONE_ETH)
     receipt = faucet_drip(rpc, manifest["faucet"], funder_key, account_address)
@@ -73,29 +59,36 @@ def _fund_and_approve(rpc, manifest, account_address, private_key, funder_key=PK
 
 
 @pytest.mark.slow
-def test_recovered_key_signs_order_balance_changes(lab_chain, recovered_account):
+def test_recovered_key_signs_order_balance_changes(lab_chain):
     """LIVE: the attacker's recovered key signs a SwapOrder as the victim, a relayer submits it to
     the real Router, and the victim's/attacker's on-chain token balances actually change."""
     rpc, manifest = lab_chain["rpc"], lab_chain["manifest"]
     router, token_a, token_b = manifest["router"], manifest["tokenA"]["address"], manifest["tokenB"]["address"]
-    victim = recovered_account  # the attacker now holds this key, as if recovered by Track E
+    # Real Track E recovery, done IN this test (small/fast config shared with Task 8's test: 60 sigs,
+    # 8 zero MSB bits). The recovered key is this test's own account; no state is shared across tests.
+    c = load_d1()["secp256k1"]
+    d, Q, sigs = biased_signatures(c, count=60, zero_msb_bits=8, seed=2026)
+    found, _ = recover_msb(c, Q, sigs, zero_msb_bits=8)
+    assert found == d  # independent check: the attack actually recovered the real key
+    victim = Account.from_key(found.to_bytes(32, "big"))
+    attacker = Account.create().address  # fresh recipient per run: any balance increase is unambiguous
 
     _fund_and_approve(rpc, manifest, victim.address, victim.key)
 
     victim_in_before = erc20_balance_of(rpc, token_a, victim.address)
-    attacker_out_before = erc20_balance_of(rpc, token_b, ATTACKER_RECIPIENT)
+    attacker_out_before = erc20_balance_of(rpc, token_b, attacker)
     assert attacker_out_before == 0  # a fresh address, so any increase below is unambiguous
 
     nonce = router_nonce(rpc, router, victim.address)
     deadline = rpc.block_timestamp() + 600
-    order = _order(victim.address, token_a, token_b, ATTACKER_RECIPIENT, nonce, deadline)
+    order = _order(victim.address, token_a, token_b, attacker, nonce, deadline)
     sig = _sign_order(_domain(router), order, victim.key)
 
     receipt = router_execute_swap(rpc, router, PK_RELAYER, order, sig)
     assert tx_ok(receipt), f"executeSwap reverted: {receipt}"
 
     victim_in_after = erc20_balance_of(rpc, token_a, victim.address)
-    attacker_out_after = erc20_balance_of(rpc, token_b, ATTACKER_RECIPIENT)
+    attacker_out_after = erc20_balance_of(rpc, token_b, attacker)
     # Impact: the victim's tokenA balance dropped by exactly amountIn, and the attacker-chosen
     # recipient, previously empty, now holds the swapped-out tokenB — funds moved on-chain.
     assert victim_in_before - victim_in_after == AMOUNT_IN
@@ -103,19 +96,27 @@ def test_recovered_key_signs_order_balance_changes(lab_chain, recovered_account)
 
 
 @pytest.mark.slow
-def test_rotated_key_revokes_old_allowance(lab_chain, recovered_account):
+def test_rotated_key_revokes_old_allowance(lab_chain):
     """LIVE: rotating the lab signer key revokes the OLD key's ERC20 allowance (the Router's only
     on-chain authorization — it has no separate signer registry). An order signed with the old
     key is then rejected on-chain even though the ECDSA signature itself still recovers correctly;
     the same order format signed with the NEW key succeeds."""
     rpc, manifest = lab_chain["rpc"], lab_chain["manifest"]
     router, token_a, token_b = manifest["router"], manifest["tokenA"]["address"], manifest["tokenB"]["address"]
-    old_key_acct = recovered_account  # the (previously) compromised key being rotated away from
+    # Fresh, independently funded accounts: this test never depends on any other test's chain state.
+    old_key_acct = Account.create()  # stand-in for the compromised key being rotated away from
     new_key_acct = Account.create()  # the freshly rotated-to key
 
     _fund_and_approve(rpc, manifest, old_key_acct.address, old_key_acct.key)
     _fund_and_approve(rpc, manifest, new_key_acct.address, new_key_acct.key)
     assert erc20_allowance(rpc, token_a, old_key_acct.address, router) > 0
+
+    # Pre-rotation: the old key's order WORKS (proves the later rejection is caused by the revoke).
+    pre_nonce = router_nonce(rpc, router, old_key_acct.address)
+    pre_order = _order(old_key_acct.address, token_a, token_b, old_key_acct.address, pre_nonce,
+                       rpc.block_timestamp() + 600)
+    pre_sig = _sign_order(_domain(router), pre_order, old_key_acct.key)
+    assert tx_ok(router_execute_swap(rpc, router, PK_RELAYER, pre_order, pre_sig))
 
     # --- Rotate: revoke the OLD key's allowance (lab/track_e/experiments/rotate_retest.py
     # automates exactly this step + the re-test below). ---
