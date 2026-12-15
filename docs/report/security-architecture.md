@@ -38,7 +38,7 @@
  ┌───────────────────┐          ┌──────────────────┐          ┌──────────────────────────────┐        ┌──────────────────┐
  │ DApp (React/wagmi)│  HTTPS   │ nginx 1.27 :8443 │          │ api (Fastify :8080)          │  JSON  │ anvil 31337      │
  │  • đọc /config,   │ ───────► │ TLS 1.2/1.3      │ ───────► │  • Receiver ECDH (SEC-C01)    │ ─────► │  • SwapRouter    │
- │    /quote         │          │ CSP, nosniff     │ /api/*   │  • Verifier (SEC-L01)         │  RPC   │  • Pool x·y=k    │
+ │    /quote         │          │ CSP, nosniff     │ /api/*   │  • Verifier (SEC-V01)         │  RPC   │  • Pool x·y=k    │
  │  • ví ký EIP-712  │ ◄─────── │ body ≤ 64 KB     │ ◄─────── │  • rate limit 30/10s         │ ◄───── │  • LBA/LBB ERC20 │
  │  • mã hoá JWE     │          │ chỉ edge + DB    │          │  • idempotent theo orderHash │        │  • Faucet         │
  │    (ECDH-ES+GCM)  │          │ loopback được    │          ├──────────────────────────────┤        └────────▲─────────┘
@@ -84,10 +84,10 @@
 | Bước | Ai làm gì | Control áp dụng | Nếu **bỏ** control (đúng là những gì các profile lỗi `D_missing_validation`, `E_nonce_bias`, `G_weak_policy` làm) |
 |---|---|---|---|
 | ① | DApp đọc `/config` (chainId, router, pool, token, faults) và `/receiver-key` (JWK công khai) | Chỉ đọc; không tham số nào đổi được profile (REQ-09) | — |
-| ② | Ví ký EIP-712 `SwapOrder` (8 trường + domain) | **SEC-E01**: nonce deterministic RFC 6979, không thiên lệch | Nonce `msb_zero` (8 bit cao = 0) → thu `(r, s, hash)` → HNP/lattice khôi phục private key ví (Track E, CVE-2024-31497) |
+| ② | Ví ký EIP-712 `SwapOrder` (8 trường + domain) | **SEC-N01**: nonce deterministic RFC 6979, không thiên lệch | Nonce `msb_zero` (8 bit cao = 0) → thu `(r, s, hash)` → HNP/lattice khôi phục private key ví (Track E, CVE-2024-31497) |
 | ③ | DApp mã hoá JWE Compact (ECDH-ES + A256GCM, P-256) và `POST /orders` | Edge: TLS, body ≤ 64 KB; api: body ≤ 16 KB (413), rate limit 30 req/10 s (429) | Oracle bị gọi vô hạn / DoS |
 | ④ | Receiver giải mã envelope | **SEC-C01**: kiểm tra `epk` nằm trên P-256 **trước** khi tính `Z = d·epk`; sai → `400 ENVELOPE_REJECTED` | Điểm off-curve bậc nhỏ `q` → trả về khác nhau khi đoán `d mod q` đúng/sai → oracle invalid-curve → CRT khôi phục `d` (Track D, CVE-2015-7940) |
-| ⑤ | Verifier khôi phục signer từ chữ ký | **SEC-L01**: `low-s` + range `r, s`; signer phải `== owner`; sai → `400 INVALID_REQUEST` / `422 ORDER_REJECTED` | Chấp nhận high-s → cùng order có chữ ký "khác" → griefing/chiếm `orderHash`; Router on-chain vẫn từ chối nên relayer ghi `rejected` (Track G) |
+| ⑤ | Verifier khôi phục signer từ chữ ký | **SEC-V01**: `low-s` + range `r, s` (chính sách verifier; JWT ES256 cũng chuẩn hoá canonical); signer phải `== owner`; sai → `400 INVALID_REQUEST` / `422 ORDER_REJECTED` | Chấp nhận high-s → cùng order có chữ ký "khác" → griefing/chiếm `orderHash`; Router on-chain vẫn từ chối nên relayer ghi `rejected` (Track G) |
 | ⑥ | api đọc `nonces(owner)` + timestamp on-chain, rồi **một transaction** chèn order (idempotent theo `orderHash`) + job → `202 validated` | `expired` / `nonce_mismatch` bị từ chối sớm; gửi trùng trả về bản ghi cũ (API14) | Gửi lại order đã tiêu / chi tiêu hai lần |
 | ⑦ | Relayer claim job | Advisory lock singleton (OPS10), lease khi claim, kiểm tra genesis (API12) | Hai relayer gửi trùng; tx của chuỗi cũ phát lại lên chuỗi mới |
 | ⑧ | `eth_call` mô phỏng `executeSwap` | Revert ⇒ đánh dấu `rejected`, **không** gửi tx | Mất phí gas cho giao dịch chắc chắn fail |
@@ -102,8 +102,8 @@
 | # | Thành phần | Vùng | Tài sản / điểm tin cậy bị chi phối | Control của đồ án | Vị trí mã nguồn chính |
 |---|---|---|---|---|---|
 | 1 | **Receiver ECDH** (khoá tĩnh P-256, `kid`, giải mã JWE) | Z2 | Khoá bí mật `d` của receiver → bí mật của mọi envelope | **SEC-C01** (kiểm tra điểm epk nằm trên P-256) | `services/backend/src/envelope/{decrypt,p256}.ts`, `keys/receiverKeys.ts` |
-| 2 | **Bộ ký ECDSA của ví** (nonce `k` trên secp256k1) | Z1/Z4 | Private key ví | **SEC-E01** (nonce deterministic RFC 6979, không bias) | `packages/crypto-vectors/src/signer.ts`, `services/backend/src/cli/submit.ts`, `apps/dapp/src/wagmi.ts` |
-| 3 | **Verifier chữ ký** (backend + Router on-chain) | Z2/Z3 | Tính bất khả phủ/sống còn của order | **SEC-L01** (low-s + range) | `packages/crypto-vectors/src/policy.ts`, `services/backend/src/orders/validate.ts`, `contracts/src/SwapRouter.sol` (OZ ECDSA) |
+| 2 | **Bộ ký ECDSA của ví** (nonce `k` trên secp256k1) | Z1/Z4 | Private key ví | **SEC-N01** (nonce deterministic RFC 6979, không bias) | `packages/crypto-vectors/src/signer.ts`, `services/backend/src/cli/submit.ts`, `apps/dapp/src/wagmi.ts` |
+| 3 | **Verifier chữ ký** (backend + Router on-chain) | Z2/Z3 | Tính bất khả phủ/sống còn của order | **SEC-V01** (backend: low-s + range, lệnh + JWT) và **SEC-L01** (Router on-chain: ràng buộc nonce theo owner + domain, không bao giờ tắt) | `packages/crypto-vectors/src/policy.ts`, `services/backend/src/orders/validate.ts`, `contracts/src/SwapRouter.sol` (OZ ECDSA) |
 | 4 | **Nhân vô hướng / bài toán ECDLP** (probe C) | Z4 | Khoá lab signer; mô hình timing | **SEC-F01** (bản dựng constant-time) | `lab/track_f/probe/`, `lab/corpus/d6_probe.c` |
 | 5 | **Relayer** (khoá gas, ranh giới ký/gửi tx) | Z2 | ETH lab; tính đúng của trạng thái order | khoá một mục đích (SEC-S01), lock singleton (OPS10), genesis (API12), lease + simulate | `services/backend/src/relayer/{worker,rpc,reconcile}.ts` |
 | 6 | **Quản lý khoá & bí mật** (một khoá một mục đích; vòng đời) | Z2/Z5 | `relayer.key`, `receiver/*.jwk` | SEC-S01; xoay khoá có cửa sổ overlap (API06); JWK công khai không có trường private (API15) | `services/backend/src/keys/`, `scripts/ops/seed-secrets.sh`, `.gitignore` |
@@ -121,9 +121,9 @@
 | Rủi ro | Mô hình tấn công | Tài sản / hậu quả | Đã áp dụng | Bằng chứng | Đề xuất thêm |
 |---|---|---|---|---|---|
 | **D — Invalid-curve / small-subgroup** lên receiver ECDH tĩnh (CVE-2015-7940, CVE-2026-26007) | Gửi `epk` không nằm trên P-256 có bậc nhỏ `q`; quan sát 400/202 (`ENVELOPE_REJECTED` vs vượt qua GCM) → học `d mod q` → CRT khôi phục `d` | Khoá receiver → giải mã mọi envelope chụp được (không có quyền ký ví) | **SEC-C01**: kiểm tra `isOnP256(x, y)` trước khi chạm khoá; chuẩn hoá khoá header JWE (I8, API03); `/receiver-key` chỉ trả JWK công khai (API15) | `test/unit/envelope-legacy.test.ts` (oracle cấp 2 chỉ hiện khi tắt control), `test/faults-live.test.ts` (vulnerable: 400 `INVALID_REQUEST` khi đoán đúng, fixed: luôn `ENVELOPE_REJECTED`) | Dùng thư viện chuẩn (jose/WebCrypto) cho đường mã hoá; thêm **subgroup check** (P-256 có bậc nguyên tố nên tương đương, nhưng cần kiểm chứng khi đổi đường cong); giới hạn tỷ lệ truy vấn theo `kid`; cân nhắc ECDH **tạm thời** (forward secrecy) thay khoá tĩnh |
-| **E — Nonce ECDSA bị thiên lệch** (CVE-2024-31497 PuTTY) | Thu `(r, s, hash)` công khai; biết `k` có bit cao bằng 0 → HNP → LLL/BKZ khôi phục khoá ví | Private key ví → ký order/giao dịch thay chủ ví | **SEC-E01**: nonce RFC 6979 deterministic (không bias) | `packages/crypto-vectors/test/signer.test.ts` (bản lỗi: `k < 2^248` ở 24 chữ ký; bản chuẩn: khớp chữ ký viem), `test/faults-live.test.ts` | Không bao giờ tự viết bộ ký trong sản phẩm; dùng thư viện đã kiểm định (viem/@noble có audit); **khoá đã lộ phải xoay** (vá signer không làm khoá cũ bí mật trở lại) |
+| **E — Nonce ECDSA bị thiên lệch** (CVE-2024-31497 PuTTY) | Thu `(r, s, hash)` công khai; biết `k` có bit cao bằng 0 → HNP → LLL/BKZ khôi phục khoá ví | Private key ví → ký order/giao dịch thay chủ ví | **SEC-N01**: nonce RFC 6979 deterministic (không bias) | `packages/crypto-vectors/test/signer.test.ts` (bản lỗi: `k < 2^248` ở 24 chữ ký; bản chuẩn: khớp chữ ký viem), `test/faults-live.test.ts` | Không bao giờ tự viết bộ ký trong sản phẩm; dùng thư viện đã kiểm định (viem/@noble có audit); **khoá đã lộ phải xoay** (vá signer không làm khoá cũ bí mật trở lại) |
 | **F — Kênh phụ thời gian** (Minerva, TPM-FAIL, CVE-2024-13176) | Cùng host, đo thời gian nhân vô hướng theo bit của scalar | Khoá lab signer | **SEC-F01**: bản dựng constant-time (double-and-add constant-time / ladder Montgomery) | `lab/track_f`: `detected` (chênh median 1,84 ns, CI loại 0) → `not_detected` (chênh 0) sau vá; 100.000 vết đo thật (D6) | Đo trên host x86_64 pin core (hiện đo trên aarch64); thêm blinding khi ký; dùng triển khai constant-time đã audit |
-| **G — Chữ ký không chuẩn / malleability** (CVE-2026-33895 node-forge) | Biến đổi `(r,s,v)` → `(r, n−s, v')` (high-s) hoặc DER không chuẩn; replay | Backend nhận chữ ký "khác" cho cùng order → griefing/khóa `orderHash` | **SEC-L01**: backend từ chối high-s (`ORDER_REJECTED` 422); Router on-chain (OZ ECDSA) cũng từ chối | `test/faults-live.test.ts` (vulnerable: 202, relayer → `rejected` on-chain; fixed: 422), `SC12_high_s_bad_length_bad_v`, `test_replay_with_mutated_signature_bytes` | Luôn chuẩn hoá chữ ký về một dạng duy nhất trước khi lưu; chặn sớm ở biên (đã làm ở `fixed`); theo dõi `sigHash` riêng khỏi `orderHash` |
+| **G — Chữ ký không chuẩn / malleability** (CVE-2026-33895 node-forge) | Biến đổi `(r,s,v)` → `(r, n−s, v')` (high-s) hoặc DER không chuẩn; replay | Backend nhận chữ ký "khác" cho cùng order → griefing/khóa `orderHash` | **SEC-V01**: backend từ chối high-s (`ORDER_REJECTED` 422); Router on-chain (OZ ECDSA, cùng với SEC-L01 nonce/domain) cũng từ chối | `test/faults-live.test.ts` (`G_weak_policy`: 202, relayer → `rejected` on-chain; `fixed`: 422), `SC12_high_s_bad_length_bad_v`, `test_replay_with_mutated_signature_bytes` | Luôn chuẩn hoá chữ ký về một dạng duy nhất trước khi lưu; chặn sớm ở biên (đã làm ở `fixed`); theo dõi `sigHash` riêng khỏi `orderHash` |
 
 ### b.2) Rủi ro giao thức / logic
 
@@ -147,7 +147,7 @@
 
 ### b.4) Đánh giá tổng hợp
 
-- **Đã đóng (có bằng chứng tự động):** SEC-C01, SEC-E01, SEC-L01 ở profile `standard`/`fixed`;
+- **Đã đóng (có bằng chứng tự động):** SEC-C01 (validate điểm), SEC-N01 (nonce RFC 6979), SEC-V01 (verifier lệnh + JWT) và SEC-F01 (bản dựng constant-time) ở profile `standard`/`fixed`; ba control không bao giờ tắt: SEC-L01 (nonce/domain ở Router), SEC-E01 (manifest + hash + tách ground truth), SEC-S01 (secret mount theo service);
   replay/domain/nonce/min-out ở Router; lock/genesis/simulate ở relayer; giới hạn API; tách bí mật; zoning.
   Vòng lặp đề bài chạy thật `make cycle` cho cả 4 track đều cho `fixed_verified`.
 - **Còn mở (ghi nhận trung thực):**
