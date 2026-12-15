@@ -27,7 +27,7 @@ int main(int argc, char **argv) {
   EVP_PKEY *pk = EVP_EC_gen("P-521");
   if (!pk) { ERR_print_errors_fp(stderr); return 2; }
   EVP_MD_CTX *ctx = EVP_MD_CTX_new();
-  unsigned char msg[32] = "track-f ecdsa timing message....", sig[128];
+  unsigned char msg[32] = "track-f ecdsa timing message....", sig[160];
   uint64_t *tk = malloc(sizeof(uint64_t) * iters);
   for (long i = -warm; i < iters; i++) {
     size_t sl = sizeof sig;
