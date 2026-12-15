@@ -1,0 +1,15 @@
+.git
+node_modules
+**/node_modules
+**/dist
+runs
+runtime
+contracts/out
+contracts/cache
+contracts/broadcast
+deployments/*.json
+.venv
+__pycache__
+.pytest_cache
+*.log
+contracts

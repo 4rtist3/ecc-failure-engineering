@@ -1,0 +1,174 @@
+"""Charts generated only from real artifacts (no hand-typed numbers).
+
+Writes PNGs to docs/report/figures/ and runtime/dashboard/figures/. Every chart takes the
+artifact data as an argument, so tests can exercise it with tiny fixtures and the report can be
+regenerated from a clean clone.
+"""
+
+from __future__ import annotations
+
+import json
+import math
+from pathlib import Path
+
+import matplotlib
+
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt  # noqa: E402
+
+ROOT = Path(__file__).resolve().parents[2]
+DOC_FIGURES = ROOT / "docs" / "report" / "figures"
+DASH_FIGURES = ROOT / "runtime" / "dashboard" / "figures"
+
+_PALETTE = ["#2563eb", "#dc2626", "#059669", "#d97706", "#7c3aed", "#0891b2"]
+
+
+def _save(fig, out: Path) -> Path:
+    out.parent.mkdir(parents=True, exist_ok=True)
+    fig.tight_layout()
+    fig.savefig(out, dpi=160, bbox_inches="tight")
+    plt.close(fig)
+    return out
+
+
+def chart_baseline_scaling(d2: dict, out: Path) -> Path:
+    """Median group operations vs subgroup bit-length; dashed line is the sqrt(n) reference."""
+    fig, ax = plt.subplots(figsize=(6.4, 4.0))
+    ref = None
+    for i, alg in enumerate(sorted({s["algorithm"] for s in d2["summary"]})):
+        rows = sorted((s for s in d2["summary"] if s["algorithm"] == alg), key=lambda s: s["n_bits"])
+        xs = [r["n_bits"] for r in rows]
+        ys = [r["median_operations"] for r in rows]
+        ax.plot(xs, ys, marker="o", label=f"{alg} (median ops)", color=_PALETTE[i % len(_PALETTE)])
+        if ref is None:
+            ref = (xs, ys)
+    if ref:
+        x0, y0 = ref[0][0], ref[1][0]
+        ax.plot(ref[0], [y0 * 2 ** ((x - x0) / 2) for x in ref[0]], "--", color="#6b7280",
+                label="sqrt(n) reference")
+    ax.set_yscale("log")
+    ax.set_xlabel("subgroup bit-length")
+    ax.set_ylabel("group operations (log)")
+    ax.set_title("Baseline A — ECDLP work factor vs toy curve size")
+    ax.grid(alpha=0.25)
+    ax.legend(fontsize=8)
+    return _save(fig, out)
+
+
+def chart_cve_status(d7: dict, out: Path) -> Path:
+    fig, ax = plt.subplots(figsize=(5.6, 3.6))
+    items = sorted(d7.items())
+    ax.bar([k for k, _ in items], [v for _, v in items], color=_PALETTE[: len(items)])
+    ax.set_ylabel("CVE count")
+    ax.set_title("CVE reproduction status (D7)")
+    ax.tick_params(axis="x", rotation=20)
+    for i, (_, v) in enumerate(items):
+        ax.text(i, v, str(v), ha="center", va="bottom", fontsize=9)
+    return _save(fig, out)
+
+
+def chart_corpus_coverage(registry: dict, out: Path) -> Path:
+    fig, ax = plt.subplots(figsize=(6.4, 3.6))
+    ids = [e["id"] for e in registry["entries"]]
+    counts = [len(e.get("artifacts", [])) for e in registry["entries"]]
+    ax.bar(ids, counts, color=_PALETTE[0])
+    ax.set_ylabel("artifacts")
+    ax.set_title("Corpus D1–D8 coverage")
+    for i, c in enumerate(counts):
+        ax.text(i, c, str(c), ha="center", va="bottom", fontsize=9)
+    return _save(fig, out)
+
+
+def chart_track_e_sweep(rows: list[dict], out: Path) -> Path:
+    """Success rate with 95% Wilson CI, grouped by leak model/curve."""
+    fig, ax = plt.subplots(figsize=(7.0, 4.2))
+    groups: dict[tuple, list[dict]] = {}
+    for r in rows:
+        c = r["config"]
+        key = (c.get("model", "?"), c.get("curve", "?"), c.get("zero_msb_bits", c.get("known_bits", "?")))
+        groups.setdefault(key, []).append(r)
+    for i, (key, rs) in enumerate(sorted(groups.items())):
+        rs = sorted(rs, key=lambda r: r["config"]["count"])
+        xs = [r["config"]["count"] for r in rs]
+        ys = [r["success_rate"] for r in rs]
+        lo = [max(0.0, r["success_rate"] - r["ci_low"]) for r in rs]
+        hi = [max(0.0, r["ci_high"] - r["success_rate"]) for r in rs]
+        ax.errorbar(xs, ys, yerr=[lo, hi], marker="o", capsize=3,
+                    label=f"{key[0]} / {key[1]} / {key[2]} bits", color=_PALETTE[i % len(_PALETTE)])
+    ax.set_ylim(-0.05, 1.05)
+    ax.set_xlabel("signature sample size N")
+    ax.set_ylabel("key recovery success rate")
+    ax.set_title("Track E — HNP success rate vs N (95% Wilson CI)")
+    ax.grid(alpha=0.25)
+    ax.legend(fontsize=7)
+    return _save(fig, out)
+
+
+def chart_track_d_queries(comparison: dict, out: Path) -> Path:
+    fig, ax = plt.subplots(figsize=(5.6, 3.8))
+    labels = ["vulnerable", "fixed"]
+    vals = [comparison.get(k, {}).get("oracle_queries", 0) for k in labels]
+    ax.bar(labels, vals, color=[_PALETTE[1], _PALETTE[2]])
+    ax.set_ylabel("oracle queries")
+    ax.set_title("Track D — query cost before/after validation")
+    for i, v in enumerate(vals):
+        ax.text(i, v, str(v), ha="center", va="bottom", fontsize=9)
+    return _save(fig, out)
+
+
+def _latest(root: Path, pattern: str) -> Path | None:
+    matches = sorted(root.glob(pattern))
+    return matches[-1] if matches else None
+
+
+def _latest_matching(root: Path, pattern: str, accept) -> tuple[Path | None, object]:
+    """Newest file matching `pattern` whose parsed JSON passes `accept` (unreadable files are skipped)."""
+    for path in sorted(root.glob(pattern), reverse=True):
+        try:
+            data = json.loads(path.read_text())
+        except (OSError, ValueError):
+            continue
+        if accept(data):
+            return path, data
+    return None, None
+
+
+def is_e05_sweep(data) -> bool:
+    """The E05 grid sweep: one row per (model, curve, bits, N) with a success rate. The Topic 14 loop
+    also writes `sweep.json` under runs/track-e/ (one row per seed, no `config`): same name, different
+    data — it is NOT a sweep and must not be fed to the success-vs-N chart."""
+    rows = data.get("rows") if isinstance(data, dict) else None
+    return (isinstance(rows, list) and bool(rows)
+            and all(isinstance(r, dict) and isinstance(r.get("config"), dict) and "success_rate" in r for r in rows))
+
+
+def write_charts(root: Path = ROOT, doc_dir: Path | None = None, dash_dir: Path | None = None) -> list[Path]:
+    root = Path(root)
+    doc_dir = doc_dir or root / "docs" / "report" / "figures"
+    dash_dir = dash_dir or root / "runtime" / "dashboard" / "figures"
+    written: list[Path] = []
+
+    def emit(name: str, fn, data) -> None:
+        for base in (doc_dir, dash_dir):
+            written.append(fn(data, base / name))
+
+    d2 = json.loads((root / "data/public-corpus/D2/ecdlp-benchmarks.json").read_text())
+    d7 = {p.stem: json.loads(p.read_text())["status"] for p in (root / "data/public-corpus/D7").glob("CVE-*.json")}
+    from lab.reporting.portfolio import cve_summary
+    emit("baseline-scaling.png", chart_baseline_scaling, d2)
+    emit("cve-status.png", chart_cve_status, cve_summary(root / "data/public-corpus/D7"))
+    reg_path = root / "data/public-corpus/registry.json"
+    if reg_path.exists():
+        emit("corpus-coverage.png", chart_corpus_coverage, json.loads(reg_path.read_text()))
+    _, sweep = _latest_matching(root / "runs", "track-e/*/sweep.json", is_e05_sweep)
+    if sweep:
+        emit("track-e-success-vs-n.png", chart_track_e_sweep, sweep["rows"])
+    comp = _latest(root / "runs", "track-d/*/comparison.json")
+    if comp:
+        emit("track-d-queries.png", chart_track_d_queries, json.loads(comp.read_text()))
+    return written
+
+
+if __name__ == "__main__":
+    for p in write_charts():
+        print(p)

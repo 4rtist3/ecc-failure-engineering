@@ -71,19 +71,41 @@ export async function publicKeyOf(db: Db, kid: string): Promise<JWK | null> {
   return r.rows[0]?.public_material ?? null;
 }
 
-/** Private key for `kid` only while it is active, or retiring and still inside its window. */
-export async function resolveDecryptionKey(db: Db, secretsDir: string, kid: string, now: Date): Promise<CryptoKey | null> {
+/** True while `kid` may still decrypt: active, or retiring inside its overlap window. */
+async function usableKid(db: Db, kid: string, now: Date): Promise<boolean> {
   const r = await db.query(
-    `SELECT status FROM key_metadata
+    `SELECT 1 FROM key_metadata
      WHERE kid = $1 AND purpose = $2 AND status IN ('active', 'retiring') AND valid_from <= $3
        AND (retire_after IS NULL OR retire_after > $3)`,
     [kid, PURPOSE, now],
   );
-  if (!r.rowCount) return null;
+  return !!r.rowCount;
+}
+
+function readPrivateJwk(secretsDir: string, kid: string): JWK | null {
   try {
-    const jwk = JSON.parse(readFileSync(secretPath(secretsDir, kid), "utf8"));
+    return JSON.parse(readFileSync(secretPath(secretsDir, kid), "utf8")) as JWK;
+  } catch {
+    return null;
+  }
+}
+
+/** Private key for `kid` only while it is active, or retiring and still inside its window. */
+export async function resolveDecryptionKey(db: Db, secretsDir: string, kid: string, now: Date): Promise<CryptoKey | null> {
+  const jwk = (await usableKid(db, kid, now)) ? readPrivateJwk(secretsDir, kid) : null;
+  if (!jwk) return null;
+  try {
     return (await importJWK(jwk, "ECDH-ES")) as CryptoKey;
   } catch {
     return null;
   }
+}
+
+/**
+ * Same validity rule, but the raw private JWK instead of a CryptoKey — consumed only by the
+ * legacy receiver (decryptEnvelopeLegacy, profile with receiver.validate_point=false), which needs
+ * the scalar `d` because it performs the key agreement itself instead of WebCrypto.
+ */
+export async function resolveReceiverPrivateJwk(db: Db, secretsDir: string, kid: string, now: Date): Promise<JWK | null> {
+  return (await usableKid(db, kid, now)) ? readPrivateJwk(secretsDir, kid) : null;
 }

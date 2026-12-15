@@ -13,7 +13,14 @@
       "y": "34290",
       "curve_b": "54",
       "provenance": "target generator G",
-      "expected": "valid"
+      "expected": "valid",
+      "curve_id": "D4-target",
+      "on_curve": true,
+      "subgroup_class": "prime_order",
+      "coordinate_range": "in_range",
+      "validator_result": "accept",
+      "protocol_result": "accept",
+      "vulnerable_behavior": "accept"
     },
     {
       "id": "D4-valid-1",
@@ -21,8 +28,15 @@
       "x": "62916",
       "y": "59290",
       "curve_b": "54",
-      "provenance": "2\u00b7G on target",
-      "expected": "valid"
+      "provenance": "2·G on target",
+      "expected": "valid",
+      "curve_id": "D4-target",
+      "on_curve": true,
+      "subgroup_class": "prime_order",
+      "coordinate_range": "in_range",
+      "validator_result": "accept",
+      "protocol_result": "accept",
+      "vulnerable_behavior": "accept"
     },
     {
       "id": "D4-infinity-0",
@@ -31,7 +45,14 @@
       "y": null,
       "curve_b": "54",
       "provenance": "point at infinity",
-      "expected": "infinity"
+      "expected": "infinity",
+      "curve_id": "D4-target",
+      "on_curve": false,
+      "subgroup_class": "infinity",
+      "coordinate_range": "in_range",
+      "validator_result": "reject",
+      "protocol_result": "reject",
+      "vulnerable_behavior": "reject"
     },
     {
       "id": "D4-out_of_range-0",
@@ -40,7 +61,14 @@
       "y": "0",
       "curve_b": "54",
       "provenance": "x = p (out of field)",
-      "expected": "out_of_range"
+      "expected": "out_of_range",
+      "curve_id": "D4-target",
+      "on_curve": false,
+      "subgroup_class": "out_of_range",
+      "coordinate_range": "out_of_range",
+      "validator_result": "reject",
+      "protocol_result": "reject",
+      "vulnerable_behavior": "reject"
     },
     {
       "id": "D4-off_curve-0",
@@ -49,7 +77,14 @@
       "y": "256",
       "curve_b": "54",
       "provenance": "on E_{a,14}, large order",
-      "expected": "off_curve"
+      "expected": "off_curve",
+      "curve_id": "D4-target",
+      "on_curve": false,
+      "subgroup_class": "off_curve",
+      "coordinate_range": "in_range",
+      "validator_result": "reject",
+      "protocol_result": "reject",
+      "vulnerable_behavior": "accept"
     },
     {
       "id": "D4-subgroup-0",
@@ -58,7 +93,14 @@
       "y": "45872",
       "curve_b": "1",
       "provenance": "order 3 on invalid curve b=1",
-      "expected": "invalid_subgroup"
+      "expected": "invalid_subgroup",
+      "curve_id": "D4-target",
+      "on_curve": false,
+      "subgroup_class": "small_subgroup",
+      "coordinate_range": "in_range",
+      "validator_result": "reject",
+      "protocol_result": "reject",
+      "vulnerable_behavior": "accept"
     },
     {
       "id": "D4-subgroup-1",
@@ -67,7 +109,14 @@
       "y": "35579",
       "curve_b": "1",
       "provenance": "order 7 on invalid curve b=1",
-      "expected": "invalid_subgroup"
+      "expected": "invalid_subgroup",
+      "curve_id": "D4-target",
+      "on_curve": false,
+      "subgroup_class": "small_subgroup",
+      "coordinate_range": "in_range",
+      "validator_result": "reject",
+      "protocol_result": "reject",
+      "vulnerable_behavior": "accept"
     },
     {
       "id": "D4-subgroup-2",
@@ -76,7 +125,14 @@
       "y": "47101",
       "curve_b": "1",
       "provenance": "order 37 on invalid curve b=1",
-      "expected": "invalid_subgroup"
+      "expected": "invalid_subgroup",
+      "curve_id": "D4-target",
+      "on_curve": false,
+      "subgroup_class": "small_subgroup",
+      "coordinate_range": "in_range",
+      "validator_result": "reject",
+      "protocol_result": "reject",
+      "vulnerable_behavior": "accept"
     },
     {
       "id": "D4-subgroup-3",
@@ -85,7 +141,14 @@
       "y": "16433",
       "curve_b": "6",
       "provenance": "order 11 on invalid curve b=6",
-      "expected": "invalid_subgroup"
+      "expected": "invalid_subgroup",
+      "curve_id": "D4-target",
+      "on_curve": false,
+      "subgroup_class": "small_subgroup",
+      "coordinate_range": "in_range",
+      "validator_result": "reject",
+      "protocol_result": "reject",
+      "vulnerable_behavior": "accept"
     },
     {
       "id": "D4-subgroup-4",
@@ -94,7 +157,15 @@
       "y": "364",
       "curve_b": "6",
       "provenance": "order 53 on invalid curve b=6",
-      "expected": "invalid_subgroup"
+      "expected": "invalid_subgroup",
+      "curve_id": "D4-target",
+      "on_curve": false,
+      "subgroup_class": "small_subgroup",
+      "coordinate_range": "in_range",
+      "validator_result": "reject",
+      "protocol_result": "reject",
+      "vulnerable_behavior": "accept"
     }
-  ]
+  ],
+  "curve_id": "D4-target"
 }

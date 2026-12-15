@@ -21,7 +21,7 @@ describe("config, quote, health", () => {
     const r = await app.inject({ method: "GET", url: "/config" });
     expect(r.statusCode).toBe(200);
     const body = r.json();
-    expect(body).toMatchObject({ chainId: 31337, router: cfg.router, pool: cfg.pool, schemaVersion: 1 });
+    expect(body).toMatchObject({ chainId: 31337, profile: cfg.profile, router: cfg.router, pool: cfg.pool, schemaVersion: 1 });
     expect(body.tokenA).toMatchObject({ symbol: "LBA", decimals: 18 });
     expect(body.tokenB).toMatchObject({ symbol: "LBB", decimals: 6 });
   });

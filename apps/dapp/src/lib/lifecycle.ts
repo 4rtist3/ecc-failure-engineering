@@ -2,20 +2,24 @@
  * received/validated/submitted are in-flight; confirmed is the only success; reverted/rejected/
  * pending_unknown are terminal. pending_unknown never triggers a resubmit. */
 
-export interface StatusView { label: string; terminal: boolean; success: boolean; }
+export interface StatusView { label: string; terminal: boolean; success: boolean; tone: "ok" | "pending" | "bad" }
 
 export const STATUS_VIEW: Record<string, StatusView> = {
-  received: { label: "Đã nhận (chờ xác thực)", terminal: false, success: false },
-  validated: { label: "Đã xác thực (chờ gửi)", terminal: false, success: false },
-  submitted: { label: "Đã gửi lên chain (chờ receipt)", terminal: false, success: false },
-  confirmed: { label: "Thành công", terminal: true, success: true },
-  reverted: { label: "Giao dịch revert", terminal: true, success: false },
-  rejected: { label: "Bị từ chối", terminal: true, success: false },
-  pending_unknown: { label: "Chưa rõ — không gửi lại", terminal: true, success: false },
+  received: { label: "Đã nhận (chờ xác thực)", terminal: false, success: false, tone: "pending" },
+  validated: { label: "Đã xác thực (chờ gửi)", terminal: false, success: false, tone: "pending" },
+  submitted: { label: "Đã gửi lên chain (chờ receipt)", terminal: false, success: false, tone: "pending" },
+  confirmed: { label: "Thành công", terminal: true, success: true, tone: "ok" },
+  reverted: { label: "Giao dịch revert", terminal: true, success: false, tone: "bad" },
+  rejected: { label: "Bị từ chối", terminal: true, success: false, tone: "bad" },
+  pending_unknown: { label: "Chưa rõ — không gửi lại", terminal: true, success: false, tone: "bad" },
 };
 
 export function isSuccess(status: string): boolean {
   return STATUS_VIEW[status]?.success === true;
+}
+
+export function statusTone(status: string): StatusView["tone"] {
+  return STATUS_VIEW[status]?.tone ?? "pending";
 }
 
 export interface PollOpts {

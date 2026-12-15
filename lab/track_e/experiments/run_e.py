@@ -4,6 +4,8 @@ including failures and the config with too few signatures — so the rate is not
 """
 
 import json
+
+from lab.common.paths import new_run_dir
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -43,6 +45,44 @@ def _trial(cfg, seed) -> bool:
     return found == d
 
 
+# The attack's assumption is fixed and profile-independent: "top 8 nonce bits are zero".
+# vulnerable.yaml makes that true (signer.nonce=msb_zero, 8 bits); fixed.yaml makes it false.
+ATTACK_ZERO_MSB_BITS = 8
+
+
+def run_profile(profile: str, seeds: list[int], runs_root: Path | None = None) -> dict:
+    """Sign with the profile's signer, then replay the SAME HNP attack on both profiles.
+    A recovery counts only when the independent check d·G == Q holds (never the solver's claim)."""
+    from lab.common.curves import load_d1
+    from lab.common.ec import mul
+    from lab.common.faults import load_profile
+
+    par = load_profile(profile).signer
+    c = load_d1()[par.curve]
+    rows = []
+    for seed in seeds:
+        d, Q, sigs = biased_signatures(c, par.samples, par.zero_msb_bits, seed)
+        # recover_msb returns (d | None, meta): the candidate is the FIRST element.
+        cand, _meta = recover_msb(c, Q, sigs, zero_msb_bits=ATTACK_ZERO_MSB_BITS)
+        claimed = cand is not None
+        try:
+            verified = claimed and 0 < int(cand) < c.n and mul(c, int(cand), c.G) == Q
+        except (TypeError, ValueError) as exc:  # a malformed candidate is a failed recovery, not a crash
+            verified = False
+            _meta = {**(_meta or {}), "verification_error": f"{type(exc).__name__}: {exc}"}
+        rows.append({"seed": seed, "solver_claimed": claimed, "verified": verified})
+    out = {"profile": profile, "signer": {"nonce": par.nonce, "zero_msb_bits": par.zero_msb_bits, "curve": par.curve, "samples": par.samples},
+           "attack": {"zero_msb_bits_assumed": ATTACK_ZERO_MSB_BITS, "solver": "HNP + LLL (recover_msb)"},
+           "seeds": seeds, "recovered": sum(r["verified"] for r in rows), "trials": len(rows),
+           "success_rate": (sum(r["verified"] for r in rows) / len(rows)) if rows else 0.0, "rows": rows, "failures_kept": True,
+           # a claim the independent check rejects is kept and counted: it is evidence, not noise
+           "claims_rejected": sum(r["solver_claimed"] and not r["verified"] for r in rows)}
+    if runs_root is not None:
+        out_dir = new_run_dir(runs_root / "track-e")
+        (out_dir / "sweep.json").write_text(json.dumps(out, indent=2) + "\n")
+    return out
+
+
 def sweep(seeds: list[int], runs_root: Path | None = None) -> list[dict]:
     rows = []
     for cfg in GRID:
@@ -58,8 +98,7 @@ def sweep(seeds: list[int], runs_root: Path | None = None) -> list[dict]:
             "failures_kept": True,
         })
     if runs_root is not None:
-        out_dir = runs_root / "track-e" / datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
-        out_dir.mkdir(parents=True, exist_ok=True)
+        out_dir = new_run_dir(runs_root / "track-e")
         (out_dir / "sweep.json").write_text(json.dumps({"seeds": seeds, "rows": rows}, indent=2) + "\n")
     return rows
 

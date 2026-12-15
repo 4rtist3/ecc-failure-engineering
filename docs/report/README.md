@@ -10,8 +10,19 @@ demo là của tác giả hoàn thiện** — marker `[Phần văn xuôi: tác g
 - So sánh vulnerable/fixed: `uv run python -m lab.reporting.before_after`
 - Dashboard chỉ đọc: `uv run python -m lab.reporting.dashboard` → `runtime/dashboard/index.html`
 
+## Vòng lặp đề bài (mục tiêu gốc)
+- Xem lỗi đang bật ở đâu: `cat deploy/profiles/vulnerable.yaml` (một file parameter cho mỗi profile).
+- Chạy cả vòng: `make cycle TRACK=D` (hoặc E/F/G) → `runs/cycles/<track>-<ts>/cycle.json`, verdict
+  `fixed_verified` = tấn công thành công ở bản lỗi và bị chặn sau khi đổi parameter.
+- Đưa bằng chứng vào báo cáo/DApp: `uv run python -m lab.reporting.thesis`, `make dashboard`.
+- In một vòng lặp: `make report RUN_ID=<tên thư mục trong runs/cycles/>` (manifest + `cycle.json` trước/sau).
+- Đã kiểm chứng 2026-12-08: Python 357 · forge 48 · backend 97 · DApp 96 · `test-slow` 5, cả 4 track `fixed_verified`.
+  Chỉ còn `make lab-up` chưa chạy (cần docker).
+
 ## Files
 - `report.md` — khung luận văn (10 chương) + bảng số thật (sinh, không sửa tay).
+- `responsible-use.md` — phạm vi sử dụng có trách nhiệm (chỉ lab cục bộ, không hệ thống thật).
+- `figures/` — chart sinh từ artifact.
 - `portfolio.md` — tổng hợp run/CVE/corpus.
 - `slides-outline.md` — outline slide (tác giả dựng slide thật).
 - `demo-script.md` — kịch bản demo chạy thật (các lệnh có thật trong repo).

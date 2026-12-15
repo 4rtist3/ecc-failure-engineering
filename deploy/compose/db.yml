@@ -1,4 +1,5 @@
-# Local lab PostgreSQL. Credentials are lab-only defaults; bound to loopback.
+# Local lab PostgreSQL. Credentials are lab-only defaults; the host port is loopback only.
+# Per-profile schemas are created by deploy/postgres/init-profiles.sql.
 services:
   db:
     image: postgres:16-alpine
@@ -10,10 +11,23 @@ services:
       - "127.0.0.1:55432:5432"
     volumes:
       - ecclab-db:/var/lib/postgresql/data
+      - ../postgres/init-profiles.sql:/docker-entrypoint-initdb.d/01-profiles.sql:ro
+    networks: [app]
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ecclab"]
       interval: 1s
       timeout: 3s
       retries: 30
+
 volumes:
   ecclab-db:
+
+networks:
+  app:
+    name: ecclab-app
+  rpc:
+    name: ecclab-rpc
+  lab:
+    name: ecclab-lab
+  edge:
+    name: ecclab-edge

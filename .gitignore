@@ -12,3 +12,10 @@ runs/
 !runs/.gitkeep
 deployments/*.json
 contracts/broadcast/
+
+deploy/certs/
+apps/dapp/public/lab/
+
+# build output (nginx serves apps/dapp/dist at deploy time; never commit it)
+apps/dapp/dist/
+services/backend/dist/

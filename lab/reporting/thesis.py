@@ -10,6 +10,7 @@ from pathlib import Path
 
 from lab.reporting.before_after import comparison, render_markdown
 from lab.reporting.portfolio import cve_summary, scan_runs, track_summary
+from lab.work_factor import track_table
 
 CHAPTERS = [
     "Mở đầu",
@@ -43,6 +44,56 @@ def _registry_table(reg_path: Path) -> str:
     return "| id | nhãn | artifacts |\n|---|---|---|\n" + rows
 
 
+def _work_factor_table() -> str:
+    rows = "".join(
+        f"| {r['track']} | {r['scenario']} | {r['W_eff_bits']} | {r['limiting_component']} | {r['note']} |\n"
+        for r in track_table()
+    )
+    return ("| track | kịch bản | W_eff (bits) | thành phần giới hạn | ghi chú |\n"
+            "|---|---|---|---|---|\n" + rows)
+
+
+# Published recovery milestones, quoted from the Revised assignment text (docs/spec). They are a
+# reference point for reading our own counts, NOT results of this lab: curve, device, leak model and
+# budget differ, so the table says explicitly what can and cannot be compared.
+MILESTONES = [
+    ("PuTTY P-521 nonce bias (CVE-2024-31497)", "ECDSA P-521, nonce bị bias khi ký",
+     "~60 chữ ký có thể lộ khóa", "D3: corpus chữ ký bias 9-bit trên P-521 (synthetic) + D7 dossier CVE-2024-31497",
+     "Không đồng nhất: đồ án không tái hiện PuTTY; chỉ so sánh về **cỡ mẫu** của cơ chế bias nonce"),
+    ("Minerva (CVE-2019-14318 và các advisory liên quan)", "Timing ECDSA/EdDSA trên smartcard, dịch vụ ký dùng chung",
+     "~500 / 1200 / 2100 chữ ký (tùy cài đặt)", "Track F: đo timing local, effect size + CI; D6 có nhãn synthetic",
+     "Chỉ so sánh khi cùng leak model và cùng ngưỡng đo; số công bố không dùng làm mục tiêu đạt được"),
+    ("TPM-FAIL", "Timing trên TPM, tấn công từ mạng",
+     "~40.000 vết → ~900 vết sau khi vá constant-time", "Track F: so sánh leak trước/sau vá trên cùng runner",
+     "So sánh **chiều hướng** (số vết giảm sau vá), không so sánh số tuyệt đối"),
+]
+
+
+def _milestones_table() -> str:
+    rows = "".join(f"| {a} | {b} | {c} | {d} | {e} |\n" for a, b, c, d, e in MILESTONES)
+    return ("### So sánh với mốc công bố\n\n"
+            "Số ở cột 3 **trích từ đề bài** (`docs/spec/Topic_14_..._Revised.docx`), chưa được kiểm chứng độc lập "
+            "trong repo. Cột 4–5 nói rõ đồ án này có gì để so và không so được gì.\n\n"
+            "| mốc công bố | loại rò rỉ | số lượng đã công bố | trong đồ án này | có so sánh được không |\n"
+            "|---|---|---|---|---|\n" + rows)
+
+
+def _figures_markdown(fig_dir: Path) -> str:
+    captions = {
+        "baseline-scaling.png": "Baseline A — median group operations vs √n",
+        "cve-status.png": "Trạng thái tái hiện 6 CVE (D7)",
+        "corpus-coverage.png": "Số artifact của corpus D1–D8",
+        "track-e-success-vs-n.png": "Track E — success rate theo N (95% CI)",
+        "track-d-queries.png": "Track D — chi phí truy vấn trước/sau vá",
+    }
+    if not fig_dir.exists():
+        return ""
+    parts = []
+    for p in sorted(fig_dir.glob("*.png")):
+        parts.append(f"![{captions.get(p.name, p.stem)}](figures/{p.name})\n\n*{captions.get(p.name, p.stem)}*\n")
+    return "\n".join(parts)
+
+
 def build_thesis(root: Path) -> str:
     root = Path(root)
     d7 = root / "data" / "public-corpus" / "D7"
@@ -61,6 +112,11 @@ def build_thesis(root: Path) -> str:
     out.append(f"\n## {CHAPTERS[1]}\n\nĐường cong elliptic, ECDLP, ECDH, ECDSA, HNP.\n")
     out.append(_AUTHOR)
 
+    out.append("\n### Effective Work Factor (W_eff)\n\n")
+    out.append("`W_eff = min{W_ECDLP, W_curve, W_nonce, W_oracle, W_side-channel, W_fault, W_verifier}`. "
+               "Bảng dưới là **model estimate** từ tham số đại diện, không phải số đo; số đo nằm ở `runs/`.\n\n")
+    out.append(_work_factor_table())
+
     out.append(f"\n## {CHAPTERS[2]}\n\nPhân loại thất bại triển khai: invalid-curve, small-subgroup, biased-nonce, "
                "timing, signature malleability.\n")
     out.append(_AUTHOR)
@@ -69,6 +125,16 @@ def build_thesis(root: Path) -> str:
                "G (verifier policy). Tổng hợp run theo track:\n")
     rows = "".join(f"| {t} | {sum(st.values())} | {st} |\n" for t, st in sorted(tsum.items()))
     out.append("| track | tổng run | theo status |\n|---|---|---|\n" + rows)
+
+    out.append("\n### Vòng lặp đề bài: tấn công → đổi parameter → tấn công lại\n\n")
+    out.append("Mỗi profile là **một file parameter** (`deploy/profiles/<profile>.yaml`). Tấn công giữ nguyên "
+               "(solver, corpus, seed, ngân sách) ở cả hai lần; khác biệt chỉ đến từ parameter. "
+               "`make cycle TRACK=D` chạy cả vòng và chấm: `fixed_verified` / `not_fixed` / `attack_never_worked`.\n\n")
+    cyc = [r for r in runs if r.get("profile") == "cycle"]
+    out.append("| track | run cycle | verdict |\n|---|---|---|\n")
+    out.append("".join(f"| {r['track']} | {r['run_id']} | {r['outcome']} |\n" for r in cyc) or
+               "| — | (chưa có run cycle trong `runs/`; chạy `make cycle TRACK=<D|E|F|G>`) | — |\n")
+    out.append("\n" + _milestones_table())
     out.append(_AUTHOR)
 
     out.append(f"\n## {CHAPTERS[4]}\n\nBaseline A (ECDLP toy), B (weak curve Pohlig–Hellman), C (nonce reuse).\n")
@@ -87,6 +153,8 @@ def build_thesis(root: Path) -> str:
 
     out.append(f"\n## {CHAPTERS[7]}\n\nThống kê: success rate theo N/Q, CI 95%, p-value, đo trước/sau vá cùng ngân sách "
                f"(xem các gate Q0–Q6). Tổng số run: {len(runs)}.\n")
+    out.append("### Biểu đồ từ artifact\n\n")
+    out.append(_figures_markdown(root / "docs" / "report" / "figures"))
     out.append(_AUTHOR)
 
     out.append(f"\n## {CHAPTERS[8]}\n\nĐóng góp, giới hạn (host M1 cho timing thực; P-521 recovery compute-bound), "

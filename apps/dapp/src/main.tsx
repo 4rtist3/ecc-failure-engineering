@@ -4,6 +4,7 @@ import { createRoot } from "react-dom/client";
 import { WagmiProvider } from "wagmi";
 import { App } from "./App.js";
 import { createAppConfig, selectConnectors } from "./wagmi.js";
+import "./styles.css";
 
 const config = createAppConfig(selectConnectors(import.meta.env));
 const queryClient = new QueryClient();

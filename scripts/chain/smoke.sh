@@ -2,7 +2,8 @@
 # Integration smoke test for M2 on a fresh anvil chain. Keys are anvil's PUBLIC default dev keys.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
-RPC=http://127.0.0.1:8545
+. scripts/chain/lib.sh
+RPC=$(lab_rpc)
 PK_OWNER=0x59c6995e998f97a5a0044966f0945389dc9e86dae88c7a8412f4603b6b78690d   # anvil #1
 PK_RELAYER=0x5de4111afa1a4b94908f83103eb1f1706367c2e68ca870fc3fb9a804cdab365a # anvil #2
 GOLDEN=0x5FbDB2315678afecb367f032d93F642f64180aa3

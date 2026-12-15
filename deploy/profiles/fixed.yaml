@@ -1,0 +1,20 @@
+# Fault parameters of the "fixed" profile — the ONLY thing an operator edits to switch a fault
+# on/off (Topic 14 goal: hệ thống có sẵn lỗi → tấn công → chỉnh parameter → tấn công lại thất bại).
+# Loaded by lab/common/faults.py and read by every track target (receiver, signer, verifier,
+# timing build). `disabled_controls` is checked against the values: the file cannot lie about
+# which control is off. The attack (solver, corpus, seed, budget) never reads this file.
+profile: fixed
+
+receiver:
+  validate_point: true         # SEC-C01 on: reject off-curve / wrong-subgroup points before d·P
+signer:
+  nonce: deterministic         # SEC-E01 on: full-range nonce (RFC 6979-style), no bias to exploit
+  zero_msb_bits: 0
+  curve: toy32
+  samples: 6
+verifier:
+  enforce_low_s: true          # SEC-L01 on: strict low-s policy
+  check_range: true
+timing:
+  build: fixed                 # SEC-F01 on: constant-time build
+disabled_controls: []

@@ -15,6 +15,23 @@ Bối cảnh, mục tiêu, phạm vi (sàn swap EVM cục bộ + lab ECC 4 track
 
 > _[Phần văn xuôi: tác giả hoàn thiện]_
 
+### Effective Work Factor (W_eff)
+
+
+`W_eff = min{W_ECDLP, W_curve, W_nonce, W_oracle, W_side-channel, W_fault, W_verifier}`. Bảng dưới là **model estimate** từ tham số đại diện, không phải số đo; số đo nằm ở `runs/`.
+
+
+| track | kịch bản | W_eff (bits) | thành phần giới hạn | ghi chú |
+|---|---|---|---|---|
+| A | Generic ECDLP on toy32 | 16.0 | W_ECDLP | 2^16 group ops |
+| B | Pohlig–Hellman, smooth order | 4.0 | W_curve | largest factor 257 |
+| C | ECDSA nonce reuse | 0.0 | W_nonce | closed form |
+| D | Invalid-curve CRT oracle | 10.0 | W_oracle | residues 3·7·37 |
+| E | HNP, 60 sigs × 9 bits | 0.0 | W_nonce | lattice dim 62 |
+| F | Timing, 100k traces × 1 bit | 0.0 | W_side-channel | 100k trace budget |
+| G | Verifier non-canonical acceptance | 0.0 | W_verifier | policy bypass |
+
+
 ## Mối đe doạ & thất bại triển khai
 
 Phân loại thất bại triển khai: invalid-curve, small-subgroup, biased-nonce, timing, signature malleability.
@@ -27,8 +44,40 @@ Track D (invalid-curve/subgroup), E (HNP biased nonce), F (timing), G (verifier 
 
 | track | tổng run | theo status |
 |---|---|---|
-| A | 122 | {'completed': 122} |
-| D | 4 | {'completed': 4} |
+| D | 10 | {'completed': 10} |
+| E | 6 | {'completed': 6} |
+| F | 6 | {'completed': 6} |
+| G | 7 | {'completed': 7} |
+
+
+### Vòng lặp đề bài: tấn công → đổi parameter → tấn công lại
+
+
+Mỗi profile là **một file parameter** (`deploy/profiles/<profile>.yaml`). Tấn công giữ nguyên (solver, corpus, seed, ngân sách) ở cả hai lần; khác biệt chỉ đến từ parameter. `make cycle TRACK=D` chạy cả vòng và chấm: `fixed_verified` / `not_fixed` / `attack_never_worked`.
+
+
+| track | run cycle | verdict |
+|---|---|---|
+
+| D | D-20261208T040938Z-b9e49d | fixed_verified |
+| D | D-20261208T041157Z-f60eb2 | fixed_verified |
+| E | E-20261208T040938Z-3eeeb1 | fixed_verified |
+| E | E-20261208T041158Z-331043 | fixed_verified |
+| F | F-20261208T040938Z-0bba27 | fixed_verified |
+| F | F-20261208T041158Z-60d026 | fixed_verified |
+| G | G-20261208T040939Z-28e6db | fixed_verified |
+| G | G-20261208T041159Z-d88cee | fixed_verified |
+
+
+### So sánh với mốc công bố
+
+Số ở cột 3 **trích từ đề bài** (`docs/spec/Topic_14_..._Revised.docx`), chưa được kiểm chứng độc lập trong repo. Cột 4–5 nói rõ đồ án này có gì để so và không so được gì.
+
+| mốc công bố | loại rò rỉ | số lượng đã công bố | trong đồ án này | có so sánh được không |
+|---|---|---|---|---|
+| PuTTY P-521 nonce bias (CVE-2024-31497) | ECDSA P-521, nonce bị bias khi ký | ~60 chữ ký có thể lộ khóa | D3: corpus chữ ký bias 9-bit trên P-521 (synthetic) + D7 dossier CVE-2024-31497 | Không đồng nhất: đồ án không tái hiện PuTTY; chỉ so sánh về **cỡ mẫu** của cơ chế bias nonce |
+| Minerva (CVE-2019-14318 và các advisory liên quan) | Timing ECDSA/EdDSA trên smartcard, dịch vụ ký dùng chung | ~500 / 1200 / 2100 chữ ký (tùy cài đặt) | Track F: đo timing local, effect size + CI; D6 có nhãn synthetic | Chỉ so sánh khi cùng leak model và cùng ngưỡng đo; số công bố không dùng làm mục tiêu đạt được |
+| TPM-FAIL | Timing trên TPM, tấn công từ mạng | ~40.000 vết → ~900 vết sau khi vá constant-time | Track F: so sánh leak trước/sau vá trên cùng runner | So sánh **chiều hướng** (số vết giảm sau vá), không so sánh số tuyệt đối |
 
 > _[Phần văn xuôi: tác giả hoàn thiện]_
 
@@ -57,7 +106,7 @@ Tổng: 6 CVE.
 |---|---|---|---|---|---|
 | CVE-2015-7940 | bouncycastle (bcprov-jdk15) | reproduced | 1.50: nhận điểm off-curve, ECDH ra secret 251 bit | 1.51: từ chối (Invalid point) |  |
 | CVE-2016-9121 | go-jose (gopkg.in/square/go-jose.v1) | partially_reproduced | 1.0.3: jose KHÔNG từ chối epk off-curve (stdlib_backstop) | 1.0.4: jose từ chối epk off-curve (not on declared curve) | 1.0.3 forward điểm → Go stdlib panic (không rò âm thầm) |
-| CVE-2024-31497 | PuTTY | partially_reproduced | P-521 nonce 9-bit bias (65 sig); method HNP khôi phục khóa trên secp256k1=True | 0.81: nonce không thiên lệch → HNP không khai thác được | class-level trên P-521 thật; không build PuTTY binary |
+| CVE-2024-31497 | PuTTY | partially_reproduced | P-521 nonce 9-bit bias (80 sig); HNP recentered khôi phục khóa P-521=True | 0.81: nonce không thiên lệch → HNP không khai thác được | class-level trên P-521 thật; không build PuTTY binary |
 | CVE-2024-13176 | OpenSSL | literature_only | n/a | n/a | không đo trên host này: cần Linux x86_64 pin core (ADR 0010) |
 | CVE-2026-26007 | pyca/cryptography | partially_reproduced | receiver KHÔNG subgroup-check nhận điểm bậc nhỏ (class-level) | 46.0.5 / receiver có subgroup-check: từ chối điểm bậc nhỏ | class-level trên receiver Track D; không dựng witness SECT binary |
 | CVE-2026-33895 | node-forge | reproduced | 1.3.3: nhận cả chữ ký hợp lệ và biến thể S+L | 1.4.0: từ chối biến thể S+L |  |
@@ -72,17 +121,37 @@ Corpus D1–D7 (nhãn historical/synthetic/ctf-style), backup/restore, clean-reb
 |---|---|---|
 | D1 | synthetic | 1 |
 | D2 | synthetic | 1 |
-| D3 | synthetic | 0 |
+| D3 | synthetic | 1 |
 | D4 | synthetic | 1 |
-| D5 | ctf-style | 0 |
-| D6 | synthetic | 0 |
+| D5 | synthetic | 1 |
+| D6 | synthetic | 2 |
 | D7 | historical | 6 |
+| D8 | ctf-style | 4 |
 
 > _[Phần văn xuôi: tác giả hoàn thiện]_
 
 ## Đánh giá & thống kê
 
-Thống kê: success rate theo N/Q, CI 95%, p-value, đo trước/sau vá cùng ngân sách (xem các gate Q0–Q6). Tổng số run: 126.
+Thống kê: success rate theo N/Q, CI 95%, p-value, đo trước/sau vá cùng ngân sách (xem các gate Q0–Q6). Tổng số run: 29.
+
+### Biểu đồ từ artifact
+
+
+![Baseline A — median group operations vs √n](figures/baseline-scaling.png)
+
+*Baseline A — median group operations vs √n*
+
+![Số artifact của corpus D1–D8](figures/corpus-coverage.png)
+
+*Số artifact của corpus D1–D8*
+
+![Trạng thái tái hiện 6 CVE (D7)](figures/cve-status.png)
+
+*Trạng thái tái hiện 6 CVE (D7)*
+
+![Track D — chi phí truy vấn trước/sau vá](figures/track-d-queries.png)
+
+*Track D — chi phí truy vấn trước/sau vá*
 
 > _[Phần văn xuôi: tác giả hoàn thiện]_
 

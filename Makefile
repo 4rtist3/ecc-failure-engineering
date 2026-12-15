@@ -1,9 +1,13 @@
-.PHONY: doctor test test-ts test-py test-sol test-slow chain-up chain-down chain-reset test-chain db-up db-down test-backend test-backend-smoke test-m5 test-m6 test-dapp test-dapp-e2e test-m4 test-m7 test-m8 test-m9 test-eplus
+.PHONY: doctor test-ts test-py test-sol test-slow test-m5 test-m6 test-dapp test-m7 test-m8 test-m9 test-eplus test-dapp-e2e chain-down chain-reset test-chain db-up db-down test-backend test-backend-smoke chain-up seed-secrets lab-config lab-down lab-logs seed-demo smoke cycle run-track report reset-demo dashboard
 
 doctor:
 	@bash scripts/doctor/doctor.sh
 
 test: test-ts test-py test-sol
+
+# `test` không cần hạ tầng (không anvil/Postgres). Backend cần chain + DB nên nằm ở test-backend;
+# `test-all` là hợp đồng CI: cả bốn lớp, không lớp nào bị bỏ qua.
+test-all: test test-backend
 
 test-ts:
 	pnpm -r --filter '!@ecclab/backend' --if-present test
@@ -45,9 +49,6 @@ test-eplus:
 test-dapp-e2e:
 	@bash scripts/e2e/dapp.sh
 
-chain-up:
-	@bash scripts/chain/up.sh
-
 chain-down:
 	@bash scripts/chain/down.sh
 
@@ -68,3 +69,60 @@ test-backend:
 
 test-backend-smoke:
 	@bash scripts/backend/smoke.sh
+
+# ---- Proposal 7.11 operator contract -----------------------------------------
+# PROFILE = deployment profile (standard|vulnerable|fixed). TRACK = D|E|F|G. One fault per run.
+# LAB_RPC_URL = what the compose backend uses to reach anvil. For `make lab-up` on one Linux host:
+#   make chain-up ANVIL_HOST=bridge   (anvil binds the docker bridge gateway, not 0.0.0.0)
+#   make lab-up PROFILE=standard      (api + relayer + indexer + db + HTTPS edge :8443)
+PROFILE ?= standard
+TRACK ?= D
+RUN_ID ?=
+export LAB_RPC_URL ?= http://host.docker.internal:8545
+COMPOSE = docker compose -p ecclab-$(PROFILE) -f deploy/compose/db.yml -f deploy/compose/profiles.yml -f deploy/compose/edge.yml --profile $(PROFILE)
+
+chain-up:
+	@ANVIL_HOST=$(ANVIL_HOST) bash scripts/chain/up.sh
+
+seed-secrets:
+	@bash scripts/ops/seed-secrets.sh $(PROFILE)
+
+lab-config:
+	@$(COMPOSE) config -q && echo "compose config OK ($(PROFILE))"
+
+lab-up: seed-secrets lab-config
+	$(COMPOSE) up -d --build --wait
+	@echo "profile=$(PROFILE) up. DApp+API: https://127.0.0.1:8443  (build the DApp with VITE_BACKEND_URL=/api)"
+
+lab-down:
+	$(COMPOSE) down
+
+lab-logs:
+	$(COMPOSE) logs -f
+
+# Fresh chain: deploy + seed (Alice = anvil #1, relayer = anvil #2, pool 100k/200k).
+seed-demo:
+	@bash scripts/chain/reset.sh
+
+smoke:
+	@bash scripts/chain/smoke.sh
+
+# Một lệnh cho vòng lặp đề bài: tấn công bản lỗi → đổi parameter → tấn công lại (phải thất bại).
+# Tham số lỗi nằm ở deploy/profiles/<profile>.yaml; tấn công giữ nguyên ở cả hai lần.
+cycle:
+	uv run python -m lab.cycle --track $(TRACK)
+
+run-track:
+	uv run python -m lab.run_track --track $(TRACK) --profile $(PROFILE)
+
+report:
+	uv run python -m lab.cli report --run-id $(RUN_ID)
+
+# Destructive: removes the lab DB volume and chain state. Export evidence first.
+reset-demo:
+	@bash scripts/chain/down.sh || true
+	$(COMPOSE) down -v || true
+
+# Dashboard read-only + bundle bằng chứng cho tab "Kết quả lab" của DApp (apps/dapp/public/lab/).
+dashboard:
+	uv run python -m lab.reporting.dashboard --bundle apps/dapp/public/lab

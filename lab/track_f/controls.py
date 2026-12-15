@@ -21,9 +21,9 @@ def _medians(target: str, trials: int, scale: int, n_per_class: int = 50) -> tup
 
 
 def run_controls(trials: int, scale: int) -> dict:
-    res = timer_info()["resolution_ns"]
     p0, p1 = _medians("vuln", trials, scale)
     n0, n1 = _medians("ct", trials, scale)
+    res = timer_info()["resolution_ns"]  # after collect(): the probe's own calibration
     pos_sep = abs(p1 - p0)
     neg_sep = abs(n1 - n0)
     return {

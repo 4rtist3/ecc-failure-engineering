@@ -1,0 +1,26 @@
+# HTTPS edge (Proposal 7.8): the ONLY published application interface is 8443.
+# - /api/  -> api-standard:8080 (prefix stripped)
+# - /      -> static DApp build from apps/dapp/dist (build with VITE_BACKEND_URL=/api)
+# Lab-only self-signed certificate: scripts/ops/gen-certs.sh -> deploy/certs/ (git-ignored).
+# Only the standard profile gets an edge; vulnerable/fixed are operator-only (no published port).
+services:
+  edge:
+    profiles: ["standard"]
+    image: nginx:1.27-alpine
+    restart: unless-stopped
+    ports:
+      - "8443:8443"
+    networks: [edge, app]
+    volumes:
+      - ../nginx/edge.conf:/etc/nginx/conf.d/default.conf:ro
+      - ../certs:/etc/nginx/certs:ro
+      - ../../apps/dapp/dist:/usr/share/nginx/html:ro
+    depends_on:
+      api-standard:
+        condition: service_healthy
+
+networks:
+  edge:
+    name: ecclab-edge
+  app:
+    name: ecclab-app

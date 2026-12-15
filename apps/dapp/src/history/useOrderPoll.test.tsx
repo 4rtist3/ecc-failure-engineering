@@ -1,0 +1,50 @@
+// @vitest-environment jsdom
+import { act, renderHook, waitFor } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { useOrderPoll } from "./useOrderPoll.js";
+
+const H = "0x" + "ab".repeat(32);
+const T = "0x" + "cd".repeat(32);
+const res = (status: string, tx: string | null = null) => new Response(JSON.stringify({ orderHash: H, status, txHash: tx, createdAt: "t" }));
+
+afterEach(() => vi.unstubAllGlobals());
+
+describe("useOrderPoll (UI05/UI06)", () => {
+  it("auto-polls until a terminal status and exposes the tx hash", async () => {
+    const seq = ["received", "submitted", "submitted", "confirmed"];
+    const fetchMock = vi.fn(async (_url: string) => res(seq.shift() ?? "confirmed", T));
+    vi.stubGlobal("fetch", fetchMock);
+    const { result } = renderHook(() => useOrderPoll(H, "http://api", { baseMs: 5, maxMs: 20 }));
+    await waitFor(() => expect(result.current.status).toBe("confirmed"), { timeout: 3000 });
+    expect(result.current.txHash).toBe(T);
+    const calls = fetchMock.mock.calls.length;
+    await act(async () => { await new Promise((r) => setTimeout(r, 40)); });
+    expect(fetchMock.mock.calls.length).toBe(calls); // stopped after terminal
+    expect(fetchMock).toHaveBeenLastCalledWith(`http://api/orders/${H}`);
+  });
+
+  it("keeps the last known status and flags offline when the backend is down", async () => {
+    let n = 0;
+    vi.stubGlobal("fetch", vi.fn(async () => (n++ === 0 ? res("submitted") : new Response("", { status: 503 }))));
+    const { result } = renderHook(() => useOrderPoll(H, "http://api", { baseMs: 5, maxMs: 10 }));
+    await waitFor(() => expect(result.current.offline).toBe(true), { timeout: 3000 });
+    expect(result.current.status).toBe("submitted");
+  });
+
+  it("does nothing without an order hash", () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    const { result } = renderHook(() => useOrderPoll(undefined, "http://api"));
+    expect(result.current.status).toBe("received");
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("manual refresh re-reads the same hash (never a new order)", async () => {
+    const fetchMock = vi.fn(async (_url: string) => res("received"));
+    vi.stubGlobal("fetch", fetchMock);
+    const { result } = renderHook(() => useOrderPoll(H, "http://api", { baseMs: 50, maxMs: 50 }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+    await act(async () => { await result.current.refresh(); });
+    expect(fetchMock.mock.calls.every((c) => c[0] === `http://api/orders/${H}`)).toBe(true);
+  });
+});

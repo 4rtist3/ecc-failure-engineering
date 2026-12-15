@@ -1,5 +1,5 @@
 import { validate as validateSchema } from "@ecclab/schemas";
-import { recoverStrict } from "@ecclab/crypto-vectors/strict";
+import { recoverWithPolicy } from "@ecclab/crypto-vectors/policy";
 import { getAddress, hashTypedData, type Hex } from "viem";
 import type { AppConfig } from "../config.js";
 
@@ -28,7 +28,8 @@ export type ValidationResult =
   | { ok: true; order: SignedOrder; signature: Hex; orderHash: Hex; owner: Hex }
   | { ok: false; code: "INVALID_REQUEST" | "ORDER_REJECTED"; reason: string };
 
-/** Schema (incl. uint256 range) → pair → EIP-712 digest → strict signer recovery == owner. */
+/** Schema (incl. uint256 range) → pair → EIP-712 digest → signer recovery under the deployed
+ * verifier policy (SEC-L01) == owner. */
 export async function validatePayload(payload: unknown, cfg: AppConfig): Promise<ValidationResult> {
   const errors = validateSchema("order-payload", payload);
   if (!errors.ok) return { ok: false, code: "INVALID_REQUEST", reason: "schema" };
@@ -54,7 +55,9 @@ export async function validatePayload(payload: unknown, cfg: AppConfig): Promise
   const orderHash = hashTypedData({ domain: orderDomain(cfg), types: orderTypes, primaryType: "SwapOrder", message: order });
   let signer: string;
   try {
-    signer = await recoverStrict(orderHash, p.signature);
+    // SEC-L01 follows the deployed profile: standard/fixed enforce low-s + range (= recoverStrict);
+    // vulnerable drops enforce_low_s so a malleable high-s twin passes the backend verifier.
+    signer = await recoverWithPolicy(orderHash, p.signature, cfg.faults.verifier);
   } catch {
     return { ok: false, code: "ORDER_REJECTED", reason: "signature_policy" };
   }

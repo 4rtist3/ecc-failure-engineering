@@ -4,8 +4,8 @@ import type { AppConfig } from "../config.js";
 import { enqueue } from "../db/jobs.js";
 import { getOrderById, insertOrder, transition, type OrderStatus } from "../db/orders.js";
 import { withTransaction, type Db } from "../db/pool.js";
-import { decryptEnvelope, type EnvelopeRejectReason } from "../envelope/decrypt.js";
-import { resolveDecryptionKey } from "../keys/receiverKeys.js";
+import { decryptEnvelope, decryptEnvelopeLegacy, type EnvelopeRejectReason } from "../envelope/decrypt.js";
+import { resolveDecryptionKey, resolveReceiverPrivateJwk } from "../keys/receiverKeys.js";
 import { validatePayload } from "./validate.js";
 
 export interface SubmitDeps {
@@ -24,7 +24,11 @@ export type SubmitResult =
 export async function submitOrder(deps: SubmitDeps, compactJwe: unknown): Promise<SubmitResult> {
   const now = deps.now ?? (() => new Date());
   if (typeof compactJwe !== "string") return { status: 400, code: "INVALID_REQUEST", reason: "jwe_not_string" };
-  const env = await decryptEnvelope(compactJwe, (kid) => resolveDecryptionKey(deps.db, deps.cfg.secretsDir, kid, now()));
+  // SEC-C01 follows the deployed profile: validate_point=true → strict receiver (on-curve check);
+  // false → the legacy receiver, which multiplies the ephemeral point as supplied.
+  const env = deps.cfg.faults.receiver.validate_point
+    ? await decryptEnvelope(compactJwe, (kid) => resolveDecryptionKey(deps.db, deps.cfg.secretsDir, kid, now()))
+    : await decryptEnvelopeLegacy(compactJwe, (kid) => resolveReceiverPrivateJwk(deps.db, deps.cfg.secretsDir, kid, now()));
   if (!env.ok) return { status: 400, code: "ENVELOPE_REJECTED", reason: (env as { reason: EnvelopeRejectReason }).reason };
   const v = await validatePayload(env.payload, deps.cfg);
   if (!v.ok) return { status: v.code === "INVALID_REQUEST" ? 400 : 422, code: v.code, reason: v.reason };

@@ -1,0 +1,89 @@
+import { useEffect, useState } from "react";
+import type { Hex } from "viem";
+import { fetchOrder, fetchOrders, shortHex, type OrderSummary } from "../lib/history.js";
+import { STATUS_VIEW, statusTone } from "../lib/lifecycle.js";
+
+export interface OrderHistoryProps {
+  owner: Hex;
+  baseUrl: string;
+  /** Bump to refetch immediately (e.g. right after a new order was accepted). */
+  refreshKey?: number | string;
+  pollMs?: number;
+}
+
+type State = { loading: true } | { loading: false; items: OrderSummary[]; error: string | null };
+
+/** Read-only list of this owner's orders (GET /wallets/:address/orders). Polls so the demo can watch
+ * received → submitted → confirmed without pressing anything. */
+export function OrderHistory({ owner, baseUrl, refreshKey, pollMs = 5000 }: OrderHistoryProps) {
+  const [state, setState] = useState<State>({ loading: true });
+  const [selected, setSelected] = useState<OrderSummary | null>(null);
+
+  useEffect(() => {
+    const ctrl = new AbortController();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const load = async () => {
+      try {
+        const items = await fetchOrders(baseUrl, owner, 20, ctrl.signal);
+        if (!ctrl.signal.aborted) setState({ loading: false, items, error: null });
+      } catch (e) {
+        if (!ctrl.signal.aborted) setState((s) => ({ loading: false, items: s.loading ? [] : s.items, error: (e as Error).message }));
+      } finally {
+        if (!ctrl.signal.aborted) timer = setTimeout(() => void load(), pollMs);
+      }
+    };
+    void load();
+    return () => { ctrl.abort(); if (timer) clearTimeout(timer); };
+  }, [owner, baseUrl, refreshKey, pollMs]);
+
+  async function pick(o: OrderSummary) {
+    setSelected(o);
+    try {
+      setSelected(await fetchOrder(baseUrl, o.orderHash));
+    } catch {
+      /* keep the list row; details stay as-is */
+    }
+  }
+
+  const when = (iso: string) => (iso ? new Date(iso).toLocaleString("vi-VN", { timeZone: "UTC", timeZoneName: "short" }) : "—");
+  const list = state.loading ? null : state;
+
+  return (
+    <section className="card" aria-label="order-history">
+      <h2>Lịch sử lệnh của ví</h2>
+      {state.loading && <p className="muted" data-testid="history-loading">Đang tải lịch sử…</p>}
+      {list && list.error && <p className="alert" role="alert" data-testid="history-error">Không tải được lịch sử: {list.error}</p>}
+      {list && !list.error && list.items.length === 0 && (
+        <p className="muted" data-testid="history-empty">Chưa có lệnh nào — gửi lệnh đầu tiên ở trên.</p>
+      )}
+      {list && !list.error && list.items.length > 0 && (
+        <div className="table-wrap">
+          <table className="table">
+            <thead><tr><th>Order hash</th><th>Trạng thái</th><th>amountIn</th><th>amountOut</th><th>Tx</th><th>Thời gian (UTC)</th></tr></thead>
+            <tbody>
+              {list.items.map((o) => (
+                <tr key={o.orderHash} data-testid="history-row">
+                  <td><button type="button" className="link mono" onClick={() => void pick(o)}>{shortHex(o.orderHash)}</button></td>
+                  <td><span className={`badge badge-${statusTone(o.status)}`}>{STATUS_VIEW[o.status]?.label ?? o.status}</span></td>
+                  <td className="mono">{o.amountIn ?? "—"}</td>
+                  <td className="mono">{o.amountOut ?? "—"}</td>
+                  <td className="mono">{o.txHash ? shortHex(o.txHash) : "—"}</td>
+                  <td>{when(o.createdAt)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <p className="muted">Số lượng hiển thị ở đơn vị gốc (base units). Một order hash map đúng một receipt.</p>
+        </div>
+      )}
+      {selected && (
+        <div className="detail" data-testid="history-detail">
+          <p className="mono wrap">Order: {selected.orderHash}</p>
+          <p className="mono wrap">Tx: {selected.txHash ?? "—"}</p>
+          {selected.reason && <p>Lý do: {selected.reason}</p>}
+          <button type="button" className="btn btn-ghost" onClick={() => setSelected(null)}>Đóng</button>
+        </div>
+      )}
+    </section>
+  );
+}

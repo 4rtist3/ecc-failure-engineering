@@ -1,12 +1,16 @@
-export interface ReviewOrder { recipient: string; minOut: string; deadline: string; amountIn: bigint; }
+export interface ReviewOrder { recipient: string; minOut: string; deadline: string; amountIn: bigint; deadlineUnix?: bigint }
 export type ApproveState = "idle" | "pending" | "done";
 export type SignState = "idle" | "pending" | "rejected" | "signed";
 
 export interface ReviewPanelProps {
   order: ReviewOrder;
-  allowance: bigint;
+  /** null while the on-chain allowance is still being read. */
+  allowance: bigint | null;
   approveState: ApproveState;
   signState: SignState;
+  amountInLabel?: string;
+  minOutLabel?: string;
+  error?: string | null;
   onApprove: () => void;
   onSign: () => void;
   onReject: () => void;
@@ -14,22 +18,38 @@ export interface ReviewPanelProps {
 
 /** U03/UI03/UI04: show order details, approve as a SEPARATE step (only if allowance is short),
  * sign typed-data, and handle user reject without ever showing "submitted". */
-export function ReviewPanel({ order, allowance, approveState, signState, onApprove, onSign, onReject }: ReviewPanelProps) {
-  const needsApprove = allowance < order.amountIn && approveState !== "done";
+export function ReviewPanel(p: ReviewPanelProps) {
+  const needsApprove = p.allowance !== null && p.allowance < p.order.amountIn && p.approveState !== "done";
+  const checking = p.allowance === null;
+  const minOut = p.minOutLabel ?? p.order.minOut;
   return (
-    <section aria-label="review">
-      <dl>
-        <dt>Người nhận</dt><dd data-testid="recipient">{order.recipient}</dd>
-        <dt>Tối thiểu nhận</dt><dd data-testid="min-out">{order.minOut}</dd>
-        <dt>Hạn</dt><dd data-testid="deadline">{order.deadline}</dd>
+    <section className="card" aria-label="review">
+      <h2>Xem lại trước khi ký</h2>
+      <p className="muted">Chữ ký EIP-712 cho phép Router chuyển đúng lượng token dưới đây. Approve là một giao dịch on-chain riêng, không thay thế bằng chữ ký lệnh.</p>
+      <dl className="kv">
+        <dt>Bạn trả</dt><dd className="mono" data-testid="amount-in">{p.amountInLabel ?? p.order.amountIn.toString()}</dd>
+        <dt>Người nhận</dt><dd className="mono wrap" data-testid="recipient">{p.order.recipient}</dd>
+        <dt>Tối thiểu nhận</dt><dd className="mono" data-testid="min-out">{minOut}</dd>
+        <dt>Hạn</dt><dd className="mono" data-testid="deadline">{p.order.deadline}</dd>
       </dl>
+      {checking && <p className="muted" data-testid="allowance-loading">Đang đọc allowance trên chain…</p>}
       {needsApprove ? (
-        <button type="button" onClick={onApprove} disabled={approveState === "pending"}>Approve Router</button>
+        <>
+          <button type="button" className="btn btn-primary" onClick={p.onApprove} disabled={p.approveState === "pending"}>
+            {p.approveState === "pending" ? "Đang chờ receipt approve…" : "Approve Router"}
+          </button>
+          <p className="muted">Approve đúng lượng {p.amountInLabel ?? p.order.amountIn.toString()} cho Router, không cấp max.</p>
+        </>
       ) : (
-        <button type="button" onClick={onSign} disabled={signState === "pending"}>Ký lệnh</button>
+        <button type="button" className="btn btn-primary" onClick={p.onSign} disabled={p.signState === "pending" || checking}>
+          {p.signState === "pending" ? "Đang chờ ký trong ví…" : "Ký lệnh"}
+        </button>
       )}
-      <button type="button" onClick={onReject}>Hủy</button>
-      {signState === "rejected" && <p role="alert" data-testid="sign-rejected">Bạn đã hủy ký — chưa gửi lệnh.</p>}
+      <div className="row" style={{ marginBottom: 0 }}>
+        <button type="button" className="btn btn-ghost" onClick={p.onReject}>Hủy</button>
+      </div>
+      {p.error && <p className="alert" role="alert" data-testid="review-error">{p.error}</p>}
+      {p.signState === "rejected" && <p className="alert" role="alert" data-testid="sign-rejected">Bạn đã hủy ký — chưa gửi lệnh.</p>}
     </section>
   );
 }

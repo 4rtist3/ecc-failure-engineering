@@ -24,6 +24,27 @@ def _run_a(curve: str, solver: str, seed: int, budget: float, runs_root: Path, t
     return run_experiment(cfg, EcdlpToyTarget(), evaluate_key_recovery, runs_root=runs_root, truth_root=truth_root)
 
 
+def _find_manifest(runs_root: Path, run_id: str) -> Path | None:
+    """The manifest of a run, looked up by its `run_id` field OR by its directory name.
+
+    `make cycle` stores a cycle as `runs/cycles/<D-ts>/` with a manifest whose run_id is
+    `<D-ts>-<hash>`, so both the id the operator sees in the path and the one in the file must work.
+    Ambiguities (the same id twice) are an error rather than a silent first match."""
+    matches = []
+    for mf in runs_root.rglob("manifest.json"):
+        if mf.parent.name == run_id:
+            matches.append(mf)
+            continue
+        try:
+            if json.loads(mf.read_text()).get("run_id") == run_id:
+                matches.append(mf)
+        except (OSError, ValueError):
+            continue
+    if len(matches) > 1:
+        raise SystemExit(f"run id {run_id!r} is ambiguous: " + ", ".join(str(m.parent) for m in matches))
+    return matches[0] if matches else None
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="lab.cli")
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -33,6 +54,9 @@ def main(argv=None) -> int:
     r.add_argument("--solver", required=True, choices=sorted(SOLVERS))
     r.add_argument("--seed", type=int, required=True)
     r.add_argument("--budget", type=float, default=60.0)
+    rep = sub.add_parser("report", help="print manifest + metrics + evaluation for a run id")
+    rep.add_argument("--run-id", required=True)
+    rep.add_argument("--runs-root", type=Path, default=REPO_ROOT / "runs")
     s = sub.add_parser("sweep-a")
     s.add_argument("--bits", default="16,20,24")
     s.add_argument("--trials", type=int, default=20)
@@ -42,6 +66,20 @@ def main(argv=None) -> int:
         p.add_argument("--runs-root", type=Path, default=REPO_ROOT / "runs")
         p.add_argument("--truth-root", type=Path, default=REPO_ROOT / "runtime" / "truth")
     args = ap.parse_args(argv)
+
+    if args.cmd == "report":
+        mf = _find_manifest(args.runs_root, args.run_id)
+        if mf is None:
+            print(json.dumps({"error": "run not found", "run_id": args.run_id}))
+            return 1
+        run_dir = mf.parent
+        out = {"manifest": json.loads(mf.read_text()), "path": str(run_dir)}
+        for name in ("metrics.json", "evaluation.json", "analysis.json", "comparison.json", "cycle.json", "sweep.json"):
+            p = run_dir / name
+            if p.exists():
+                out[name[:-5]] = json.loads(p.read_text())
+        print(json.dumps(out, indent=2, ensure_ascii=False))
+        return 0
 
     if args.cmd == "run":
         res = _run_a(args.curve, args.solver, args.seed, args.budget, args.runs_root, args.truth_root)

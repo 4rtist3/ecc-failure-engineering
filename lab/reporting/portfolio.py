@@ -10,7 +10,8 @@ import json
 from collections import defaultdict
 from pathlib import Path
 
-_RUN_FIELDS = ("run_id", "track", "profile", "status", "outcome")
+_RUN_FIELDS = ("run_id", "track", "profile", "status", "outcome", "sample_count", "controls", "created_at",
+               "source_type", "curve", "build", "attack_succeeded")
 
 
 def scan_runs(runs_root: Path) -> list[dict]:
@@ -18,16 +19,41 @@ def scan_runs(runs_root: Path) -> list[dict]:
     out = []
     if not runs_root.exists():
         return out
-    for d in sorted(p for p in runs_root.iterdir() if p.is_dir()):
-        mf = d / "manifest.json"
-        if not mf.exists():
-            continue
+    # Direct run dirs (runs/<run_id>/manifest.json) AND aggregate experiment dirs
+    # (runs/track-*/<ts>/manifest.json). Both are evidence; the dashboard links to the directory.
+    for mf in sorted(runs_root.rglob("manifest.json")):
+        d = mf.parent
         try:
             m = json.loads(mf.read_text())
         except (OSError, json.JSONDecodeError):
             continue
-        out.append({k: m.get(k, "") for k in _RUN_FIELDS})
+        row = {k: m.get(k, "") for k in _RUN_FIELDS}
+        # Per-side manifests say it outright. A raw run written by the generic runner does not, but its
+        # evaluator outcome does decide the question ("recovered" is only ever written after dG == Q was
+        # checked), so derive it there. A cycle verdict / failed run decides nothing → None, never a guess.
+        if row["attack_succeeded"] in ("", None):
+            row["attack_succeeded"] = _attack_succeeded_from_outcome(m)
+        controls = m.get("controls")
+        disabled = controls.get("disabled") if isinstance(controls, dict) else None
+        row["disabled_control"] = ", ".join(str(c) for c in disabled) if disabled else None
+        row["_rel_dir"] = str(d.relative_to(runs_root))
+        out.append(row)
     return out
+
+
+_ATTACK_PASSED = frozenset({"recovered", "bypassed", "accepted_invalid", "detected"})
+_ATTACK_FAILED = frozenset({"not_recovered", "blocked", "enforced", "not_detected"})
+
+
+def _attack_succeeded_from_outcome(m: dict) -> bool | None:
+    if m.get("status") != "completed":
+        return None
+    outcome = m.get("outcome")
+    if outcome in _ATTACK_PASSED:
+        return True
+    if outcome in _ATTACK_FAILED:
+        return False
+    return None
 
 
 def track_summary(runs: list[dict]) -> dict:
@@ -72,7 +98,7 @@ def build_report(runs_root: Path, d7_dir: Path, registry_path: Path) -> str:
     parts.append(_table(["status", "số CVE"], [[k, v] for k, v in sorted(csum.items())]))
     parts.append(f"\nTổng: **{sum(csum.values())}** CVE.\n")
     # Corpus registry
-    parts.append("\n## Corpus registry (D1–D7)\n")
+    parts.append("\n## Corpus registry (D1–D8)\n")
     try:
         reg = json.loads(registry_path.read_text())
         rows = [[e["id"], e["label"], len(e.get("artifacts", []))] for e in reg["entries"]]
@@ -82,11 +108,22 @@ def build_report(runs_root: Path, d7_dir: Path, registry_path: Path) -> str:
     return "\n".join(parts) + "\n"
 
 
+def _figures_markdown(fig_dir: Path) -> str:
+    if not fig_dir.exists():
+        return ""
+    return "\n\n".join(f"![{p.stem}](figures/{p.name})" for p in sorted(fig_dir.glob("*.png")))
+
+
 def write_report(root: Path, out: Path | None = None) -> Path:
     out = out or root / "docs" / "report" / "portfolio.md"
     out.parent.mkdir(parents=True, exist_ok=True)
+    from lab.reporting.charts import write_charts
+    write_charts(root)
     text = build_report(root / "runs", root / "data" / "public-corpus" / "D7",
                         root / "data" / "public-corpus" / "registry.json")
+    figs = _figures_markdown(root / "docs" / "report" / "figures")
+    if figs:
+        text += "\n## Biểu đồ\n" + figs + "\n"
     out.write_text(text)
     return out
 

@@ -2,7 +2,7 @@
 
 Affected/fixed versions are taken from NVD / CERT-EU / vendor advisories, NOT from the
 proposal. Notably go-jose's fix is 1.0.4 (the proposal's 1.0.5 was a Debian packaging
-version, not the upstream fix).
+version, not the upstream fix). CWE/precondition/root-cause/impact follow the Revised spec §12 D7.
 """
 
 from dataclasses import dataclass
@@ -18,6 +18,10 @@ class CveMeta:
     vuln_class: str
     track: str  # D|E|F|G — the lab track whose failure class this CVE belongs to
     sources: tuple[str, ...]
+    cwe: str
+    precondition: str
+    root_cause: str
+    impact: str
 
 
 CATALOG: list[CveMeta] = [
@@ -33,6 +37,10 @@ CATALOG: list[CveMeta] = [
             "https://nvd.nist.gov/vuln/detail/CVE-2015-7940",
             "https://bugzilla.redhat.com/show_bug.cgi?id=1276272",
         ),
+        cwe="CWE-20",
+        precondition="Attacker can supply an ECDH public point to a Bouncy Castle <=1.50 receiver.",
+        root_cause="No point-on-curve validation before scalar multiplication.",
+        impact="Private-key recovery through an invalid-curve CRT oracle.",
     ),
     CveMeta(
         cve="CVE-2016-9121",
@@ -46,6 +54,10 @@ CATALOG: list[CveMeta] = [
             "https://nvd.nist.gov/vuln/detail/CVE-2016-9121",
             "https://go.googlesource.com/vulndb/+/a2c41878c4ef/data/reports/GO-2020-0010.yaml",
         ),
+        cwe="CWE-20",
+        precondition="JWE with an attacker-controlled epk is processed by go-jose <1.0.4.",
+        root_cause="ECDH-ES skips the same-curve check on the ephemeral public key.",
+        impact="Decryption oracle leading to static ECDH key recovery.",
     ),
     CveMeta(
         cve="CVE-2024-31497",
@@ -59,6 +71,10 @@ CATALOG: list[CveMeta] = [
             "https://nvd.nist.gov/vuln/detail/CVE-2024-31497",
             "https://cert.europa.eu/publications/security-advisories/2024-039/",
         ),
+        cwe="CWE-330",
+        precondition="PuTTY 0.68-0.80 signs with a P-521 key; about 60 signatures are observable.",
+        root_cause="Deterministic nonce generation leaves the top 9 bits of the 512-bit nonce zero.",
+        impact="ECDSA private-key recovery via lattice HNP; affected keys must be replaced.",
     ),
     CveMeta(
         cve="CVE-2024-13176",
@@ -72,6 +88,10 @@ CATALOG: list[CveMeta] = [
             "https://nvd.nist.gov/vuln/detail/CVE-2024-13176",
             "https://groups.google.com/a/openssl.org/g/openssl-announce/c/kV3rF1Zd9RU",
         ),
+        cwe="CWE-208",
+        precondition="Local timing measurement of OpenSSL ECDSA signing on an affected build, especially P-521.",
+        root_cause="Signing time varies with the top word of the nonce inverse.",
+        impact="Partial nonce leakage; key recovery with enough local measurements.",
     ),
     CveMeta(
         cve="CVE-2026-26007",
@@ -85,6 +105,10 @@ CATALOG: list[CveMeta] = [
             "https://nvd.nist.gov/vuln/detail/CVE-2026-26007",
             "https://github.com/pyca/cryptography/commit/0eebb9dbb6343d9bc1d91e5a2482ed4e054a6d8c",
         ),
+        cwe="CWE-20",
+        precondition="A SECT public key outside the prime-order subgroup is accepted by pyca/cryptography <46.0.5.",
+        root_cause="Missing prime-order subgroup validation for binary (SECT) curves.",
+        impact="Small-subgroup attack leaks key bits; ECDSA can be forged in the small subgroup.",
     ),
     CveMeta(
         cve="CVE-2026-33895",
@@ -98,5 +122,9 @@ CATALOG: list[CveMeta] = [
             "https://nvd.nist.gov/vuln/detail/CVE-2026-33895",
             "https://kb.cert.org/vuls/id/725167",
         ),
+        cwe="CWE-347",
+        precondition="node-forge 0.7.4-1.3.3 verifies an Ed25519 signature with S >= L.",
+        root_cause="Non-canonical scalar S is accepted.",
+        impact="Signature malleability; replay/dedup policy bypass, not private-key recovery.",
     ),
 ]

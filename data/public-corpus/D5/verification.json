@@ -1,0 +1,311 @@
+{
+  "schema_version": 1,
+  "description": "D5: signature/verifier differential corpus (EVM strict/lax + Ed25519 canonical/non-canonical).",
+  "source_type": "synthetic",
+  "fixtures": [
+    {
+      "id": "G-valid-0",
+      "class": "valid",
+      "scheme": "secp256k1",
+      "message_hex": "be0e43f2888e628d558dd5efc8f8ae95450180b031085bb0751982586cde74cd",
+      "pubkey": {
+        "x": "21775466941292812643336756716065074746947458993641768746570804306572615967868",
+        "y": "83206268488430160412643961665757562956177810312130611560821532957389418152465"
+      },
+      "encoding_class": "raw65",
+      "canonical": true,
+      "expected_policy": "accept",
+      "cve_tag": null,
+      "provenance": "canonical low-s signature over the order digest",
+      "sig": {
+        "r": "72755344734863258241129448830907440486518580885409585171428987078642338982540",
+        "s": "42029121149159078344095690392789579447806035410555097424057841720348356283900",
+        "v": 0
+      }
+    },
+    {
+      "id": "G-malleable-0",
+      "class": "malleable",
+      "scheme": "secp256k1",
+      "message_hex": "be0e43f2888e628d558dd5efc8f8ae95450180b031085bb0751982586cde74cd",
+      "pubkey": {
+        "x": "21775466941292812643336756716065074746947458993641768746570804306572615967868",
+        "y": "83206268488430160412643961665757562956177810312130611560821532957389418152465"
+      },
+      "encoding_class": "raw65",
+      "canonical": false,
+      "expected_policy": "reject",
+      "cve_tag": "CVE-2026-33895",
+      "provenance": "high-s twin s' = n - s (malleable)",
+      "sig": {
+        "r": "72755344734863258241129448830907440486518580885409585171428987078642338982540",
+        "s": "73762968088157117079475294615898328405031528868519806958547321421169805210437",
+        "v": 1
+      }
+    },
+    {
+      "id": "G-range-0",
+      "class": "range",
+      "scheme": "secp256k1",
+      "message_hex": "be0e43f2888e628d558dd5efc8f8ae95450180b031085bb0751982586cde74cd",
+      "pubkey": {
+        "x": "21775466941292812643336756716065074746947458993641768746570804306572615967868",
+        "y": "83206268488430160412643961665757562956177810312130611560821532957389418152465"
+      },
+      "encoding_class": "raw65",
+      "canonical": false,
+      "expected_policy": "reject",
+      "cve_tag": null,
+      "provenance": "s = 0 (out of range)",
+      "sig": {
+        "r": "72755344734863258241129448830907440486518580885409585171428987078642338982540",
+        "s": "0",
+        "v": 0
+      }
+    },
+    {
+      "id": "G-field-0",
+      "class": "field",
+      "scheme": "secp256k1",
+      "message_hex": "29a1d79214327e77e1d90a5aea96b12273b527285028fd3f3e6375e12e2a51ef",
+      "pubkey": {
+        "x": "21775466941292812643336756716065074746947458993641768746570804306572615967868",
+        "y": "83206268488430160412643961665757562956177810312130611560821532957389418152465"
+      },
+      "encoding_class": "raw65",
+      "canonical": false,
+      "expected_policy": "reject",
+      "cve_tag": null,
+      "provenance": "recipient changed after signing; signature over original digest",
+      "sig": {
+        "r": "72755344734863258241129448830907440486518580885409585171428987078642338982540",
+        "s": "42029121149159078344095690392789579447806035410555097424057841720348356283900",
+        "v": 0
+      }
+    },
+    {
+      "id": "G-encoding-0",
+      "class": "encoding",
+      "scheme": "secp256k1",
+      "message_hex": "be0e43f2888e628d558dd5efc8f8ae95450180b031085bb0751982586cde74cd",
+      "pubkey": {
+        "x": "21775466941292812643336756716065074746947458993641768746570804306572615967868",
+        "y": "83206268488430160412643961665757562956177810312130611560821532957389418152465"
+      },
+      "encoding_class": "der",
+      "canonical": false,
+      "expected_policy": "reject",
+      "cve_tag": null,
+      "provenance": "DER encoding where strict EVM policy expects 65-byte raw",
+      "sig_bytes_hex": "3045022100a0da10d9dc00a73b1ec0494ec0f49e353be844992c9fd7d115a8117e030d6a8c02205ceba3babe9600effe06cdeef46a645f7a94d0f1fa4c4f9bcafba968f3428dfc"
+    },
+    {
+      "id": "G-length-0",
+      "class": "length",
+      "scheme": "secp256k1",
+      "message_hex": "be0e43f2888e628d558dd5efc8f8ae95450180b031085bb0751982586cde74cd",
+      "pubkey": {
+        "x": "21775466941292812643336756716065074746947458993641768746570804306572615967868",
+        "y": "83206268488430160412643961665757562956177810312130611560821532957389418152465"
+      },
+      "encoding_class": "raw63",
+      "canonical": false,
+      "expected_policy": "reject",
+      "cve_tag": null,
+      "provenance": "63-byte truncated signature",
+      "sig_bytes_hex": "a0da10d9dc00a73b1ec0494ec0f49e353be844992c9fd7d115a8117e030d6a8c5ceba3babe9600effe06cdeef46a645f7a94d0f1fa4c4f9bcafba968f3428d"
+    },
+    {
+      "id": "G-ed25519-valid-0",
+      "class": "valid",
+      "encoding_class": "raw64",
+      "canonical": true,
+      "sig_hex": "a665bd2d057d4fd41ce933fe618ebdaf70170880c12ac5642e7fc6771afb80ca78901e10c9041cb6371f2b232e1b1911931abfd2f5a935fa939db8aef9b88a00",
+      "expected_policy": "accept",
+      "cve_tag": null,
+      "provenance": "valid Ed25519 signature (reference keypair from committed seed)",
+      "scheme": "ed25519",
+      "message_hex": "6563636c61622044352065643235353139206d657373616765",
+      "pubkey_hex": "0475cb53d9f84ebb223191be6707937e2e120b495dd99d9b2adebe6502f1711a",
+      "library": "pyca/cryptography",
+      "version": "reference"
+    },
+    {
+      "id": "G-ed25519-noncanon-0",
+      "class": "non_canonical",
+      "encoding_class": "raw64",
+      "canonical": false,
+      "sig_hex": "a665bd2d057d4fd41ce933fe618ebdaf70170880c12ac5642e7fc6771afb80ca6564146de3672e0e0ebc22c60c15f825931abfd2f5a935fa939db8aef9b88a10",
+      "expected_policy": "reject",
+      "cve_tag": "CVE-2026-33895",
+      "provenance": "S' = S + L (non-canonical scalar; node-forge <1.4.0 class)",
+      "scheme": "ed25519",
+      "message_hex": "6563636c61622044352065643235353139206d657373616765",
+      "pubkey_hex": "0475cb53d9f84ebb223191be6707937e2e120b495dd99d9b2adebe6502f1711a",
+      "library": "pyca/cryptography",
+      "version": "reference"
+    }
+  ],
+  "matrix": [
+    {
+      "fixture_id": "G-valid-0",
+      "class": "valid",
+      "scheme": "secp256k1",
+      "adapter": "strict",
+      "expected": "accept",
+      "actual": "accept"
+    },
+    {
+      "fixture_id": "G-valid-0",
+      "class": "valid",
+      "scheme": "secp256k1",
+      "adapter": "lax",
+      "expected": "accept",
+      "actual": "accept"
+    },
+    {
+      "fixture_id": "G-valid-0",
+      "class": "valid",
+      "scheme": "secp256k1",
+      "adapter": "ed25519_na",
+      "expected": "accept",
+      "actual": "n_a"
+    },
+    {
+      "fixture_id": "G-malleable-0",
+      "class": "malleable",
+      "scheme": "secp256k1",
+      "adapter": "strict",
+      "expected": "reject",
+      "actual": "reject"
+    },
+    {
+      "fixture_id": "G-malleable-0",
+      "class": "malleable",
+      "scheme": "secp256k1",
+      "adapter": "lax",
+      "expected": "reject",
+      "actual": "accept"
+    },
+    {
+      "fixture_id": "G-malleable-0",
+      "class": "malleable",
+      "scheme": "secp256k1",
+      "adapter": "ed25519_na",
+      "expected": "reject",
+      "actual": "n_a"
+    },
+    {
+      "fixture_id": "G-range-0",
+      "class": "range",
+      "scheme": "secp256k1",
+      "adapter": "strict",
+      "expected": "reject",
+      "actual": "reject"
+    },
+    {
+      "fixture_id": "G-range-0",
+      "class": "range",
+      "scheme": "secp256k1",
+      "adapter": "lax",
+      "expected": "reject",
+      "actual": "reject"
+    },
+    {
+      "fixture_id": "G-range-0",
+      "class": "range",
+      "scheme": "secp256k1",
+      "adapter": "ed25519_na",
+      "expected": "reject",
+      "actual": "n_a"
+    },
+    {
+      "fixture_id": "G-field-0",
+      "class": "field",
+      "scheme": "secp256k1",
+      "adapter": "strict",
+      "expected": "reject",
+      "actual": "reject"
+    },
+    {
+      "fixture_id": "G-field-0",
+      "class": "field",
+      "scheme": "secp256k1",
+      "adapter": "lax",
+      "expected": "reject",
+      "actual": "reject"
+    },
+    {
+      "fixture_id": "G-field-0",
+      "class": "field",
+      "scheme": "secp256k1",
+      "adapter": "ed25519_na",
+      "expected": "reject",
+      "actual": "n_a"
+    },
+    {
+      "fixture_id": "G-encoding-0",
+      "class": "encoding",
+      "scheme": "secp256k1",
+      "adapter": "strict",
+      "expected": "reject",
+      "actual": "reject"
+    },
+    {
+      "fixture_id": "G-encoding-0",
+      "class": "encoding",
+      "scheme": "secp256k1",
+      "adapter": "lax",
+      "expected": "reject",
+      "actual": "reject"
+    },
+    {
+      "fixture_id": "G-encoding-0",
+      "class": "encoding",
+      "scheme": "secp256k1",
+      "adapter": "ed25519_na",
+      "expected": "reject",
+      "actual": "n_a"
+    },
+    {
+      "fixture_id": "G-length-0",
+      "class": "length",
+      "scheme": "secp256k1",
+      "adapter": "strict",
+      "expected": "reject",
+      "actual": "reject"
+    },
+    {
+      "fixture_id": "G-length-0",
+      "class": "length",
+      "scheme": "secp256k1",
+      "adapter": "lax",
+      "expected": "reject",
+      "actual": "reject"
+    },
+    {
+      "fixture_id": "G-length-0",
+      "class": "length",
+      "scheme": "secp256k1",
+      "adapter": "ed25519_na",
+      "expected": "reject",
+      "actual": "n_a"
+    },
+    {
+      "fixture_id": "G-ed25519-valid-0",
+      "class": "valid",
+      "scheme": "ed25519",
+      "adapter": "ed25519_strict",
+      "expected": "accept",
+      "actual": "accept"
+    },
+    {
+      "fixture_id": "G-ed25519-noncanon-0",
+      "class": "non_canonical",
+      "scheme": "ed25519",
+      "adapter": "ed25519_strict",
+      "expected": "reject",
+      "actual": "reject"
+    }
+  ]
+}

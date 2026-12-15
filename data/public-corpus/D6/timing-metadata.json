@@ -1,0 +1,36 @@
+{
+  "schema_version": 2,
+  "description": "D6: timing trace corpus. Real measurement (native C probe when available); synthetic workload standing in for a scalar multiplication — not a CVE measurement.",
+  "source_type": "synthetic",
+  "label": "synthetic",
+  "host_suitable_for_cve_timing": false,
+  "host": "Linux-7.0.0-1013-oracle-aarch64-with-glibc2.39",
+  "python": "3.12.3",
+  "collector": "native-c",
+  "timer": "clock_gettime(CLOCK_MONOTONIC)",
+  "cycles_counter": "cntvct_el0",
+  "probe_source": "lab/corpus/d6_probe.c",
+  "compiler": "gcc (conda-forge gcc 15.3.0-7) 15.3.0",
+  "cycles_note": "ARM virtual counter ticks at the system counter frequency — not core cycles",
+  "checksum": {
+    "vuln": "06c5b05f5289df20",
+    "ct": "0169ce27b3860a90"
+  },
+  "work_scale": 20000,
+  "traces_per_class": 25000,
+  "total_traces": 100000,
+  "order": "targets vuln,ct × trials × bits 0,1 (bit classes of a trial measured back to back)",
+  "median_ns": {
+    "vuln_bit0": 40.0,
+    "vuln_bit1": 33360.0,
+    "ct_bit0": 33360.0,
+    "ct_bit1": 33360.0
+  },
+  "note": "Synthetic calibration signal only. The native C probe is the real path when clang/gcc is available.",
+  "median_cpu_cycles": {
+    "vuln_bit0": 1.0,
+    "vuln_bit1": 834.0,
+    "ct_bit0": 834.0,
+    "ct_bit1": 834.0
+  }
+}

@@ -13,3 +13,20 @@
 - **Real-CVE measurement:** **chưa hoàn thành** (giới hạn host) — để dành host Linux x86_64 / corpus historical M8.
 
 **Consequences:** Kết quả Track F ở M7 là chứng minh phương pháp + nối HNP trên synthetic, không phải số liệu CVE thực. Thống kê thuần Python (bootstrap, Mann–Whitney) — không numpy/scipy. Độ phân giải 41.67 ns giới hạn tín hiệu đo được tối thiểu.
+
+## Bổ sung 2026-12-07 — timer theo nền tảng, compiler không hardcode
+
+Quyết định trên chỉ chạy được trên macOS (`mach_absolute_time` trong cả Python và C, `clang` hardcode), trong khi
+host yêu cầu là Linux x86_64. Giữ nguyên ý chính, sửa phần triển khai:
+
+- **Timer:** probe C dùng `clock_gettime(CLOCK_MONOTONIC)` trên Linux, `mach_absolute_time` trên macOS; Python
+  (`lab.track_f.environment.timer_info`) chọn theo `platform.system()`.
+- **Độ phân giải:** do **chính probe C tự đo** (`probe timer`, trung vị các bước tăng nhỏ nhất) và được dùng để
+  phân tích chính các vết do probe đó đo. Giá trị đo từ Python chỉ là **ước lượng trên** (gồm overhead của
+  interpreter) và được ghi nhãn `estimate` — đã thấy sai tới 17.080 ns so với 40 ns đo bằng C trên cùng máy.
+- **Compiler:** `$CC`, ngược lại `clang` → `gcc` → `cc` đầu tiên có trên `PATH`; lệnh được ghi vào
+  `collection.json` để chứng minh hai phía dùng cùng toolchain. Không có compiler thì báo lỗi rõ ràng.
+- **Không đổi:** thống kê, translator gate, hai mức kết luận, kết luận "chưa đo CVE thực".
+
+**Bằng chứng:** `lab.cycle --track F` trên Linux/aarch64: `vuln` detected (chênh median 1.840 ns), `fixed`
+not_detected (chênh 0) → `fixed_verified`. ADR này **không** tuyên bố đã đạt yêu cầu 100.000 vết / RDTSC / host x86_64.

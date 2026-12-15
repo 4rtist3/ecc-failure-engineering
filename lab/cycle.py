@@ -1,0 +1,75 @@
+"""The Topic 14 loop in one command: `make cycle TRACK=D`.
+
+1. attack the VULNERABLE target   (deploy/profiles/vulnerable.yaml)
+2. switch the parameter → FIXED   (deploy/profiles/fixed.yaml)
+3. replay the SAME attack          (solver, corpus, seed, budget unchanged)
+
+verdict = fixed_verified      attack worked before, is blocked after  → the fix is proven
+          not_fixed           attack still works after               → parameter change is insufficient
+          attack_never_worked attack failed even before             → no evidence of the fault
+Everything is kept: runs/cycles/<track>-<ts>/cycle.json + both run manifests.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+from datetime import UTC, datetime
+from pathlib import Path
+
+from lab.common.environment import REPO_ROOT
+from lab.common.paths import next_run_name
+from lab.run_track import write_aggregate_manifest
+
+ROOT = REPO_ROOT  # the one definition of "repo root" — never count parents[] here
+VERDICT_VI = {
+    "fixed_verified": "Tấn công thành công ở bản lỗi và bị chặn ở bản vá",
+    "not_fixed": "Tấn công VẪN thành công sau khi đổi parameter — chưa đủ",
+    "attack_never_worked": "Tấn công không thành công ngay ở bản lỗi — chưa có bằng chứng",
+}
+
+
+def run_cycle(track: str, runs_root: Path, truth_root: Path) -> dict:
+    from lab.run_track import run_track
+
+    before = run_track(track, "vulnerable", runs_root, truth_root)
+    after = run_track(track, "fixed", runs_root, truth_root)
+    if not before["attack_succeeded"]:
+        verdict = "attack_never_worked"
+    elif after["attack_succeeded"]:
+        verdict = "not_fixed"
+    else:
+        verdict = "fixed_verified"
+    runs_root.mkdir(parents=True, exist_ok=True)
+    stamp = next_run_name(runs_root / "cycles", prefix=f"{track}-")  # no throwaway directory
+    out_dir = runs_root / "cycles" / f"{track}-{stamp}"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    out = {
+        "track": track, "verdict": verdict, "verdict_vi": VERDICT_VI[verdict],
+        "before": {**before, "profile": "vulnerable"},
+        "after": {**after, "profile": "fixed"},
+        "attack_unchanged": True,
+        "parameter_changed": "deploy/profiles/vulnerable.yaml → deploy/profiles/fixed.yaml",
+    }
+    (out_dir / "cycle.json").write_text(json.dumps(out, indent=2) + "\n")
+    mf = write_aggregate_manifest(out_dir, runs_root.resolve().parent, track=track, profile="cycle",
+                                  status="completed", outcome=verdict, sample_count=2)
+    return {**out, "manifest": str(mf)}
+
+
+def build_parser() -> argparse.ArgumentParser:
+    ap = argparse.ArgumentParser(prog="lab.cycle")
+    ap.add_argument("--track", required=True, choices=list("DEFG"))
+    ap.add_argument("--runs-root", type=Path, default=ROOT / "runs", help="where evidence goes (default: <repo>/runs)")
+    ap.add_argument("--truth-root", type=Path, default=ROOT / "runtime" / "truth")
+    return ap
+
+
+def main(argv=None) -> int:
+    args = build_parser().parse_args(argv)
+    print(json.dumps(run_cycle(args.track, args.runs_root, args.truth_root), indent=2, ensure_ascii=False))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

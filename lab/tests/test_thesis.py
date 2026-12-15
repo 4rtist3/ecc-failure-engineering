@@ -32,3 +32,12 @@ def test_thesis_no_secret(tmp_path):
     md = build_thesis(ROOT)
     # sanity: no obvious private-key markers
     assert "private_key" not in md.lower()
+
+
+def test_thesis_has_published_milestones_with_honest_scope():
+    text = build_thesis(ROOT)
+    assert "So sánh với mốc công bố" in text
+    for needle in ("CVE-2024-31497", "Minerva", "TPM-FAIL", "~60 chữ ký", "~500 / 1200 / 2100", "~40.000 vết"):
+        assert needle in text, needle
+    assert "trích từ đề bài" in text and "không tái hiện PuTTY" in text
+    assert "Vòng lặp đề bài" in text and "fixed_verified" in text

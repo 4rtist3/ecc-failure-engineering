@@ -11,4 +11,6 @@ const db = createPool(cfg.databaseUrl);
 await migrate(db);
 await ensureActiveReceiverKey(db, cfg.secretsDir, new Date());
 const app = buildApp({ cfg, client: makeClient(cfg), db, logger: createLogger() });
-await app.listen({ host: "127.0.0.1", port: Number(process.env.PORT ?? 8080) });
+// Loopback by default (host processes). The compose backend sets API_HOST=0.0.0.0 so nginx/relayer on the
+// app/rpc networks can reach it; nothing is published except through the edge.
+await app.listen({ host: process.env.API_HOST ?? "127.0.0.1", port: Number(process.env.PORT ?? 8080) });

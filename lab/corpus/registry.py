@@ -14,11 +14,11 @@ from pathlib import Path
 # id -> (label, source_type, description). Labels: historical | synthetic | ctf-style.
 CORPUS_LABELS: dict[str, tuple[str, str, str]] = {
     "D1": ("synthetic", "generated-toy-curves", "Toy elliptic curves (ECDLP baselines, Track A)"),
-    "D2": ("synthetic", "golden-eip712-vectors", "Golden EIP-712 vectors shared TS/Python/Solidity"),
-    "D3": ("synthetic", "generated-biased-nonce-ecdsa", "Biased-nonce ECDSA signature sets (Track E HNP)"),
-    "D4": ("synthetic", "generated-invalid-curve-points", "Invalid-curve / small-subgroup points (Track D)"),
-    "D5": ("ctf-style", "generated-verifier-mutations", "Signature/verifier mutations (Track G policy matrix)"),
-    "D6": ("synthetic", "collected-timing-traces", "Timing traces from native probe (Track F)"),
+    "D2": ("synthetic", "ecdlp-benchmarks", "ECDLP benchmark corpus (baseline A: exhaustive/BSGS vs Pollard rho)"),
+    "D3": ("synthetic", "generated-biased-nonce-ecdsa", "Biased-nonce ECDSA signature sets (Track E HNP, CVE-2024-31497 class)"),
+    "D4": ("synthetic", "generated-invalid-curve-points", "Invalid-curve / small-subgroup point-validation corpus (Track D)"),
+    "D5": ("synthetic", "generated-verifier-mutations", "Signature/verifier differential corpus (Track G policy matrix)"),
+    "D6": ("synthetic", "collected-timing-traces", "Timing trace corpus, 100 000 traces (Track F): native C probe, real wall time + hardware counter; synthetic workload standing in for a scalar multiplication, not a CVE measurement"),
     "D7": ("historical", "cve-dossiers", "Six historical CVE dossiers with reproduction status"),
     "D8": ("ctf-style", "generated-lattice-challenges", "ECDSA nonce-leak lattice challenges (Track E+): MSB/LSB/window/linear"),
 }
@@ -28,8 +28,11 @@ _VALID_LABELS = {"historical", "synthetic", "ctf-style"}
 # id -> list of candidate artifact relative paths (committed files, if present)
 _ARTIFACTS: dict[str, list[str]] = {
     "D1": ["data/public-corpus/D1/curves.json"],
-    "D2": ["packages/schemas/fixtures/valid/swap-order__basic.json"],
+    "D2": ["data/public-corpus/D2/ecdlp-benchmarks.json"],
+    "D3": ["data/public-corpus/D3/biased-signatures.json"],
     "D4": ["data/public-corpus/D4/points.json"],
+    "D5": ["data/public-corpus/D5/verification.json"],
+    "D6": ["data/public-corpus/D6/timing-traces.jsonl", "data/public-corpus/D6/timing-metadata.json"],
     "D7": [
         f"data/public-corpus/D7/{cve}.json"
         for cve in (
@@ -53,7 +56,11 @@ def sha256_file(p: Path) -> str:
 
 
 def _media_type(p: Path) -> str:
-    return "application/json" if p.suffix == ".json" else "application/octet-stream"
+    if p.suffix == ".json":
+        return "application/json"
+    if p.suffix == ".jsonl":
+        return "application/x-ndjson"
+    return "application/octet-stream"
 
 
 def build_registry(root: Path, labels: dict[str, tuple[str, str, str]] | None = None) -> dict:

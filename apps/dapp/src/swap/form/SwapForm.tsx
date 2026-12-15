@@ -1,61 +1,159 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { formatUnits, minAmountOut, parseUnits } from "../../lib/amount.js";
 import type { QuoteResult } from "../../lib/quote.js";
+import type { TokenInfo } from "../../lib/config.js";
 
-export interface TokenInfo { symbol: string; address: string; decimals: number; }
+export type { TokenInfo } from "../../lib/config.js";
+
+export interface ReviewRequest { amountIn: bigint; minOut: bigint; tokenIn: TokenInfo; tokenOut: TokenInfo; quoteBlock: bigint }
 
 export interface SwapFormProps {
   tokens: [TokenInfo, TokenInfo];
+  /** Token-in balance in base units (optional; enables "Tối đa"). */
+  balanceIn?: bigint | null;
+  disabled?: boolean;
   onQuote: (p: { amountIn: bigint; tokenIn: string }) => Promise<QuoteResult | null>;
-  onReview: (r: { amountIn: bigint; minOut: bigint; tokenIn: TokenInfo; tokenOut: TokenInfo }) => void;
+  onReview: (r: ReviewRequest) => void;
 }
 
-/** U02/UI07/UI08: amount (decimal→base units), pair, recipient, slippage, deadline, quote block. */
-export function SwapForm({ tokens, onQuote, onReview }: SwapFormProps) {
+const SLIPPAGE_PRESETS = [
+  { bps: 10, label: "0.1%" },
+  { bps: 50, label: "0.5%" },
+  { bps: 100, label: "1%" },
+];
+
+/** U02/UI07/UI08: amount (decimal→base units), pair, slippage, quote block with the backend block number.
+ *  Two token cards with a flip button between them; the "receive" card is the live quote. */
+export function SwapForm({ tokens, balanceIn, disabled, onQuote, onReview }: SwapFormProps) {
   const [amount, setAmount] = useState("");
   const [flip, setFlip] = useState(false);
   const [slippageBps, setSlippageBps] = useState(50);
   const [error, setError] = useState<string | null>(null);
   const [quote, setQuote] = useState<QuoteResult | null>(null);
+  const [quoteState, setQuoteState] = useState<"idle" | "loading" | "ready" | "error">("idle");
+  const seq = useRef(0); // local guard: a late stale answer must not clobber a newer quote
 
   const tokenIn = flip ? tokens[1] : tokens[0];
   const tokenOut = flip ? tokens[0] : tokens[1];
 
-  async function onAmount(value: string) {
-    setAmount(value);
+  async function quoteFor(value: string, flipped: boolean) {
+    const mine = ++seq.current;
     setQuote(null);
+    setQuoteState("idle");
     if (value === "") { setError(null); return; }
+    const inTok = flipped ? tokens[1] : tokens[0];
     let amountIn: bigint;
     try {
-      amountIn = parseUnits(value, tokenIn.decimals);
+      amountIn = parseUnits(value, inTok.decimals);
     } catch {
       setError("Số tiền không hợp lệ");
       return;
     }
     if (amountIn === 0n) { setError("Số tiền phải lớn hơn 0"); return; }
     setError(null);
-    const q = await onQuote({ amountIn, tokenIn: tokenIn.address });
-    if (q) setQuote(q); // null = stale response, ignored (UI07)
+    setQuoteState("loading");
+    let q: QuoteResult | null;
+    try {
+      q = await onQuote({ amountIn, tokenIn: inTok.address });
+    } catch {
+      if (mine === seq.current) setQuoteState("error");
+      return;
+    }
+    if (mine !== seq.current) return; // stale: a newer request owns the form
+    if (q) { setQuote(q); setQuoteState("ready"); } else setQuoteState("idle");
   }
+
+  const onAmount = (value: string) => { setAmount(value); void quoteFor(value, flip); };
+  const onFlip = () => { const next = !flip; setFlip(next); void quoteFor(amount, next); };
+
+  let amountIn: bigint | null = null;
+  try { amountIn = amount ? parseUnits(amount, tokenIn.decimals) : null; } catch { amountIn = null; }
+  const minOut = quote && amountIn ? minAmountOut(quote.amountOut, slippageBps) : null;
+  const rate = quote && amountIn
+    ? Number(formatUnits(quote.amountOut, tokenOut.decimals)) / Number(formatUnits(amountIn, tokenIn.decimals))
+    : null;
+  const short = amountIn !== null && balanceIn !== undefined && balanceIn !== null && amountIn > balanceIn;
 
   return (
     <section aria-label="swap-form">
-      <input aria-label="amount" value={amount} onChange={(e) => onAmount(e.target.value)} />
-      <button type="button" onClick={() => setFlip((f) => !f)}>Đổi chiều</button>
-      <input aria-label="slippage-bps" type="number" value={slippageBps}
-             onChange={(e) => {
-               const n = Math.floor(Number(e.target.value));
-               setSlippageBps(Number.isFinite(n) ? Math.min(10000, Math.max(0, n)) : 0);
-             }} />
-      {error && <p role="alert">{error}</p>}
+      <div className={`token-card${short ? " short" : ""}`}>
+        <div className="tc-head">
+          <span>Bạn trả <strong data-testid="token-in">{tokenIn.symbol}</strong></span>
+          {balanceIn !== undefined && balanceIn !== null && (
+            <span>
+              Số dư <span className="mono">{formatUnits(balanceIn, tokenIn.decimals)}</span>{" "}
+              <button type="button" className="link" onClick={() => onAmount(formatUnits(balanceIn, tokenIn.decimals))}>Tối đa</button>
+            </span>
+          )}
+        </div>
+        <div className="tc-body">
+          <input className="input input-xl" aria-label="amount" inputMode="decimal" placeholder="0.0" value={amount} disabled={disabled}
+                 onChange={(e) => onAmount(e.target.value)} />
+          <span className="token-tag">{tokenIn.symbol}</span>
+        </div>
+      </div>
+
+      <div className="swap-mid">
+        <button type="button" className="flip" aria-label="Đổi chiều" title="Đổi chiều" onClick={onFlip}>⇅</button>
+      </div>
+
+      <div className="token-card">
+        <div className="tc-head">
+          <span>Nhận (ước tính) <strong data-testid="token-out">{tokenOut.symbol}</strong></span>
+          <span>phí pool 3/1000</span>
+        </div>
+        <div className="tc-body">
+          <span className={`est mono${quote ? "" : " pending"}`} data-testid="est-out" aria-live="polite">
+            {quoteState === "loading" ? "…" : quote ? formatUnits(quote.amountOut, tokenOut.decimals) : "0"}
+          </span>
+          <span className="token-tag">{tokenOut.symbol}</span>
+        </div>
+      </div>
+
+      <div className="slippage">
+        <span className="muted small">Trượt giá tối đa</span>
+        {SLIPPAGE_PRESETS.map((p) => (
+          <button key={p.bps} type="button" className={`btn btn-sm${slippageBps === p.bps ? " active" : ""}`} aria-pressed={slippageBps === p.bps}
+                  disabled={disabled} onClick={() => setSlippageBps(p.bps)}>{p.label}</button>
+        ))}
+        <input className="input" aria-label="slippage-bps" type="number" min={0} max={10000} value={slippageBps} disabled={disabled}
+               onChange={(e) => {
+                 const n = Math.floor(Number(e.target.value));
+                 setSlippageBps(Number.isFinite(n) ? Math.min(10000, Math.max(0, n)) : 0);
+               }} />
+        <span className="muted small">bps</span>
+      </div>
+
+      {error && <p className="alert" role="alert">{error}</p>}
+      {quoteState === "loading" && <p className="muted" data-testid="quote-loading">Đang lấy quote…</p>}
+      {quoteState === "error" && <p className="alert" role="alert" data-testid="quote-error">Không lấy được quote từ backend. Kiểm tra backend rồi nhập lại.</p>}
+      {short && <p className="alert" role="alert" data-testid="amount-exceeds-balance">Vượt số dư {tokenIn.symbol} hiện có.</p>}
       {quote && (
-        <div data-testid="quote-block">
-          <span data-testid="quote-out">{formatUnits(quote.amountOut, tokenOut.decimals)}</span>
-          <button type="button" onClick={() => onReview({
-            amountIn: parseUnits(amount, tokenIn.decimals),
-            minOut: minAmountOut(quote.amountOut, slippageBps),
-            tokenIn, tokenOut,
-          })}>Xem lại</button>
+        <div className="quote" data-testid="quote-block">
+          <div className="quote-row">
+            <span className="muted">Nhận khoảng</span>
+            <span><strong data-testid="quote-out">{formatUnits(quote.amountOut, tokenOut.decimals)}</strong> {tokenOut.symbol}</span>
+          </div>
+          <div className="quote-row">
+            <span className="muted">Tối thiểu nhận (trừ {slippageBps} bps)</span>
+            <span className="mono">{minOut !== null ? formatUnits(minOut, tokenOut.decimals) : "—"} {tokenOut.symbol}</span>
+          </div>
+          <div className="quote-row">
+            <span className="muted">Tỷ giá</span>
+            <span className="mono">1 {tokenIn.symbol} ≈ {rate !== null && Number.isFinite(rate) ? rate.toLocaleString("vi-VN", { maximumFractionDigits: 6 }) : "—"} {tokenOut.symbol}</span>
+          </div>
+          <div className="quote-row">
+            <span className="muted">Quote tại block</span>
+            <span><span className="mono" data-testid="quote-block-number">{quote.blockNumber.toString()}</span></span>
+          </div>
+          <p className="muted small" style={{ margin: 0 }}>Quote không bảo đảm thực thi; minOut rào trượt giá.</p>
+          <div className="quote-actions">
+            <button type="button" className="btn btn-primary" disabled={disabled || minOut === null} onClick={() => onReview({
+              amountIn: parseUnits(amount, tokenIn.decimals),
+              minOut: minOut ?? minAmountOut(quote.amountOut, slippageBps),
+              tokenIn, tokenOut, quoteBlock: quote.blockNumber,
+            })}>Xem lại</button>
+          </div>
         </div>
       )}
     </section>

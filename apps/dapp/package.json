@@ -9,6 +9,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@ecclab/crypto-vectors": "workspace:*",
     "react": "18.3.1",
     "react-dom": "18.3.1",
     "viem": "^2.58.8",

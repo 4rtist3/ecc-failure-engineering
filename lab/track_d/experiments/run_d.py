@@ -19,6 +19,7 @@ def _read_d(truth_dir: Path) -> int:
 
 
 def _run(profile: str, validate: bool, runs_root: Path, truth_root: Path, *, seed, budget, max_queries) -> dict:
+    """`validate` comes from deploy/profiles/<profile>.yaml (receiver.validate_point), never from the caller's mood."""
     cfg = RunConfig("D", profile, "synthetic", "toy-p256-shaped", seed, 1, budget, "lab.track_d.solver.solve_d")
     res = run_oracle_experiment(cfg, DTarget(), lambda td: EcdhOracle(_read_d(td), validate=validate),
                                 evaluate_key_recovery, runs_root=runs_root, truth_root=truth_root, max_queries=max_queries)
@@ -34,6 +35,26 @@ def _run(profile: str, validate: bool, runs_root: Path, truth_root: Path, *, see
     }
 
 
+def _out_dir(runs_root: Path) -> Path:
+    from lab.common.paths import new_run_dir
+
+    return new_run_dir(runs_root / "track-d")
+
+
+def run_side(profile: str, runs_root: Path, truth_root: Path, *, seed: int, budget: float, max_queries: int) -> dict:
+    """One receiver configuration only (Proposal 7.10: mỗi lần thử chỉ bật lỗi liên quan).
+    profile=vulnerable → no point validation; profile=fixed → validates before d·P."""
+    from lab.common.faults import load_profile
+
+    validate = load_profile(profile).receiver.validate_point
+    side = _run(profile, validate, runs_root, truth_root, seed=seed, budget=budget, max_queries=max_queries)
+    side["receiver"] = f"point-validation={'on' if validate else 'off'}"
+    side["breaks"] = "confidentiality_envelope"
+    side["not"] = "wallet_authorization"
+    (_out_dir(runs_root) / "comparison.json").write_text(json.dumps({profile: side}, indent=2) + "\n")
+    return side
+
+
 def compare(runs_root: Path, truth_root: Path, *, seed: int, budget: float, max_queries: int) -> dict:
     vulnerable = _run("vulnerable", False, runs_root, truth_root, seed=seed, budget=budget, max_queries=max_queries)
     fixed = _run("fixed", True, runs_root, truth_root, seed=seed, budget=budget, max_queries=max_queries)
@@ -42,8 +63,7 @@ def compare(runs_root: Path, truth_root: Path, *, seed: int, budget: float, max_
         "fixed": fixed,
         "impact": {"breaks": "confidentiality_envelope", "not": "wallet_authorization"},
     }
-    out_dir = runs_root / "track-d" / datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
-    out_dir.mkdir(parents=True, exist_ok=True)
+    out_dir = _out_dir(runs_root)
     (out_dir / "comparison.json").write_text(json.dumps(out, indent=2) + "\n")
     return out
 

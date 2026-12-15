@@ -1,3 +1,4 @@
+import { signerPolicyOf, signTypedDataWithPolicy } from "@ecclab/crypto-vectors/signer";
 import { createWalletClient, http, parseUnits, type Hex } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { erc20Abi, labChain, makeClient, routerAbi } from "../chain.js";
@@ -20,7 +21,8 @@ const getJson = async (url: string) => {
   return r.json() as Promise<any>;
 };
 
-/** CLI client: config + receiver key from the API, approve if needed, sign EIP-712, encrypt, POST. */
+/** CLI client: config + receiver key from the API, approve if needed, sign EIP-712 with the lab
+ * wallet build the environment publishes (/config.faults.signer — SEC-E01), encrypt, POST. */
 export async function cliSubmit(a: SubmitArgs): Promise<{ orderHash: string; status: string }> {
   const conf = await getJson(`${a.apiUrl}/config`);
   const rk = await getJson(`${a.apiUrl}/receiver-key`);
@@ -44,7 +46,12 @@ export async function cliSubmit(a: SubmitArgs): Promise<{ orderHash: string; sta
     owner: acct.address, tokenIn: tin.address, tokenOut: tout.address, amountIn, minAmountOut: minOut > 0n ? minOut : 1n,
     recipient: acct.address, nonce, deadline: block.timestamp + 600n,
   };
-  const signature = await acct.signTypedData({ domain: orderDomain(cfg), types: orderTypes, primaryType: "SwapOrder", message });
+  const policy = signerPolicyOf(conf.faults);
+  const signature = await signTypedDataWithPolicy(
+    { domain: orderDomain(cfg), types: orderTypes, primaryType: "SwapOrder", message },
+    a.privateKey,
+    policy,
+  );
   const order = Object.fromEntries(Object.entries(message).map(([k, v]) => [k, typeof v === "bigint" ? v.toString() : v]));
   const jwe = await encryptOrderPayload({ schemaVersion: 1, order, signature }, rk.jwk, rk.kid);
   const r = await fetch(`${a.apiUrl}/orders`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jwe }) });

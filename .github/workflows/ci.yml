@@ -1,0 +1,95 @@
+# CI cho Topic 14. Tách job để lỗi ở một lớp không che lớp khác:
+#   py    — lab/tests (toán, solver, corpus, report); cần compiler cho cysignals/fpylll
+#   ts    — DApp unit + typecheck + build
+#   sol   — Foundry (Router/Pool/Track G vectors)
+#   lab   — hợp đồng vận hành 7.11: `make test` (ts+py+sol) rồi `make test-backend` trên anvil + Postgres thật
+#   ops   — kiểm tra tĩnh compose/Makefile/CI (không cần secret hay chain)
+name: ci
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  py:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { submodules: recursive }
+      - uses: astral-sh/setup-uv@v5
+        with: { python-version: "3.12" }
+      - name: headers for cysignals / fpylll
+        run: sudo apt-get update && sudo apt-get install -y libgmp-dev libmpfr-dev
+      - run: uv sync
+      - run: make test-py
+
+  ts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with: { version: 11.10.0 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: make test-ts
+      - run: pnpm --filter @ecclab/dapp typecheck
+      - run: pnpm --filter @ecclab/dapp build
+
+  sol:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { submodules: recursive }
+      - uses: foundry-rs/foundry-toolchain@v1
+      - run: make test-sol
+
+  lab:
+    runs-on: ubuntu-latest
+    needs: [py, ts, sol]
+    steps:
+      - uses: actions/checkout@v4
+        with: { submodules: recursive }
+      - uses: astral-sh/setup-uv@v5
+        with: { python-version: "3.12" }
+      - name: headers for cysignals / fpylll
+        run: sudo apt-get update && sudo apt-get install -y libgmp-dev libmpfr-dev libpq-dev
+      - uses: pnpm/action-setup@v4
+        with: { version: 11.10.0 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      - uses: foundry-rs/foundry-toolchain@v1
+      - run: uv sync
+      - run: pnpm install --frozen-lockfile
+      - name: Postgres lab (127.0.0.1:55432)
+        run: make db-up
+      - name: Hợp đồng vận hành — make test
+        run: make test
+      - name: Backend trên anvil + Postgres thật (không nằm trong make test)
+        run: make test-backend
+      - name: Smoke chain
+        run: make test-chain
+
+  ops:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with: { python-version: "3.12" }
+      - name: Compose parse cho 3 profile
+        run: |
+          for p in standard vulnerable fixed; do
+            docker compose -p ecclab-$p -f deploy/compose/db.yml -f deploy/compose/profiles.yml -f deploy/compose/edge.yml --profile $p config -q
+          done
+      - name: Compose chỉ publish edge + DB loopback
+        run: |
+          docker compose -p ecclab-standard -f deploy/compose/db.yml -f deploy/compose/profiles.yml -f deploy/compose/edge.yml --profile standard config \
+            | grep -E 'published|target:' 
+          test "$(docker compose -p ecclab-standard -f deploy/compose/db.yml -f deploy/compose/profiles.yml -f deploy/compose/edge.yml --profile standard config | grep -c 'published')" = "2"

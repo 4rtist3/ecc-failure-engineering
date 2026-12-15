@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { SwapForm } from "./SwapForm.js";
 
+
 const tokens: [any, any] = [
   { symbol: "LBA", address: "0xA", decimals: 18 },
   { symbol: "LBB", address: "0xB", decimals: 6 },
@@ -47,4 +48,43 @@ describe("SwapForm", () => {
     expect(onReview).toHaveBeenCalled();
   });
 
+
+  it("resets the quote when the pair is flipped and re-quotes for the new token-in (UI07)", async () => {
+    const onQuote = vi.fn(async (p) => ({ amountOut: p.tokenIn === "0xA" ? 5n : 7n, blockNumber: 1n }));
+    render(<SwapForm tokens={tokens} onQuote={onQuote} onReview={vi.fn()} />);
+    fireEvent.change(screen.getByLabelText("amount"), { target: { value: "1.5" } });
+    await waitFor(() => expect(screen.getByTestId("quote-out")).toHaveTextContent("5"));
+    fireEvent.click(screen.getByRole("button", { name: /đổi chiều/i }));
+    await waitFor(() => expect(screen.getByTestId("quote-out")).toHaveTextContent("7"));
+    expect(onQuote).toHaveBeenLastCalledWith({ amountIn: 1_500_000n, tokenIn: "0xB" }); // 6 decimals of LBB
+    expect(screen.getByTestId("token-in")).toHaveTextContent("LBB");
+  });
+
+  it("shows a quote error (not a stale or broken number) when the backend fails", async () => {
+    const onQuote = vi.fn(async () => { throw new Error("boom"); });
+    render(<SwapForm tokens={tokens} onQuote={onQuote} onReview={vi.fn()} />);
+    fireEvent.change(screen.getByLabelText("amount"), { target: { value: "2" } });
+    expect(await screen.findByTestId("quote-error")).toBeInTheDocument();
+    expect(screen.queryByTestId("quote-block")).toBeNull();
+    expect(screen.queryByTestId("quote-loading")).toBeNull();
+  });
+
+  it("ignores a late stale answer that arrives after a newer quote", async () => {
+    let resolveFirst: (v: { amountOut: bigint; blockNumber: bigint }) => void = () => {};
+    const onQuote = vi.fn(async (p: { amountIn: bigint }) =>
+      p.amountIn === 1_000_000_000_000_000_000n ? new Promise<{ amountOut: bigint; blockNumber: bigint }>((r) => { resolveFirst = r; }) : { amountOut: 9n, blockNumber: 2n });
+    render(<SwapForm tokens={tokens} onQuote={onQuote} onReview={vi.fn()} />);
+    fireEvent.change(screen.getByLabelText("amount"), { target: { value: "1" } });
+    fireEvent.change(screen.getByLabelText("amount"), { target: { value: "2" } });
+    await waitFor(() => expect(screen.getByTestId("quote-out")).toHaveTextContent("9"));
+    resolveFirst({ amountOut: 1n, blockNumber: 1n });
+    await new Promise((r) => setTimeout(r, 20));
+    expect(screen.getByTestId("quote-out")).toHaveTextContent("9"); // the stale answer did not clobber it
+  });
+
+  it("shows the quote block number the backend answered for", async () => {
+    render(<SwapForm tokens={tokens} onQuote={async () => ({ amountOut: 1n, blockNumber: 42n })} onReview={vi.fn()} />);
+    fireEvent.change(screen.getByLabelText("amount"), { target: { value: "1" } });
+    expect(await screen.findByTestId("quote-block-number")).toHaveTextContent("42");
+  });
 });

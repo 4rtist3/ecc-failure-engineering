@@ -1,5 +1,5 @@
 /** EIP-712 SwapOrder (mirrors backend orderTypes/orderDomain) + submit payload shape. */
-import { hashTypedData, type Hex } from "viem";
+import { getAddress, hashTypedData, isAddress, type Hex } from "viem";
 
 export const ORDER_TYPES = {
   SwapOrder: [
@@ -45,4 +45,19 @@ export function toPayload(order: SwapOrder, signature: Hex) {
     },
     signature,
   };
+}
+
+/** Recipient input: empty → the owner; a valid address → checksummed; anything else → error. */
+export function resolveRecipient(input: string, owner: Hex): { ok: true; recipient: Hex } | { ok: false; error: string } {
+  const v = input.trim();
+  if (!v) return { ok: true, recipient: owner };
+  if (!isAddress(v, { strict: false })) return { ok: false, error: "Địa chỉ người nhận không hợp lệ" };
+  return { ok: true, recipient: getAddress(v) as Hex };
+}
+
+/** Human deadline in UTC (stable across the operator's time zone): "2026-12-07 11:20 UTC". */
+export function deadlineLabel(deadline: bigint): string {
+  const d = new Date(Number(deadline) * 1000);
+  const p = (n: number) => String(n).padStart(2, "0");
+  return `${d.getUTCFullYear()}-${p(d.getUTCMonth() + 1)}-${p(d.getUTCDate())} ${p(d.getUTCHours())}:${p(d.getUTCMinutes())} UTC`;
 }

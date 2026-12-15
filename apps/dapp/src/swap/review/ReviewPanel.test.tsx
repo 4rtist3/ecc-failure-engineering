@@ -30,4 +30,16 @@ describe("ReviewPanel", () => {
     expect(screen.getByRole("button", { name: /approve router/i })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /ký lệnh/i })).toBeNull();
   });
+
+  it("waits for the on-chain allowance before offering Approve or Sign (no flash of the wrong button)", () => {
+    render(<ReviewPanel order={order} allowance={null} approveState="idle" signState="idle" {...h} />);
+    expect(screen.getByTestId("allowance-loading")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /ký lệnh/i })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: /approve router/i })).toBeNull();
+  });
+  it("shows a backend/wallet error without claiming the order was sent", () => {
+    render(<ReviewPanel order={order} allowance={1000n} approveState="idle" signState="idle" error="RPC timeout" {...h} />);
+    expect(screen.getByTestId("review-error")).toHaveTextContent("RPC timeout");
+    expect(screen.queryByTestId("sign-rejected")).toBeNull();
+  });
 });

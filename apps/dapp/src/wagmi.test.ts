@@ -1,5 +1,62 @@
-import { describe, expect, it } from "vitest";
-import { ANVIL_DEV_ACCOUNT, devWalletAccount } from "./wagmi.js";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { getTypesForEIP712Domain, hashTypedData, parseSignature, recoverAddress, serializeTypedData, type EIP1193Provider, type Hex, type TypedDataDefinition } from "viem";
+import { privateKeyToAccount } from "viem/accounts";
+import type { CreateConnectorFn } from "wagmi";
+import { HALF_N, SECP256K1_N } from "@ecclab/crypto-vectors/policy";
+import { labChain } from "./chain.js";
+import { ANVIL_DEV_ACCOUNT, ANVIL_DEV_SECRET, devWalletAccount, labSignerPolicy, labWallet, resetLabSignerPolicy, selectConnectors, shouldSignLocally } from "./wagmi.js";
+
+const fakeConfig = { chains: [labChain], emitter: { emit() {} } } as never;
+const connectorType = (fn: CreateConnectorFn) => fn(fakeConfig).type;
+
+/** Exactly what viem's signTypedData action puts on the wire: EIP712Domain types derived from the domain. */
+const onTheWire = (td: TypedDataDefinition) =>
+  serializeTypedData({ ...td, domain: td.domain!, types: { EIP712Domain: getTypesForEIP712Domain({ domain: td.domain! }), ...td.types } } as unknown as TypedDataDefinition);
+
+const acct = privateKeyToAccount(ANVIL_DEV_SECRET);
+const typedData = {
+  domain: { name: "ECCLabSwapRouter", version: "1", chainId: 31337, verifyingContract: "0x0000000000000000000000000000000000000042" },
+  types: { SwapOrder: [{ name: "owner", type: "address" }, { name: "nonce", type: "uint256" }] },
+  primaryType: "SwapOrder",
+  message: { owner: acct.address, nonce: 7n },
+} as unknown as TypedDataDefinition;
+
+const invN = (a: bigint) => {
+  let r = 1n;
+  for (let e = SECP256K1_N - 2n, b = a % SECP256K1_N; e > 0n; e >>= 1n) {
+    if (e & 1n) r = (r * b) % SECP256K1_N;
+    b = (b * b) % SECP256K1_N;
+  }
+  return r;
+};
+
+/** size of the nonce behind a low-s signature: k or n−k, whichever is small. */
+function nonceSize(digest: Hex, sig: Hex): bigint {
+  const { r, s } = parseSignature(sig);
+  let k = (((BigInt(digest) + BigInt(r) * BigInt(ANVIL_DEV_SECRET)) * invN(BigInt(s))) % SECP256K1_N + SECP256K1_N) % SECP256K1_N;
+  k = k < SECP256K1_N - k ? k : SECP256K1_N - k;
+  return k;
+}
+
+function stubBackend(signer: { nonce: string; zero_msb_bits: number } | null) {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string) => {
+      if (String(url).endsWith("/config")) return { ok: !!signer, json: async () => ({ chainId: 31337, profile: "x", faults: { signer } }) } as unknown as Response;
+      throw new Error(`RPC is not available in unit tests (${url})`);
+    }),
+  );
+}
+
+async function labProvider(): Promise<EIP1193Provider> {
+  const connector = labWallet(ANVIL_DEV_ACCOUNT)(fakeConfig);
+  return connector.getProvider() as Promise<EIP1193Provider>;
+}
+
+afterEach(() => {
+  resetLabSignerPolicy();
+  vi.unstubAllGlobals();
+});
 
 describe("devWalletAccount (dev-only mock wallet selector)", () => {
   it("returns null when the flag is unset (production: real injected wallet)", () => {
@@ -15,5 +72,57 @@ describe("devWalletAccount (dev-only mock wallet selector)", () => {
   it("checksums an explicit account address passed in the flag", () => {
     const lower = "0x3c44cdddb6a900fa2b585dd299e03d12fa4293bc";
     expect(devWalletAccount({ VITE_DEV_WALLET: lower })).toBe("0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC");
+  });
+
+  it("the dev build always goes through the lab wallet; production never does", () => {
+    expect(selectConnectors({ VITE_DEV_WALLET: "1" })).toHaveLength(1);
+    expect(connectorType(selectConnectors({ VITE_DEV_WALLET: "1" })[0])).toBe("mock");
+    expect(connectorType(selectConnectors({})[0])).not.toBe("mock");
+  });
+});
+
+describe("lab wallet nonce policy (SEC-E01) — read from /config, never from the app", () => {
+  it("shouldSignLocally: only the lab account, only under the biased build", () => {
+    expect(shouldSignLocally({ nonce: "msb_zero", zero_msb_bits: 8 }, ANVIL_DEV_ACCOUNT, ANVIL_DEV_ACCOUNT)).toBe(true);
+    expect(shouldSignLocally({ nonce: "msb_zero", zero_msb_bits: 8 }, ANVIL_DEV_ACCOUNT.toLowerCase(), ANVIL_DEV_ACCOUNT)).toBe(true);
+    expect(shouldSignLocally({ nonce: "msb_zero", zero_msb_bits: 8 }, "0x0000000000000000000000000000000000000001", ANVIL_DEV_ACCOUNT)).toBe(false);
+    expect(shouldSignLocally({ nonce: "deterministic", zero_msb_bits: 0 }, ANVIL_DEV_ACCOUNT, ANVIL_DEV_ACCOUNT)).toBe(false);
+    expect(shouldSignLocally({ nonce: "msb_zero", zero_msb_bits: 8 }, undefined, ANVIL_DEV_ACCOUNT)).toBe(false);
+  });
+
+  it("msb_zero build: the wallet signs locally with a biased nonce and recovers to its own address", async () => {
+    stubBackend({ nonce: "msb_zero", zero_msb_bits: 8 });
+    const provider = await labProvider();
+    for (let i = 0; i < 12; i++) {
+      const td = { ...typedData, message: { owner: acct.address, nonce: 7n + BigInt(i) } } as TypedDataDefinition;
+      const sig = (await provider.request({ method: "eth_signTypedData_v4", params: [ANVIL_DEV_ACCOUNT, onTheWire(td)] } as never)) as Hex;
+      const digest = hashTypedData(td);
+      expect(await recoverAddress({ hash: digest, signature: sig })).toBe(acct.address);
+      expect(BigInt(parseSignature(sig).s)).toBeLessThanOrEqual(HALF_N);
+      expect(nonceSize(digest, sig)).toBeLessThan(2n ** 248n); // top 8 bits of k are zero
+      expect(sig).not.toBe(await acct.signTypedData(td)); // not the node's deterministic signature
+    }
+    expect(fetch).toHaveBeenCalledTimes(1); // /config is read once, then cached
+  });
+
+  it("deterministic build: the request falls through to the node untouched", async () => {
+    stubBackend({ nonce: "deterministic", zero_msb_bits: 0 });
+    const provider = await labProvider();
+    await expect(provider.request({ method: "eth_signTypedData_v4", params: [ANVIL_DEV_ACCOUNT, onTheWire(typedData)] } as never)).rejects.toThrow(/RPC is not available/);
+  });
+
+  it("another account is never signed with the lab key, whatever the policy says", async () => {
+    stubBackend({ nonce: "msb_zero", zero_msb_bits: 8 });
+    const provider = await labProvider();
+    const other = "0x0000000000000000000000000000000000000001";
+    await expect(provider.request({ method: "eth_signTypedData_v4", params: [other, onTheWire(typedData)] } as never)).rejects.toThrow(/RPC is not available/);
+  });
+
+  it("an unreachable or old backend means the safe default", async () => {
+    stubBackend(null);
+    expect(await labSignerPolicy("http://lab.invalid")).toEqual({ nonce: "deterministic", zero_msb_bits: 0 });
+    resetLabSignerPolicy();
+    vi.stubGlobal("fetch", vi.fn(async () => { throw new Error("down"); }));
+    expect(await labSignerPolicy("http://lab.invalid")).toEqual({ nonce: "deterministic", zero_msb_bits: 0 });
   });
 });

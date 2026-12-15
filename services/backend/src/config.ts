@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { DEFAULT_DATABASE_URL } from "./db/pool.js";
+import { loadFaults, type FaultParams, type Profile } from "./faults.js";
 
 export const REPO_ROOT = join(import.meta.dirname, "..", "..", "..");
 
@@ -10,8 +11,17 @@ export interface TokenInfo {
   decimals: number;
 }
 
+export type { Profile };
+const PROFILES: Profile[] = ["standard", "vulnerable", "fixed"];
+
 export interface AppConfig {
   chainId: number;
+  /** Deployment profile: selects the DB schema/secret dir AND, through `faults`, which controls
+   * the receiver / verifier actually run. The profile is fixed at process start; nothing in the
+   * API can change it. */
+  profile: Profile;
+  /** Fault parameters of deploy/profiles/<profile>.yaml — the same file the lab tracks read. */
+  faults: FaultParams;
   rpcUrl: string;
   databaseUrl: string;
   secretsDir: string;
@@ -29,8 +39,16 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
   const manifestPath = env.DEPLOYMENT_MANIFEST ?? join(REPO_ROOT, "deployments", "31337.json");
   const m = JSON.parse(readFileSync(manifestPath, "utf8"));
   const tok = (t: any): TokenInfo => ({ address: t.address, symbol: t.symbol, decimals: Number(t.decimals) });
+  const rawProfile = env.SWAP_PROFILE ?? "standard";
+  if (!PROFILES.includes(rawProfile as Profile)) {
+    throw new Error(`SWAP_PROFILE must be one of ${PROFILES.join(", ")}; got ${JSON.stringify(rawProfile)}`);
+  }
   return {
     chainId: Number(m.chainId),
+    profile: rawProfile as Profile,
+    // Fails fast at startup when the profile file is missing, inconsistent, or lies about
+    // disabled_controls — a mislabelled environment must never come up.
+    faults: loadFaults(rawProfile as Profile, env.PROFILES_DIR),
     rpcUrl: env.RPC_URL ?? "http://127.0.0.1:8545",
     databaseUrl: env.DATABASE_URL ?? DEFAULT_DATABASE_URL,
     secretsDir: env.SECRETS_DIR ?? join(REPO_ROOT, "runtime", "secrets"),

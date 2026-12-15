@@ -13,7 +13,9 @@ psql "postgres://ecclab:ecclab@127.0.0.1:55432/ecclab" -qc "DROP SCHEMA IF EXIST
 printf '0x5de4111afa1a4b94908f83103eb1f1706367c2e68ca870fc3fb9a804cdab365a' > "$SECRETS_DIR/relayer.key"; chmod 600 "$SECRETS_DIR/relayer.key"
 bash scripts/chain/reset.sh >/dev/null
 pids=()
-cleanup() { for p in "${pids[@]}"; do kill "$p" 2>/dev/null || true; done; bash "$ROOT/scripts/chain/down.sh"; }
+# `npx tsx` -> tsx -> node: stop the WHOLE tree, or a stale relayer keeps the DB advisory lock.
+. "$ROOT/scripts/lib/process.sh"
+cleanup() { for p in "${pids[@]}"; do stop_tree "$p"; done; bash "$ROOT/scripts/chain/down.sh"; }
 trap cleanup EXIT
 cd services/backend
 npx tsx src/main/api.ts > "../../$LOGS/api.log" 2>&1 & pids+=($!)

@@ -1,0 +1,112 @@
+# Ontology thực thể/quan hệ/ràng buộc cho hệ thống Topic 14 (Proposal 7.7).
+# Đây là ontology thiết kế (JSON/YAML), không bắt buộc kho RDF. ID ổn định để test/teammate
+# tham chiếu; không chứa secret.
+
+version: 1
+entities:
+  - id: User
+    attributes: [userId]
+    notes: Người dùng cuối; không giữ private key ở backend.
+  - id: Wallet
+    attributes: [walletId, chainId, address]
+    relations: [User controls Wallet, Wallet signs SwapOrder]
+  - id: SwapOrder
+    attributes: [orderHash, owner, tokenIn, tokenOut, amountIn, minAmountOut, recipient, nonce, deadline]
+    relations: [SwapOrder swaps TokenIn for TokenOut, SwapOrder pays Recipient]
+  - id: Signature
+    attributes: [algorithm, curve, bytes, orderHash]
+    relations: [Signature authenticates SwapOrder, Signature verifiedBy Verifier]
+  - id: Envelope
+    attributes: [envelopeId, kid, epk, ciphertext, tag]
+    relations: [Envelope contains SwapOrder, Envelope encryptedFor Receiver]
+  - id: Key
+    attributes: [kid, purpose, algorithm, curve, validFrom, retireAfter, status]
+    purposes: [wallet-signing, receiver-ecdh, relayer-gas]
+    constraints: [one-key-one-purpose]
+  - id: Receiver
+    attributes: [receiverId, kid]
+    relations: [Receiver decrypts Envelope, Receiver validates Point]
+  - id: Verifier
+    attributes: [verifierId, policy]
+    relations: [Verifier verifies Signature]
+  - id: Relayer
+    attributes: [relayerId, gasKid]
+    relations: [Relayer submits Transaction]
+  - id: Router
+    attributes: [chainId, address, domainSeparator]
+    relations: [Router executes SwapOrder, Router consumes Nonce]
+  - id: Pool
+    attributes: [chainId, address, reserve0, reserve1]
+    relations: [Pool holds Token reserves, Pool emits Swap]
+  - id: Token
+    attributes: [chainId, address, symbol, decimals]
+  - id: Transaction
+    attributes: [chainId, txHash, status, blockHash]
+    relations: [Transaction submits SwapOrder]
+  - id: Receipt
+    attributes: [chainId, txHash, blockNumber, status]
+    relations: [Receipt confirms Transaction]
+  - id: Experiment
+    attributes: [runId, track, profile, sourceType, curve, build, seed, sampleCount]
+    relations: [Experiment targets Component, Experiment produces Evidence]
+  - id: Evidence
+    attributes: [evidenceId, runId, artifactPath, sha256]
+    relations: [Evidence belongsTo Experiment]
+  - id: Control
+    attributes: [controlId, serviceId, imageDigest, zone]
+    ids: [SEC-L01, SEC-C01, SEC-S01, SEC-E01]
+  - id: Deployment
+    attributes: [deploymentId, profile, imageDigest, zone]
+  - id: Service
+    attributes: [serviceId, image, imageDigest, network]
+  - id: Host
+    attributes: [hostId, os, arch, cpu]
+  - id: Network
+    attributes: [networkId, zone]
+    zones: [edge, app, rpc, lab]
+  - id: Policy
+    attributes: [policyId, source, destination, port]
+  - id: Asset
+    attributes: [assetId, kind]
+
+relations:
+  - {id: R01, from: User, to: Wallet, type: controls}
+  - {id: R02, from: Wallet, to: SwapOrder, type: signs}
+  - {id: R03, from: SwapOrder, to: Token, type: swaps, note: tokenIn/tokenOut}
+  - {id: R04, from: Signature, to: SwapOrder, type: authenticates}
+  - {id: R05, from: Envelope, to: SwapOrder, type: contains}
+  - {id: R06, from: Envelope, to: Receiver, type: encryptedFor}
+  - {id: R07, from: Receiver, to: Envelope, type: decrypts}
+  - {id: R08, from: Relayer, to: Transaction, type: submits}
+  - {id: R09, from: Transaction, to: SwapOrder, type: submits}
+  - {id: R10, from: Router, to: SwapOrder, type: executes}
+  - {id: R11, from: Pool, to: Token, type: holds}
+  - {id: R12, from: Receipt, to: Transaction, type: confirms}
+  - {id: R13, from: Experiment, to: Evidence, type: produces}
+  - {id: R14, from: Control, to: Asset, type: protects}
+  - {id: R15, from: Service, to: Host, type: deployedOn}
+  - {id: R16, from: Service, to: Network, type: joins}
+  - {id: R17, from: Policy, to: Service, type: allows}
+
+constraints:
+  - id: C01
+    text: >-
+      Một order có đúng một owner và một domain; nonce chỉ được tiêu thụ một lần cho owner
+      tại Router đó. Chữ ký không phải ID nghiệp vụ.
+    controls: [SEC-L01]
+  - id: C02
+    text: >-
+      Một khóa có một purpose (wallet-signing, receiver-ecdh, relayer-gas); không tái sử dụng
+      khóa ECDH làm khóa ký ví; không suy diễn lộ receiver key → sở hữu wallet.
+    controls: [SEC-S01]
+  - id: C03
+    text: >-
+      Mỗi evidence thuộc một run, một profile và phiên bản xác định; historical-cve phải chỉ ra
+      build gốc; synthetic-app chỉ chứng minh cấu hình lab. Receipt thành công truy được tới
+      order hash và dữ liệu đã ký.
+    controls: [SEC-E01]
+  - id: C04
+    text: >-
+      Khi profile lỗi tắt một control, phải ghi controlId vào run manifest; DApp không có nút
+      bật lỗi.
+    controls: [SEC-L01, SEC-C01, SEC-S01, SEC-E01]

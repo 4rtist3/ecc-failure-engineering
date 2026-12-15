@@ -17,6 +17,9 @@ importers:
 
   apps/dapp:
     dependencies:
+      '@ecclab/crypto-vectors':
+        specifier: workspace:*
+        version: link:../../packages/crypto-vectors
       '@tanstack/react-query':
         specifier: ^5.62.0
         version: 5.108.4(@types/react@18.3.32)(react@18.3.1)
