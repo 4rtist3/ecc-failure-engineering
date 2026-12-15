@@ -27,13 +27,13 @@ def build(out_dir: Path) -> list[Path]:
     c = load_d1()["secp256k1"]
     paths = []
 
-    d1, Q1, sigs1, m1 = sign_msb_known(c, 12, known_bits=244, seed=101)
+    d1, Q1, sigs1, m1 = sign_msb_known(c, 48, known_bits=8, seed=101)
     paths.append(_write(out_dir / "msb_known.json", {
         "model": "msb_known", "curve": "secp256k1", "public_key": _pub(Q1),
         "known_bits": m1["known_bits"], "known_vals": [str(v) for v in m1["known_vals"]],
         "signatures": _sig_list(sigs1)}))
 
-    d2, Q2, sigs2, m2 = sign_lsb_known(c, 12, known_bits=244, seed=202)
+    d2, Q2, sigs2, m2 = sign_lsb_known(c, 48, known_bits=8, seed=202)
     paths.append(_write(out_dir / "lsb_known.json", {
         "model": "lsb_known", "curve": "secp256k1", "public_key": _pub(Q2),
         "known_bits": m2["known_bits"], "known_vals": [str(v) for v in m2["known_vals"]],

@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-15T21:53:02Z",
+  "generated_at": "2026-12-15T22:23:39Z",
   "entries": [
     {
       "id": "D1",
@@ -164,15 +164,15 @@
         {
           "artifact_id": "D8-msb_known",
           "relative_path": "data/public-corpus/D8/msb_known.json",
-          "sha256": "592c03f27472c6d9c570d8e4810501b798986b0ef876bb814a8faadb11c0b647",
-          "size": 4759,
+          "sha256": "38baf728671edcea3e2548b097023415c90416881bcf26b7dfc2c246d9f3ab6c",
+          "size": 14649,
           "media_type": "application/json"
         },
         {
           "artifact_id": "D8-lsb_known",
           "relative_path": "data/public-corpus/D8/lsb_known.json",
-          "sha256": "6d9effdb84339fc883c132e379435a480f6e56cf65f296b638c38dd93375ab0f",
-          "size": 4762,
+          "sha256": "ffc95f33be3e3685df672959245a6cefb00a40f53de3efc13d2b8477cddd261b",
+          "size": 14663,
           "media_type": "application/json"
         },
         {
