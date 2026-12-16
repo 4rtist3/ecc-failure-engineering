@@ -47,6 +47,7 @@ def test_matrix_has_four_verdict_vocabulary():
 
 # ---- SEC-V01: one control, two enforcement points (order verifier + JWT verifier) ----------------
 import json
+import os
 from pathlib import Path
 
 from lab.common.faults import PROFILES, load_profile
@@ -100,14 +101,38 @@ def test_d5_has_jwt_es256_cases():
     assert rows[(nc["id"], "jwt_es256_strict")]["actual"] == "reject"
 
 
+def _diff_paths(a, b, p=""):
+    """Paths of every leaf that differs between two JSON values."""
+    if isinstance(a, dict) and isinstance(b, dict):
+        out = set()
+        for k in set(a) | set(b):
+            if k not in a or k not in b:
+                out.add(f"{p}{k}")
+            else:
+                out |= _diff_paths(a[k], b[k], f"{p}{k}.")
+        return out
+    if isinstance(a, list) and isinstance(b, list) and len(a) == len(b):
+        return set().union(*(_diff_paths(x, y, f"{p}{i}.") for i, (x, y) in enumerate(zip(a, b)))) if a else set()
+    return set() if a == b else {p.rstrip(".")}
+
+
 def test_d5_rows_carry_library_version():
     d5 = build_d5()
     for f in d5["fixtures"]:
         assert f.get("library") and f.get("version"), f["id"]
     for r in d5["matrix"]:
         assert r.get("library") and r.get("version"), r
+    # The committed artifact is a fresh regeneration. Library VERSION strings are the only environment-dependent
+    # fields (pyca from the interpreter env, `openssl` from PATH): they may differ on a host with another toolchain,
+    # and inside the lab image (ECCLAB_IMAGE, the environment the artifact is produced in) nothing may differ.
+    # Any other difference is a stale artifact -> fail.
     committed = json.loads((_ROOT / "data/public-corpus/D5/verification.json").read_text())
-    assert committed == json.loads(json.dumps(d5))  # committed artifact is regenerated
+    regenerated = json.loads(json.dumps(d5))
+    diffs = _diff_paths(committed, regenerated)
+    stale = sorted(p for p in diffs if not p.endswith(".version"))
+    assert not stale, f"committed D5 artifact is stale (regenerate with `python -m lab.corpus.d5_verification`): {stale[:10]}"
+    if os.environ.get("ECCLAB_IMAGE"):
+        assert not diffs, f"in the lab image the committed artifact must match exactly: {sorted(diffs)[:10]}"
 
 
 # ---- Task 15: four-library cross-library differential --------------------------------------------------

@@ -24,6 +24,9 @@ COPY pyproject.toml uv.lock ./
 RUN uv sync --frozen --no-install-project && chmod -R a+rX /opt/venv
 
 # Lab tests write under runs/ and tmp dirs; run as an unprivileged user (override with --user to match the host uid).
+# ECCLAB_IMAGE lets tests tell "inside the lab image" (the environment committed artifacts are produced in)
+# from a developer host with a different toolchain.
 RUN useradd -m -u 1000 lab
+ENV ECCLAB_IMAGE=lab
 USER lab
 CMD ["pytest", "-q"]
