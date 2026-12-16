@@ -3,8 +3,10 @@ packages:
   - "apps/*"
   - "services/*"
 verifyDepsBeforeRun: false
-onlyBuiltDependencies:
-  - esbuild
-  - keccak
-  - bufferutil
-  - utf-8-validate
+# pnpm >= 11 denies dependency build scripts by default and fails a fresh install with ERR_PNPM_IGNORED_BUILDS
+# unless each package is allowed here (`onlyBuiltDependencies`, the pnpm 10 key, is no longer honoured).
+allowBuilds:
+  esbuild: true
+  keccak: true
+  bufferutil: true
+  utf-8-validate: true
