@@ -156,7 +156,8 @@
   3. **Rate limit trong bộ nhớ** của một tiến trình — không dùng được khi chạy nhiều bản sao api.
   4. **MEV/front-running** ngoài phạm vi (ghi trong threat model §4).
   5. **Timing** mới đo trên aarch64; cần đo lại trên x86_64 pin core (ADR 0010).
-  6. **Stack compose** chưa kiểm chứng trên máy soạn thảo (không có Docker); CI chưa từng chạy xanh.
+  6. **Stack compose** chưa chạy được trên máy soạn thảo (không có Docker) — mọi bằng chứng stack dưới đây lấy từ
+     host Docker aarch64; CI (runner x86_64) xanh nhưng không dựng stack (`make lab-up`/`lab-switch` chưa có trong CI).
   7. **Least-privilege chưa triệt để ở relayer**: compose mount cả thư mục secret `:ro` cho relayer
      (code chỉ đọc `relayer.key`, nhưng tệp `receiver/*.jwk` vẫn nằm trong hệ thống file của nó) —
      nên chỉ mount đúng một tệp `relayer.key` (ghi ngay trong thẻ bí mật ở Hình 1).
@@ -176,8 +177,16 @@ log chạy thật của phiên đó, không lấy lại từ tài liệu cũ. Ho
 | backend vitest — unit + live (api, orders, relayer, indexer, keys, limits, envelope, faults-live, JWT auth, history) | **169/169** (23 file) | unit (`vitest.nolive.config.ts`) **84/84**; live cố ý chỉ chạy ở host |
 | DApp vitest + `tsc` | **139/139** | **139/139** + typecheck |
 | `packages/crypto-vectors` · `packages/schemas` | **14/14 · 22/22** | xanh |
-| Python `pytest -q lab/tests` | **420 passed, 1 skipped** — skip = đo OpenSSL cần image `ecclab/openssl` → `make track-f-openssl` | **420 passed, 1 skipped** (cùng lý do skip) |
+| Python `pytest -q lab/tests` | **429 passed, 1 skipped** — skip = đo OpenSSL cần image `ecclab/openssl` → `make track-f-openssl` | **429 passed, 1 skipped** (cùng lý do skip; 429 = 420 + 9 test của `lab.ops.ci_failures`, đo lại sau khi thêm) |
 | Python `pytest -q -m slow lab/tests tests/integration` | **8 passed** | **6 passed, 2 skipped** — 2 skip = `test_onchain_impact.py` cần anvil trên PATH (foundry nằm ở image `ecclab/foundry`, không có trong `ecclab/lab`) |
+
+Trên CI GitHub (runner `ubuntu-latest`, x86_64 — [run 49802485528](https://github.com/4rtist3/ecc-failure-engineering/actions/runs/49802485528)
+trên `main` @ `34dde93`, 16/12/2026) cả ba job xanh: `ops` (compose parse 6 profile + guard mạng/cổng, 5 s),
+`containers` (`make images && make test`, 8 ph 26 s), `lab` (`uv sync`, `pnpm install --frozen-lockfile`, `make db-up`,
+`make test-host`, `make test-backend`, `make test-chain`, 2 ph 31 s). Số test trên runner không đọc được từ ngoài
+(log thô cần quyền admin) — chỉ biết kết quả pass/fail của từng job; test fail thì tên test + dòng lỗi hiện ở annotation.
+Hai lỗi khiến CI đỏ trước đó đã sửa: một test giả định host arm64 (khẳng định cứng `host_suitable… is False`), và
+`pnpm install --frozen-lockfile` thất bại trên store trống vì pnpm 11 không còn đọc `onlyBuiltDependencies`.
 
 Trên stack sống (`make lab-up` / `make lab-switch`, bind loopback mặc định):
 
