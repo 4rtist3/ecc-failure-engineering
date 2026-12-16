@@ -26,7 +26,12 @@ jobs:
       - name: Build toolchain images (lab, foundry, backend, edge)
         run: make images
       - name: make test (in containers)
-        run: make test
+        run: |
+          set -o pipefail
+          make test 2>&1 | tee /tmp/make-test.log
+      - name: What failed (annotations + job summary — the raw log needs admin rights on a public repo)
+        if: failure()
+        run: python3 -m lab.ops.ci_failures /tmp/make-test.log
 
   lab:
     runs-on: ubuntu-latest
@@ -35,7 +40,7 @@ jobs:
       - uses: actions/checkout@v4
         with: { submodules: recursive }
       - uses: astral-sh/setup-uv@v5
-        with: { python-version: "3.12" }
+        with: { python-version: "3.12", enable-cache: false }
       - name: headers for cysignals / fpylll
         run: sudo apt-get update && sudo apt-get install -y libgmp-dev libmpfr-dev libpq-dev
       - uses: pnpm/action-setup@v4
@@ -48,9 +53,19 @@ jobs:
       - name: Postgres lab (127.0.0.1:55432)
         run: make db-up
       - name: Host suite sanity — make test-host
-        run: make test-host
+        run: |
+          set -o pipefail
+          make test-host 2>&1 | tee /tmp/make-test-host.log
+      - name: What failed in test-host
+        if: failure()
+        run: python3 -m lab.ops.ci_failures /tmp/make-test-host.log
       - name: Backend trên anvil + Postgres thật (không nằm trong make test)
-        run: make test-backend
+        run: |
+          set -o pipefail
+          make test-backend 2>&1 | tee /tmp/make-test-backend.log
+      - name: What failed in test-backend
+        if: failure()
+        run: python3 -m lab.ops.ci_failures /tmp/make-test-backend.log
       - name: Smoke chain
         run: make test-chain
 
@@ -58,8 +73,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v5
-        with: { python-version: "3.12" }
       - name: Compose parse cho 6 profile
         run: |
           for p in standard fixed D_missing_validation E_nonce_bias F_vulnerable_build G_weak_policy; do
