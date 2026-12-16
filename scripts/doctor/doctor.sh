@@ -20,6 +20,15 @@ check python uv run --no-sync python -c 'import sys; assert sys.version_info[:2]
 check forge forge --version
 check anvil anvil --version
 check docker docker --version
+# The CLI is not enough: compose needs the daemon socket. Without group `docker` the Makefile falls back to
+# `sudo docker`, which resets the environment (handled: env file + SUDO_UID) but is not the intended setup.
+if docker info >/dev/null 2>&1; then
+  printf 'ok   %-8s %s\n' socket "daemon reachable by $(id -un) (group docker)"
+elif sudo -n docker info >/dev/null 2>&1; then
+  printf 'WARN %-8s %s\n' socket "daemon only via 'sudo docker' (Makefile handles it; prefer: sudo usermod -aG docker \$USER, then log in again)"
+else
+  printf 'FAIL %-8s %s\n' socket "docker daemon not reachable (is it running? group docker / sudo rights?)"; fail=1
+fi
 PSQL=$(command -v psql || ls "$(brew --prefix libpq 2>/dev/null)/bin/psql" 2>/dev/null)
 check psql "${PSQL:-psql}" --version
 exit $fail

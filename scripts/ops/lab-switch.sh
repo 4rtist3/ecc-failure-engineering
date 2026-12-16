@@ -32,6 +32,9 @@ fi
 MAKE_BIN="${MAKE:-make}"
 DRY="${LAB_SWITCH_DRY_RUN:-0}"
 run() { if [ "$DRY" = 1 ]; then echo "+ $*"; else "$@"; fi; }
+# `sudo make lab-switch` runs this script as root: evidence and state files belong to the INVOKING user (SUDO_UID).
+INVOKER="${SUDO_UID:-$(id -u)}:${SUDO_GID:-$(id -g)}"
+own() { if [ -n "${SUDO_UID:-}" ]; then chown -R "$INVOKER" "$@"; fi; }
 
 # STEP export-evidence: keep the OLD profile's evidence (runs/ + corpus, DB dump if up) under runs/ before it is wiped.
 if [ -n "$OLD" ]; then
@@ -39,18 +42,19 @@ if [ -n "$OLD" ]; then
   OUT="runs/switch/${OLD}-${TS}.tar.gz"
   run mkdir -p runs/switch
   # evidence tarball built in the lab image (everything runs in Docker), bind-mounting the worktree
-  run $DOCKER run --rm --init --user "$(id -u):$(id -g)" -v "$PWD":/w -w /w ecclab/lab python -m lab.ops.backup "$OUT"
-  # DB dump from the OLD project's db container; a failure aborts the switch (evidence must not be lost silently)
+  run $DOCKER run --rm --init --user "$INVOKER" -v "$PWD":/w -w /w ecclab/lab python -m lab.ops.backup "$OUT"
+  # DB dump from the OLD project's db container; a failure aborts the switch (evidence must not be lost silently).
+  # compose is invoked exactly as the Makefile does (project name + env file: sudo strips the environment).
   if [ "$DRY" = 1 ]; then
     echo "+ docker compose exec -T db pg_dump (project ecclab-$OLD) > ${OUT%.tar.gz}.sql"
   else
-    export SWAP_PROFILE="$OLD" COMPOSE_PROJECT_NAME="ecclab-$(echo "$OLD" | tr A-Z a-z)"
-    if ! $DOCKER compose -f deploy/compose/db.yml -f deploy/compose/stack.yml -f deploy/compose/edge.yml \
-         exec -T db pg_dump -U ecclab ecclab > "${OUT%.tar.gz}.sql"; then
+    COMPOSE_LINE="$("$MAKE_BIN" --no-print-directory print-compose PROFILE="$OLD")"
+    # eval: the line carries shell quoting (project name, env-file path) from the Makefile
+    if ! eval "$COMPOSE_LINE exec -T db pg_dump -U ecclab ecclab" > "${OUT%.tar.gz}.sql"; then
       echo "ERROR: DB dump of profile=$OLD failed; aborting switch before teardown (evidence kept running)." >&2
       rm -f "${OUT%.tar.gz}.sql"; exit 1
     fi
-    unset SWAP_PROFILE COMPOSE_PROJECT_NAME
+    own runs   # runs/ and everything the switch wrote under it belong to the operator
   fi
 fi
 
@@ -67,16 +71,17 @@ run rm -f deployments/31337.json
 # STEP lab-up: start the NEW profile (seeds runtime/secrets/<new>, waits for compose healthchecks).
 run "$MAKE_BIN" lab-up PROFILE="$NEW"
 run bash -c "mkdir -p runtime && printf '%s\n' '$NEW' > $STATE"
+own runtime/current-profile
 
-# STEP healthcheck: edge -> api liveness through the HTTPS edge (self-signed lab cert).
+# STEP healthcheck: edge -> api liveness through the HTTPS edge (self-signed lab cert, loopback only).
 if [ "$DRY" != 1 ]; then
   for _ in $(seq 1 30); do
-    curl -fsk https://127.0.0.1:8443/api/health/live >/dev/null 2>&1 && ok=1 && break
+    curl -fsk "https://127.0.0.1:${EDGE_PORT:-8443}/api/health/live" >/dev/null 2>&1 && ok=1 && break
     sleep 2
   done
   [ "${ok:-0}" = 1 ] || { echo "healthcheck failed for profile=$NEW" >&2; exit 1; }
 else
-  echo "+ curl -fsk https://127.0.0.1:8443/api/health/live"
+  echo "+ curl -fsk https://127.0.0.1:${EDGE_PORT:-8443}/api/health/live"
 fi
 
 # STEP control tắt: which single control this profile switches off.

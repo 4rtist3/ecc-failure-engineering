@@ -13,6 +13,9 @@ DIR="runtime/secrets/$PROFILE"
 # Per-service subdirs, all 0700 and owned by the host user. api/relayer run as that uid (compose `user: ${UIDGID}`),
 # so nothing else (other uids, lab-runner, dashboard: they mount no secrets path) can read them.
 mkdir -p "$DIR/receiver" "$DIR/jwt"; chmod 700 "$DIR" "$DIR/receiver" "$DIR/jwt"
+# `sudo make lab-up` runs this script as root: hand the directories to the INVOKING user (SUDO_UID), the uid the
+# Makefile gives api/relayer, so they can read/write their secrets and the operator can edit/remove them later.
+OWN_TO="${SUDO_UID:-$(id -u)}:${SUDO_GID:-$(id -g)}"; own() { [ "$(id -u)" = 0 ] && chown -R "$OWN_TO" "$@" || true; }
 if [ -s "$DIR/relayer.key" ]; then
   echo "relayer.key already present for '$PROFILE' (not overwritten)"
 else
@@ -20,6 +23,7 @@ else
   chmod 600 "$DIR/relayer.key"
   echo "wrote $DIR/relayer.key"
 fi
+own runtime   # -R: secrets of every profile belong to the operator, never to root
 [ "$(stat -c '%a' "$DIR/relayer.key")" = "600" ] || { echo "$DIR/relayer.key must be mode 600" >&2; exit 1; }
 if [ -z "${RELAYER_KEY:-}" ]; then
   echo "WARNING: lab default (anvil #2 public dev key). Never use this file outside the lab chain." >&2

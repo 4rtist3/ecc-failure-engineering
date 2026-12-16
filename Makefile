@@ -1,4 +1,4 @@
-.PHONY: images image-lab image-foundry image-backend image-edge images-ensure sol-libs test test-py-c test-sol-c test-ts-c test-host doctor test-ts test-py test-sol test-slow test-m5 test-m6 test-dapp test-m7 test-m8 test-m9 test-eplus test-dapp-e2e chain-down chain-reset test-chain db-up db-down test-backend test-backend-smoke chain-up seed-secrets lab-config lab-down lab-logs seed-demo smoke lab-switch cycle run-track report reset-demo dashboard
+.PHONY: images image-lab image-foundry image-backend image-edge images-ensure sol-libs test test-py-c test-sol-c test-ts-c test-host doctor test-ts test-py test-sol test-slow test-m5 test-m6 test-dapp test-m7 test-m8 test-m9 test-eplus test-dapp-e2e chain-down chain-reset test-chain db-up db-down test-backend test-backend-smoke chain-up seed-secrets compose-env print-compose lab-config lab-down lab-logs seed-demo smoke lab-switch cycle run-track report reset-demo dashboard
 
 doctor:
 	@bash scripts/doctor/doctor.sh
@@ -7,7 +7,10 @@ doctor:
 # Images bake toolchain + locked deps only; the worktree is BIND-MOUNTED at run time, so editing code never
 # requires a rebuild. `DOCKER` falls back to `sudo docker` when the user is not in the docker group.
 DOCKER ?= $(shell docker info >/dev/null 2>&1 && echo docker || echo sudo docker)
-UIDGID := $(shell id -u):$(shell id -g)
+# uid:gid of the INVOKING user (sudo sets SUDO_UID/SUDO_GID): under `sudo make` the containers still run as the
+# operator, not as root, so they match the 0700 secret dirs. `OWN` hands root-created files back to them.
+UIDGID := $(or $(SUDO_UID),$(shell id -u)):$(or $(SUDO_GID),$(shell id -g))
+OWN := $(if $(SUDO_UID),chown $(SUDO_UID):$(SUDO_GID),true)
 
 images: image-lab image-foundry image-backend image-edge
 
@@ -106,10 +109,10 @@ test-chain:
 	@bash scripts/chain/smoke.sh
 
 db-up:
-	docker compose -p ecclab -f deploy/compose/db.yml -f deploy/compose/db.dev.yml up -d --wait
+	$(DOCKER) compose -p ecclab -f deploy/compose/db.yml -f deploy/compose/db.dev.yml up -d --wait
 
 db-down:
-	docker compose -p ecclab -f deploy/compose/db.yml -f deploy/compose/db.dev.yml down
+	$(DOCKER) compose -p ecclab -f deploy/compose/db.yml -f deploy/compose/db.dev.yml down
 
 test-backend:
 	pnpm --filter @ecclab/backend test
@@ -138,7 +141,22 @@ export SWAP_PROFILE = $(PROFILE)
 export COMPOSE_PROJECT_NAME = ecclab-$(shell echo $(PROFILE) | tr A-Z a-z)
 export UIDGID
 export GIT_COMMIT ?= $(shell git rev-parse HEAD 2>/dev/null || echo unknown)
-COMPOSE = docker compose -f deploy/compose/db.yml -f deploy/compose/stack.yml -f deploy/compose/edge.yml
+# sudo resets the environment, so nothing reaches compose through it when DOCKER falls back to `sudo docker`:
+# the project name goes on the command line and the interpolation values through an env file (compose-env,
+# refreshed before every compose call). Same values on the `docker` path (the shell env wins, and agrees).
+COMPOSE_ENV := $(CURDIR)/runtime/compose.env
+COMPOSE = $(DOCKER) compose --project-name "$(COMPOSE_PROJECT_NAME)" --env-file "$(COMPOSE_ENV)" \
+           -f deploy/compose/db.yml -f deploy/compose/stack.yml -f deploy/compose/edge.yml
+
+compose-env:
+	@mkdir -p runtime
+	@printf 'SWAP_PROFILE=%s\nCOMPOSE_PROJECT_NAME=%s\nUIDGID=%s\nGIT_COMMIT=%s\nEDGE_PORT=%s\nEDGE_BIND=%s\n' \
+	    '$(PROFILE)' '$(COMPOSE_PROJECT_NAME)' '$(UIDGID)' '$(GIT_COMMIT)' '$(EDGE_PORT)' '$(EDGE_BIND)' > $(COMPOSE_ENV)
+	@$(OWN) runtime $(COMPOSE_ENV)
+
+# For scripts that must call compose with exactly the operator contract above (scripts/ops/lab-switch.sh).
+print-compose: compose-env
+	@echo $(COMPOSE)
 
 chain-up:
 	@ANVIL_HOST=$(ANVIL_HOST) bash scripts/chain/up.sh
@@ -146,24 +164,24 @@ chain-up:
 seed-secrets:
 	@bash scripts/ops/seed-secrets.sh $(PROFILE)
 
-lab-config:
+lab-config: compose-env
 	@$(COMPOSE) config -q && echo "compose config OK ($(PROFILE))"
 
 lab-up: seed-secrets sol-libs lab-config
 	# build FIRST, then read image ids: the manifest must attest to the image that actually runs, not a previous build
 	$(COMPOSE) build
 	@eval "$$(DOCKER='$(DOCKER)' bash scripts/ops/image-digests.sh)"; $(COMPOSE) up -d --build --wait
-	@echo "profile=$(PROFILE) up. DApp+API: https://127.0.0.1:8443  (build the DApp with VITE_BACKEND_URL=/api)"
-	@mkdir -p runtime && printf '%s\n' '$(PROFILE)' > runtime/current-profile
+	@echo "profile=$(PROFILE) up. DApp+API: https://127.0.0.1:$(or $(EDGE_PORT),8443)  (build the DApp with VITE_BACKEND_URL=/api)"
+	@mkdir -p runtime && printf '%s\n' '$(PROFILE)' > runtime/current-profile && $(OWN) runtime/current-profile
 
-lab-down:
+lab-down: compose-env
 	$(COMPOSE) down
 
 # Sequential switch (P7.4/7.10): export old evidence -> down -> clean chain -> up new -> healthcheck -> print control.
 lab-switch:
 	@bash scripts/ops/lab-switch.sh $(PROFILE)
 
-lab-logs:
+lab-logs: compose-env
 	$(COMPOSE) logs -f
 
 # Fresh chain: deploy + seed (Alice = anvil #1, relayer = anvil #2, pool 100k/200k).
@@ -185,7 +203,7 @@ report:
 	uv run python -m lab.cli report --run-id $(RUN_ID)
 
 # Destructive: removes the lab DB volume and chain state. Export evidence first.
-reset-demo:
+reset-demo: compose-env
 	@bash scripts/chain/down.sh || true
 	$(COMPOSE) down -v || true
 
