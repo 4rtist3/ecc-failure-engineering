@@ -91,3 +91,17 @@ def test_main_reads_the_log_and_never_fails(tmp_path, monkeypatch, capsys):
     assert cf.main([str(log)]) == 0
     assert "::error title=test_a::" in capsys.readouterr().out
     assert cf.main([]) == 0 and "usage:" in capsys.readouterr().err
+    # a missing log (an earlier step failed before tee ran) is a notice, never a second failure
+    assert cf.main([str(tmp_path / "never-written.log")]) == 0
+    out = capsys.readouterr().out
+    assert out.startswith("::notice title=log not available::") and "::error" not in out
+
+
+def test_toolchain_failure_lines_are_recognised():
+    # uv (its "×" is not vitest's FAIL) and pnpm
+    assert cf.parse(["Resolved 90 packages", "  × error: Failed to build `fpylll==0.6.4`", "  ╰─▶ [error] ... "]) == [
+        ("failed", "error: Failed to build `fpylll==0.6.4`")]
+    assert cf.parse(["Progress: resolved 621, done", ' ERR_PNPM_OUTDATED_LOCKFILE  Cannot install with "frozen-lockfile"']) == [
+        ("log", 'ERR_PNPM_OUTDATED_LOCKFILE  Cannot install with "frozen-lockfile"')]
+    assert cf.parse(["Progress: resolved 621, downloaded 614, done", "Done in 11s"]) == []  # a green log adds nothing
+    assert cf.parse(["Progress: resolved 621, downloaded 614, done", "Done in 11s"]) == []  # a green log adds nothing

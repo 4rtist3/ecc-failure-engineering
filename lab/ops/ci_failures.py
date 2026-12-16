@@ -22,14 +22,17 @@ PYTEST = re.compile(r"^(FAILED|ERROR) (\S+?)(?: - (.*))?$")  # short test summar
 PYTEST_BLOCK = re.compile(r"^_+ (.+?) _+$")  # FAILURES section: "_______ test_name[param] _______", "_ ERROR collecting f.py _"
 PYTEST_E = re.compile(r"^E\s+(.*)$")  # the lines pytest marks as the error itself
 MAKE = re.compile(r"^make(?:\[\d+\])?: \*\*\* \[.*\] Error \d+")
-VITEST = re.compile(r"^\s*(?:FAIL|×|✗)\s+(.*)$")
+VITEST = re.compile(r"^\s*FAIL\s+(.*)$")  # vitest summary: " FAIL  src/x.test.ts > describe > test"
+MARKER = re.compile(r"^\s*[×✗]\s+(.*)$")  # vitest per-test list, uv/cargo: " × error: Failed to build ..."
 INFRA = (  # lines that never appear in a green run, whatever the test frameworks said
     "Error response from daemon", "Permission denied", "Cannot open", "No such file", "No space left",
-    "command not found", "error while ",
+    "command not found", "error while ", "is unhealthy", "dependency failed to start",
+    "ERR_PNPM_", "ELIFECYCLE", "gyp ERR!",
 )
 SOFT = (  # the details of a failure; only searched when no framework failure line was recognised
     "Traceback (most recent call last)", "ModuleNotFoundError", "ImportError",
     "AssertionError", "TypeError", "ReferenceError", "Interrupted:",
+    "ERR_PNPM_", "ELIFECYCLE", "gyp ERR!", "error: ", "Error:",
 )
 
 
@@ -109,6 +112,9 @@ def parse(lines: list[str]) -> list[tuple[str, str]]:
         m = VITEST.match(ln)
         if m:
             add("vitest", m.group(1).strip())
+        m = MARKER.match(ln)
+        if m:
+            add("failed", m.group(1).strip())
     soft = not out  # nothing recognised: the raw detail lines are all we have
     for ln in lines:
         if any(h in ln for h in INFRA) or (soft and any(h in ln for h in SOFT)):
@@ -145,8 +151,12 @@ def main(argv: list[str] | None = None) -> int:
     if len(argv) != 1:
         print("usage: python -m lab.ops.ci_failures <log>", file=sys.stderr)
         return 0
-    with open(argv[0], encoding="utf-8", errors="replace") as f:
-        lines = f.read().splitlines()
+    try:
+        with open(argv[0], encoding="utf-8", errors="replace") as f:
+            lines = f.read().splitlines()
+    except OSError as e:  # the log was never written: an earlier step failed before `tee` ran
+        print(f"::notice title=log not available::{_escape(str(e))} — an earlier step failed before this log was written")
+        return 0
     report(lines, os.environ.get("GITHUB_STEP_SUMMARY"))
     return 0
 

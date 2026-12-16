@@ -48,10 +48,27 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: pnpm }
       - uses: foundry-rs/foundry-toolchain@v1
-      - run: uv sync
-      - run: pnpm install --frozen-lockfile
+      - name: uv sync (venv từ uv.lock)
+        run: |
+          set -o pipefail
+          uv sync 2>&1 | tee /tmp/uv-sync.log
+      - name: What failed in uv sync
+        if: failure()
+        run: python3 -m lab.ops.ci_failures /tmp/uv-sync.log
+      - name: pnpm install --frozen-lockfile
+        run: |
+          set -o pipefail
+          pnpm install --frozen-lockfile 2>&1 | tee /tmp/pnpm-install.log
+      - name: What failed in pnpm install
+        if: failure()
+        run: python3 -m lab.ops.ci_failures /tmp/pnpm-install.log
       - name: Postgres lab (127.0.0.1:55432)
-        run: make db-up
+        run: |
+          set -o pipefail
+          make db-up 2>&1 | tee /tmp/db-up.log
+      - name: What failed in db-up
+        if: failure()
+        run: python3 -m lab.ops.ci_failures /tmp/db-up.log
       - name: Host suite sanity — make test-host
         run: |
           set -o pipefail
@@ -67,7 +84,12 @@ jobs:
         if: failure()
         run: python3 -m lab.ops.ci_failures /tmp/make-test-backend.log
       - name: Smoke chain
-        run: make test-chain
+        run: |
+          set -o pipefail
+          make test-chain 2>&1 | tee /tmp/test-chain.log
+      - name: What failed in test-chain
+        if: failure()
+        run: python3 -m lab.ops.ci_failures /tmp/test-chain.log
 
   ops:
     runs-on: ubuntu-latest
