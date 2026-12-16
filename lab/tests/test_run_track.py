@@ -5,6 +5,7 @@ replays ONE attack; `make cycle TRACK=..` runs vulnerable then fixed and judges 
 Uses tmp dirs; the toy Track D oracle and the Track G matrix are fast and need no compiler."""
 
 import json
+from pathlib import Path
 
 import pytest
 
@@ -66,6 +67,12 @@ def test_cycle_attack_then_parameter_change_then_same_attack_fails(track, tmp_pa
     assert cyc["verdict_vi"] and cyc["attack_unchanged"] is True
     mf = _one(tmp_path.glob("runs/cycles/*/manifest.json"))
     assert (mf["track"], mf["profile"], mf["outcome"]) == (track, "cycle", "fixed_verified")
+    # the cycle manifest says WHAT was attacked (labels of the run manifests), not a generic placeholder
+    runs = {json.loads(Path(cyc[s]["manifest"]).read_text())["profile"]: json.loads(Path(cyc[s]["manifest"]).read_text())
+            for s in ("before", "after")}
+    assert mf["curve"] == out["before"]["curve"] == out["after"]["curve"] == runs["fixed"]["curve"]
+    assert mf["curve"] and mf["build"] and "secp256k1/P-256" not in (mf["curve"],) and mf["build"] != "lab-1.0"
+    assert mf["build"] == out["before"]["build"] == runs["fixed"]["build"]
     cycles = tmp_path / "runs" / "cycles"
     assert sorted(p.name.split("-")[0] for p in cycles.iterdir()) == [track], "only <track>-<stamp> dirs"
     assert all(any(p.iterdir()) for p in cycles.iterdir()), "a cycle must not leave empty directories behind"
@@ -146,10 +153,13 @@ def test_track_e_real_loop_vulnerable_side_is_recovered_then_fixed_blocks(tmp_pa
 def test_cycle_verdicts_are_not_hardcoded(tmp_path, monkeypatch):
     import lab.cycle
 
-    runs = iter([{"attack_succeeded": True, "outcome": "recovered", "manifest": "x"},
-                 {"attack_succeeded": True, "outcome": "recovered", "manifest": "x"}])
+    runs = iter([{"attack_succeeded": True, "outcome": "recovered", "manifest": "x", "curve": "c", "build": "b-vuln"},
+                 {"attack_succeeded": True, "outcome": "recovered", "manifest": "x", "curve": "c", "build": "b-fixed"}])
     monkeypatch.setattr("lab.run_track.run_track", lambda *a, **k: next(runs))
-    assert lab.cycle.run_cycle("D", tmp_path / "runs", tmp_path / "t")["verdict"] == "not_fixed"
+    out = lab.cycle.run_cycle("D", tmp_path / "runs", tmp_path / "t")
+    assert out["verdict"] == "not_fixed"
+    mf = json.loads(Path(out["manifest"]).read_text())
+    assert (mf["curve"], mf["build"]) == ("c", "b-vuln → b-fixed")  # same target, both build labels kept
 
 
 def test_bad_track_or_profile_is_rejected(tmp_path):
@@ -163,6 +173,7 @@ def test_manifest_hash_matches_disk(tmp_path):
     d = tmp_path / "runs" / "track-z" / "20260101T000000Z"
     d.mkdir(parents=True)
     (d / "sweep.json").write_text("{}\n")
-    mf = write_aggregate_manifest(d, tmp_path, track="Z", profile="fixed", status="completed", outcome="x", sample_count=1)
+    mf = write_aggregate_manifest(d, tmp_path, track="Z", profile="fixed", status="completed", outcome="x", sample_count=1,
+                                  curve="toy", build="lab")
     m = json.loads(mf.read_text())
     assert m["artifacts"][0]["relative_path"].endswith("sweep.json")

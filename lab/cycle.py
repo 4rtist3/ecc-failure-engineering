@@ -56,8 +56,17 @@ def run_cycle(track: str, runs_root: Path, truth_root: Path) -> dict:
     }
     (out_dir / "cycle.json").write_text(json.dumps(out, indent=2) + "\n")
     mf = write_aggregate_manifest(out_dir, runs_root.resolve().parent, track=track, profile="cycle",
-                                  status="completed", outcome=verdict, sample_count=2)
+                                  status="completed", outcome=verdict, sample_count=2,
+                                  curve=_attacked("curve", before, after), build=_attacked("build", before, after))
     return {**out, "manifest": str(mf)}
+
+
+def _attacked(key: str, before: dict, after: dict) -> str:
+    """curve/build of the cycle manifest = what the two runs actually attacked (taken from their manifests, never a
+    generic placeholder). The target is the same on both sides because the attack is unchanged; when the label differs
+    (Track F: probe target `vuln` vs `fixed`) both are kept: `<before> → <after>`."""
+    b, a = before[key], after[key]
+    return b if b == a else f"{b} → {a}"
 
 
 def build_parser() -> argparse.ArgumentParser:

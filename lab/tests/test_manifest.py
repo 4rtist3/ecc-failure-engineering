@@ -113,5 +113,5 @@ def test_aggregate_manifest_records_image_digests(tmp_path, monkeypatch):
     d = tmp_path / "r"
     d.mkdir()
     mf = write_aggregate_manifest(d, tmp_path, track="D", profile="standard", status="completed",
-                                  outcome="blocked", sample_count=1)
+                                  outcome="blocked", sample_count=1, curve="toy", build="lab")
     assert json.loads(mf.read_text())["images"] == {"api": DIGEST_A}

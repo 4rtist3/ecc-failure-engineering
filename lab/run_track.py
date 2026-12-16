@@ -52,14 +52,17 @@ def _latest_dir(runs_root: Path, track: str) -> Path:
 
 def write_aggregate_manifest(run_dir: Path, root: Path, *, track: str, profile: str, status: str,
                              outcome: str, sample_count: int, seed: int = 1, controls: dict | None = None,
-                             fault_params: dict | None = None, attack_succeeded: bool | None = None) -> Path:
+                             fault_params: dict | None = None, attack_succeeded: bool | None = None,
+                             curve: str, build: str) -> Path:
+    """`curve` / `build` (required) say WHAT was actually attacked (see run_track): no caller can leave a generic
+    placeholder behind."""
     ts = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
     run_id = f"{track}-{ts}-{_sha(run_dir / 'comparison.json')[:6]}" if (run_dir / "comparison.json").exists() \
         else f"{track}-{ts}-{hashlib.sha256(str(run_dir).encode()).hexdigest()[:6]}"
     artifacts = [_artifact(p, root) for p in sorted(run_dir.glob("*.json"))]
     manifest = {
         "run_id": run_id, "track": track, "profile": profile, "source_type": "synthetic",
-        "curve": "secp256k1/P-256", "build": "lab-1.0", "seed": seed, "sample_count": sample_count,
+        "curve": curve, "build": build, "seed": seed, "sample_count": sample_count,
         "status": status, "outcome": outcome, "created_at": datetime.now(UTC).isoformat(),
         "artifacts": artifacts, "budget_seconds": 60.0, "seed_policy": "solver_only",
         # 7.8: khi profile lỗi tắt một control, ghi controlId vào run manifest
@@ -87,7 +90,9 @@ def run_track(track: str, profile: str, runs_root: Path, truth_root: Path) -> di
     # the attack (solver, corpus, seed, budget) is identical for all profiles.
     par = load_profile(profile)
     controls = {}
+    facts = {}  # what was ACTUALLY attacked (curve/build in the manifest), named per track — never a placeholder
     if track == "D":
+        from lab.common.invalid_curve import TARGET
         from lab.track_d.experiments.run_d import run_side
         res = run_side(profile, runs_root, truth_root, seed=1, budget=60.0, max_queries=100_000)
         run_dir = _latest_dir(runs_root, "D")
@@ -95,6 +100,7 @@ def run_track(track: str, profile: str, runs_root: Path, truth_root: Path) -> di
         count = int(res["oracle_queries"])
         label = ("bypassed" if par.receiver.validate_point else "recovered") if recovered \
             else ("blocked" if par.receiver.validate_point else "not_recovered")
+        facts = {"curve": TARGET.name, "build": "lab/track_d/target.py (receiver ECDH, small-subgroup oracle)"}
     elif track == "E":
         from lab.track_e.experiments.run_e import run_profile
         res = run_profile(profile, list(range(1, 11)), runs_root)
@@ -102,6 +108,7 @@ def run_track(track: str, profile: str, runs_root: Path, truth_root: Path) -> di
         recovered = res["recovered"] > 0
         count = res["trials"]
         label = "recovered" if recovered else ("not_recovered" if par.signer.nonce != "deterministic" else "blocked")
+        facts = {"curve": f"lab curve {par.signer.curve} (lab/common/curves.py)", "build": "lab/track_e signer + HNP solver"}
     elif track == "F":
         from lab.track_f.analysis import analyze
         from lab.track_f.collector import probe_target
@@ -122,6 +129,10 @@ def run_track(track: str, profile: str, runs_root: Path, truth_root: Path) -> di
         recovered = analysis["detected"]
         count = len(ds["traces"])
         label = "detected" if recovered else "not_detected"
+        # Honest label: the cycle times the SYNTHETIC probe (no EC arithmetic). The real OpenSSL 3.0.15/3.0.16
+        # pair (CVE-2024-13176) is measured separately by lab/track_f/openssl_adapter.py (detection level, null here).
+        facts = {"curve": "none (synthetic timing target, no EC arithmetic)",
+                 "build": f"lab/track_f/probe/probe.c timing.build={par.timing.build}"}
     else:
         from lab.track_g.experiments.run_g import run_policy
         res = run_policy(profile, runs_root)
@@ -129,13 +140,16 @@ def run_track(track: str, profile: str, runs_root: Path, truth_root: Path) -> di
         recovered = bool(res["accepted_invalid"])
         count = len(res["rows"])
         label = "accepted_invalid" if recovered else ("regressed" if res["regressions"] else ("enforced" if par.verifier.enforce_low_s else "clean"))
+        facts = {"curve": "P-256 (JWT ES256) + secp256k1 (orders)",
+                 "build": "lab/track_g verifier adapters (strict/lax, jwt_es256 strict/weak; policy from the profile)"}
     outcome = label
     # The attack succeeded whenever it got past the target, whatever the label.
     succeeded = recovered or label == "regressed"
     mf = write_aggregate_manifest(run_dir, _repo_root(runs_root), track=track, profile=profile, status="completed",
                                   outcome=outcome, sample_count=count, controls=controls or None,
-                                  fault_params=par.to_dict(), attack_succeeded=succeeded)
-    return {"track": track, "profile": profile, "outcome": outcome, "attack_succeeded": succeeded, "manifest": str(mf)}
+                                  fault_params=par.to_dict(), attack_succeeded=succeeded, **facts)
+    return {"track": track, "profile": profile, "outcome": outcome, "attack_succeeded": succeeded, "manifest": str(mf),
+            "curve": facts["curve"], "build": facts["build"]}
 
 
 def build_parser() -> argparse.ArgumentParser:
