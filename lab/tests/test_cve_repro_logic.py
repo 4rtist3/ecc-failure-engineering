@@ -108,9 +108,14 @@ def test_putty_class_caps_at_partially_reproduced():
 
 
 def test_openssl_is_literature_only():
+    from lab.track_f.environment import describe_timing_host
+
     out = openssl_timing.attempt()
-    assert out["tier"] == "literature_only"
-    assert out["host_suitable_for_cve_timing"] is False
+    assert out["tier"] == "literature_only" and out["ok"] is False
+    # The host flag is REPORTED from this host (the author's arm64 machine, an x86_64 CI runner, ...), never
+    # assumed false: being "suitable" does not make this module measure anything.
+    assert out["host_suitable_for_cve_timing"] is describe_timing_host()["host_suitable_for_cve_timing"]
+    assert out["host_suitable_for_cve_timing"] in (True, False)
     meta = _meta_for("CVE-2024-13176")
     d = make_dossier(meta, attempt=out, evidence={"kind": "none", "notes": out["reason"]})
     assert d["status"] == "literature_only"
