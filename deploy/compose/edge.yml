@@ -3,14 +3,17 @@
 # - /      -> static DApp baked into ecclab/edge (VITE_BACKEND_URL=/api)
 # edge joins `edge` + `front` only: it has no route to `app` (db) or `rpc` (chain).
 # Lab-only self-signed certificate: scripts/ops/gen-certs.sh -> deploy/certs/ (git-ignored).
-# EDGE_PORT lets a second profile run side by side (default 8443).
+# EDGE_BIND / EDGE_PORT: the port is published on the host loopback only by default (the host may have a public
+# IP); `make lab-up EDGE_BIND=0.0.0.0` for a demo from another machine. Every other network of the stack is
+# internal (stack.yml): this port is the only way in, and only the edge container sits on the `edge` network (which
+# masquerades nothing, see stack.yml: no container of the stack reaches the internet).
 services:
   edge:
     image: ecclab/edge
     build: { context: ../.., dockerfile: deploy/docker/edge.Dockerfile }
     restart: unless-stopped
     ports:
-      - "${EDGE_PORT:-8443}:8443"
+      - "${EDGE_BIND:-127.0.0.1}:${EDGE_PORT:-8443}:8443"
     networks: [edge, front]
     volumes:
       - ../nginx/edge.conf:/etc/nginx/conf.d/default.conf:ro

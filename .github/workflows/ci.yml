@@ -69,3 +69,31 @@ jobs:
         run: |
           out=$(docker compose -p ecclab-standard -f deploy/compose/db.yml -f deploy/compose/stack.yml -f deploy/compose/edge.yml config)
           test "$(echo "$out" | grep -c 'published')" = "1"
+      - name: Compose — mọi mạng trừ edge internal, edge chỉ bind loopback, chỉ edge publish
+        run: |
+          out=$(docker compose -p ecclab-standard -f deploy/compose/db.yml -f deploy/compose/stack.yml -f deploy/compose/edge.yml config --format json)
+          python3 - "$out" <<'PY'
+          import json, sys
+          c = json.loads(sys.argv[1])
+          nets = c["networks"]
+          # every network except `edge` is internal (no egress); `edge` carries the edge container ONLY (port publishing
+          # does not work on internal networks), so no other container gains egress through it
+          assert nets and all(n.get("internal") for k, n in nets.items() if k != "edge"), nets
+          # ...and `edge` masquerades nothing, so the edge container has no internet egress either
+          assert (nets["edge"].get("driver_opts") or {}).get("com.docker.network.bridge.enable_ip_masquerade") == "false", nets["edge"]
+          svc = c["services"]
+          on_edge = sorted(s for s, v in svc.items() if "edge" in (v.get("networks") or {}))
+          assert on_edge == ["edge"], on_edge
+          assert sorted(svc["lab-runner"]["networks"]) == ["front", "lab", "rpc"], svc["lab-runner"]["networks"]
+          ports = svc["edge"]["ports"]
+          assert len(ports) == 1 and ports[0]["host_ip"] == "127.0.0.1" and str(ports[0]["target"]) == "8443", ports
+          assert [s for s, v in svc.items() if v.get("ports")] == ["edge"]
+          print("ok:", len(nets) - 1, "internal networks (+edge for the published port); edge publishes", ports[0])
+          PY
+      - name: Operator contract — make lab-config / print-compose (env file thay vì môi trường shell)
+        run: |
+          make lab-config PROFILE=standard
+          line=$(make --no-print-directory print-compose PROFILE=G_weak_policy)
+          echo "$line"
+          test "$(grep -c '^SWAP_PROFILE=G_weak_policy$' runtime/compose.env)" = 1
+          eval "$line config -q"

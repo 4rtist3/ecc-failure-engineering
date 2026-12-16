@@ -2,11 +2,15 @@
 # operator: `make lab-up PROFILE=<p>` exports SWAP_PROFILE=<p> and COMPOSE_PROJECT_NAME=ecclab-<p>, so
 # every container, network and volume is project-scoped and profiles never mix. The DApp has no toggle.
 #
-# Five trust zones (networks):
-#   edge  : the published HTTPS edge only          front : edge <-> api
+# Five trust zones (networks). `front`, `app`, `rpc`, `lab` are internal: no container on them has outbound internet.
+#   edge  : the published HTTPS edge only          front : edge <-> api (lab-runner joins as the "external" client)
 #   app   : api/relayer/indexer <-> db             rpc   : api/relayer/indexer/deployer <-> chain
-#   lab   : lab-runner + dashboard (research side; lab-runner also reaches the edge as an external client)
-# `app` and `rpc` are internal (no outbound internet). Only `edge` publishes a port.
+#   lab   : lab-runner + dashboard (research side)
+# `edge` is the ONE non-internal network and carries the edge container only: Docker publishes no port for a container
+# attached to internal networks only (verified: PortBindings set, Ports null), so the published port needs it.
+# It masquerades nothing: without NAT the edge container's packets leave the bridge with a private source address
+# and are dropped off-host (verified: curl 1.1.1.1 from edge -> no reply). The published port is DNAT, unaffected.
+# Only `edge` publishes a port, on the host loopback by default (EDGE_BIND=0.0.0.0 to demo from another machine).
 #
 # Per-service secrets (runtime/secrets/<profile>/, git-ignored, created by scripts/ops/seed-secrets.sh):
 #   api      : receiver/ (rw, it generates/rotates ECDH keys) and jwt/ (rw)
@@ -138,8 +142,9 @@ services:
     depends_on:
       api: { condition: service_healthy }
 
-  # Research side: attack/experiment container. Reaches the chain (rpc) and the edge (as an external client);
-  # holds no service secret (no secrets/certs path is mounted). Use: docker compose exec lab-runner python -m lab.run_track ...
+  # Research side: attack/experiment container. Reaches the chain (rpc) and the edge over `front` as the "external"
+  # client (so it needs no non-internal network and has no internet egress); holds no service secret (no
+  # secrets/certs path is mounted). Use: docker compose exec lab-runner python -m lab.run_track ...
   lab-runner:
     image: ecclab/lab
     restart: unless-stopped
@@ -161,7 +166,7 @@ services:
       - ../../data:/w/data:ro
       - ../profiles:/w/deploy/profiles:ro
       - deployments:/w/deployments:ro
-    networks: [lab, rpc, edge]
+    networks: [lab, rpc, front]
 
   # Read-only evidence view: renders runs/**/manifest.json to static HTML. No ports published, evidence mounted :ro.
   dashboard:
@@ -184,8 +189,10 @@ volumes:
   deployments:
 
 networks:
-  edge: {}
-  front: {}
+  edge:
+    driver_opts:
+      com.docker.network.bridge.enable_ip_masquerade: "false"
+  front: { internal: true }
   app: { internal: true }
   rpc: { internal: true }
-  lab: {}
+  lab: { internal: true }
