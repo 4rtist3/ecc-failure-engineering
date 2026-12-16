@@ -22,9 +22,18 @@ below is in ns (ticks converted via the timebase), labelled synthetic.
 
 `collector.collect_openssl_record()` emits this as one labelled record (`level=detection`,
 `not_rdtsc=true`, `counter_source`, `host_suitable_for_cve_timing=false`). A real reproduction needs an
-x86_64 host with RDTSC, a pinned core and ~10^5+ signatures. Measured numbers are in the Task 14 report.
+x86_64 host with RDTSC, a pinned core and ~10^5+ signatures.
 
-**Measured result (null):** on the real OpenSSL 3.0.15 (vulnerable) vs 3.0.16 (patched) P-521 signing builds, vuln ≈ patched — no detectable difference at this detection level (`detectable=false`; the ~0.15% mean gap is within the spread and the 40 ns counter resolution), so we claim neither that CVE-2024-13176 is nor is not observable here.
+The record is committed and reproducible with one command: `make track-f-openssl` runs the adapter inside
+the `ecclab/openssl` image (both builds from sha256-pinned tarballs) and writes
+`data/public-corpus/D6/openssl-cve-2024-13176-timing.json` (label `real-measurement-detection-level`).
+
+**`make cycle TRACK=F` is NOT this measurement.** The cycle loop (`run_track` F) times the **synthetic probe**
+(`lab/track_f/probe/probe.c`, target `vuln` ↔ `ct`, no EC arithmetic) so that vulnerable → fixed → re-attack
+closes with an identical attack; the run manifest says exactly that (`build: lab/track_f/probe/probe.c …`,
+`curve: none (synthetic timing target…)`).
+
+**Measured result (null):** on the real OpenSSL 3.0.15 (vulnerable) vs 3.0.16 (patched) P-521 signing builds, vuln ≈ patched — no detectable difference at this detection level (`detectable=false`: median 5.158 ms vs 5.152 ms per signature, 3000 signatures per build, a 0.10 % gap whose p10–p90 spreads overlap; aarch64 `cntvct_el0`, 40 ns/tick — record `data/public-corpus/D6/openssl-cve-2024-13176-timing.json`, 2026-12-16), so we claim neither that CVE-2024-13176 is nor is not observable here.
 
 The "synthetic controls" below remain synthetic calibration, separate from this OpenSSL measurement.
 

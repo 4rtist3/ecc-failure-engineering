@@ -1,4 +1,4 @@
-.PHONY: images image-lab image-foundry image-backend image-edge images-ensure sol-libs test test-py-c test-sol-c test-ts-c test-host doctor test-ts test-py test-sol test-slow test-m5 test-m6 test-dapp test-m7 test-m8 test-m9 test-eplus test-dapp-e2e chain-down chain-reset test-chain db-up db-down test-backend test-backend-smoke chain-up seed-secrets compose-env print-compose lab-config lab-down lab-logs seed-demo smoke lab-switch cycle run-track report reset-demo dashboard
+.PHONY: images image-lab image-foundry image-backend image-edge image-openssl images-ensure track-f-openssl sol-libs test test-py-c test-sol-c test-ts-c test-host doctor test-ts test-py test-sol test-slow test-m5 test-m6 test-dapp test-m7 test-m8 test-m9 test-eplus test-dapp-e2e chain-down chain-reset test-chain db-up db-down test-backend test-backend-smoke chain-up seed-secrets compose-env print-compose lab-config lab-down lab-logs seed-demo smoke lab-switch cycle run-track report reset-demo dashboard
 
 doctor:
 	@bash scripts/doctor/doctor.sh
@@ -26,6 +26,17 @@ image-backend:
 
 image-edge:
 	$(DOCKER) build -f deploy/docker/edge.Dockerfile -t ecclab/edge .
+
+# Not part of `images` (not needed by `make test`): the Track F OpenSSL pair, 3.0.15 + 3.0.16 from the
+# sha256-pinned official tarballs (slow first build). `make track-f-openssl` builds it on demand.
+image-openssl:
+	$(DOCKER) build -f deploy/docker/openssl.Dockerfile -t ecclab/openssl .
+
+# Track F, real OpenSSL ECDSA-sign timing (CVE-2024-13176), DETECTION LEVEL inside ecclab/openssl:
+# writes the committed record quoted by docs/experiments/track-f.md. A null result stays null.
+track-f-openssl: image-openssl
+	$(DOCKER) run --rm --init --user $(UIDGID) -e PYTHONPATH=/w -v "$(CURDIR)":/w -w /w ecclab/openssl \
+	    python -m lab.track_f.openssl_record --iters $(OPENSSL_ITERS)
 
 # Build only what is missing (cached layers make a rebuild cheap, but never rebuild per code change).
 images-ensure:
@@ -133,6 +144,7 @@ ifeq ($(filter $(PROFILE),$(PROFILES_OK)),)
 $(error PROFILE must be one of: $(PROFILES_OK); got "$(PROFILE)")
 endif
 TRACK ?= D
+OPENSSL_ITERS ?= 3000   # make track-f-openssl: signatures timed per OpenSSL build
 RUN_ID ?=
 # ONE stack (deploy/compose/stack.yml) parameterised by SWAP_PROFILE; COMPOSE_PROJECT_NAME scopes containers,
 # networks and volumes per profile (no compose --profile, no -p). The same env feeds ${SWAP_PROFILE} in the YAML.

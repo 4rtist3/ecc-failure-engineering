@@ -77,3 +77,19 @@ def test_live_host_label_when_arm():
         pytest.skip("not an ARM host")
     rec = collect_openssl_record(stats=_sample_stats())
     assert rec["host_suitable_for_cve_timing"] is False
+
+
+def test_openssl_record_writer_keeps_the_labels(tmp_path, monkeypatch):
+    """The committed record (make track-f-openssl) is the collector's labelled record, never upgraded."""
+    from lab.track_f.openssl_record import write_record
+
+    out = tmp_path / "rec.json"
+    doc = write_record(300, out, stats=_sample_stats(), host=ARM_HOST)
+    saved = json.loads(out.read_text())
+    assert saved == json.loads(json.dumps(doc)) and saved["label"] == "real-measurement-detection-level"
+    assert saved["iters"] == 300 and saved["record"]["cve"] == "CVE-2024-13176"
+    assert saved["record"]["not_rdtsc"] is True and saved["record"]["key_recovered"] is False
+    assert saved["record"]["difference"]["detectable"] is True  # what the stats say, nothing else
+    monkeypatch.setattr(openssl_adapter, "builds_available", lambda root=None: False)
+    with pytest.raises(SystemExit):  # no builds, no injected stats: loud, never faked
+        write_record(10, tmp_path / "x.json")

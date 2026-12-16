@@ -32,7 +32,9 @@ _ARTIFACTS: dict[str, list[str]] = {
     "D3": ["data/public-corpus/D3/biased-signatures.json"],
     "D4": ["data/public-corpus/D4/points.json"],
     "D5": ["data/public-corpus/D5/verification.json"],
-    "D6": ["data/public-corpus/D6/timing-traces.jsonl", "data/public-corpus/D6/timing-metadata.json"],
+    "D6": ["data/public-corpus/D6/timing-traces.jsonl", "data/public-corpus/D6/timing-metadata.json",
+           # real OpenSSL 3.0.15 vs 3.0.16 ECDSA-sign timing, detection level (make track-f-openssl)
+           "data/public-corpus/D6/openssl-cve-2024-13176-timing.json"],
     "D7": [
         f"data/public-corpus/D7/{cve}.json"
         for cve in (
