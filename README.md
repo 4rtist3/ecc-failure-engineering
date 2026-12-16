@@ -3,7 +3,9 @@
 Topic 14 — ECC Cryptanalysis, Work Factor, Invalid-Curve and CVE Failure Engineering (NT2205, cao học).
 Một sàn swap Web3 cục bộ có chủ đích cài lỗi ECC theo từng profile; tấn công, đổi profile, tấn công lại.
 
-Mọi thứ chạy trong Docker. `make test` chạy toàn bộ bộ test trong container. Kịch bản demo: `docs/demo/demo-15-20.md`.
+Mọi thứ chạy trong Docker. `make test` chạy bộ test trong container (pytest + slow, forge, DApp vitest + typecheck, packages, backend unit); backend live (anvil + Postgres thật) nằm ở `make test-backend` — CI chạy cả hai. Kịch bản demo: `docs/demo/demo-15-20.md`.
+
+Vận hành: user nên ở nhóm `docker` (`sudo usermod -aG docker $USER`, đăng nhập lại) — `make doctor` kiểm tra socket; nếu không, Makefile tự dùng `sudo docker` và vẫn giữ uid của người gọi. Edge chỉ publish trên loopback (`https://127.0.0.1:8443`); demo từ máy khác: `make lab-up EDGE_BIND=0.0.0.0`. Không container nào của stack ra được Internet: các mạng trừ `edge` đều internal; mạng `edge` là mạng không-internal duy nhất (Docker không publish port cho container chỉ gắn mạng internal), chỉ chứa nginx edge và tắt masquerade.
 
 ## 1. Kiến trúc: 5 vùng tin cậy
 
@@ -74,7 +76,7 @@ CVE trong D7: CVE-2015-7940, CVE-2016-9121, CVE-2019-9155, CVE-2024-13176, CVE-2
 |---|---|---|---|---|---|
 | D | receiver ECDH trong `api` | `D_missing_validation` | `SEC-C01` | `recovered` → `blocked` | Toy curve P-256-shaped |
 | E | signer ví lab | `E_nonce_bias` | `SEC-N01` | `recovered` → `blocked` | Lab secp256k1/toy; RFC 6979 là bản vá |
-| F | build timing (OpenSSL 3.0.15 vs 3.0.16, CVE-2024-13176) | `F_vulnerable_build` | `SEC-F01` | `detected` → `not_detected` | Mức phát hiện, ARM `cntvct_el0`, không RDTSC; đo thật cho kết quả null |
+| F | scalar multiplication trong probe C (`lab/track_f/probe/probe.c`, target `vuln` ↔ `ct`) | `F_vulnerable_build` | `SEC-F01` | `detected` → `not_detected` | Vòng lặp dùng probe **tổng hợp** (không phải EC arithmetic). Cặp OpenSSL 3.0.15/3.0.16 (CVE-2024-13176) đo riêng bằng `openssl_adapter.py`: **không phát hiện được khác biệt** ở mức đo này (ARM `cntvct_el0`, không RDTSC) |
 | G | verifier lệnh + JWT trong `api` | `G_weak_policy` | `SEC-V01` | `accepted_invalid` → `enforced` | Vi phân 4 thư viện (pyca, secp256k1, OpenSSL, Bouncy Castle) |
 
 ## 5. Lệnh
@@ -84,8 +86,9 @@ Tên lệnh theo Proposal §7.11. `PROFILE` ∈ `standard fixed D_missing_valida
 ```bash
 make doctor                               # kiểm tra toolchain
 make images                               # build image lab/foundry/backend/edge
-make test                                 # toàn bộ test trong container (pytest, forge, vitest)
-make lab-up PROFILE=standard              # dựng stack; HTTPS edge :8443
+make test                                 # test trong container (pytest+slow, forge, DApp, packages, backend unit)
+make test-backend                         # backend live: anvil + Postgres thật (ngoài make test; CI chạy cả hai)
+make lab-up PROFILE=standard              # dựng stack; HTTPS edge https://127.0.0.1:8443 (loopback; EDGE_BIND=0.0.0.0 để demo từ máy khác)
 make lab-switch PROFILE=D_missing_validation   # đổi profile tuần tự (xuất evidence, down, up, healthcheck)
 make run-track TRACK=D PROFILE=D_missing_validation   # một tấn công vào một profile
 make cycle TRACK=D                        # lỗi -> fixed, cùng tấn công, ra verdict

@@ -163,14 +163,35 @@
   8. **Relayer phải nằm trên mạng `app`** để nối Postgres (db chỉ ở `app`): đã sửa từ `rpc` → `app + rpc`
      kèm guard test; đề xuất tách mạng `db` riêng để thu hẹp phạm vi kết nối của relayer.
 
-### Bằng chứng (số đo thật trên `main`)
+### Bằng chứng (số đo thật, 2026-12-16)
 
-| Bộ kiểm thử | Kết quả |
+Đo trên nhánh `revised-alignment` sau audit độc lập + sửa A–E (máy aarch64, Docker 29.1.3). Mọi số dưới đây lấy từ
+log chạy thật của phiên đó, không lấy lại từ tài liệu cũ. Host = bộ lệnh tương đương `make test-host` +
+`make test-backend` (anvil + Postgres thật; chạy bằng venv sẵn có thay cho `uv run`); Container = `make test`
+(image `ecclab/*`, không cần anvil/Postgres).
+
+| Bộ kiểm thử | Host | Container (`make test`) |
+|---|---|---|
+| `forge test` (Router/Pool/Token, 10 suite) | **48/48** | **48/48** |
+| backend vitest — unit + live (api, orders, relayer, indexer, keys, limits, envelope, faults-live, JWT auth, history) | **169/169** (23 file) | unit (`vitest.nolive.config.ts`) **84/84**; live cố ý chỉ chạy ở host |
+| DApp vitest + `tsc` | **139/139** | **139/139** + typecheck |
+| `packages/crypto-vectors` · `packages/schemas` | **14/14 · 22/22** | xanh |
+| Python `pytest -q lab/tests` | **420 passed, 1 skipped** — skip = đo OpenSSL cần image `ecclab/openssl` → `make track-f-openssl` | **420 passed, 1 skipped** (cùng lý do skip) |
+| Python `pytest -q -m slow lab/tests tests/integration` | **8 passed** | **6 passed, 2 skipped** — 2 skip = `test_onchain_impact.py` cần anvil trên PATH (foundry nằm ở image `ecclab/foundry`, không có trong `ecclab/lab`) |
+
+Trên stack sống (`make lab-up` / `make lab-switch`, bind loopback mặc định):
+
+| Kịch bản | Kết quả |
 |---|---|
-| `forge test` (Router/Pool/Token, 10 suite) | **48/48** |
-| backend vitest (api, orders, relayer, indexer, keys, limits, envelope, faults-live) | **117/117** |
-| DApp vitest (gồm `wagmi.test.ts` cho ví lab) | **132/132** |
-| `packages/crypto-vectors` (signer, policy) | **14/14** |
-| `packages/schemas` | **22/22** |
-| Python unit (`pytest -m "not slow"`, gồm `test_ops_config.py` 11/11 và `test_architecture_figures.py`) | **366/366** |
-| E2E sống (`scripts/e2e/dapp.sh`, `scripts/backend/smoke.sh`) | `standard` và các profile lỗi đều `confirmed` trên happy path |
+| Đăng nhập JWT ES256 **qua edge thật** (script E2E độc lập, 15 kiểm tra) | **15/15** ở `standard`: replay → 401, chữ ký khóa khác → 401, token người khác → 403 (không IDOR), `alg=none`/`jwk`/đổi `sub` → 401, high-s twin → 401. Ở `G_weak_policy`: high-s twin → **200** (đúng control SEC-V01 bị tắt) |
+| Vòng lặp đề bài `cycle` D / E / F / G ¹ | **4/4 `fixed_verified`** — D `recovered→blocked` (111 truy vấn oracle), E `recovered→blocked` (10 chữ ký), F `detected→not_detected` (400 mẫu, probe tổng hợp), G `accepted_invalid→enforced` (6 fixture). Run manifest của mỗi lần chạy và của vòng lặp ghi đúng `curve`/`build` của thứ bị tấn công (ví dụ F: `lab/track_f/probe/probe.c timing.build=vuln → …=fixed`), không còn nhãn chung chung |
+| `make lab-up PROFILE=standard` → `make lab-switch PROFILE=G_weak_policy` | **8 service healthy** (deployer `Exited` là đúng: job một lần); `lab-up` 15–48 s; switch **59–60 s** đo trong phiên này (28 s trong audit cùng ngày). Evidence `.tar.gz` + `.sql` và state file thuộc người gọi (không còn file của root). Ở `G_weak_policy`: `enforce_low_s=false`, đúng 1 control tắt (SEC-V01), hai profile không chạy cạnh nhau |
+| Cô lập | chỉ `edge` publish (`127.0.0.1:8443`, IP riêng của host → connection refused; `EDGE_BIND=0.0.0.0` → client ngoài vào được `:8443`); 4/5 mạng internal, mạng `edge` không-internal (Docker không publish port trên mạng internal) nhưng chỉ chứa `edge-1` và tắt masquerade → **không container nào ra Internet** (api/relayer/indexer/lab-runner/dashboard: `ENETUNREACH`; edge: `curl 1.1.1.1` không phản hồi); api/relayer/lab-runner/dashboard chạy `1001:1001`; lab-runner tới edge qua `front`, tới chain qua `rpc`, không resolve được `db`, không có `/secrets`; relayer thấy đúng 1 tệp `relayer.key`; edge không resolve được `db`/`chain` |
+
+¹ chạy trực tiếp `python -m lab.cycle --track X` — đúng lệnh mà `make cycle` gọi; `uv run` không dùng được trên host này.
+
+Lưu ý trung thực về Track F: `cycle` F đo **probe tổng hợp** (`lab/track_f/probe/probe.c`), không phải cặp OpenSSL;
+cặp OpenSSL 3.0.15/3.0.16 (CVE-2024-13176) đo riêng bằng `make track-f-openssl` (3000 chữ ký P-521 mỗi bản, ARM
+`cntvct_el0` 40 ns/tick, không RDTSC): median **5.158 ms vs 5.152 ms**, lệch 0.10 %, p10–p90 chồng lấn,
+**không phát hiện được khác biệt** (`detectable=false`) — record commit tại
+`data/public-corpus/D6/openssl-cve-2024-13176-timing.json`.

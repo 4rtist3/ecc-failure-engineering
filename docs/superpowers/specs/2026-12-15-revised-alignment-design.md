@@ -1,6 +1,13 @@
 # Thiết kế: Hệ thống hoàn chỉnh, kiến trúc đầy đủ, bám bản Revised
 
-Ngày: 2026-12-15 · Trạng thái: chờ tác giả duyệt · Báo cáo luận văn: **tạm gác** (làm sau, thiết kế riêng)
+Ngày: 2026-12-15 · Trạng thái: **đã duyệt** (tác giả, 2026-12-16) · Báo cáo luận văn: **tạm gác** (làm sau, thiết kế riêng)
+
+> Đối chiếu 2026-12-16 (audit độc lập, xem `docs/report/security-architecture.md` §Bằng chứng): các mục tiêu 1–5
+> được kiểm chứng trên hệ thống thật — stack compose 8 service, 6 profile/1 control mỗi profile, JWT ES256 qua
+> edge (15/15), `cycle` D/E/F/G `fixed_verified`. Điểm đã chỉnh sau audit: mạng `front`/`lab` chuyển thành
+> internal (`edge` là mạng không-internal duy nhất và chỉ chứa edge: Docker không publish port trên mạng internal),
+> edge chỉ bind loopback, compose đi qua env-file (sudo), nhãn `curve`/`build` trong
+> run manifest ghi đúng thứ đã tấn công (F = probe tổng hợp; cặp OpenSSL đo riêng, kết quả null).
 
 ## 1. Mục đích
 

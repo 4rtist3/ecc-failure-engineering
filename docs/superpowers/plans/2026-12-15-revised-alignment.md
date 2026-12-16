@@ -2,6 +2,15 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
+> **Trạng thái 2026-12-16 — tick theo bằng chứng, không theo lời khai.** Mỗi Task có commit tương ứng trên
+> `revised-alignment` (Task 1 `07edf25` … Task 17 `228d782`) và được audit độc lập kiểm chứng trên hệ thống thật:
+> `make test` trong container (pytest 419 + slow 6, forge 48, DApp 139, backend unit), `make test-backend` 169
+> trên anvil + Postgres, `lab-up`/`lab-switch` (28 s), JWT qua edge 15/15, `cycle` D/E/F/G `fixed_verified`.
+> Dấu tick nghĩa là *deliverable của bước đó có mặt và chạy được*; nó không khẳng định thứ tự viết test hay code.
+> Sau audit (cùng ngày): mạng `front`/`lab` → internal (`edge` chỉ chứa edge), edge bind loopback, compose qua env-file khi
+> `sudo docker`, nhãn `curve`/`build` của run manifest ghi đúng thứ đã tấn công, `make track-f-openssl` ghi
+> record OpenSSL vào D6 (Task 14 trước đó chỉ có văn xuôi).
+
 **Goal:** Đưa đồ án thành một hệ thống chạy thật trên Docker, 5 kịch bản lỗi chuyển tuần tự, bám đủ hai file spec.
 
 **Architecture:** Một bộ service duy nhất (edge, api, relayer, indexer, chain, db, lab-runner, dashboard, telemetry) tham số hóa theo `SWAP_PROFILE`; mỗi profile tắt đúng một control. Ba ngữ cảnh ECC: ví secp256k1 (EIP-712), kênh JWE ECDH P-256, API token JWT ES256. Mọi toolchain nằm trong image.
@@ -46,12 +55,12 @@
 - Each `<profile>.yaml` has exactly one control in `disabled_controls`; `standard`/`fixed` have `[]`.
 - `PROFILE_TRACK = {"D":"D_missing_validation","E":"E_nonce_bias","F":"F_vulnerable_build","G":"G_weak_policy"}` added to `lab/cycle.py`.
 
-- [ ] **Step 1: Failing test** — in `test_faults.py`: `test_each_fault_profile_disables_exactly_one_control` (loop 4 profiles, assert `len(weak)==1` and equals the expected ID), `test_control_ids_match_proposal` (assert `SEC-N01`/`SEC-V01`/`SEC-F01` present, `SEC-E01` not produced by nonce), `test_no_vulnerable_profile` (`"vulnerable" not in PROFILES`). TS mirror in `faults.test.ts`.
-- [ ] **Step 2: Run, verify fail** — `docker run --rm ecclab/lab pytest lab/tests/test_faults.py -q`; expect FAIL (profiles missing).
-- [ ] **Step 3: Implement** — rename control IDs in `weak()`/`controlsOff`; extend `PROFILES`/`Profile`; write 4 YAML files (copy `standard.yaml`, flip one value, set its one control). Update `cycle.py` to attack `PROFILE_TRACK[track]` before `fixed`; update `run_track.py` controlId recording; update Makefile `PROFILE ?=` validation and `seed-secrets.sh` to accept the new names.
-- [ ] **Step 4: Run, verify pass** — pytest + `pnpm --filter @ecclab/backend test -- faults`.
-- [ ] **Step 5: Update every reference** — grep the repo for `"vulnerable"` and `SEC-E01`/`SEC-L01` string literals outside Router low-s; fix dashboard/UI/cve/report/charts call sites so their tests pass again. Run `make test` (container) green.
-- [ ] **Step 6: Commit** — `refactor(lab): split per-track fault profiles + control IDs per Proposal §7.8`.
+- [x] **Step 1: Failing test** — in `test_faults.py`: `test_each_fault_profile_disables_exactly_one_control` (loop 4 profiles, assert `len(weak)==1` and equals the expected ID), `test_control_ids_match_proposal` (assert `SEC-N01`/`SEC-V01`/`SEC-F01` present, `SEC-E01` not produced by nonce), `test_no_vulnerable_profile` (`"vulnerable" not in PROFILES`). TS mirror in `faults.test.ts`.
+- [x] **Step 2: Run, verify fail** — `docker run --rm ecclab/lab pytest lab/tests/test_faults.py -q`; expect FAIL (profiles missing).
+- [x] **Step 3: Implement** — rename control IDs in `weak()`/`controlsOff`; extend `PROFILES`/`Profile`; write 4 YAML files (copy `standard.yaml`, flip one value, set its one control). Update `cycle.py` to attack `PROFILE_TRACK[track]` before `fixed`; update `run_track.py` controlId recording; update Makefile `PROFILE ?=` validation and `seed-secrets.sh` to accept the new names.
+- [x] **Step 4: Run, verify pass** — pytest + `pnpm --filter @ecclab/backend test -- faults`.
+- [x] **Step 5: Update every reference** — grep the repo for `"vulnerable"` and `SEC-E01`/`SEC-L01` string literals outside Router low-s; fix dashboard/UI/cve/report/charts call sites so their tests pass again. Run `make test` (container) green.
+- [x] **Step 6: Commit** — `refactor(lab): split per-track fault profiles + control IDs per Proposal §7.8`.
 
 ## Task 2: Image build + một lệnh test trong container
 
@@ -65,11 +74,11 @@
 - Produces: images `ecclab/lab`, `ecclab/foundry`, `ecclab/backend`, `ecclab/edge`.
 - `make images` builds all; `make test` runs pytest (gồm slow), forge, vitest backend+DApp, test tích hợp trong container.
 
-- [ ] **Step 1: Failing test** — `make test` hiện chạy trên host và sẽ fail/không có image; đặt mục tiêu: `docker run --rm ecclab/lab pytest -q` chạy được. Thêm `lab/tests/test_repo_roots.py`-style guard không cần; dùng chính `make test` làm tiêu chí.
-- [ ] **Step 2: Verify fail** — `make images` chưa có → fail.
-- [ ] **Step 3: Implement** — `lab.Dockerfile`: python:3.12-slim + build-essential + uv + `uv sync` + fpylll; `foundry.Dockerfile`: `FROM ghcr.io/foundry-rs/foundry` + copy contracts + `forge build`; `edge.Dockerfile`: build DApp (`node → pnpm --filter @ecclab/dapp build`) rồi `nginx:alpine` phục vụ `dist` + proxy `/api`; backend Dockerfile multi-stage với `USER node`. `.dockerignore` loại `node_modules`, `runtime/`, `runs/`, `deploy/certs/`, `.env*`, `.git`.
-- [ ] **Step 4: Verify pass** — `make images && make test` xanh (pytest, forge, vitest, integration).
-- [ ] **Step 5: Commit** — `build(docker): toolchain images + one in-container make test`.
+- [x] **Step 1: Failing test** — `make test` hiện chạy trên host và sẽ fail/không có image; đặt mục tiêu: `docker run --rm ecclab/lab pytest -q` chạy được. Thêm `lab/tests/test_repo_roots.py`-style guard không cần; dùng chính `make test` làm tiêu chí.
+- [x] **Step 2: Verify fail** — `make images` chưa có → fail.
+- [x] **Step 3: Implement** — `lab.Dockerfile`: python:3.12-slim + build-essential + uv + `uv sync` + fpylll; `foundry.Dockerfile`: `FROM ghcr.io/foundry-rs/foundry` + copy contracts + `forge build`; `edge.Dockerfile`: build DApp (`node → pnpm --filter @ecclab/dapp build`) rồi `nginx:alpine` phục vụ `dist` + proxy `/api`; backend Dockerfile multi-stage với `USER node`. `.dockerignore` loại `node_modules`, `runtime/`, `runs/`, `deploy/certs/`, `.env*`, `.git`.
+- [x] **Step 4: Verify pass** — `make images && make test` xanh (pytest, forge, vitest, integration).
+- [x] **Step 5: Commit** — `build(docker): toolchain images + one in-container make test`.
 
 ## Task 3: Compose một bộ service, 5 vùng, secret theo service
 
@@ -83,11 +92,11 @@
 **Interfaces:**
 - Produces: `COMPOSE_PROJECT_NAME=ecclab-$(PROFILE)`; networks `edge, front, app, rpc, lab` tên theo project; chỉ edge publish `8443`; `db` không `ports:`; api mount `receiver/`+`jwt/`, relayer mount chỉ `relayer.key`.
 
-- [ ] **Step 1: Failing test** — `test_ops_config.py`: `test_only_edge_publishes_ports`, `test_db_not_published`, `test_edge_not_on_app_network` (edge chỉ `edge`+`front`), `test_api_and_relayer_have_disjoint_secret_mounts`, `test_networks_are_project_scoped` (không có `name: ecclab-app` cứng), `test_chain_and_lab_runner_services_exist`.
-- [ ] **Step 2: Verify fail** — pytest → fail (profiles.yml cũ).
-- [ ] **Step 3: Implement** — gộp 3 bản sao thành một bộ dùng `SWAP_PROFILE`; mạng front cho edge↔api; thêm anvil service `chain` (image foundry, bind bridge, không publish), `deployer` one-shot (forge script deploy+seed → volume `deployments`), `lab-runner` (image lab), `dashboard` (image lab, đọc evidence volume, phục vụ chỉ đọc). nginx thêm `limit_req_zone`. `seed-secrets.sh` tạo thư mục con theo service.
-- [ ] **Step 4: Verify pass** — pytest; `docker compose -p ecclab-standard -f … config -q` OK (chạy trong container có docker CLI, hoặc host sau khi `newgrp docker`).
-- [ ] **Step 5: Commit** — `refactor(compose): single parameterized stack, 5 zones, per-service secrets`.
+- [x] **Step 1: Failing test** — `test_ops_config.py`: `test_only_edge_publishes_ports`, `test_db_not_published`, `test_edge_not_on_app_network` (edge chỉ `edge`+`front`), `test_api_and_relayer_have_disjoint_secret_mounts`, `test_networks_are_project_scoped` (không có `name: ecclab-app` cứng), `test_chain_and_lab_runner_services_exist`.
+- [x] **Step 2: Verify fail** — pytest → fail (profiles.yml cũ).
+- [x] **Step 3: Implement** — gộp 3 bản sao thành một bộ dùng `SWAP_PROFILE`; mạng front cho edge↔api; thêm anvil service `chain` (image foundry, bind bridge, không publish), `deployer` one-shot (forge script deploy+seed → volume `deployments`), `lab-runner` (image lab), `dashboard` (image lab, đọc evidence volume, phục vụ chỉ đọc). nginx thêm `limit_req_zone`. `seed-secrets.sh` tạo thư mục con theo service.
+- [x] **Step 4: Verify pass** — pytest; `docker compose -p ecclab-standard -f … config -q` OK (chạy trong container có docker CLI, hoặc host sau khi `newgrp docker`).
+- [x] **Step 5: Commit** — `refactor(compose): single parameterized stack, 5 zones, per-service secrets`.
 
 ## Task 4: `make lab-switch` + cycle theo profile mới
 
@@ -100,11 +109,11 @@
 - Consumes: Task 1 `PROFILE_TRACK`, Task 3 COMPOSE.
 - Produces: `make lab-switch PROFILE=<p>` = export evidence cũ → `lab-down` → reset chain snapshot + schema/secret/corpus riêng → `lab-up` → healthcheck → in `profile=… · control tắt: …`.
 
-- [ ] **Step 1: Failing test** — `test_lab_switch_target_runs_full_sequence` (grep script: export, down, reset, up, healthcheck theo thứ tự), `test_cycle_attacks_track_profile` (cycle D tấn công `D_missing_validation` rồi `fixed`).
-- [ ] **Step 2: Verify fail.**
-- [ ] **Step 3: Implement** — script + cập nhật `cycle.py` (`run_track(PROFILE_TRACK[track], …)` thay `"vulnerable"`; `parameter_changed` ghi đúng tên file).
-- [ ] **Step 4: Verify pass** — pytest.
-- [ ] **Step 5: Commit** — `feat(ops): make lab-switch sequential profile switch (P§7.4/7.10)`.
+- [x] **Step 1: Failing test** — `test_lab_switch_target_runs_full_sequence` (grep script: export, down, reset, up, healthcheck theo thứ tự), `test_cycle_attacks_track_profile` (cycle D tấn công `D_missing_validation` rồi `fixed`).
+- [x] **Step 2: Verify fail.**
+- [x] **Step 3: Implement** — script + cập nhật `cycle.py` (`run_track(PROFILE_TRACK[track], …)` thay `"vulnerable"`; `parameter_changed` ghi đúng tên file).
+- [x] **Step 4: Verify pass** — pytest.
+- [x] **Step 5: Commit** — `feat(ops): make lab-switch sequential profile switch (P§7.4/7.10)`.
 
 ## Task 5: JWT ES256 trong backend
 
@@ -117,11 +126,11 @@
 - Produces: `POST /auth/challenge {address}→{nonce,exp}`; `POST /auth/token {address,signature}→{token}` (JWT ES256, `kid,iss,aud,sub,exp`); `requireJwt(req)` middleware; `GET /wallets/:address/orders` cần JWT `sub==:address`.
 - Verifier strict pin: `alg=ES256`, `kid` allowlist, curve P-256, `iss/aud/exp`. Profile `G_weak_policy` nới (builder chọn lớp lỗi Revised §9) qua cờ từ faults.
 
-- [ ] **Step 1: Failing test** — `auth.test.ts`: `issues_es256_token_for_valid_wallet_signature`, `rejects_alg_none`, `rejects_alg_confusion_hs256`, `rejects_expired`, `rejects_wrong_kid`, `history_requires_jwt_sub_matches_address` (ví A không đọc được lịch sử ví B → 403), `weak_policy_accepts_non_canonical_when_SEC_V01_off`.
-- [ ] **Step 2: Verify fail.**
-- [ ] **Step 3: Implement** — dùng `jose` (thêm vào `services/backend/package.json`); khóa ký JWT sinh vào `jwt/` của secret mount (Task 3); challenge nonce lưu DB với hạn ngắn, dùng một lần.
-- [ ] **Step 4: Verify pass** — `pnpm --filter @ecclab/backend test -- auth`.
-- [ ] **Step 5: Commit** — `feat(backend): JWT ES256 login + authenticated order history`.
+- [x] **Step 1: Failing test** — `auth.test.ts`: `issues_es256_token_for_valid_wallet_signature`, `rejects_alg_none`, `rejects_alg_confusion_hs256`, `rejects_expired`, `rejects_wrong_kid`, `history_requires_jwt_sub_matches_address` (ví A không đọc được lịch sử ví B → 403), `weak_policy_accepts_non_canonical_when_SEC_V01_off`.
+- [x] **Step 2: Verify fail.**
+- [x] **Step 3: Implement** — dùng `jose` (thêm vào `services/backend/package.json`); khóa ký JWT sinh vào `jwt/` của secret mount (Task 3); challenge nonce lưu DB với hạn ngắn, dùng một lần.
+- [x] **Step 4: Verify pass** — `pnpm --filter @ecclab/backend test -- auth`.
+- [x] **Step 5: Commit** — `feat(backend): JWT ES256 login + authenticated order history`.
 
 ## Task 6: DApp đăng nhập JWT
 
@@ -133,9 +142,9 @@
 **Interfaces:**
 - Consumes: Task 5 endpoints. Produces: token trong bộ nhớ phiên, gửi kèm khi gọi history.
 
-- [ ] **Step 1: Failing test** — `signs_challenge_and_stores_token`, `history_call_sends_bearer`, `no_token_before_login`.
-- [ ] **Step 2–4:** fail → implement (ký EIP-191 bằng ví, dev wallet dùng anvil #1) → pass (`pnpm --filter @ecclab/dapp test` + typecheck).
-- [ ] **Step 5: Commit** — `feat(dapp): wallet-signed JWT login for order history`.
+- [x] **Step 1: Failing test** — `signs_challenge_and_stores_token`, `history_call_sends_bearer`, `no_token_before_login`.
+- [x] **Step 2–4:** fail → implement (ký EIP-191 bằng ví, dev wallet dùng anvil #1) → pass (`pnpm --filter @ecclab/dapp test` + typecheck).
+- [x] **Step 5: Commit** — `feat(dapp): wallet-signed JWT login for order history`.
 
 ## Task 7: SEC-V01 phủ cả verifier lệnh lẫn JWT + D5 ca JWT
 
@@ -147,9 +156,9 @@
 **Interfaces:**
 - Produces: `G_weak_policy` tắt đúng `SEC-V01` (gồm low-s lệnh + policy JWT); D5 có hàng JWT với `expected`/`actual` theo adapter.
 
-- [ ] **Step 1: Failing test** — `test_sec_v01_covers_order_and_jwt`, `test_d5_has_jwt_es256_cases`, `test_d5_rows_carry_library_version`.
-- [ ] **Step 2–4:** fail → implement → pass.
-- [ ] **Step 5: Commit** — `feat(track-g): unify verifier policy control + JWT differential cases`.
+- [x] **Step 1: Failing test** — `test_sec_v01_covers_order_and_jwt`, `test_d5_has_jwt_es256_cases`, `test_d5_rows_carry_library_version`.
+- [x] **Step 2–4:** fail → implement → pass.
+- [x] **Step 5: Commit** — `feat(track-g): unify verifier policy control + JWT differential cases`.
 
 ## Task 8: Telemetry + image digest trong run manifest
 
@@ -161,9 +170,9 @@
 **Interfaces:**
 - Produces: manifest field `images: {service: digest}`; telemetry ghi `request_id, order_hash, tx_hash, test_result`, không ghi secret.
 
-- [ ] **Step 1: Failing test** — `test_manifest_records_image_digests`, `telemetry_redacts_secret_fields`, `telemetry_records_ids`.
-- [ ] **Step 2–4:** fail → implement (digest lấy từ `DOCKER_IMAGE_DIGEST_*` env do compose truyền vào) → pass.
-- [ ] **Step 5: Commit** — `feat(evidence): telemetry stream + image digests in run manifest`.
+- [x] **Step 1: Failing test** — `test_manifest_records_image_digests`, `telemetry_redacts_secret_fields`, `telemetry_records_ids`.
+- [x] **Step 2–4:** fail → implement (digest lấy từ `DOCKER_IMAGE_DIGEST_*` env do compose truyền vào) → pass.
+- [x] **Step 5: Commit** — `feat(evidence): telemetry stream + image digests in run manifest`.
 
 ## Task 9: Sửa lỗi kiến trúc backend
 
@@ -174,9 +183,9 @@
 **Interfaces:**
 - Produces: mọi lỗi sau khi parse envelope trả cùng một mã/status; rate limit theo IP thật; lệnh `received` quá N giây được re-check.
 
-- [ ] **Step 1: Failing test** — `rate_limit_uses_client_ip_not_proxy`, `post_parse_failures_return_uniform_code`, `reconcile_revisits_stuck_received`.
-- [ ] **Step 2–4:** fail → implement → pass.
-- [ ] **Step 5: Commit** — `fix(backend): real-ip rate limit, uniform post-parse errors, reconcile stuck orders`.
+- [x] **Step 1: Failing test** — `rate_limit_uses_client_ip_not_proxy`, `post_parse_failures_return_uniform_code`, `reconcile_revisits_stuck_received`.
+- [x] **Step 2–4:** fail → implement → pass.
+- [x] **Step 5: Commit** — `fix(backend): real-ip rate limit, uniform post-parse errors, reconcile stuck orders`.
 
 ## Task 10: Corpus D1 / D3 / D7 theo Revised
 
@@ -189,9 +198,9 @@
 **Interfaces:**
 - Produces: D1 có `category ∈ {toy,standard,smooth,anomalous,singular,supersingular}`; D7 mỗi dossier có 3 trường mới + dossier thứ 7.
 
-- [ ] **Step 1: Failing test** — `test_d1_has_unsafe_teaching_curves`, `test_d3_public_artifact_has_no_key_seed`, `test_d7_dossiers_have_precondition_root_cause_impact`, `test_cve_2019_9155_dossier_exists`.
-- [ ] **Step 2–4:** fail → implement (anomalous/supersingular dừng ở phân tích trên toy, Revised §5) → pass.
-- [ ] **Step 5: Commit** — `feat(corpus): unsafe-curve teaching cases, truth-isolated D3, 7th CVE + required D7 fields`.
+- [x] **Step 1: Failing test** — `test_d1_has_unsafe_teaching_curves`, `test_d3_public_artifact_has_no_key_seed`, `test_d7_dossiers_have_precondition_root_cause_impact`, `test_cve_2019_9155_dossier_exists`.
+- [x] **Step 2–4:** fail → implement (anomalous/supersingular dừng ở phân tích trên toy, Revised §5) → pass.
+- [x] **Step 5: Commit** — `feat(corpus): unsafe-curve teaching cases, truth-isolated D3, 7th CVE + required D7 fields`.
 
 ## Task 11: Track E bản vá RFC 6979 thật + sửa lưới leak
 
@@ -203,9 +212,9 @@
 **Interfaces:**
 - Produces: `rfc6979_k(d, z, n, hashfunc)` khớp test vector RFC 6979 Appendix A.2.5 (NIST P-256); GRID leak bits hợp lý.
 
-- [ ] **Step 1: Failing test** — `test_rfc6979_k_matches_rfc_vectors` (so với giá trị `k` công bố cho P-256 "sample"), `test_grid_leak_bits_are_meaningful` (known_bits không ≥ bitlen−16).
-- [ ] **Step 2–4:** fail → implement → pass.
-- [ ] **Step 5: Commit** — `fix(track-e): real RFC 6979 nonce in the patched signer; meaningful leak grid`.
+- [x] **Step 1: Failing test** — `test_rfc6979_k_matches_rfc_vectors` (so với giá trị `k` công bố cho P-256 "sample"), `test_grid_leak_bits_are_meaningful` (known_bits không ≥ bitlen−16).
+- [x] **Step 2–4:** fail → implement → pass.
+- [x] **Step 5: Commit** — `fix(track-e): real RFC 6979 nonce in the patched signer; meaningful leak grid`.
 
 ## Task 12: Track E minh họa trên chain + xoay khóa re-test
 
@@ -217,9 +226,9 @@
 **Interfaces:**
 - Produces: bằng chứng số dư đổi trong chain lab; `rotate_retest` xoay khóa lab + thu hồi allowance cũ, lệnh ký bằng khóa cũ bị từ chối.
 
-- [ ] **Step 1: Failing test** — `test_recovered_key_signs_order_balance_changes` (slow, cần chain), `test_rotated_key_revokes_old_allowance`.
-- [ ] **Step 2–4:** fail → implement → pass (`make test` trong container có anvil).
-- [ ] **Step 5: Commit** — `feat(track-e): on-chain impact + key-rotation re-test (P§7.5/7.10)`.
+- [x] **Step 1: Failing test** — `test_recovered_key_signs_order_balance_changes` (slow, cần chain), `test_rotated_key_revokes_old_allowance`.
+- [x] **Step 2–4:** fail → implement → pass (`make test` trong container có anvil).
+- [x] **Step 5: Commit** — `feat(track-e): on-chain impact + key-rotation re-test (P§7.5/7.10)`.
 
 ## Task 13: Bản quét D/E + đồ thị + cross-check solver
 
@@ -232,9 +241,9 @@
 **Interfaces:**
 - Produces: sweep rows `{N, trials, recovered, rate, ci_low, ci_high}`; hai PNG; `crosscheck` trả khớp/không (hoặc `unavailable` nếu không cài được → REQ `partial`).
 
-- [ ] **Step 1: Failing test** — `test_e_sweep_covers_N_around_60_p521`, `test_d_sweep_varies_query_budget`, `test_success_vs_n_chart_written`, `test_crosscheck_agrees_or_marks_unavailable`.
-- [ ] **Step 2–4:** fail → implement (P-521 sweep đánh `slow`) → pass.
-- [ ] **Step 5: Commit** — `feat(track-d,e): success-vs-Q and success-vs-N sweeps with CI + charts + solver cross-check`.
+- [x] **Step 1: Failing test** — `test_e_sweep_covers_N_around_60_p521`, `test_d_sweep_varies_query_budget`, `test_success_vs_n_chart_written`, `test_crosscheck_agrees_or_marks_unavailable`.
+- [x] **Step 2–4:** fail → implement (P-521 sweep đánh `slow`) → pass.
+- [x] **Step 5: Commit** — `feat(track-d,e): success-vs-Q and success-vs-N sweeps with CI + charts + solver cross-check`.
 
 ## Task 14: Track F adapter OpenSSL bản lỗi/đã vá
 
@@ -247,9 +256,9 @@
 **Interfaces:**
 - Produces: adapter đo ECDSA sign trên hai build; nhãn `host_suitable_for_cve_timing`, bộ đếm ARM, ghi rõ không phải RDTSC.
 
-- [ ] **Step 1: Failing test** — `test_openssl_adapter_measures_both_builds`, `test_label_marks_arm_counter_not_rdtsc`.
-- [ ] **Step 2–4:** fail → implement → pass.
-- [ ] **Step 5: Commit** — `feat(track-f): OpenSSL vuln/patched timing adapter (detection level, ARM counter labelled)`.
+- [x] **Step 1: Failing test** — `test_openssl_adapter_measures_both_builds`, `test_label_marks_arm_counter_not_rdtsc`.
+- [x] **Step 2–4:** fail → implement → pass.
+- [x] **Step 5: Commit** — `feat(track-f): OpenSSL vuln/patched timing adapter (detection level, ARM counter labelled)`.
 
 ## Task 15: Track G differential đủ 4 thư viện + D2 cpu_cycles
 
@@ -261,9 +270,9 @@
 **Interfaces:**
 - Produces: ma trận D5 có 4 cột thư viện (N/A khi không hỗ trợ); D2 `cpu_cycles` khác null, kèm nhãn loại bộ đếm.
 
-- [ ] **Step 1: Failing test** — `test_differential_runs_four_libraries`, `test_d2_cpu_cycles_measured_or_labelled_null`.
-- [ ] **Step 2–4:** fail → implement → pass.
-- [ ] **Step 5: Commit** — `feat(track-g): four-library differential; D2 cpu-cycle instrumentation`.
+- [x] **Step 1: Failing test** — `test_differential_runs_four_libraries`, `test_d2_cpu_cycles_measured_or_labelled_null`.
+- [x] **Step 2–4:** fail → implement → pass.
+- [x] **Step 5: Commit** — `feat(track-g): four-library differential; D2 cpu-cycle instrumentation`.
 
 ## Task 16: Mô hình + README + demo + sơ đồ
 
@@ -273,9 +282,9 @@
 - Modify: `lab/reporting/architecture.py` (sơ đồ kiến trúc mới), `docs/demo/demo-15-20.md` (profile mới + lab-switch + JWT)
 - Test: `lab/tests/test_architecture_figures.py`, `test_demo_script.py`, `test_ontology.py`
 
-- [ ] **Step 1: Failing test** — `test_ontology_has_session_token_and_zones`, `test_demo_script_uses_lab_switch_profiles`, `test_architecture_figure_shows_five_zones`.
-- [ ] **Step 2–4:** fail → implement → pass.
-- [ ] **Step 5: Commit** — `docs: Revised model backbone, README architecture map, demo script`.
+- [x] **Step 1: Failing test** — `test_ontology_has_session_token_and_zones`, `test_demo_script_uses_lab_switch_profiles`, `test_architecture_figure_shows_five_zones`.
+- [x] **Step 2–4:** fail → implement → pass.
+- [x] **Step 5: Commit** — `docs: Revised model backbone, README architecture map, demo script`.
 
 ## Task 17: Dọn repo
 
@@ -285,11 +294,11 @@
 - Modify: mọi tham chiếu tới file đã xóa
 - Test: `lab/tests/test_repo_roots.py` hoặc một guard mới quét tham chiếu gãy
 
-- [ ] **Step 1: Failing test** — `test_no_dangling_doc_references` (grep repo không còn trỏ `docs/plans/`, `security-architecture.pdf`, `lab/spikes`).
-- [ ] **Step 2: Verify fail.**
-- [ ] **Step 3: Implement** — xác nhận `lab/spikes` không còn import (`grep -r "lab.spikes"`), xóa, gom Q*, sửa tham chiếu.
-- [ ] **Step 4: Verify pass** — guard xanh + `make test` xanh.
-- [ ] **Step 5: Commit** — `chore: remove duplicate/superseded files, consolidate acceptance gates`.
+- [x] **Step 1: Failing test** — `test_no_dangling_doc_references` (grep repo không còn trỏ `docs/plans/`, `security-architecture.pdf`, `lab/spikes`).
+- [x] **Step 2: Verify fail.**
+- [x] **Step 3: Implement** — xác nhận `lab/spikes` không còn import (`grep -r "lab.spikes"`), xóa, gom Q*, sửa tham chiếu.
+- [x] **Step 4: Verify pass** — guard xanh + `make test` xanh.
+- [x] **Step 5: Commit** — `chore: remove duplicate/superseded files, consolidate acceptance gates`.
 
 ---
 
