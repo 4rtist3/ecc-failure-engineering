@@ -25,8 +25,8 @@ uv run python -m lab.cli run --track A --curve toy24 --solver rho --seed 7 --bud
 ```bash
 uv run python -m lab.cve.run_h --live --out data/public-corpus
 ```
-Kết quả: 2 reproduced (node-forge, Bouncy Castle), 3 partially (go-jose, PuTTY P-521, pyca),
-1 literature_only (OpenSSL). Xem `data/public-corpus/D7/summary.json`.
+Kết quả: 7 CVE = 2 reproduced (Bouncy Castle, node-forge), 3 partially_reproduced (go-jose, PuTTY P-521, pyca),
+2 literature_only (OpenSSL CVE-2024-13176, OpenPGP.js CVE-2019-9155). Xem `data/public-corpus/D7/summary.json`.
 
 ## 4. So sánh vulnerable/fixed
 ```bash

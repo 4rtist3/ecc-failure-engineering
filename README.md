@@ -26,12 +26,14 @@ Vận hành: user nên ở nhóm `docker` (`sudo usermod -aG docker $USER`, đă
 | Z1 | DApp (React + wagmi), ví EOA | edge (từ ngoài) | Không giữ private key, không có nút bật/tắt lỗi |
 | Z2 | `edge` (nginx), `api`, `relayer`, `indexer` | edge, front, app, rpc | api: JWE P-256, verifier lệnh, JWT ES256. Relayer chỉ đọc `relayer.key` (ro) |
 | Z3 | `chain` (anvil), `deployer` (one-shot) | rpc (internal) | Router tự xác minh, không tin backend |
-| Z4 | `lab-runner`, `dashboard` | lab (+rpc, edge cho lab-runner) | Không mount secret; dashboard chỉ đọc evidence |
+| Z4 | `lab-runner`, `dashboard` | lab (+rpc, front cho lab-runner) | Không mount secret; dashboard chỉ đọc evidence |
 | Z5 | `db` (Postgres), corpus, evidence | app (internal) | Truth chỉ evaluator đọc; log JSON đã lọc secret |
 
-`app` và `rpc` là mạng internal; chỉ `edge` publish cổng (8443). Một stack tham số hóa bởi `PROFILE`
+`front`, `app`, `rpc`, `lab` là mạng internal; chỉ `edge` publish cổng (8443, loopback). Một stack tham số hóa bởi `PROFILE`
 (`COMPOSE_PROJECT_NAME=ecclab-<profile>`): hai profile không bao giờ trộn. Sơ đồ chi tiết:
-`docs/report/figures/architecture-zones.png` (sinh bởi `lab/reporting/architecture.py`).
+`docs/report/figures/architecture-zones.png` (sinh bởi `lab/reporting/architecture.py`); sơ đồ triển khai hoàn chỉnh
+đọc trực tiếp từ compose (container × mạng, cổng, secret, topology dev/E2E trên host):
+`docs/report/figures/system-topology.png` (sinh bởi `lab/reporting/topology.py`, test `lab/tests/test_topology_figure.py`).
 
 Ba ngữ cảnh ECC thật: ví/lệnh swap (secp256k1, EIP-712) · kênh lệnh mã hóa (P-256 ECDH-ES/JWE) · token API (JWT ES256 qua `/auth/challenge` + `/auth/token`, chữ ký EIP-191 của ví).
 

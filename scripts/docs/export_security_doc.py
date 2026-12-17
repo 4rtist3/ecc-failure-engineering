@@ -49,6 +49,7 @@ class Block:
 
 def inline(text: str) -> list[Run]:
     out: list[Run] = []
+    text = text.replace("<br>", " · ")  # multi-item table cells (GFM line break) become a separator in Word
     for tok in INLINE.split(text):
         if not tok:
             continue
@@ -97,7 +98,8 @@ def parse(md: str) -> list[Block]:
                 i += 1
             i += 1
             continue
-        if stripped == "---" or not stripped or "<!-- export:skip -->" in line:
+        if stripped == "---" or not stripped or "<!-- export:skip -->" in line \
+                or (stripped.startswith("<!--") and stripped.endswith("-->")):  # HTML comment = marker, not content
             i += 1
             continue
         if line.startswith("# "):

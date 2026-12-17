@@ -30,16 +30,17 @@ md5sum docs/spec/*.docx
 | Yêu cầu trong docx | Nơi hiện thực | Nghiệm thu |
 |---|---|---|
 | 7.2 Corpus D1–D7 + quy tắc run (run_id, track, profile, source_type, seed, hash) | `data/public-corpus/D1–D8`, `lab/corpus/*`, `lab/run_track.py` | `lab/tests/test_corpus_d1_d6.py`, `test_run_track.py` |
-| 7.4 DApp: ví, faucet, số dư, quote, approve, ký, gửi; Router/Pool swap + thanh khoản | `apps/dapp/src`, `contracts/src` | 93 vitest + typecheck + build; `contracts/test` |
+| 7.4 DApp: ví, faucet, số dư, quote, approve, ký, gửi; Router/Pool swap + thanh khoản | `apps/dapp/src`, `contracts/src` | vitest + typecheck + build (số test hiện tại: xem CI); `contracts/test` |
 | 7.4 Ba profile, không có nút bật lỗi cho người dùng | `deploy/profiles/*.yaml` (sáu profile), `lab/common/faults.py` | `test_faults.py`, `test_ops_config.py::test_dapp_has_no_fault_toggle` |
 | 7.5 Bảng kết quả lab: chọn run, xem D–G trước/sau vá | tab “Kết quả lab (chỉ đọc)” (`apps/dapp/src/lab`), `lab/reporting/dashboard.py` | `LabResults.test.tsx`, `test_dashboard.py` |
-| 7.6 Giao tiếp HTTPS, mạng edge/app/rpc/lab, chỉ edge publish | `deploy/compose/*.yml`, `deploy/nginx/edge.conf` | `test_ops_config.py` (zone, publish, secret ro) |
+| 7.6 Giao tiếp HTTPS, mạng edge/front/app/rpc/lab, chỉ edge publish | `deploy/compose/*.yml`, `deploy/nginx/edge.conf`, `lab/reporting/topology.py` | `test_ops_config.py` (zone, publish, secret ro), `test_topology_figure.py` |
 | 7.7 Ontology thực thể/quan hệ/ràng buộc | `ontology/system.yaml` | `test_ontology.py` |
 | 7.8 controlId ghi vào run manifest khi tắt control | `lab/run_track.py` (`fault_params.controls.disabled`) | `test_run_track.py` |
 | 7.9–7.10 Demo 15–20 phút + bằng chứng theo track | `docs/demo/demo-15-20.md`, `lab/cycle.py` | cycle D, E, F, G: `fixed_verified` (chạy thật) |
 | 7.11 `make lab-up / seed-demo / smoke / run-track / report / reset-demo` | `Makefile` | `test_ops_config.py::test_makefile_exposes_7_11_contract` |
 | Revised: plots, W_eff, CPU cycles, responsible-use, checklist | `lab/reporting/charts.py`, `lab/work_factor.py`, `docs/report/figures/`, `docs/report/responsible-use.md` | `test_charts.py`, `test_work_factor.py` |
 
-D6: đã bổ sung 100.000 vết đo thật (probe C, `cpu_cycles` = CNTVCT/RDTSC) ngày 2026-12-08. Khoảng cách còn lại
-(yêu cầu 100.000) và chưa có RDTSC/perf; CPU cycles ở D2/D6
-đang là `null` (chưa đo, không điền 0); CVE-2019-9155 (bản Revised) chưa có dossier.
+D6: đã bổ sung 100.000 vết đo thật (probe C, `cpu_cycles` = số đo CNTVCT/RDTSC trên host đo). Khoảng cách còn lại:
+D2 (`ecdlp-benchmarks.json`) có `cpu_cycles` và `memory_bytes` đang là `null` ở cả 121 dòng — `perf_event_open` bị
+`EPERM` trong container đo, ghi rõ lý do, không điền 0. CVE-2019-9155 (bản Revised) đã có dossier
+(`D7/CVE-2019-9155.json`, trạng thái `literature_only`).
