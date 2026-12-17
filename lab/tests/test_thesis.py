@@ -2,20 +2,24 @@
 
 from pathlib import Path
 
-from lab.reporting.thesis import CHAPTERS, build_thesis
+from lab.reporting.thesis import CHAPTERS, _cve_count, build_thesis
 
 ROOT = Path(__file__).resolve().parents[2]
 
 
 def test_thesis_has_all_chapters():
     md = build_thesis(ROOT)
-    for ch in CHAPTERS:
+    chapters = list(CHAPTERS)
+    chapters[5] = f"{_cve_count(ROOT / 'data' / 'public-corpus' / 'D7')} CVE historical"  # the one data-derived title
+    for ch in chapters:
         assert f"# {ch}" in md or f"## {ch}" in md
 
 
 def test_thesis_embeds_real_counts():
     md = build_thesis(ROOT)
-    assert "6" in md  # six CVEs
+    n_cve = _cve_count(ROOT / "data" / "public-corpus" / "D7")
+    assert f"## {n_cve} CVE historical" in md  # the count comes from the dossiers on disk, never from a constant
+    assert "Sáu CVE" not in md
     assert "reproduced" in md
     # the real reproduced count (2) appears in the CVE status table
     assert "| reproduced | 2 |" in md or "reproduced | 2" in md

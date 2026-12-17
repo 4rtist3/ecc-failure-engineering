@@ -105,15 +105,56 @@ def chart_track_e_sweep(rows: list[dict], out: Path) -> Path:
 
 
 def chart_track_d_queries(comparison: dict, out: Path) -> Path:
+    """Both sides of a Track D cycle: oracle queries spent and residues of d actually recovered.
+
+    `comparison` is the merged {profile: side} dict built by `_track_d_sides` (fault profile first, then
+    `fixed`). The query budget is the same on both sides by design, so the bar that carries the result is
+    the residues: the vulnerable receiver leaks 5/5 residues for 111 queries, the fixed one 0/5 for the same 111.
+    """
+    labels = [k for k in comparison if k not in ("fixed", "impact")][:1] + ["fixed"]
+    sides = [comparison.get(k, {}) or {} for k in labels]
+    queries = [s.get("oracle_queries", 0) for s in sides]
+    residues = [s.get("residues_recovered", 0) for s in sides]
     fig, ax = plt.subplots(figsize=(5.6, 3.8))
-    labels = [k for k in comparison if k not in ("fixed", "impact")][:1] + ["fixed"]  # fault profile (D_missing_validation), then fixed
-    vals = [comparison.get(k, {}).get("oracle_queries", 0) for k in labels]
-    ax.bar(labels, vals, color=[_PALETTE[1], _PALETTE[2]])
-    ax.set_ylabel("oracle queries")
-    ax.set_title("Track D — query cost before/after validation")
-    for i, v in enumerate(vals):
-        ax.text(i, v, str(v), ha="center", va="bottom", fontsize=9)
+    xs, w = range(len(labels)), 0.38
+    ax.bar([x - w / 2 for x in xs], queries, w, color=_PALETTE[1], label="oracle queries")
+    ax.bar([x + w / 2 for x in xs], residues, w, color=_PALETTE[2], label="residues of d recovered")
+    ax.set_xticks(list(xs))
+    ax.set_xticklabels([f"{k}\n({s.get('outcome', '?')})" for k, s in zip(labels, sides)])
+    ax.set_ylabel("count")
+    ax.set_title("Track D — same query budget, before/after point validation")
+    for x, q, r in zip(xs, queries, residues):
+        ax.text(x - w / 2, q, str(q), ha="center", va="bottom", fontsize=9)
+        ax.text(x + w / 2, r, str(r), ha="center", va="bottom", fontsize=9)
+    ax.legend(fontsize=8, loc="center")
+    ax.set_ylim(0, max(queries + residues + [1]) * 1.12)
     return _save(fig, out)
+
+
+def _track_d_sides(runs: Path) -> dict | None:
+    """{fault profile: side, "fixed": side} of the newest Track D cycle, each side read from its own comparison.json.
+
+    The cycle runner writes each side as a run directory of its own; older layouts kept both sides in one
+    file, so the fallback merges the newest comparison.json files until both sides are present.
+    """
+    sides: dict = {}
+    _, cyc = _latest_matching(runs, "cycles/D-*/cycle.json", lambda d: isinstance(d, dict) and bool(d.get("before")) and bool(d.get("after")))
+    if cyc:
+        for key in ("before", "after"):
+            path = runs / "track-d" / Path(cyc[key]["manifest"]).parent.name / "comparison.json"
+            if path.exists():
+                sides.update(json.loads(path.read_text()))
+    if len(sides) < 2:
+        for path in sorted(runs.glob("track-d/*/comparison.json"), reverse=True):
+            try:
+                data = json.loads(path.read_text())
+            except (OSError, ValueError):
+                continue
+            for k, v in data.items():
+                sides.setdefault(k, v)
+            if len(sides) >= 2:
+                break
+    return sides or None
 
 
 def _rate_chart(rows: list[dict], key: str, xlabel: str, title: str, out: Path, color: str, xlog: bool = False) -> Path:
@@ -198,9 +239,9 @@ def write_charts(root: Path = ROOT, doc_dir: Path | None = None, dash_dir: Path 
     _, sweep_q = _latest_matching(root / "runs", "track-d/*/sweep_q.json", lambda d: isinstance(d, dict) and bool(d.get("rows")))
     if sweep_q:
         emit("track-d-success-vs-q.png", chart_success_vs_q, sweep_q["rows"])
-    comp = _latest(root / "runs", "track-d/*/comparison.json")
-    if comp:
-        emit("track-d-queries.png", chart_track_d_queries, json.loads(comp.read_text()))
+    sides = _track_d_sides(root / "runs")
+    if sides:
+        emit("track-d-queries.png", chart_track_d_queries, sides)
     return written
 
 

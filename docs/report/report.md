@@ -5,7 +5,7 @@
 
 ## Mở đầu
 
-Bối cảnh, mục tiêu, phạm vi (sàn swap EVM cục bộ + lab ECC 4 track + 6 CVE).
+Bối cảnh, mục tiêu, phạm vi (sàn swap EVM cục bộ + lab ECC 4 track + 7 CVE).
 
 > _[Phần văn xuôi: tác giả hoàn thiện]_
 
@@ -36,9 +36,6 @@ Bối cảnh, mục tiêu, phạm vi (sàn swap EVM cục bộ + lab ECC 4 track
 
 Phân loại thất bại triển khai: invalid-curve, small-subgroup, biased-nonce, timing, signature malleability.
 
-> Bài trả lời "Lựa chọn 2 — cấu hình/triển khai, thành phần quan trọng về bảo mật, rủi ro & giảm thiểu":
-> [`security-architecture.md`](security-architecture.md).
-
 > _[Phần văn xuôi: tác giả hoàn thiện]_
 
 ## Bốn track tấn công (D/E/F/G)
@@ -47,10 +44,10 @@ Track D (invalid-curve/subgroup), E (HNP biased nonce), F (timing), G (verifier 
 
 | track | tổng run | theo status |
 |---|---|---|
-| D | 10 | {'completed': 10} |
-| E | 6 | {'completed': 6} |
-| F | 6 | {'completed': 6} |
-| G | 7 | {'completed': 7} |
+| D | 15 | {'completed': 15} |
+| E | 9 | {'completed': 9} |
+| F | 9 | {'completed': 9} |
+| G | 9 | {'completed': 9} |
 
 
 ### Vòng lặp đề bài: tấn công → đổi parameter → tấn công lại
@@ -62,14 +59,18 @@ Mỗi profile là **một file parameter** (`deploy/profiles/<profile>.yaml`). T
 | track | run cycle | verdict |
 |---|---|---|
 
-| D | D-20261208T040938Z-b9e49d | fixed_verified |
-| D | D-20261208T041157Z-f60eb2 | fixed_verified |
-| E | E-20261208T040938Z-3eeeb1 | fixed_verified |
-| E | E-20261208T041158Z-331043 | fixed_verified |
-| F | F-20261208T040938Z-0bba27 | fixed_verified |
-| F | F-20261208T041158Z-60d026 | fixed_verified |
-| G | G-20261208T040939Z-28e6db | fixed_verified |
-| G | G-20261208T041159Z-d88cee | fixed_verified |
+| D | D-20261216T084830Z-0ed3fe | fixed_verified |
+| D | D-20261216T120034Z-83eb8d | fixed_verified |
+| D | D-20261216T120421Z-f2a2e4 | fixed_verified |
+| E | E-20261216T084830Z-9396e4 | fixed_verified |
+| E | E-20261216T120034Z-262c37 | fixed_verified |
+| E | E-20261216T120421Z-1b735a | fixed_verified |
+| F | F-20261216T085522Z-1df51c | fixed_verified |
+| F | F-20261216T120035Z-13810b | fixed_verified |
+| F | F-20261216T120422Z-32d092 | fixed_verified |
+| G | G-20261216T084831Z-daf556 | fixed_verified |
+| G | G-20261216T120036Z-2923b3 | fixed_verified |
+| G | G-20261216T120423Z-8dc867 | fixed_verified |
 
 
 ### So sánh với mốc công bố
@@ -90,17 +91,17 @@ Baseline A (ECDLP toy), B (weak curve Pohlig–Hellman), C (nonce reuse).
 
 > _[Phần văn xuôi: tác giả hoàn thiện]_
 
-## Sáu CVE historical
+## 7 CVE historical
 
-Sáu CVE historical với trạng thái thực và so sánh vulnerable/fixed:
+7 CVE historical với trạng thái thực và so sánh vulnerable/fixed:
 
 | trạng thái | số CVE |
 |---|---|
-| literature_only | 1 |
+| literature_only | 2 |
 | partially_reproduced | 3 |
 | reproduced | 2 |
 
-Tổng: 6 CVE.
+Tổng: 7 CVE.
 
 
 ### So sánh vulnerable/fixed
@@ -113,12 +114,13 @@ Tổng: 6 CVE.
 | CVE-2024-13176 | OpenSSL | literature_only | n/a | n/a | không đo trên host này: cần Linux x86_64 pin core (ADR 0010) |
 | CVE-2026-26007 | pyca/cryptography | partially_reproduced | receiver KHÔNG subgroup-check nhận điểm bậc nhỏ (class-level) | 46.0.5 / receiver có subgroup-check: từ chối điểm bậc nhỏ | class-level trên receiver Track D; không dựng witness SECT binary |
 | CVE-2026-33895 | node-forge | reproduced | 1.3.3: nhận cả chữ ký hợp lệ và biến thể S+L | 1.4.0: từ chối biến thể S+L |  |
+| CVE-2019-9155 | OpenPGP.js | literature_only | n/a | n/a | literature_only: chưa dựng build OpenPGP.js <=4.2.0 / 4.2.1 trong lab này |
 
 > _[Phần văn xuôi: tác giả hoàn thiện]_
 
 ## Corpus & tái lập
 
-Corpus D1–D7 (nhãn historical/synthetic/ctf-style), backup/restore, clean-rebuild, compose profiles, CI.
+Corpus D1–D8 (nhãn historical/synthetic/ctf-style), backup/restore, clean-rebuild, compose profiles, CI.
 
 | id | nhãn | artifacts |
 |---|---|---|
@@ -127,18 +129,22 @@ Corpus D1–D7 (nhãn historical/synthetic/ctf-style), backup/restore, clean-reb
 | D3 | synthetic | 1 |
 | D4 | synthetic | 1 |
 | D5 | synthetic | 1 |
-| D6 | synthetic | 2 |
-| D7 | historical | 6 |
+| D6 | synthetic | 3 |
+| D7 | historical | 7 |
 | D8 | ctf-style | 4 |
 
 > _[Phần văn xuôi: tác giả hoàn thiện]_
 
 ## Đánh giá & thống kê
 
-Thống kê: success rate theo N/Q, CI 95%, p-value, đo trước/sau vá cùng ngân sách (xem các gate Q0–Q6). Tổng số run: 29.
+Thống kê: success rate theo N/Q, CI 95%, p-value, đo trước/sau vá cùng ngân sách (xem các gate Q0–Q6). Tổng số run: 42.
 
 ### Biểu đồ từ artifact
 
+
+![architecture-zones](figures/architecture-zones.png)
+
+*architecture-zones*
 
 ![Baseline A — median group operations vs √n](figures/baseline-scaling.png)
 
@@ -148,13 +154,21 @@ Thống kê: success rate theo N/Q, CI 95%, p-value, đo trước/sau vá cùng 
 
 *Số artifact của corpus D1–D8*
 
-![Trạng thái tái hiện 6 CVE (D7)](figures/cve-status.png)
+![Trạng thái tái hiện 7 CVE (D7)](figures/cve-status.png)
 
-*Trạng thái tái hiện 6 CVE (D7)*
+*Trạng thái tái hiện 7 CVE (D7)*
+
+![system-topology](figures/system-topology.png)
+
+*system-topology*
 
 ![Track D — chi phí truy vấn trước/sau vá](figures/track-d-queries.png)
 
 *Track D — chi phí truy vấn trước/sau vá*
+
+![transaction-flow](figures/transaction-flow.png)
+
+*transaction-flow*
 
 > _[Phần văn xuôi: tác giả hoàn thiện]_
 

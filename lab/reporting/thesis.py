@@ -6,6 +6,7 @@ chapter marks where the author writes the prose ("tác giả hoàn thiện"). Nu
 real artifacts — nothing is fabricated, and no private key is surfaced.
 """
 
+import json
 from pathlib import Path
 
 from lab.reporting.before_after import comparison, render_markdown
@@ -18,7 +19,7 @@ CHAPTERS = [
     "Mối đe doạ & thất bại triển khai",
     "Bốn track tấn công (D/E/F/G)",
     "Baseline A/B/C",
-    "Sáu CVE historical",
+    "CVE historical",  # prefixed with the real dossier count in build_thesis (7 at the time of writing)
     "Corpus & tái lập",
     "Đánh giá & thống kê",
     "Kết luận",
@@ -94,12 +95,30 @@ def _figures_markdown(fig_dir: Path) -> str:
     return "\n".join(parts)
 
 
+def _cve_count(d7: Path) -> int:
+    """Number of CVE dossiers in D7 — the chapter title and prose take the number from the data, never from a constant."""
+    return len(list(d7.glob("CVE-*.json"))) if d7.exists() else 0
+
+
+def _corpus_range(reg: Path) -> str:
+    """`D1–D8` from the registry entry ids (falls back to the committed range when the registry is missing)."""
+    try:
+        ids = [int(e["id"][1:]) for e in json.loads(reg.read_text())["entries"]]
+        return f"D{min(ids)}–D{max(ids)}"
+    except (OSError, ValueError, KeyError, TypeError):
+        return "D1–D8"
+
+
 def build_thesis(root: Path) -> str:
     root = Path(root)
     d7 = root / "data" / "public-corpus" / "D7"
     reg = root / "data" / "public-corpus" / "registry.json"
     runs = scan_runs(root / "runs")
     tsum = track_summary(runs)
+    n_cve = _cve_count(d7)
+    chapters = list(CHAPTERS)
+    chapters[5] = f"{n_cve} CVE historical"
+    corpus_range = _corpus_range(reg)
 
     out = ["# Báo cáo: ECC Cryptanalysis & Implementation Failure Engineering",
            "\n**Khung báo cáo 40–60 trang** — cấu trúc + bảng số **thật** từ artifact. Văn xuôi diễn giải "
@@ -140,13 +159,13 @@ def build_thesis(root: Path) -> str:
     out.append(f"\n## {CHAPTERS[4]}\n\nBaseline A (ECDLP toy), B (weak curve Pohlig–Hellman), C (nonce reuse).\n")
     out.append(_AUTHOR)
 
-    out.append(f"\n## {CHAPTERS[5]}\n\nSáu CVE historical với trạng thái thực và so sánh vulnerable/fixed:\n")
+    out.append(f"\n## {chapters[5]}\n\n{n_cve} CVE historical với trạng thái thực và so sánh vulnerable/fixed:\n")
     out.append(_cve_table(d7))
     out.append("\n### So sánh vulnerable/fixed\n")
     out.append(render_markdown(comparison(d7)))
     out.append(_AUTHOR)
 
-    out.append(f"\n## {CHAPTERS[6]}\n\nCorpus D1–D7 (nhãn historical/synthetic/ctf-style), backup/restore, "
+    out.append(f"\n## {chapters[6]}\n\nCorpus {corpus_range} (nhãn historical/synthetic/ctf-style), backup/restore, "
                "clean-rebuild, compose profiles, CI.\n")
     out.append(_registry_table(reg))
     out.append(_AUTHOR)

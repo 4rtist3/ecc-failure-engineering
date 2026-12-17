@@ -6,25 +6,25 @@ Tổng hợp **chỉ từ artifact thật** (`runs/`, `data/public-corpus/`). Hi
 
 | track | tổng run | theo status |
 | --- | --- | --- |
-| D | 10 | {"completed": 10} |
-| E | 6 | {"completed": 6} |
-| F | 6 | {"completed": 6} |
-| G | 7 | {"completed": 7} |
+| D | 15 | {"completed": 15} |
+| E | 9 | {"completed": 9} |
+| F | 9 | {"completed": 9} |
+| G | 9 | {"completed": 9} |
 
 
-Tổng số run: **29**. Mọi status được liệt kê (gồm failed/timed_out).
+Tổng số run: **42**. Mọi status được liệt kê (gồm failed/timed_out).
 
 
 ## CVE historical (D7)
 
 | status | số CVE |
 | --- | --- |
-| literature_only | 1 |
+| literature_only | 2 |
 | partially_reproduced | 3 |
 | reproduced | 2 |
 
 
-Tổng: **6** CVE.
+Tổng: **7** CVE.
 
 
 ## Corpus registry (D1–D8)
@@ -36,16 +36,22 @@ Tổng: **6** CVE.
 | D3 | synthetic | 1 |
 | D4 | synthetic | 1 |
 | D5 | synthetic | 1 |
-| D6 | synthetic | 2 |
-| D7 | historical | 6 |
+| D6 | synthetic | 3 |
+| D7 | historical | 7 |
 | D8 | ctf-style | 4 |
 
 
 ## Biểu đồ
+![architecture-zones](figures/architecture-zones.png)
+
 ![baseline-scaling](figures/baseline-scaling.png)
 
 ![corpus-coverage](figures/corpus-coverage.png)
 
 ![cve-status](figures/cve-status.png)
 
+![system-topology](figures/system-topology.png)
+
 ![track-d-queries](figures/track-d-queries.png)
+
+![transaction-flow](figures/transaction-flow.png)
