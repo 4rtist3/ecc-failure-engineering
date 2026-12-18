@@ -239,8 +239,8 @@ Container = đúng các lệnh `make test-*` chạy trong image `ecclab/*`; host
 
 | Bộ kiểm thử | Lệnh | Kết quả |
 |---|---|---|
-| Python fast | `make test-py-c` → `pytest -q lab/tests` | **541 passed / 1 skipped / 5 deselected** (151,94 s) — skip = đo OpenSSL cần image `ecclab/openssl` |
-| Python slow | `make test-py-c` → `pytest -q -m slow lab/tests tests/integration` | **6 passed / 2 skipped / 542 deselected** (211,17 s) — 2 skip = `tests/integration/lab-signer-swap/test_onchain_impact.py`: image `ecclab/lab` không có `anvil`/`forge`/`cast` để fixture `lab_chain` tự dựng chain |
+| Python fast | `make test-py-c` → `pytest -q lab/tests` | **542 passed / 1 skipped / 5 deselected** (152,13 s) — skip = đo OpenSSL cần image `ecclab/openssl` |
+| Python slow | `make test-py-c` → `pytest -q -m slow lab/tests tests/integration` | **6 passed / 2 skipped / 543 deselected** (212,08 s) — 2 skip = `tests/integration/lab-signer-swap/test_onchain_impact.py`: image `ecclab/lab` không có `anvil`/`forge`/`cast` để fixture `lab_chain` tự dựng chain |
 | 2 test on-chain (chạy riêng) | cùng image `ecclab/lab`, mount thêm Foundry của host | **2 passed** (3,44 s) trên anvil do fixture tự dựng (không phải chain của stack); lệnh + log thô ở `docs/report/verification/onchain-impact-2026-12-18.txt` |
 | `forge test` (Router/Pool/Token/Order, 9 suite) | `make test-sol-c` (forge 1.5.1) · `forge test` (native 1.11.0) | **49 passed** · **47 passed** |
 | TS trong container | `make test-ts-c` | DApp **147 test / 29 tệp** + typecheck; backend unit `vitest.nolive.config.ts` **89 test / 11 tệp** + typecheck; `packages/crypto-vectors` **14 test / 2 tệp** · `packages/schemas` **25 test / 2 tệp** |

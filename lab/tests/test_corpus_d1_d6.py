@@ -84,7 +84,9 @@ def test_d2_is_benchmark_corpus_not_golden_vectors():
         for k in ("curve_id", "algorithm", "n_bits", "trial", "operations", "cpu_cycles",
                   "wall_time_s", "memory_bytes", "recovered"):
             assert k in r
-        assert r["cpu_cycles"] is None and r["cpu_cycles_null_reason"]  # not measured, not zero
+        # cycle column: a labelled perf-counter value, or null with the concrete reason — never a silent 0
+        assert ((r["cpu_cycles"] > 0 and r["cpu_cycles_counter"])
+                or (r["cpu_cycles"] is None and r["cpu_cycles_null_reason"]))
         assert r["memory_bytes"] > 0 and r["cpu_seconds"] > 0  # measured for real in the container
     assert len(D2["trials"]) == 120
     assert len(D2["summary"]) == 6
@@ -95,14 +97,19 @@ def test_d2_is_benchmark_corpus_not_golden_vectors():
 
 
 def test_d2_container_measurement_is_real_and_labelled():
-    """cpu_cycles stays null with the concrete reason; cpu_seconds / memory_bytes are measured, not estimated."""
+    """cpu_seconds / memory_bytes are measured, not estimated; the cycle column is measured or null with a reason."""
     m = D2["measurement"]
-    assert m["cpu_cycles"] is None
-    assert "perf_event_open(CPU_CYCLES)" in m["cpu_cycles_null_reason"]
+    assert m["cpu_cycles"] is None  # no corpus-level aggregate: the numbers live in the rows and summary medians
+    if m["cpu_cycles_counter"]:
+        assert m["cpu_cycles_counter"]["type"] == "perf_event_open(PERF_COUNT_HW_CPU_CYCLES)"
+        assert "per row" in m["cpu_cycles_null_reason"]  # the corpus-level field is null on purpose, and says why
+    else:
+        assert "perf_event_open(CPU_CYCLES)" in m["cpu_cycles_null_reason"]
     assert "getrusage" in m["cpu_seconds_source"] and "ru_maxrss" in m["memory_bytes_source"]
     assert "isolated" in m["measurement_isolation"] or "fresh interpreter" in m["measurement_isolation"]
     for r in D2["trials"]:
-        assert r["cpu_cycles_null_reason"] == m["cpu_cycles_null_reason"]
+        # a row either carries a measured value (no reason) or the corpus-level reason for a null column
+        assert r["cpu_cycles_null_reason"] == (None if r["cpu_cycles"] is not None else m["cpu_cycles_null_reason"])
         assert abs(r["cpu_seconds"] - (r["cpu_user_seconds"] + r["cpu_sys_seconds"])) < 1e-8
         assert r["cpu_seconds"] > 0 and r["cpu_user_seconds"] >= 0 and r["cpu_sys_seconds"] >= 0
         # ru_maxrss is a process high-water mark: it can only grow inside one isolated child
@@ -360,3 +367,23 @@ def test_d2_cpu_cycles_measured_or_labelled_null():
         assert m.get("cpu_cycles_null_reason")
         for r in d2["trials"]:
             assert r["cpu_cycles"] is None and r["cpu_cycles_null_reason"]
+
+
+def test_d2_cycle_column_is_a_cpu_clock_not_the_generic_timer():
+    """A measured cycle column must scale like a core clock, not like the 25 MHz ARM generic timer.
+
+    `timer_ticks` (cntvct_el0) and `cpu_cycles` (perf CPU_CYCLES) are read around the same solver call, so
+    their ratio is the ratio of the two frequencies. If someone ever wired the tick counter into the cycle
+    column, the cycles-per-CPU-second ratio would collapse to ~2.5e7 instead of ~1e9.
+    """
+    m = D2["measurement"]
+    if not m.get("cpu_cycles_counter"):
+        pytest.skip("cycle column is null in this corpus build (no CAP_PERFMON in the measurement container)")
+    ratios = [r["cpu_cycles"] / r["cpu_seconds"] for r in D2["trials"] if r["cpu_seconds"] > 0]
+    assert len(ratios) == len(D2["trials"]) == 120
+    assert all(1e8 < x < 1e11 for x in ratios), f"cycles per CPU second out of range: {min(ratios):.3e}..{max(ratios):.3e}"
+    if m.get("timer_ticks_counter"):
+        hz = m["timer_ticks_counter"]["hz"]
+        ticks_per_cycle = statistics.median(r["timer_ticks"] / r["cpu_cycles"] for r in D2["trials"])
+        # timer_hz / core_hz, with the core clock inside the same 1e8..1e11 Hz band asserted above
+        assert hz / 1e11 < ticks_per_cycle < hz / 1e8

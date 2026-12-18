@@ -46,11 +46,12 @@ detection-level nằm riêng trong `D6/openssl-cve-2024-13176-timing.json`, kế
 **xen kẽ theo từng cặp** trong một tiến trình (target đo trước đổi luân phiên theo trial) và gán `timestamp_ns`
 **ngay trước** phép đo (đơn điệu kể từ boot, không phải epoch) — xem `docs/experiments/corpus.md` §2.
 D2 (`ecdlp-benchmarks.json`, 120 dòng dữ liệu): có thêm solver exhaustive
-(`lab/baselines/ecdlp/exhaustive.py`) và ghi rõ phạm vi BSGS/rho trên toy16/20/24; `cpu_seconds`, `memory_bytes`
-(peak RSS của **tiến trình solver cô lập**, không phải riêng cấp phát của thuật toán) và `timer_ticks`
-(`cntvct_el0`, **không** phải chu kỳ CPU) đã đo thật 18/12/2026; **`cpu_cycles` vẫn `null`** vì `perf_event_open`
-bị `EPERM` trong container đo — lý do ghi trong metadata, không điền 0; đường cong chuẩn không benchmark vì bất khả
-thi — xem `docs/experiments/corpus.md` §3.
+(`lab/baselines/ecdlp/exhaustive.py`) và ghi rõ phạm vi BSGS/rho trên toy16/20/24; `cpu_cycles`
+(`perf_event_open(PERF_COUNT_HW_CPU_CYCLES)`, container đo `--user 0:0 --cap-add PERFMON`), `cpu_seconds`,
+`memory_bytes` (peak RSS của **tiến trình solver cô lập**, không phải riêng cấp phát của thuật toán) và
+`timer_ticks` (`cntvct_el0`, **không** phải chu kỳ CPU) đã đo thật 18/12/2026; không có `CAP_PERFMON` thì
+`cpu_cycles` quay về `null` kèm lý do `EPERM` ghi trong metadata — không điền 0; đường cong chuẩn không benchmark
+vì bất khả thi — xem `docs/experiments/corpus.md` §3.
 D8: 9 artifact (4 challenge ctf-style + 5 low-entropy/PRNG, trong đó **hai đối chứng âm tính**: PRNG yếu nhưng đầu
 ra đủ 256 bit, và nonce RFC 6979) — xem `docs/experiments/corpus.md` §1.
 CVE-2019-9155 (bản Revised) đã có dossier (`D7/CVE-2019-9155.json`, trạng thái `literature_only`).

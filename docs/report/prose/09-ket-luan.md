@@ -24,7 +24,6 @@ Danh sách này được viết để người đọc không phải tự tìm, v
 - **Đường cong toy minh hoạ cơ chế, không ngoại suy được.** Các thí nghiệm trên `toy16`–`toy32` và các đường cong giảng dạy không nói gì về mức an toàn của đường cong chuẩn. Báo cáo không tuyên bố P-256 hay bất kỳ đường cong chuẩn nào bị phá, và không tuyên bố khóa của sản phẩm nào bị lộ.
 - **Track D đã ghép CRT trên receiver P-256 thật nhưng chưa phủ đủ 256 bit.** Nhánh 18/12/2026 ghim 19/19 residue ở bản so sánh cả điểm (modulus ≈ 2^84,118) và 1/19 ở bản x-only; `d = null` ở cả ba receiver, còn ≈ 2^171,882 ứng viên, và khôi phục đầy đủ đòi hỏi tích các bậc nhỏ ≥ `n` (mục 4.1.4, ADR 0014). Receiver là mô hình do repo tự viết, không phải thư viện sản phẩm.
 - **Track E đã có sweep theo số chữ ký `N` và bảng hồ sơ lattice, nhưng chưa có đối chiếu công cụ ngoài.** Sweep cho vùng chuyển tiếp `N ∈ [64, 76]` trên P-521 với 9 bit cao bằng 0; CI của `N = 68` và `N = 72` còn chồng nhau nên không kết luận được ngưỡng. Mọi số trong bảng lattice đến từ `fpylll` và bộ ký của lab; `δ` đo được mô tả vector cấu trúc chứ không phải chất lượng LLL (mục 4.2.5).
-- **Corpus D2 thiếu cột `cpu_cycles`** vì `perf_event_open` bị từ chối (`EPERM`, `kernel.perf_event_paranoid = 4`).
 - **Ba trong bảy hồ sơ CVE chỉ tái lập ở mức lớp lỗi**, một hồ sơ chỉ dừng ở tài liệu và một hồ sơ bị chặn ở mức phát hiện.
 - **Cách ly solver của Track E, F, G là trong cùng tiến trình** (giới hạn L4); evaluator vẫn xác minh bằng toán và ground truth không lọt vào artifact công khai, nhưng đây không phải một sandbox hệ điều hành.
 - **Baseline A với 20 trial mỗi ô chưa đủ để công bố khoảng tin cậy**, theo chính tài liệu của baseline đó.
@@ -54,10 +53,9 @@ Các hướng mở rộng được sắp theo mức độ mở khoá nghiệm th
 1. **Phép đo trên host Linux x86_64 có ghim nhân và tắt turbo.** Đây là hạng mục duy nhất còn chặn Q4 và Q5 ở mức "đạt". Nó đòi hỏi một host đo khác, không phải thêm mã.
 2. **Đối chiếu độc lập bảng hồ sơ lattice của Track E** bằng một công cụ ngoài (ví dụ SageMath), và mở rộng sweep `N` đủ seed để CI của `N = 68` và `N = 72` không còn chồng nhau.
 3. **Mở rộng tập bậc nhỏ trên P-256** cho tới khi tích các bậc ≥ `n`, để định lượng chi phí truy vấn của một lần khôi phục đầy đủ ở quy mô đường cong chuẩn (hiện mới phủ 84,118 bit).
-4. **Đo `cpu_cycles` cho D2** trên một host cho phép `perf_event_open` (hạ `kernel.perf_event_paranoid` hoặc cấp `CAP_PERFMON` cho container đo).
-5. **Sandbox thật cho solver**: container hoặc user riêng, để ranh giới giữa solver và ground truth không còn là quy ước trong cùng tiến trình.
-6. **Hai hạng mục CVE còn mở**: đo witness off-subgroup trên binary pyca (SECT) và dựng OpenPGP.js để đưa hồ sơ `literature_only` về trạng thái đo được.
-7. **Đưa `make cycle`, `make report` và `make dashboard` vào CI**, dựng stack thật cho cả bốn hồ sơ lỗi, và ghim image theo digest thay vì theo tag.
+4. **Sandbox thật cho solver**: container hoặc user riêng, để ranh giới giữa solver và ground truth không còn là quy ước trong cùng tiến trình.
+5. **Hai hạng mục CVE còn mở**: đo witness off-subgroup trên binary pyca (SECT) và dựng OpenPGP.js để đưa hồ sơ `literature_only` về trạng thái đo được.
+6. **Đưa `make cycle`, `make report` và `make dashboard` vào CI**, dựng stack thật cho cả bốn hồ sơ lỗi, và ghim image theo digest thay vì theo tag.
 8. **Mở rộng D8 với đường tấn công khôi phục trạng thái bộ sinh** (ví dụ MT19937), tách khỏi bài toán thiên lệch nonce hiện có.
 
 ### 9.5 Lời kết

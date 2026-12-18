@@ -85,7 +85,7 @@ không track nào gọi HTTP tới api — năng lực chưa dùng; trong stack,
 | D6 | Trung bình | `report.md:113`, `docs/experiments/track-f.md:104`, `docs/index.html:311` | "chưa đo trên host" trong khi D6 có record OpenSSL aarch64 (null result) | Đã sửa 17/12/2026: báo cáo/index/track-f ghi rõ record OpenSSL aarch64 null (D6), host ~300 ns còn thiếu; `docs/spec/README` ghi D6 là workload stand-in synthetic | ✓ |
 | D7 | Trung bình | `figures/track-d-queries.png` | Biểu đồ một cột (đọc một `comparison.json` một phía) | Đã sửa: gộp hai phía của cycle, vẽ truy vấn + số residue | ✓ |
 | D8 | Trung bình | `report.md`, `slides-outline.md`, `track-h.md` | "D1–D7" (đúng là D1–D8); D5 gán nhãn `ctf-style` (đúng là `synthetic`) | Đã sửa 17/12/2026: văn bản tay dùng D1–D8; `acceptance.md` sửa D5=`synthetic`, D8=`ctf-style`; D5 matrix thêm `cve_tag`. Bộ low-entropy/PRNG D8 (gợi ý tuỳ chọn) vẫn để mở, đã ghi rõ | ✓ |
-| D9 | Trung bình | Nhiều file (`README.md` report, `requirements-map.md`, `index.html`, `acceptance.md`) | Số test cũ và không thống nhất (357/362/419/429…) | Đã sửa 17/12/2026: thống nhất số đo 17/12 (Python 434 pass/15 fail do thiếu compiler/2 skip; backend unit 86/86; DApp 139/139) trong `docs/report/README.md`, `requirements-map.md`, `security-architecture.md`; số trong gate cũ giữ kèm ghi chú snapshot. **Đo lại 18/12/2026 trên host có đủ công cụ và thống nhất lại lần nữa** (Python fast 541 passed / 1 skipped; forge 47 native · 49 container; backend unit 89 + live 180; DApp 147) — xem §8.6 | ✓ |
+| D9 | Trung bình | Nhiều file (`README.md` report, `requirements-map.md`, `index.html`, `acceptance.md`) | Số test cũ và không thống nhất (357/362/419/429…) | Đã sửa 17/12/2026: thống nhất số đo 17/12 (Python 434 pass/15 fail do thiếu compiler/2 skip; backend unit 86/86; DApp 139/139) trong `docs/report/README.md`, `requirements-map.md`, `security-architecture.md`; số trong gate cũ giữ kèm ghi chú snapshot. **Đo lại 18/12/2026 trên host có đủ công cụ và thống nhất lại lần nữa** (Python fast 542 passed / 1 skipped; forge 47 native · 49 container; backend unit 89 + live 180; DApp 147) — xem §8.6 | ✓ |
 | D10 | Trung bình | `docs/experiments/track-e-plus.md:32-33` | "248-bit known, 10 sig → 1.00": tham số đảo, không tái lập được với grid hiện tại (N = 24/40) | Đã sửa 17/12/2026: bảng khớp `GRID` (8 bit known = 248 bit ẩn; 24 sig 0.00, 40 sig 1.00; CI seeds 1..10) | ✓ |
 | D11 | Trung bình | `docs/experiments/track-f.md:44-56` | Số M1 (4375/8791/4416 ns) không có artifact | Đã sửa 17/12/2026: `track-f.md` ghi rõ M1 không commit; `acceptance.md` thay 4416 ns bằng 1960 ns có artifact 16/12/2026 | ✓ |
 | D12 | Trung bình | `security-architecture.md` "Bằng chứng" | Script E2E JWT 15 kiểm tra và log phiên 16/12 không lưu trong repo | **Còn mở**: chưa có script/log trong repo; 17/12/2026 đã ghi rõ trong bảng bằng chứng đây là phiên 16/12 với script tạm không lưu | ✓ |
@@ -286,9 +286,10 @@ những mục vẫn không làm được thì ghi rõ là giới hạn, không s
   - D6: 100 000 vết đo **xen kẽ theo từng cặp** trong một tiến trình, `timestamp_ns` gán **ngay trước** phép đo
     (đơn điệu kể từ boot, không phải epoch); `timing-traces.jsonl` 22 675 456 B; median 40 / 26 680 / 26 681 / 26 680 ns.
     Workload vẫn là **stand-in tổng hợp** (nhãn `synthetic`), không phải đo CVE.
-  - D2: `cpu_seconds`, `memory_bytes` (peak RSS của **tiến trình solver cô lập**, không phải cấp phát của thuật toán)
-    và `timer_ticks` (`cntvct_el0`, **không** phải chu kỳ CPU) đã đo thật cho cả 120 dòng; **`cpu_cycles` vẫn `null`**
-    kèm lý do `perf_event_open` bị `EPERM` — không điền 0, không ước lượng.
+  - D2: `cpu_cycles` (`perf_event_open(PERF_COUNT_HW_CPU_CYCLES)`, container đo `--user 0:0 --cap-add PERFMON`),
+    `cpu_seconds`, `memory_bytes` (peak RSS của **tiến trình solver cô lập**, không phải cấp phát của thuật toán)
+    và `timer_ticks` (`cntvct_el0`, **không** phải chu kỳ CPU) đã đo thật cho cả 120 dòng; không có `CAP_PERFMON`
+    thì `cpu_cycles` quay về `null` kèm lý do `perf_event_open` bị `EPERM` — không điền 0, không ước lượng.
   - Registry tái sinh trong container; `test_corpus_registry.py` so bản commit với bản dựng lại.
 - **X25519 (mục 1.a.4)**: `lab/common/x25519_rules.py` + `docs/adr/0013-x25519-validation-rules.md` +
   `docs/experiments/x25519.md` + **24 test**. Bảy giá trị `u` bậc thấp đều cho shared secret toàn zero (21/21),
@@ -384,8 +385,8 @@ các lệnh `make test-*` chạy trong image `ecclab/*`). Số ở §7 là snaps
 
 | Bộ | Lệnh | Kết quả |
 |---|---|---|
-| Python fast | `make test-py-c` → `pytest -q lab/tests` | **541 passed / 1 skipped / 5 deselected** (151,94 s) — skip = đo OpenSSL cần image `ecclab/openssl` |
-| Python slow | `make test-py-c` → `pytest -q -m slow lab/tests tests/integration` | **6 passed / 2 skipped / 542 deselected** (211,17 s) — 2 skip = `tests/integration/lab-signer-swap/test_onchain_impact.py`: image `ecclab/lab` không có `anvil`/`forge`/`cast` để fixture `lab_chain` tự dựng chain |
+| Python fast | `make test-py-c` → `pytest -q lab/tests` | **542 passed / 1 skipped / 5 deselected** (152,13 s) — skip = đo OpenSSL cần image `ecclab/openssl` |
+| Python slow | `make test-py-c` → `pytest -q -m slow lab/tests tests/integration` | **6 passed / 2 skipped / 543 deselected** (212,08 s) — 2 skip = `tests/integration/lab-signer-swap/test_onchain_impact.py`: image `ecclab/lab` không có `anvil`/`forge`/`cast` để fixture `lab_chain` tự dựng chain |
 | 2 test on-chain (chạy riêng) | cùng image `ecclab/lab`, mount thêm Foundry của host | **2 passed** (3,44 s) trên anvil do fixture tự dựng (không phải chain của stack); log ở `docs/report/verification/onchain-impact-2026-12-18.txt` |
 | forge | `make test-sol-c` (forge 1.5.1) · `forge test` (native 1.11.0) | **49 passed** · **47 passed** — cùng tập 49 test (46 unit + 3 invariant, 9 suite) theo `forge test --list` |
 | TS | `make test-ts-c` | DApp **147 test / 29 tệp** + typecheck; backend unit **89 test / 11 tệp** + typecheck; `packages/crypto-vectors` **14 test** · `packages/schemas` **25 test** |

@@ -12,11 +12,15 @@ What is measured where
                below belong to that cell alone:
                  timer_ticks           ARM `cntvct_el0` ticks around the solver call (a fixed-frequency
                                        generic timer, NOT a CPU-cycle count)
+                 cpu_cycles            `perf_event_open(PERF_COUNT_HW_CPU_CYCLES)` around the solver call
+                                       (calling thread, kernel/hypervisor time excluded) when the child
+                                       holds CAP_PERFMON
                  cpu_seconds           user+sys CPU time of the solver call (`resource.getrusage`)
                  memory_bytes          peak RSS of the isolated solver process (`ru_maxrss`)
                  memory_baseline_bytes peak RSS of the same process right before the solver call
                `cpu_cycles` stays **null** with the concrete reason whenever `perf_event_open(CPU_CYCLES)`
-               is refused (this container: EPERM, `kernel.perf_event_paranoid=4`); it is never estimated.
+               is refused (the default container: EPERM, `kernel.perf_event_paranoid=4`); it is never
+               estimated. The measurement container therefore runs with `--cap-add PERFMON`.
 
 Tick counts and CPU times vary run to run; they are measurements, not reproducible vectors.
 """
@@ -34,7 +38,15 @@ import sys
 from collections import defaultdict
 from pathlib import Path
 
-from lab.corpus.cycle_counter import load_tick_counter, open_tick_counter, perf_cycles_probe
+from lab.corpus.cycle_counter import (
+    CYCLE_COUNTER_REQUIRES,
+    CYCLE_COUNTER_SCOPE,
+    CYCLE_COUNTER_TYPE,
+    load_tick_counter,
+    open_cycle_counter,
+    open_tick_counter,
+    perf_cycles_probe,
+)
 
 ROOT = Path(__file__).resolve().parents[2]
 CSV_PATH = ROOT / "docs" / "experiments" / "data" / "baseline-a-20261202T032300Z.csv"
@@ -44,6 +56,8 @@ BUILD_DIR = ROOT / "runtime" / "d2"
 
 #: environment variable used to hand the compiled cntvct helper to the isolated measurement child
 TICK_LIBRARY_ENV = "ECCLAB_D2_TICK_LIBRARY"
+#: environment variable that tells the isolated child to open a real CPU-cycle counter
+CYCLES_ENV = "ECCLAB_D2_CYCLES"
 
 
 def _load_curves() -> dict[str, str]:
@@ -70,18 +84,26 @@ def _measure_cell_child(curve_id: str, algorithm: str, trial: int) -> dict:
     Q = mul(c, d, c.G)
     library = os.environ.get(TICK_LIBRARY_ENV)
     read, tick = load_tick_counter(library) if library else (None, None)
+    cycles_read, cycles_info = (None, f"not requested ({CYCLES_ENV} unset)")
+    if os.environ.get(CYCLES_ENV):
+        cycles_read, cycles_info = open_cycle_counter()
     ru0 = resource.getrusage(resource.RUSAGE_SELF)
     t0 = read() if read else None
+    c0 = cycles_read() if cycles_read else None
     if algorithm == "bsgs":
         got, ops = bsgs(c, c.G, Q, c.n)
     else:
         got, ops = pollard_rho(c, c.G, Q, c.n, seed=trial, max_steps=50 * math.isqrt(c.n))
     t1 = read() if read else None
+    c1 = cycles_read() if cycles_read else None
     ru1 = resource.getrusage(resource.RUSAGE_SELF)
     user, system = ru1.ru_utime - ru0.ru_utime, ru1.ru_stime - ru0.ru_stime
     return {
         "timer_ticks": int(t1 - t0) if read else None,
         "timer_counter": tick["type"] if read else None,
+        "cpu_cycles": int(c1 - c0) if cycles_read else None,
+        "cpu_cycles_counter": cycles_info["type"] if cycles_read else None,
+        "cpu_cycles_null_reason": None if cycles_read else cycles_info,
         "operations": ops,
         "recovered": got == d,
         "cpu_seconds": round(user + system, 9),
@@ -92,13 +114,18 @@ def _measure_cell_child(curve_id: str, algorithm: str, trial: int) -> dict:
     }
 
 
-def measure_cell(curve_id: str, algorithm: str, trial: int, tick_library: str | None = None) -> dict:
+def measure_cell(curve_id: str, algorithm: str, trial: int, tick_library: str | None = None,
+                 cycles: bool = False) -> dict:
     """Run one cell in a fresh interpreter so that peak RSS / CPU time belong to that cell alone."""
     env = dict(os.environ)
     if tick_library:
         env[TICK_LIBRARY_ENV] = tick_library
     else:
         env.pop(TICK_LIBRARY_ENV, None)
+    if cycles:
+        env[CYCLES_ENV] = "1"
+    else:
+        env.pop(CYCLES_ENV, None)
     proc = subprocess.run(
         [sys.executable, "-m", "lab.corpus.d2_benchmark", "--measure-cell", curve_id, algorithm, str(trial)],
         check=True, capture_output=True, text=True, timeout=900, env=env)
@@ -112,10 +139,13 @@ def build_d2(csv_path: Path = CSV_PATH, d1_path: Path = D1_PATH, measure: bool =
         read, tick_info = open_tick_counter(BUILD_DIR)
     else:
         read, tick_info = None, "not measured in this build (build_d2(measure=False))"
-    if perf_ok:  # a real cycle counter exists but this module does not drive it: never pretend otherwise
-        null_reason = "perf_event_open(CPU_CYCLES) is available but not wired into D2; cpu_cycles not recorded"
-    else:
+    if not perf_ok:
         null_reason = perf_detail + "; no CPU-cycle counter in this container"
+    elif not measure:
+        null_reason = "perf_event_open(CPU_CYCLES) not recorded in this build (build_d2(measure=False))"
+    else:
+        null_reason = None  # decided after the children have reported
+    cycles_requested = measure and perf_ok
     tick_library = tick_info.get("library") if isinstance(tick_info, dict) else None
     curves = {c["name"]: c["n"] for c in json.loads(d1_path.read_text())["curves"]}
     rows = []
@@ -127,10 +157,13 @@ def build_d2(csv_path: Path = CSV_PATH, d1_path: Path = D1_PATH, measure: bool =
             ops = int(r["group_ops"])
             row_extra = {}
             if measure:
-                m = measure_cell(curve_id, r["solver"], int(r["trial"]), tick_library)
+                m = measure_cell(curve_id, r["solver"], int(r["trial"]), tick_library, cycles=cycles_requested)
                 row_extra = {
                     "timer_ticks": m["timer_ticks"],
                     "timer_counter": m["timer_counter"],
+                    "cpu_cycles": m["cpu_cycles"],
+                    "cpu_cycles_counter": m["cpu_cycles_counter"],
+                    "cpu_cycles_null_reason": m["cpu_cycles_null_reason"],
                     "container_operations": m["operations"],
                     "container_recovered": m["recovered"],
                     "cpu_seconds": m["cpu_seconds"],
@@ -147,6 +180,7 @@ def build_d2(csv_path: Path = CSV_PATH, d1_path: Path = D1_PATH, measure: bool =
                 "trial": int(r["trial"]),
                 "operations": ops,
                 "cpu_cycles": None,
+                "cpu_cycles_counter": None,
                 "cpu_cycles_null_reason": null_reason,
                 **row_extra,
                 "wall_time_s": float(r["seconds"]),
@@ -156,6 +190,32 @@ def build_d2(csv_path: Path = CSV_PATH, d1_path: Path = D1_PATH, measure: bool =
                 "sqrt_n": str(math.isqrt(n)),
                 "operations_per_sqrt_n": round(ops / math.isqrt(n), 4),
             })
+    # One corpus-level statement about the cycle column: either every row was measured with the same
+    # counter, or every row is null with the same reason. A mixed corpus would be unreadable.
+    measured_rows = [r for r in rows if "cpu_seconds" in r]
+    child_reasons = [r["cpu_cycles_null_reason"] for r in measured_rows if r["cpu_cycles"] is None]
+    cycles_measured = bool(measured_rows) and not child_reasons
+    if cycles_measured:
+        cycles_counter = {"type": CYCLE_COUNTER_TYPE, "scope": CYCLE_COUNTER_SCOPE, "requires": CYCLE_COUNTER_REQUIRES}
+        # The corpus itself has no single cycle number; the measured values live in the rows and in the
+        # per-group medians, so the corpus-level field stays null WITH the reason, never as a silent null.
+        null_reason = ("no corpus-level aggregate is defined: the measured cycle numbers are per row "
+                       "(cpu_cycles) and per group (summary.median_cpu_cycles)")
+    else:
+        cycles_counter = None
+        if perf_ok and child_reasons:
+            null_reason = child_reasons[0]
+        elif perf_ok and null_reason is None:
+            null_reason = "perf_event_open(CPU_CYCLES) could not be opened by the measurement child"
+    for r in rows:
+        if cycles_measured:
+            r["cpu_cycles_counter"] = CYCLE_COUNTER_TYPE
+            r["cpu_cycles_null_reason"] = None
+        else:
+            r["cpu_cycles"] = None
+            r["cpu_cycles_counter"] = None
+            r["cpu_cycles_null_reason"] = null_reason
+
     groups: dict[tuple[str, str], list[dict]] = defaultdict(list)
     for r in rows:
         groups[(r["curve_id"], r["algorithm"])].append(r)
@@ -174,11 +234,27 @@ def build_d2(csv_path: Path = CSV_PATH, d1_path: Path = D1_PATH, measure: bool =
             "median_wall_time_s": round(statistics.median(x["wall_time_s"] for x in rs), 6),
             "median_operations_per_sqrt_n": round(statistics.median(x["operations_per_sqrt_n"] for x in rs), 4),
             "median_timer_ticks": statistics.median(x["timer_ticks"] for x in rs) if measured else None,
+            "median_cpu_cycles": (statistics.median(x["cpu_cycles"] for x in rs) if cycles_measured else None),
             "median_cpu_seconds": round(statistics.median(x["cpu_seconds"] for x in rs), 9) if measured else None,
             "median_memory_bytes": statistics.median(x["memory_bytes"] for x in rs) if measured else None,
             "container_success_rate": (round(sum(1 for x in measured if x["container_recovered"]) / len(measured), 4)
                                        if measured else None),
         })
+    scope_tail = (
+        "cpu_cycles is measured per row with perf_event_open(PERF_COUNT_HW_CPU_CYCLES) in an isolated child that "
+        "holds CAP_PERFMON; cpu_seconds and memory_bytes are measured for real (see *_source)."
+        if cycles_measured else
+        "cpu_cycles is null because perf_event_open(CPU_CYCLES) is refused in this container; "
+        "cpu_seconds and memory_bytes are measured for real (see *_source)."
+    )
+    note = (
+        "cpu_cycles/cpu_seconds/memory_bytes/timer_ticks are measurements of this run and vary between runs; "
+        "operations/wall_time_s are the committed baseline-A values. measurement.cpu_cycles stays null because the "
+        "corpus has no single cycle number — see cpu_cycles_null_reason, cpu_cycles_counter and the per-row cpu_cycles."
+        if cycles_measured else
+        "null means not measured, not zero. cpu_seconds/memory_bytes/timer_ticks are container measurements "
+        "of this run and vary between runs; operations/wall_time_s are the committed baseline-A values."
+    )
     return {
         "schema_version": 1,
         "description": "D2: ECDLP benchmark corpus (baseline A: BSGS vs Pollard rho on toy curves; exhaustive solver available separately in lab/baselines/ecdlp/exhaustive.py).",
@@ -189,6 +265,7 @@ def build_d2(csv_path: Path = CSV_PATH, d1_path: Path = D1_PATH, measure: bool =
             "timer": "python monotonic wall clock (seconds)",
             "cpu_cycles": None,
             "cpu_cycles_null_reason": null_reason,
+            "cpu_cycles_counter": cycles_counter,
             "cpu_seconds_source": ("resource.getrusage(RUSAGE_SELF) user+sys delta around the solver call, "
                                    "measured in an isolated child process per cell"
                                    if measure else "not measured in this build (build_d2(measure=False))"),
@@ -218,10 +295,8 @@ def build_d2(csv_path: Path = CSV_PATH, d1_path: Path = D1_PATH, measure: bool =
                             "are intentionally not benchmarked: generic ECDLP on them is ~2^128 group operations, infeasible "
                             "for this corpus, and there is no honest 'small size' version of a standard curve — a row "
                             "would measure either an impossible computation or a toy curve wearing a standard name. "
-                            "cpu_cycles is null because perf_event_open(CPU_CYCLES) is refused in this container; "
-                            "cpu_seconds and memory_bytes are measured for real (see *_source).",
-            "note": "null means not measured, not zero. cpu_seconds/memory_bytes/timer_ticks are container measurements "
-                    "of this run and vary between runs; operations/wall_time_s are the committed baseline-A values.",
+                            + scope_tail,
+            "note": note,
         },
         "trials": rows,
         "summary": summary,

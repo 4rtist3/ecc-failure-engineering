@@ -1,0 +1,83 @@
+Phiên 18/12/2026 — đo cột `cpu_cycles` của corpus D2 bằng `perf_event_open(PERF_COUNT_HW_CPU_CYCLES)`.
+
+Host: Linux aarch64 (Linux-7.0.0-1013-oracle-aarch64-with-glibc2.36), Docker, `kernel.perf_event_paranoid = 4`.
+Image: `ecclab/lab` (Python 3.12.16). Không dùng image nào khác; chỉ khác container mặc định ở
+`--user 0:0 --cap-add PERFMON`.
+
+Vì sao phải chạy root: Docker không cấp capability hiệu dụng cho user không phải root, nên
+`--user 1001:1001 --cap-add PERFMON` vẫn bị từ chối (`errno 13 EACCES`) — xem bước 1–3 trong log.
+Trong container mặc định (không đặc quyền) lời gọi bị từ chối với `errno 1 EPERM` và cột `cpu_cycles`
+quay về `null` kèm lý do nguyên văn; không ước lượng, không điền 0.
+
+Lệnh (chạy trong thư mục gốc của repo):
+
+  sudo -n docker run --rm --user 0:0 --cap-add PERFMON \
+    -v "$PWD":/w -w /w ecclab/lab python -m lab.corpus.d2_benchmark
+  sudo -n chown -R 1001:1001 runtime/d2 data/public-corpus/D2
+  sudo -n docker run --rm --user 1001:1001 -v "$PWD":/w -w /w ecclab/lab python -m lab.corpus.registry
+
+Mỗi ô (curve × algorithm × trial) chạy trong một tiến trình Python riêng (`--measure-cell`), nên
+`cpu_cycles`, `cpu_seconds`, `timer_ticks` và `ru_maxrss` thuộc về đúng ô đó. Bộ đếm chu kỳ mở trên
+chính thread gọi solver (`pid = 0`, `cpu = -1`), `exclude_kernel | exclude_hv`.
+
+--- log thô ---
+
+# 1) probe in the default (unprivileged) container
+$ sudo -n docker run --rm --user 1001:1001 -v "$PWD":/w -w /w ecclab/lab python3 -c "from lab.corpus.cycle_counter import perf_cycles_probe; print(perf_cycles_probe())"
+(False, 'perf_event_open(CPU_CYCLES) refused: errno 1 (EPERM: Operation not permitted); kernel.perf_event_paranoid=4')
+
+# 2) probe with CAP_PERFMON as a non-root user (Docker grants no ambient capabilities)
+$ sudo -n docker run --rm --user 1001:1001 --cap-add PERFMON -v "$PWD":/w -w /w ecclab/lab python3 -c "from lab.corpus.cycle_counter import perf_cycles_probe; print(perf_cycles_probe())"
+(False, 'perf_event_open(CPU_CYCLES) refused: errno 13 (EACCES: Permission denied); kernel.perf_event_paranoid=4')
+
+# 3) probe as root with CAP_PERFMON
+$ sudo -n docker run --rm --user 0:0 --cap-add PERFMON -v "$PWD":/w -w /w ecclab/lab python3 -c "from lab.corpus.cycle_counter import perf_cycles_probe; print(perf_cycles_probe())"
+(True, 'perf_event_open(CPU_CYCLES) opened')
+
+# 4) full D2 regeneration (120 isolated children) with the real cycle counter
+$ sudo -n docker run --rm --user 0:0 --cap-add PERFMON -v "$PWD":/w -w /w ecclab/lab python -m lab.corpus.d2_benchmark
+/w/data/public-corpus/D2/ecdlp-benchmarks.json
+wall 42.08 s
+
+# 5) ownership back to the repo user (the container ran as root)
+$ sudo -n chown -R 1001:1001 runtime/d2 data/public-corpus/D2
+done
+
+# 6) regenerate data/public-corpus/registry.json (sha256/size of D2 changed)
+$ sudo -n docker run --rm --user 1001:1001 -v "$PWD":/w -w /w ecclab/lab python -m lab.corpus.registry
+/w/data/public-corpus/registry.json
+
+--- kết quả đo (đọc từ data/public-corpus/D2/ecdlp-benchmarks.json) ---
+
+rows = 120, trong đó có `cpu_cycles` đo được = 120 (counter: `perf_event_open(PERF_COUNT_HW_CPU_CYCLES)`)
+`measurement.cpu_cycles` (mức corpus) = None — no corpus-level aggregate is defined: the measured cycle numbers are per row (cpu_cycles) and per group (summary.median_cpu_cycles)
+
+| curve | algorithm | median operations | median cpu_cycles | median cpu_seconds | median timer_ticks | cycles / cpu_seconds |
+|---|---|---|---|---|---|---|
+| toy16 | bsgs | 418.5 | 1585446.5 | 0.0005655 | 13807.0 | 2.804e+09 |
+| toy16 | rho | 816.0 | 4845052.5 | 0.0016675 | 41355.0 | 2.906e+09 |
+| toy20 | bsgs | 1208.5 | 5563518.5 | 0.001917 | 47648.0 | 2.902e+09 |
+| toy20 | rho | 2688.0 | 14472636.0 | 0.0049165 | 122549.5 | 2.944e+09 |
+| toy24 | bsgs | 4924.5 | 24463976.0 | 0.0083145 | 207149.0 | 2.942e+09 |
+| toy24 | rho | 12817.5 | 88163628.5 | 0.0296665 | 741490.5 | 2.972e+09 |
+
+Kiểm tra chéo (hai bộ đếm độc lập quanh cùng một lời gọi solver):
+- `cpu_cycles / cpu_seconds` theo từng dòng: min 2.662e+09, median 2.930e+09, max 2.977e+09 (một xung nhịp lõi thật;
+  bộ đếm `cntvct_el0` 25 MHz sẽ cho ~2,5e7).
+- `timer_ticks / cpu_cycles` median = 0.00849 ≈ 25 MHz / 2.95 GHz.
+- `memory_bytes` trong 26423296 – 26722304 byte; số dòng vượt `memory_baseline_bytes` = 0.
+- `cpu_seconds` trong 0.000402 – 0.062973 s; `container_recovered` đúng ở cả 120 dòng.
+
+Registry đã tái sinh: `data/public-corpus/D2/ecdlp-benchmarks.json` sha256 = `53073eb9ee9f1effc1c86631e7652b8297f0781ee58b9ae3a872af293a635f17`, size = 102775 byte.
+(sha256 tính lại từ tệp trên đĩa: `53073eb9ee9f1effc1c86631e7652b8297f0781ee58b9ae3a872af293a635f17` — khớp.)
+
+--- giới hạn ---
+
+- Container đo của lần này chạy bằng root kèm `CAP_PERFMON`, khác với container không đặc quyền dùng
+  cho phần còn lại của lab; đây là khác biệt duy nhất.
+- `cpu_cycles` là chu kỳ của host aarch64 này (PMU của ARM), không phải của x86_64.
+- Các cột đo (`cpu_cycles`, `cpu_seconds`, `timer_ticks`, `memory_bytes`) thay đổi giữa các lần chạy:
+  chúng là phép đo, không phải vector tái lập bit-for-bit. `operations`/`wall_time_s` vẫn là giá trị
+  baseline-A đã commit (Apple M1), không bị đo lại.
+- `runtime/d2/` (helper `cntvct_el0` đã biên dịch) bị `.gitignore`; quyền sở hữu được trả về uid 1001 sau
+  khi container chạy root.

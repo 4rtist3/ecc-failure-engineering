@@ -2,8 +2,9 @@
 
 Probe order (first usable wins):
   1. perf_event_open(PERF_COUNT_HW_CPU_CYCLES) -- a real CPU-cycle counter. In a container it is normally
-     denied (kernel.perf_event_paranoid >= 2 without CAP_PERFMON, seccomp), so this is only PROBED here; the
-     errno is recorded as the reason when it is refused.
+     denied (kernel.perf_event_paranoid >= 2 without CAP_PERFMON, seccomp), so `perf_cycles_probe()` only
+     PROBES it and records the errno as the reason when it is refused; `open_cycle_counter()` actually opens
+     it for a measurement when the process holds CAP_PERFMON (or CAP_SYS_ADMIN).
   2. aarch64 `cntvct_el0` -- the ARM generic timer. It counts at a fixed frequency (`cntfrq_el0`, typically
      25-1000 MHz), independent of the core clock: it is a hardware TICK counter, NOT a CPU-cycle counter.
      It is reported as `timer_ticks`, never as `cpu_cycles`.
@@ -25,6 +26,11 @@ uint64_t ecclab_cntfrq(void) { uint64_t v; __asm__ volatile("mrs %0, cntfrq_el0"
 """
 _PERF_NR = {"aarch64": 241, "x86_64": 298}
 
+#: label written into the corpus for a measured cycle column (never a tick counter)
+CYCLE_COUNTER_TYPE = "perf_event_open(PERF_COUNT_HW_CPU_CYCLES)"
+CYCLE_COUNTER_SCOPE = "calling thread of the isolated child, exclude_kernel|exclude_hv"
+CYCLE_COUNTER_REQUIRES = "CAP_PERFMON or CAP_SYS_ADMIN when kernel.perf_event_paranoid >= 2"
+
 
 def perf_event_paranoid() -> int | None:
     """`kernel.perf_event_paranoid` when the file is readable, else None."""
@@ -34,11 +40,11 @@ def perf_event_paranoid() -> int | None:
         return None
 
 
-def perf_cycles_probe() -> tuple[bool, str]:
-    """(usable, detail). Opens a CPU_CYCLES counter on this process and closes it again."""
+def _open_perf_cycles_fd() -> tuple[int, str]:
+    """(fd, "") on success, (-1, reason) when perf_event_open(PERF_COUNT_HW_CPU_CYCLES) is refused."""
     nr = _PERF_NR.get(platform.machine())
     if nr is None:
-        return False, f"perf_event_open syscall number unknown for {platform.machine()}"
+        return -1, f"perf_event_open syscall number unknown for {platform.machine()}"
     libc = ctypes.CDLL(None, use_errno=True)
     attr = bytearray(128)
     attr[4:8] = (128).to_bytes(4, "little")  # size; type=0 (HARDWARE), config=0 (CPU_CYCLES)
@@ -48,11 +54,38 @@ def perf_cycles_probe() -> tuple[bool, str]:
     if fd < 0:
         e = ctypes.get_errno()
         paranoid = perf_event_paranoid()
-        return False, (f"perf_event_open(CPU_CYCLES) refused: errno {e} "
-                       f"({errno.errorcode.get(e, '?')}: {os.strerror(e)}); "
-                       f"kernel.perf_event_paranoid={paranoid if paranoid is not None else 'unreadable'}")
+        return -1, (f"perf_event_open(CPU_CYCLES) refused: errno {e} "
+                    f"({errno.errorcode.get(e, '?')}: {os.strerror(e)}); "
+                    f"kernel.perf_event_paranoid={paranoid if paranoid is not None else 'unreadable'}")
+    return fd, ""
+
+
+def perf_cycles_probe() -> tuple[bool, str]:
+    """(usable, detail). Opens a CPU_CYCLES counter on this process and closes it again."""
+    fd, reason = _open_perf_cycles_fd()
+    if fd < 0:
+        return False, reason
     os.close(fd)
     return True, "perf_event_open(CPU_CYCLES) opened"
+
+
+def open_cycle_counter():
+    """Open a real CPU-cycle counter for THIS process: (read_fn, info) or (None, reason).
+
+    `read_fn()` returns the raw cycle count of the calling thread (kernel and hypervisor time excluded).
+    With `kernel.perf_event_paranoid >= 2` the syscall needs CAP_PERFMON or CAP_SYS_ADMIN, so the D2
+    measurement container runs with `--cap-add PERFMON`; without it the reason is returned and the caller
+    records `cpu_cycles: null` instead of estimating anything.
+    """
+    fd, reason = _open_perf_cycles_fd()
+    if fd < 0:
+        return None, reason
+
+    def read() -> int:
+        return int.from_bytes(os.read(fd, 8), "little")
+
+    return read, {"type": CYCLE_COUNTER_TYPE, "scope": CYCLE_COUNTER_SCOPE,
+                  "requires": CYCLE_COUNTER_REQUIRES, "syscall_nr": _PERF_NR[platform.machine()]}
 
 
 def load_tick_counter(library: str):

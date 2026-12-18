@@ -106,9 +106,10 @@ Ngày: 2026-12-03. Nhánh `m8`. Registry: `data/public-corpus/registry.json`
 >   âm tính** (PRNG yếu nhưng đầu ra đủ 256 bit; nonce RFC 6979) — cả hai đều không thu hồi được khóa.
 > - **D6**: 100 000 vết đo **xen kẽ theo từng cặp** trong một tiến trình (target đo trước đổi luân phiên theo trial),
 >   `timestamp_ns` gán **ngay trước** phép đo (đơn điệu, không phải epoch); workload vẫn là stand-in tổng hợp.
-> - **D2**: `cpu_seconds`, `memory_bytes` (peak RSS của tiến trình solver cô lập) và `timer_ticks` (`cntvct_el0`,
->   không phải chu kỳ CPU) đã đo thật cho cả 120 dòng; **`cpu_cycles` vẫn `null`** kèm lý do `perf_event_open` bị
->   `EPERM` — không điền 0, không ước lượng.
+> - **D2**: `cpu_cycles` (`perf_event_open(PERF_COUNT_HW_CPU_CYCLES)`, container đo `--user 0:0 --cap-add PERFMON`),
+>   `cpu_seconds`, `memory_bytes` (peak RSS của tiến trình solver cô lập) và `timer_ticks` (`cntvct_el0`,
+>   không phải chu kỳ CPU) đã đo thật cho cả 120 dòng; không có `CAP_PERFMON` thì `cpu_cycles` quay về `null`
+>   kèm lý do `perf_event_open` bị `EPERM` — không điền 0, không ước lượng.
 > - Registry tái sinh trong container sau mọi thay đổi (`python -m lab.corpus.registry`);
 >   `test_corpus_registry.py` so bản commit với bản dựng lại.
 
@@ -259,7 +260,7 @@ và video demo là **khung + dữ liệu thật**, tác giả hoàn thiện.
 
 > Cập nhật 18/12/2026: văn xuôi mười chương đã được viết (`docs/report/prose/NN-*.md`) và `docs/report/report.md`
 > được sinh lại từ văn xuôi + artifact; các marker `PENDING` còn lại chỉ là những hạng mục **chưa đo được**
-> (phép đo x86_64 pin core, `cpu_cycles` của D2, witness SECT, bản dựng OpenPGP.js). Slide và video vẫn là phần của
+> (phép đo x86_64 pin core, witness SECT, bản dựng OpenPGP.js). Slide và video vẫn là phần của
 > tác giả.
 
 ### Nghiệm thu V01–V06 + L06
@@ -271,7 +272,7 @@ và video demo là **khung + dữ liệu thật**, tác giả hoàn thiện.
 | V02 | Hiện cả run failed/timed_out; chặn path traversal (UI10/UI11) | `safe_path.resolve_artifact` (từ chối `..`/tuyệt đối/symlink); dashboard liệt kê mọi status | code-complete |
 | V03 | Compose profiles (nay: một bộ service chọn bằng `SWAP_PROFILE`, sáu profile); CI | `deploy/profiles/*.yaml` (sáu profile) + `deploy/compose/{db,stack,edge}.yml`; `.github/workflows/ci.yml` chạy `make test` | code-complete |
 | V04 | Backup/restore, fault drill, clean rebuild | `lab/ops/backup.py` (round-trip SHA-256, restore an toàn traversal); `scripts/ops/*.sh` | code-complete |
-| V05 | Đo trước/sau vá; raw logs; báo cáo 40–60 trang | `before_after.py` (từ dossier); `thesis.py` + `docs/report/prose/*.md` (18/12/2026) | **done** — văn xuôi mười chương đã viết, báo cáo sinh lại từ artifact; độ dài đo được **34 110 từ** (≈ 52–55 trang ở định dạng dày đặc, ≈ 100 trang ở định dạng luận văn 13pt/1,5 — xem `docs/report/README.md`) |
+| V05 | Đo trước/sau vá; raw logs; báo cáo 40–60 trang | `before_after.py` (từ dossier); `thesis.py` + `docs/report/prose/*.md` (18/12/2026) | **done** — văn xuôi mười chương đã viết, báo cáo sinh lại từ artifact; độ dài đo được **34 327 từ** (≈ 52–55 trang ở định dạng dày đặc, ≈ 100 trang ở định dạng luận văn 13pt/1,5 — xem `docs/report/README.md`) |
 | V06 | Slide, video demo | `slides-outline.md`, `demo-script.md` (lệnh thật) | khung; **slide/video: tác giả** |
 
 ### Bảo mật & trung thực đã kiểm
@@ -283,8 +284,8 @@ và video demo là **khung + dữ liệu thật**, tác giả hoàn thiện.
 
 ### Phần tác giả hoàn thiện (không phải lỗ hổng kỹ thuật, là deliverable người viết)
 - ~~Văn xuôi diễn giải 40–60 trang~~ — **đã viết 18/12/2026** (`docs/report/prose/01..10-*.md`, `report.md` sinh lại;
-  xem mục 10.2 của báo cáo cho các marker `PENDING` còn lại). Độ dài đo được **34 110 từ** (thân chính 31 275 + phụ lục
-  2 790): ở định dạng kỹ thuật dày đặc (≈ 650 từ/trang) là **≈ 52–55 trang**, đúng dải 40–60; ở định dạng luận văn
+  xem mục 10.2 của báo cáo cho các marker `PENDING` còn lại). Độ dài đo được **34 327 từ** (thân chính 31 513 + phụ lục
+  2 769): ở định dạng kỹ thuật dày đặc (≈ 650 từ/trang) là **≈ 52–55 trang**, đúng dải 40–60; ở định dạng luận văn
   13pt/giãn dòng 1,5 (≈ 330 từ/trang) là **≈ 100 trang**, khi đó tác giả phải cắt bớt hoặc tách phụ lục bằng chứng.
 - Slide trình bày (outline đã có) và video demo (kịch bản lệnh thật đã có) — **vẫn là phần của tác giả**.
 

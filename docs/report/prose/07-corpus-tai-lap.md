@@ -10,7 +10,7 @@ Có hai điểm lệch giữa bảng registry hiện tại và văn bản nghi�
 
 **D1 — tham số đường cong (`curves.json`).** Mười hai đường cong: năm đường cong toy bậc nguyên tố (`toy16`, `toy20`, `toy24`, `toy28`, `toy32`), ba đường cong chuẩn (P-256, secp256k1, P-521) và bốn đường cong "unsafe" dùng để giảng dạy (bậc mịn, dị thường, kỳ dị, siêu đẳng). Mỗi bản ghi có `p`, `a`, `b`, `Gx`, `Gy`, `n`, `h` ở dạng chuỗi thập phân, cùng các cờ `discriminant_ok`, `generator_on_curve`, `n_prime`, `generic_security_bits`. Đây là nơi duy nhất trong corpus chứa tham số đường cong chuẩn, và nó chỉ chứa **tham số** — không có phép đo nào trên các đường cong chuẩn.
 
-**D2 — benchmark ECDLP (`ecdlp-benchmarks.json`).** 120 dòng trial (6 ô × 20 trial) của baseline A cộng 6 dòng tổng hợp, kèm metadata đo. Ba cột `cpu_seconds`, `memory_bytes`, `timer_ticks` được đo thật trong phiên 18/12/2026; `cpu_cycles` vẫn `null` kèm lý do `EPERM`. Chi tiết nằm ở mục 5.1.3.
+**D2 — benchmark ECDLP (`ecdlp-benchmarks.json`).** 120 dòng trial (6 ô × 20 trial) của baseline A cộng 6 dòng tổng hợp, kèm metadata đo. Bốn cột `cpu_cycles`, `cpu_seconds`, `memory_bytes`, `timer_ticks` được đo thật trong phiên 18/12/2026; `cpu_cycles` cần container đo có `CAP_PERFMON`, nếu không thì `null` kèm lý do `EPERM`. Chi tiết nằm ở mục 5.1.3.
 
 **D3 — chữ ký thiên lệch (`biased-signatures.json`).** Bốn tập: `D3-p521-msb9-80` (80 chữ ký P-521, 9 bit cao của nonce bằng 0, nhãn `synthetic` ở mức lớp lỗi PuTTY chứ không phải bản dựng PuTTY), `D3-toy32-msb8-40`, và hai đối chứng âm `D3-rfc6979-toy32-40` (nonce RFC 6979, không thiên lệch) cùng `D3-nonce-reuse-toy32-2` (dùng lại nonce). Mỗi tập ghi `key_id`, khoá công khai, `nonce_class`, `leaked_bits_class` và số lượng.
 

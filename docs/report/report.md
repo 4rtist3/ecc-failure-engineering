@@ -726,28 +726,31 @@ Kết luận: mỗi khi `p` tăng 4 bit, số phép nhóm tăng khoảng 3–5 l
 
 Ba giới hạn của baseline A cần được nêu rõ. Thứ nhất, kết quả **không ngoại suy** sang P-256, secp256k1 hay P-521, nơi ECDLP tổng quát cần khoảng `2^128` phép nhóm. Thứ hai, `toy16` có `n ≈ 2^15,8`, nên tỉ số 16→20 lệch khỏi 4; thời gian chạy solver (~0,08 s) bị chi phối bởi chi phí khởi động Python, vì vậy việc so sánh được làm bằng **số phép nhóm**, không bằng giây. Thứ ba, 20 trial mỗi ô chưa đủ để công bố khoảng tin cậy; một sweep chính thức cho báo cáo cần nhiều trial hơn.
 
-#### 5.1.3 Corpus D2: cột còn để trống và hai phép đo được bổ sung
+#### 5.1.3 Corpus D2: bốn cột đo được trong container
 
-Corpus D2 (`data/public-corpus/D2/ecdlp-benchmarks.json`) lưu lại 120 dòng trial (6 ô × 20 trial) từ đúng lần chạy baseline A, kèm 6 dòng tổng hợp và metadata đo. Trong phiên 18/12/2026 (ghi trong `docs/experiments/corpus.md`), corpus này được bổ sung hai nhóm thông tin.
+Corpus D2 (`data/public-corpus/D2/ecdlp-benchmarks.json`) lưu lại 120 dòng trial (6 ô × 20 trial) từ đúng lần chạy baseline A, kèm 6 dòng tổng hợp và metadata đo. Trong phiên 18/12/2026 (ghi trong `docs/experiments/corpus.md`), corpus này được bổ sung bốn cột đo.
 
-**Cột vẫn `null`: `cpu_cycles`.** Lý do được ghi nguyên văn trong chính corpus: `perf_event_open(CPU_CYCLES)` bị từ chối với `errno 1 (EPERM: Operation not permitted)`, `kernel.perf_event_paranoid = 4`, và không có bộ đếm chu kỳ CPU trong container đo. Giá trị `null` có nghĩa là **chưa đo**, không phải bằng 0, và không được điền 0. Đây vẫn là một hạng mục còn mở của đồ án: <!-- PENDING:d2-cpu-cycles -->.
+**Cột `cpu_cycles` đã đo được.** Trước đây cột này `null` vì `perf_event_open(CPU_CYCLES)` bị từ chối (`errno 1 EPERM`, `kernel.perf_event_paranoid = 4`). Container đo của lần tái sinh 18/12/2026 chạy bằng `--user 0:0 --cap-add PERFMON`: Docker không cấp capability hiệu dụng cho user không phải root (thử `--user 1001:1001 --cap-add PERFMON` vẫn nhận `errno 13 EACCES`), nên bộ đếm chỉ mở được khi tiến trình là root trong container. Bộ đếm là `perf_event_open(PERF_COUNT_HW_CPU_CYCLES)` trên chính thread gọi solver của tiến trình con cô lập, với `exclude_kernel | exclude_hv`; `measurement.cpu_cycles_counter` ghi đủ `type`, `scope` và `requires`.
 
-**Ba cột được đo thật cho đúng 120 ô**, mỗi ô trong **một tiến trình Python riêng** (`lab/corpus/d2_benchmark.py --measure-cell`), vì `ru_maxrss` là mốc cao nhất của cả tiến trình nên không thể quy cho từng ô nếu chạy chung:
+Hai kiểm tra chéo cho thấy đây là chu kỳ CPU thật chứ không phải bộ đếm thời gian. Tỉ số `cpu_cycles / cpu_seconds` của cả 120 dòng nằm trong 2,66–2,98 GHz (median 2,93 GHz), và tỉ số `timer_ticks / cpu_cycles` có median 0,00849 ≈ 25 MHz / 2,95 GHz — đúng bằng tỉ số tần số của hai bộ đếm độc lập đo quanh cùng một lời gọi solver. Nếu container đo không có `CAP_PERFMON`, đoạn mã **không** ước lượng: cột quay về `null` kèm lý do `EPERM` nguyên văn, và `null` vẫn có nghĩa là **chưa đo**, không phải bằng 0. Trường `measurement.cpu_cycles` ở mức corpus vẫn `null`, kèm lý do tường minh: corpus không định nghĩa một con số chu kỳ tổng hợp — các giá trị đo nằm ở từng dòng và ở `summary.median_cpu_cycles`.
 
+**Bốn cột được đo thật cho đúng 120 ô**, mỗi ô trong **một tiến trình Python riêng** (`lab/corpus/d2_benchmark.py --measure-cell`), vì `ru_maxrss` là mốc cao nhất của cả tiến trình nên không thể quy cho từng ô nếu chạy chung:
+
+- `cpu_cycles` — `perf_event_open(PERF_COUNT_HW_CPU_CYCLES)` quanh lời gọi solver (thread gọi, loại trừ thời gian kernel và hypervisor), đo trong container có `CAP_PERFMON`;
 - `cpu_seconds` — `resource.getrusage(RUSAGE_SELF)` (user + sys) quanh lời gọi solver, kèm `cpu_user_seconds` và `cpu_sys_seconds`;
 - `memory_bytes` — `ru_maxrss` (peak RSS) của tiến trình solver cô lập sau lời gọi solver, với `memory_baseline_bytes` là cùng mốc đó **ngay trước** lời gọi;
 - `timer_ticks` — `cntvct_el0` ở 25 MHz quanh lời gọi solver; metadata ghi rõ đây là bộ đếm thời gian tần số cố định, **không phải** chu kỳ CPU (`is_cpu_cycles = false`).
 
-| curve | thuật toán | median `operations` (lịch sử) | median `cpu_seconds` (đo 18/12) | median `timer_ticks` | `container_success_rate` |
-|---|---|---|---|---|---|
-| toy16 | BSGS | 418,5 | 0,000530 | 13 117 | 1,0 |
-| toy16 | rho | 816,0 | 0,001664 | 40 966 | 1,0 |
-| toy20 | BSGS | 1 208,5 | 0,001930 | 50 082 | 1,0 |
-| toy20 | rho | 2 688,0 | 0,004895 | 138 798,5 | 1,0 |
-| toy24 | BSGS | 4 924,5 | 0,008248 | 238 014,5 | 1,0 |
-| toy24 | rho | 12 817,5 | 0,030019 | 777 657 | 1,0 |
+| curve | thuật toán | median `operations` (lịch sử) | median `cpu_cycles` (đo 18/12) | median `cpu_seconds` | median `timer_ticks` | `container_success_rate` |
+|---|---|---|---|---|---|---|
+| toy16 | BSGS | 418,5 | 1 585 446,5 | 0,0005655 | 13 807 | 1,0 |
+| toy16 | rho | 816,0 | 4 845 052,5 | 0,0016675 | 41 355 | 1,0 |
+| toy20 | BSGS | 1 208,5 | 5 563 518,5 | 0,0019170 | 47 648 | 1,0 |
+| toy20 | rho | 2 688,0 | 14 472 636 | 0,0049165 | 122 549,5 | 1,0 |
+| toy24 | BSGS | 4 924,5 | 24 463 976 | 0,0083145 | 207 149 | 1,0 |
+| toy24 | rho | 12 817,5 | 88 163 628,5 | 0,0296665 | 741 490,5 | 1,0 |
 
-Ba giới hạn của các cột mới cần được nói thẳng. Thứ nhất, `memory_bytes` nằm trong khoảng 26 247 168 – 26 722 304 byte và **bằng đúng `memory_baseline_bytes` ở cả 120 dòng** (chênh lệch lớn nhất bằng 0): trên các đường cong toy này, BSGS và rho không đẩy mốc RSS của tiến trình lên trên mức interpreter cộng phần import `lab`. Đây là phép đo trung thực của *peak RSS của tiến trình solver*, **không** phải của riêng phần cấp phát của thuật toán; muốn tách phần đó thì phải đo bằng `tracemalloc` trong một lượt chạy riêng, và việc này chưa làm. Thứ hai, `operations` và `wall_time_s` **không** bị đo lại — chúng là lần chạy baseline A đã commit trên Apple M1; `container_operations` là số phép toán nhóm của lần chạy lại trong container trên một khoá khác (`sha256("D2|curve|algorithm|trial")`), nên hai con số khác nhau là đúng. Thứ ba, `cpu_seconds`, `timer_ticks` và `memory_bytes` thay đổi giữa các lần chạy: chúng là phép đo, không phải vector tái lập bit-for-bit.
+Bốn giới hạn của các cột mới cần được nói thẳng. Thứ nhất, `memory_bytes` nằm trong khoảng 26 423 296 – 26 722 304 byte và **bằng đúng `memory_baseline_bytes` ở cả 120 dòng** (chênh lệch lớn nhất bằng 0): trên các đường cong toy này, BSGS và rho không đẩy mốc RSS của tiến trình lên trên mức interpreter cộng phần import `lab`. Đây là phép đo trung thực của *peak RSS của tiến trình solver*, **không** phải của riêng phần cấp phát của thuật toán; muốn tách phần đó thì phải đo bằng `tracemalloc` trong một lượt chạy riêng, và việc này chưa làm. Thứ hai, `operations` và `wall_time_s` **không** bị đo lại — chúng là lần chạy baseline A đã commit trên Apple M1; `container_operations` là số phép toán nhóm của lần chạy lại trong container trên một khoá khác (`sha256("D2|curve|algorithm|trial")`), nên hai con số khác nhau là đúng. Thứ ba, `cpu_cycles`, `cpu_seconds`, `timer_ticks` và `memory_bytes` thay đổi giữa các lần chạy: chúng là phép đo, không phải vector tái lập bit-for-bit. Thứ tư, `cpu_cycles` là chu kỳ của **host aarch64 này** (PMU của ARM), không phải của x86_64, và container đo của lần tái sinh này chạy bằng root kèm `CAP_PERFMON` — khác với container không đặc quyền dùng cho phần còn lại của lab; lệnh và log thô nằm ở `docs/report/verification/d2-cpu-cycles-2026-12-18.txt`.
 
 Metadata cũng ghi rõ những điều dễ bị hiểu sai:
 
@@ -968,7 +971,7 @@ Có hai điểm lệch giữa bảng registry hiện tại và văn bản nghi�
 
 **D1 — tham số đường cong (`curves.json`).** Mười hai đường cong: năm đường cong toy bậc nguyên tố (`toy16`, `toy20`, `toy24`, `toy28`, `toy32`), ba đường cong chuẩn (P-256, secp256k1, P-521) và bốn đường cong "unsafe" dùng để giảng dạy (bậc mịn, dị thường, kỳ dị, siêu đẳng). Mỗi bản ghi có `p`, `a`, `b`, `Gx`, `Gy`, `n`, `h` ở dạng chuỗi thập phân, cùng các cờ `discriminant_ok`, `generator_on_curve`, `n_prime`, `generic_security_bits`. Đây là nơi duy nhất trong corpus chứa tham số đường cong chuẩn, và nó chỉ chứa **tham số** — không có phép đo nào trên các đường cong chuẩn.
 
-**D2 — benchmark ECDLP (`ecdlp-benchmarks.json`).** 120 dòng trial (6 ô × 20 trial) của baseline A cộng 6 dòng tổng hợp, kèm metadata đo. Ba cột `cpu_seconds`, `memory_bytes`, `timer_ticks` được đo thật trong phiên 18/12/2026; `cpu_cycles` vẫn `null` kèm lý do `EPERM`. Chi tiết nằm ở mục 5.1.3.
+**D2 — benchmark ECDLP (`ecdlp-benchmarks.json`).** 120 dòng trial (6 ô × 20 trial) của baseline A cộng 6 dòng tổng hợp, kèm metadata đo. Bốn cột `cpu_cycles`, `cpu_seconds`, `memory_bytes`, `timer_ticks` được đo thật trong phiên 18/12/2026; `cpu_cycles` cần container đo có `CAP_PERFMON`, nếu không thì `null` kèm lý do `EPERM`. Chi tiết nằm ở mục 5.1.3.
 
 **D3 — chữ ký thiên lệch (`biased-signatures.json`).** Bốn tập: `D3-p521-msb9-80` (80 chữ ký P-521, 9 bit cao của nonce bằng 0, nhãn `synthetic` ở mức lớp lỗi PuTTY chứ không phải bản dựng PuTTY), `D3-toy32-msb8-40`, và hai đối chứng âm `D3-rfc6979-toy32-40` (nonce RFC 6979, không thiên lệch) cùng `D3-nonce-reuse-toy32-2` (dùng lại nonce). Mỗi tập ghi `key_id`, khoá công khai, `nonce_class`, `leaked_bits_class` và số lượng.
 
@@ -1175,8 +1178,8 @@ Hai lưu ý về cách đọc bảng. Thứ nhất, số test trong từng gate 
 
 | Bộ | Lệnh | Kết quả |
 |---|---|---|
-| Python fast | `pytest -q lab/tests` | **541 passed / 1 skipped / 5 deselected** (151,94 s) |
-| Python slow | `pytest -q -m slow lab/tests tests/integration` | **6 passed / 2 skipped / 542 deselected** (211,17 s) |
+| Python fast | `pytest -q lab/tests` | **542 passed / 1 skipped / 5 deselected** (152,13 s) |
+| Python slow | `pytest -q -m slow lab/tests tests/integration` | **6 passed / 2 skipped / 543 deselected** (212,08 s) |
 | 2 test on-chain (chạy riêng) | `pytest -m slow tests/integration/lab-signer-swap/test_onchain_impact.py` trong `ecclab/lab`, mount thêm Foundry của host | **2 passed** (3,44 s) |
 | forge | `make test-sol-c` (image) · `forge test` (native) | **49 passed** · **47 passed** |
 | TS | `make test-ts-c` | DApp **147 test / 29 tệp**, backend unit **89 test / 11 tệp**, `packages` **14 + 25 test**, typecheck đạt |
@@ -1184,9 +1187,9 @@ Hai lưu ý về cách đọc bảng. Thứ nhất, số test trong từng gate 
 | Smoke | `make smoke` | `SMOKE OK` |
 | Vòng lặp đề bài | `make cycle TRACK=D\|E\|F\|G` | **4/4 `fixed_verified`** |
 
-Hai con số cần đọc đúng. Thứ nhất, `forge` báo 49 trong image `ecclab/foundry` (forge 1.5.1) và 47 với Foundry 1.11.0 native vì **cách đếm invariant**, không phải vì test bị bỏ: `forge test --list` cho cùng 49 test (46 unit + 3 invariant, 9 suite) ở cả hai nơi. Thứ hai, bộ slow còn 2 test `tests/integration/lab-signer-swap/test_onchain_impact.py` bị skip trong `make test-py-c`: image `ecclab/lab` không có `anvil`/`forge`/`cast`, nên fixture `lab_chain` không tự dựng được chain và skip với lý do cụ thể — đó là skip do môi trường, không phải test đã xanh. Hai test ấy **đã chạy thật** trong cùng image khi mount toolchain Foundry của host: **2 passed** trên một anvil do fixture tự dựng (deploy + seed bằng `scripts/chain/reset.sh`, teardown sau phiên; **không** phải chain của stack `ecclab-standard`), lệnh và log thô ở `docs/report/verification/onchain-impact-2026-12-18.txt`. Bộ test corpus (`test_corpus_registry.py`, `test_corpus_d1_d6.py`, `test_track_e_experiments.py`, `test_corpus_d8.py`) nằm trong 541 test fast ở trên; chạy riêng đúng theo lệnh ghi trong `docs/experiments/corpus.md` thì cho **41 passed / 1 deselected**. Báo cáo này được sinh lại trong cùng container và hai tệp test canh nó (`lab/tests/test_thesis.py`, `lab/tests/test_no_dangling_refs.py`) được chạy sau khi sinh.
+Hai con số cần đọc đúng. Thứ nhất, `forge` báo 49 trong image `ecclab/foundry` (forge 1.5.1) và 47 với Foundry 1.11.0 native vì **cách đếm invariant**, không phải vì test bị bỏ: `forge test --list` cho cùng 49 test (46 unit + 3 invariant, 9 suite) ở cả hai nơi. Thứ hai, bộ slow còn 2 test `tests/integration/lab-signer-swap/test_onchain_impact.py` bị skip trong `make test-py-c`: image `ecclab/lab` không có `anvil`/`forge`/`cast`, nên fixture `lab_chain` không tự dựng được chain và skip với lý do cụ thể — đó là skip do môi trường, không phải test đã xanh. Hai test ấy **đã chạy thật** trong cùng image khi mount toolchain Foundry của host: **2 passed** trên một anvil do fixture tự dựng (deploy + seed bằng `scripts/chain/reset.sh`, teardown sau phiên; **không** phải chain của stack `ecclab-standard`), lệnh và log thô ở `docs/report/verification/onchain-impact-2026-12-18.txt`. Bộ test corpus (`test_corpus_registry.py`, `test_corpus_d1_d6.py`, `test_track_e_experiments.py`, `test_corpus_d8.py`) nằm trong 542 test fast ở trên; chạy riêng đúng theo lệnh ghi trong `docs/experiments/corpus.md` thì cho **42 passed / 1 deselected**. Báo cáo này được sinh lại trong cùng container và hai tệp test canh nó (`lab/tests/test_thesis.py`, `lab/tests/test_no_dangling_refs.py`) được chạy sau khi sinh.
 
-Thời gian trong bảng là wall-clock nên dao động vài giây giữa các lần chạy trên cùng cây làm việc; ba lần chạy liên tiếp cho **cùng số test** (fast 152,21 s, 152,08 s và 151,94 s; slow 210,01 s và 211,17 s).
+Thời gian trong bảng là wall-clock nên dao động vài giây giữa các lần chạy trên cùng cây làm việc: fast 152,21 s → 152,08 s → 151,94 s trên cây 541 test và 152,13 s trên cây 542 test (thêm một test D2); slow 210,01 s → 211,17 s trên cây 541 test và 212,08 s trên cây 542 test.
 
 **Phiên 17/12/2026 (host không có C compiler, không Docker/forge)** — *snapshot lịch sử, không còn là số hiện hành*: `pytest -q lab/tests -m "not slow"` cho 434 passed / 15 failed / 2 skipped / 5 deselected (15 test hỏng thuộc Track F vì thiếu trình biên dịch C); backend unit 86/86 (11 tệp); DApp 139/139 (28 tệp). Tài liệu cũ ghi `357/48/97/96` đã lỗi thời và không được dùng.
 
@@ -1208,7 +1211,6 @@ Danh sách này được giữ ở đây để người đọc không phải t�
 - **Bảng thời gian giải lattice, số chiều và `δ`** theo từng mô hình đã có (mục 4.2.5), nhưng **chưa có đối chiếu độc lập với công cụ ngoài** (ví dụ SageMath): mọi con số đến từ `fpylll` và bộ ký của lab. Ngoài ra `δ` đo được mô tả vector cấu trúc `±n·beff·e_m` chứ không phải chất lượng LLL, nên không so sánh được với con số ~1,02 của lattice ngẫu nhiên.
 - **Phép đo chuẩn ~300 ns trên x86_64 có ghim nhân** chưa thực hiện (mục 4.3.6 và mục 6); kết quả null ở OpenSSL là null **của phép đo mức phát hiện trên host aarch64**, không phải bằng chứng rằng CVE-2024-13176 không quan sát được.
 - **Ghép CRT trên receiver P-256 thật đã chạy** (mục 4.1.4) nhưng mới phủ 84,118 bit trên 256: `d = null` ở cả ba receiver, còn ≈ 2^171,882 ứng viên, và khôi phục đầy đủ đòi hỏi modulus ≥ `n`. Bản x-only chỉ ghim được 1/19 bậc vì 18 bậc lẻ cho tập `{d mod r, −d mod r}`.
-- **`cpu_cycles` của D2** vẫn `null` vì `perf_event_open` bị `EPERM` (mục 5.1.3).
 - **Witness off-subgroup thật trên binary pyca (SECT)** và **bản dựng OpenPGP.js** chưa có (chương 6).
 - **Baseline A với 20 trial mỗi ô** chưa đủ để công bố khoảng tin cậy, theo chính tài liệu của baseline đó.
 - **Cách ly solver của Track E/F/G** là trong cùng tiến trình (giới hạn L4, mục 7.3); evaluator vẫn xác minh bằng toán, nhưng đây không phải sandbox.
@@ -1245,7 +1247,6 @@ Danh sách này được viết để người đọc không phải tự tìm, v
 - **Đường cong toy minh hoạ cơ chế, không ngoại suy được.** Các thí nghiệm trên `toy16`–`toy32` và các đường cong giảng dạy không nói gì về mức an toàn của đường cong chuẩn. Báo cáo không tuyên bố P-256 hay bất kỳ đường cong chuẩn nào bị phá, và không tuyên bố khóa của sản phẩm nào bị lộ.
 - **Track D đã ghép CRT trên receiver P-256 thật nhưng chưa phủ đủ 256 bit.** Nhánh 18/12/2026 ghim 19/19 residue ở bản so sánh cả điểm (modulus ≈ 2^84,118) và 1/19 ở bản x-only; `d = null` ở cả ba receiver, còn ≈ 2^171,882 ứng viên, và khôi phục đầy đủ đòi hỏi tích các bậc nhỏ ≥ `n` (mục 4.1.4, ADR 0014). Receiver là mô hình do repo tự viết, không phải thư viện sản phẩm.
 - **Track E đã có sweep theo số chữ ký `N` và bảng hồ sơ lattice, nhưng chưa có đối chiếu công cụ ngoài.** Sweep cho vùng chuyển tiếp `N ∈ [64, 76]` trên P-521 với 9 bit cao bằng 0; CI của `N = 68` và `N = 72` còn chồng nhau nên không kết luận được ngưỡng. Mọi số trong bảng lattice đến từ `fpylll` và bộ ký của lab; `δ` đo được mô tả vector cấu trúc chứ không phải chất lượng LLL (mục 4.2.5).
-- **Corpus D2 thiếu cột `cpu_cycles`** vì `perf_event_open` bị từ chối (`EPERM`, `kernel.perf_event_paranoid = 4`).
 - **Ba trong bảy hồ sơ CVE chỉ tái lập ở mức lớp lỗi**, một hồ sơ chỉ dừng ở tài liệu và một hồ sơ bị chặn ở mức phát hiện.
 - **Cách ly solver của Track E, F, G là trong cùng tiến trình** (giới hạn L4); evaluator vẫn xác minh bằng toán và ground truth không lọt vào artifact công khai, nhưng đây không phải một sandbox hệ điều hành.
 - **Baseline A với 20 trial mỗi ô chưa đủ để công bố khoảng tin cậy**, theo chính tài liệu của baseline đó.
@@ -1275,10 +1276,9 @@ Các hướng mở rộng được sắp theo mức độ mở khoá nghiệm th
 1. **Phép đo trên host Linux x86_64 có ghim nhân và tắt turbo.** Đây là hạng mục duy nhất còn chặn Q4 và Q5 ở mức "đạt". Nó đòi hỏi một host đo khác, không phải thêm mã.
 2. **Đối chiếu độc lập bảng hồ sơ lattice của Track E** bằng một công cụ ngoài (ví dụ SageMath), và mở rộng sweep `N` đủ seed để CI của `N = 68` và `N = 72` không còn chồng nhau.
 3. **Mở rộng tập bậc nhỏ trên P-256** cho tới khi tích các bậc ≥ `n`, để định lượng chi phí truy vấn của một lần khôi phục đầy đủ ở quy mô đường cong chuẩn (hiện mới phủ 84,118 bit).
-4. **Đo `cpu_cycles` cho D2** trên một host cho phép `perf_event_open` (hạ `kernel.perf_event_paranoid` hoặc cấp `CAP_PERFMON` cho container đo).
-5. **Sandbox thật cho solver**: container hoặc user riêng, để ranh giới giữa solver và ground truth không còn là quy ước trong cùng tiến trình.
-6. **Hai hạng mục CVE còn mở**: đo witness off-subgroup trên binary pyca (SECT) và dựng OpenPGP.js để đưa hồ sơ `literature_only` về trạng thái đo được.
-7. **Đưa `make cycle`, `make report` và `make dashboard` vào CI**, dựng stack thật cho cả bốn hồ sơ lỗi, và ghim image theo digest thay vì theo tag.
+4. **Sandbox thật cho solver**: container hoặc user riêng, để ranh giới giữa solver và ground truth không còn là quy ước trong cùng tiến trình.
+5. **Hai hạng mục CVE còn mở**: đo witness off-subgroup trên binary pyca (SECT) và dựng OpenPGP.js để đưa hồ sơ `literature_only` về trạng thái đo được.
+6. **Đưa `make cycle`, `make report` và `make dashboard` vào CI**, dựng stack thật cho cả bốn hồ sơ lỗi, và ghim image theo digest thay vì theo tag.
 8. **Mở rộng D8 với đường tấn công khôi phục trạng thái bộ sinh** (ví dụ MT19937), tách khỏi bài toán thiên lệch nonce hiện có.
 
 ### 9.5 Lời kết
@@ -1342,7 +1342,6 @@ Báo cáo dùng marker `<!-- PENDING:<khóa> -->` tại đúng chỗ một con s
 |---|---|---|
 | `<!-- PENDING:cve-2019-9155-build -->` | 6 | Bản dựng OpenPGP.js và một oracle thật để đưa hồ sơ CVE-2019-9155 về trạng thái đo được (mục 6.5). |
 | `<!-- PENDING:cve-2026-26007-sect-witness -->` | 6 | Witness off-subgroup thật trên binary pyca/cryptography (SECT) cho CVE-2026-26007 (mục 6.3.3). |
-| `<!-- PENDING:d2-cpu-cycles -->` | 5 | Cột `cpu_cycles` của corpus D2 — `perf_event_open(CPU_CYCLES)` bị từ chối `EPERM` (mục 5.1.3). |
 | `<!-- PENDING:track-f-x86-64-pinned -->` | 4, 6 | Phép đo chuẩn ở mức ~300 ns trên host Linux x86_64 có ghim nhân và tắt turbo (mục 4.3.6 và mục 6.4). |
 
 Mỗi marker là một hạng mục mở có chủ ý, không phải một lỗi biên tập: con số tương ứng chưa được đo trong repo, nên báo cáo ghi thiếu thay vì ước lượng. Người điều phối có thể thay một marker bằng số đo thật và sinh lại báo cáo; không cần sửa phụ lục bằng tay.

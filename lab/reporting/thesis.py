@@ -53,7 +53,7 @@ _PENDING_NOTES = {
     "track-f-x86-64-pinned":
         "Phép đo chuẩn ở mức ~300 ns trên host Linux x86_64 có ghim nhân và tắt turbo (mục 4.3.6 và mục 6.4).",
     "d2-cpu-cycles":
-        "Cột `cpu_cycles` của corpus D2 — `perf_event_open(CPU_CYCLES)` bị từ chối `EPERM` (mục 5.1.3).",
+        "Cột `cpu_cycles` của corpus D2 — chỉ còn `null` khi container đo không có `CAP_PERFMON` (mục 5.1.3).",
     "cve-2026-26007-sect-witness":
         "Witness off-subgroup thật trên binary pyca/cryptography (SECT) cho CVE-2026-26007 (mục 6.3.3).",
     "cve-2019-9155-build":

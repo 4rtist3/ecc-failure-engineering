@@ -88,15 +88,28 @@ Tái sinh: `python -m lab.corpus.d6_timing` (trong container; ~5 s).
 
 `data/public-corpus/D2/ecdlp-benchmarks.json` có 120 dòng (121 dòng của CSV gồm cả header).
 
-**`cpu_cycles` vẫn `null`, kèm lý do cụ thể** — không ước lượng:
+**`cpu_cycles` đã đo được** — bộ đếm `perf_event_open(PERF_COUNT_HW_CPU_CYCLES)` trên chính thread gọi solver
+của tiến trình con cô lập (`exclude_kernel | exclude_hv`), mở được khi container đo chạy bằng
+`--user 0:0 --cap-add PERFMON`:
 
-> `perf_event_open(CPU_CYCLES) refused: errno 1 (EPERM: Operation not permitted); kernel.perf_event_paranoid=4;
-> no CPU-cycle counter in this container`
+> `{"type": "perf_event_open(PERF_COUNT_HW_CPU_CYCLES)", "scope": "calling thread of the isolated child,
+> exclude_kernel|exclude_hv", "requires": "CAP_PERFMON or CAP_SYS_ADMIN when kernel.perf_event_paranoid >= 2"}`
 
-**Hai trường đo được thật đã được đo** cho đúng 120 ô (curve × algorithm × trial), mỗi ô trong **một tiến
+Container mặc định (không đặc quyền) vẫn bị từ chối và khi đó cột quay về `null` kèm lý do nguyên văn
+(`perf_event_open(CPU_CYCLES) refused: errno 1 (EPERM: Operation not permitted);
+kernel.perf_event_paranoid=4; no CPU-cycle counter in this container`) — không ước lượng, không điền 0.
+`measurement.cpu_cycles` ở mức corpus vẫn `null` vì corpus không định nghĩa số chu kỳ tổng hợp; giá trị đo nằm ở
+từng dòng và ở `summary.median_cpu_cycles`.
+
+Kiểm tra chéo (hai bộ đếm độc lập quanh cùng một lời gọi solver): `cpu_cycles / cpu_seconds` của 120 dòng nằm
+trong 2,66–2,98 GHz (median 2,93 GHz); `timer_ticks / cpu_cycles` có median 0,00849 ≈ 25 MHz / 2,95 GHz.
+
+**Bốn trường đo được thật đã được đo** cho đúng 120 ô (curve × algorithm × trial), mỗi ô trong **một tiến
 trình Python riêng** (`lab/corpus/d2_benchmark.py --measure-cell`), vì `ru_maxrss` là mốc cao nhất của cả tiến
 trình nên không thể quy cho từng ô nếu chạy chung:
 
+- `cpu_cycles` — `perf_event_open(PERF_COUNT_HW_CPU_CYCLES)` quanh lời gọi solver (container đo có
+  `CAP_PERFMON`).
 - `cpu_seconds` — `resource.getrusage(RUSAGE_SELF)` (user + sys) quanh lời gọi solver; kèm `cpu_user_seconds`
   và `cpu_sys_seconds`.
 - `memory_bytes` — `ru_maxrss` (peak RSS) của tiến trình solver cô lập, sau lời gọi solver;
@@ -104,18 +117,18 @@ trình nên không thể quy cho từng ô nếu chạy chung:
 - `timer_ticks` — `cntvct_el0` 25 MHz quanh lời gọi solver (bộ đếm thời gian tần số cố định, **không phải**
   chu kỳ CPU; `timer_ticks_counter.is_cpu_cycles = false`).
 
-| curve | thuật toán | median `operations` (lịch sử) | median `cpu_seconds` (đo 18/12) | median `timer_ticks` | `container_success_rate` |
-|---|---|---|---|---|---|
-| toy16 | bsgs | 418,5 | 0,000530 | 13 117 | 1,0 |
-| toy16 | rho | 816,0 | 0,001664 | 40 966 | 1,0 |
-| toy20 | bsgs | 1 208,5 | 0,001930 | 50 082 | 1,0 |
-| toy20 | rho | 2 688,0 | 0,004895 | 138 798,5 | 1,0 |
-| toy24 | bsgs | 4 924,5 | 0,008248 | 238 014,5 | 1,0 |
-| toy24 | rho | 12 817,5 | 0,030019 | 777 657 | 1,0 |
+| curve | thuật toán | median `operations` (lịch sử) | median `cpu_cycles` (đo 18/12) | median `cpu_seconds` (đo 18/12) | median `timer_ticks` | `container_success_rate` |
+|---|---|---|---|---|---|---|
+| toy16 | bsgs | 418,5 | 1 585 446,5 | 0,0005655 | 13 807 | 1,0 |
+| toy16 | rho | 816,0 | 4 845 052,5 | 0,0016675 | 41 355 | 1,0 |
+| toy20 | bsgs | 1 208,5 | 5 563 518,5 | 0,0019170 | 47 648 | 1,0 |
+| toy20 | rho | 2 688,0 | 14 472 636 | 0,0049165 | 122 549,5 | 1,0 |
+| toy24 | bsgs | 4 924,5 | 24 463 976 | 0,0083145 | 207 149 | 1,0 |
+| toy24 | rho | 12 817,5 | 88 163 628,5 | 0,0296665 | 741 490,5 | 1,0 |
 
 Giới hạn cần nói thẳng:
 
-- `memory_bytes` nằm trong 26 247 168 – 26 722 304 byte và **bằng đúng `memory_baseline_bytes` ở cả 120 dòng**
+- `memory_bytes` nằm trong 26 423 296 – 26 722 304 byte và **bằng đúng `memory_baseline_bytes` ở cả 120 dòng**
   (chênh lệch lớn nhất = 0). Nói cách khác: trên các đường cong toy này, BSGS/rho không đẩy mốc RSS của tiến
   trình lên trên mức interpreter + import `lab`. Đây là phép đo trung thực của *peak RSS của tiến trình
   solver*, không phải của riêng cấp phát của thuật toán; muốn tách phần cấp phát của thuật toán thì phải đo
@@ -123,8 +136,11 @@ Giới hạn cần nói thẳng:
 - `operations` và `wall_time_s` **không** bị đo lại: chúng là lần chạy baseline-A đã commit (Apple M1).
   `container_operations` là số phép toán nhóm của lần chạy lại trong container, trên khóa khác
   (`sha256("D2|curve|algorithm|trial")`), nên hai con số khác nhau là đúng.
-- `cpu_seconds`/`timer_ticks`/`memory_bytes` thay đổi giữa các lần chạy — chúng là phép đo, không phải vector
-  tái lập bit-for-bit.
+- `cpu_cycles`/`cpu_seconds`/`timer_ticks`/`memory_bytes` thay đổi giữa các lần chạy — chúng là phép đo, không
+  phải vector tái lập bit-for-bit.
+- `cpu_cycles` là chu kỳ của host aarch64 này (PMU của ARM), không phải của x86_64; container đo của lần tái
+  sinh này chạy bằng root kèm `CAP_PERFMON`, khác với container không đặc quyền dùng cho phần còn lại của lab.
+  Lệnh và log thô: `docs/report/verification/d2-cpu-cycles-2026-12-18.txt`.
 
 **Vì sao không thêm dòng cho đường cong chuẩn.** ECDLP tổng quát trên P-256/secp256k1 cần ~2^128 phép toán
 nhóm, không khả thi trong corpus này; và không tồn tại phiên bản "cỡ nhỏ" trung thực của một đường cong
@@ -133,7 +149,9 @@ chuẩn. Vì vậy `measurement.source_scope` giữ nguyên phát biểu "standa
 solver exhaustive (`lab/baselines/ecdlp/exhaustive.py`) vẫn được khai báo trong `solver_implementations` nhưng
 không thuộc 120 dòng lịch sử.
 
-Tái sinh: `python -m lab.corpus.d2_benchmark` (trong container; ~52 s cho 120 tiến trình con).
+Tái sinh: `sudo -n docker run --rm --user 0:0 --cap-add PERFMON -v "$PWD":/w -w /w ecclab/lab python -m lab.corpus.d2_benchmark`
+(~42 s cho 120 tiến trình con), rồi `python -m lab.corpus.registry` để cập nhật `sha256`/`size` của D2. Không có
+`CAP_PERFMON` thì cột `cpu_cycles` quay về `null` kèm lý do `EPERM` — không ước lượng.
 
 ---
 
