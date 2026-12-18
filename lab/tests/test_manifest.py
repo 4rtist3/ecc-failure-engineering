@@ -152,13 +152,23 @@ def test_committed_evidence_bundle_is_self_consistent():
         assert sha256_file(path) == e["sha256"] and path.stat().st_size == e["size"]
     manifests = sorted(EVIDENCE.rglob("manifest.json"))
     assert manifests, "bộ bằng chứng phải có run manifest"
+    source_commits: set[str] = set()
     for mf_path in manifests:
         mf = json.loads(mf_path.read_text())
         assert validate("run-manifest", mf) == []
         assert verify_manifest(mf_path.parent) == [], f"{mf_path}: artifact trong thư mục run không khớp manifest"
-        assert mf["git_commit"] == index["git_commit"]
+        # REQ-31: bản sao giữ NGUYÊN commit mà run ghi lúc chạy; commit của lần trích xuất chỉ nằm ở index.json
+        rel_mf = str(mf_path.relative_to(EVIDENCE))
+        assert mf["git_commit"] == "unknown" or len(mf["git_commit"]) == 40, f"{mf_path}: git_commit không hợp lệ"
+        src_mf = EVIDENCE.parent / listed[rel_mf]["source"]  # runs/ bị .gitignore nên có thể vắng trên máy kiểm
+        if src_mf.is_file():
+            assert json.loads(src_mf.read_text())["git_commit"] == mf["git_commit"], (
+                f"{mf_path}: bản sao đã đổi git_commit của run nguồn")
+        source_commits.add(mf["git_commit"])
         for art in mf["artifacts"]:
             assert not Path(art["relative_path"]).is_absolute()
+    assert index["source_runs_git_commit"] in source_commits, (
+        "index.source_runs_git_commit phải khớp commit mà manifest nguồn ghi (runner và manifest cùng một phiên)")
     for cyc in sorted(EVIDENCE.glob("cycles/*/cycle.json")):
         data = json.loads(cyc.read_text())
         for side in ("before", "after"):

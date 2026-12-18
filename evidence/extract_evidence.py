@@ -4,7 +4,8 @@
 `runs/` bị `.gitignore` vì hai lý do: manifest/cycle.json ghi đường dẫn TUYỆT ĐỐI của host, và run
 oracle đơn lẻ của Track D (`runs/D-*/`) chứa `candidate.json` với khoá riêng `d` mà solver thu được.
 Script này chỉ giữ phần công khai mà manifest của run liệt kê, viết lại đường dẫn thành tương đối so
-với thư mục run, tính lại sha256/size và gắn `git_commit`.
+với thư mục run, tính lại sha256/size và **giữ nguyên `git_commit` mà run ghi lúc chạy** (commit của lần
+trích xuất chỉ nằm ở `evidence/index.json`, không được đóng dấu đè lên manifest của run).
 
 Chỉ dùng stdlib (jsonschema được dùng nếu có, để kiểm tra manifest theo schema). Chạy từ gốc repo:
 
@@ -23,7 +24,10 @@ Quy tắc (xem `evidence/README.md`):
    với gốc repo, ghi **đường dẫn trường** vào `rewritten` (không ghi giá trị cũ). File không có gì để sửa
    được sao chép **nguyên byte**.
 4. Quét bản sao: không chuỗi nào là đường dẫn tuyệt đối, không khoá bí mật (`private_key`, `d`, `k`, …).
-5. Ghi `evidence/index.json`: nguồn, sha256 gốc, sha256 bản sao, commit, thời điểm trích xuất.
+5. Ghi `evidence/index.json`: nguồn, sha256 gốc, sha256 bản sao, thời điểm trích xuất, `git_commit` (commit
+   **trích xuất**) và `source_runs_git_commit` (commit mà **runner** ghi lúc chạy). Bản sao manifest giữ nguyên
+   `git_commit` của run nguồn; chỉ khi run nguồn không ghi commit thì mới gắn commit trích xuất và khai báo
+   `git_commit` trong `rewritten`.
 6. Artifact **độc lập** (không có run manifest, nên không có `artifacts[]` để dựa vào) chỉ được sao chép khi
    tên file nằm trong danh sách cho phép riêng (`sweep_n.json`, `lattice_profile.json`, và bộ bằng chứng Track F
    `TRACK_F_EVIDENCE_FILES`); đường dẫn tuyệt đối trỏ vào repo được viết lại thành tương đối và ghi vào
@@ -266,7 +270,12 @@ def extract_run(src_dir: Path, commit: str) -> list[dict]:
                           "media_type": art["media_type"]})
         entries.append(entry(dst_file, src_file, edited, "artifact"))
     manifest["artifacts"] = artifacts
-    manifest["git_commit"] = commit
+    rewritten = ["artifacts[].relative_path", "artifacts[].sha256", "artifacts[].size"]
+    if not str(manifest.get("git_commit") or "").strip():
+        # Run nguồn không ghi commit (không có env, không giải được git): gắn commit trích xuất và KHAI BÁO
+        # trong `rewritten` — không bao giờ đóng dấu đè lên commit thật của run.
+        manifest["git_commit"] = commit
+        rewritten.append("git_commit")
     bad = scan(manifest, "manifest.json")
     if bad:
         raise SystemExit(f"{src_manifest}: manifest vi phạm quy tắc: {bad}")
@@ -276,8 +285,7 @@ def extract_run(src_dir: Path, commit: str) -> list[dict]:
             raise SystemExit(f"{src_manifest}: manifest không qua schema: {errors}")
     dst_manifest = dst_dir / "manifest.json"
     dump(manifest, dst_manifest)
-    entries.append(entry(dst_manifest, src_manifest, ["artifacts[].relative_path", "artifacts[].sha256",
-                                                      "artifacts[].size", "git_commit"], "run-manifest",
+    entries.append(entry(dst_manifest, src_manifest, rewritten, "run-manifest",
                          run_id=manifest["run_id"], track=manifest["track"], profile=manifest["profile"],
                          outcome=manifest["outcome"], created_at=manifest["created_at"]))
     return entries
