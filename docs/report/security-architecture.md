@@ -221,7 +221,7 @@ log chạy thật của phiên đó, không lấy lại từ tài liệu cũ. Ho
 | DApp vitest + `tsc` | **139/139** | **139/139** + typecheck |
 | `packages/crypto-vectors` · `packages/schemas` | **14/14 · 22/22** | xanh |
 | Python `pytest -q lab/tests` | **429 passed, 1 skipped** — skip = đo OpenSSL cần image `ecclab/openssl` → `make track-f-openssl` | **429 passed, 1 skipped** (cùng lý do skip; 429 = 420 + 9 test của `lab.ops.ci_failures`, đo lại sau khi thêm) |
-| Python `pytest -q -m slow lab/tests tests/integration` | **8 passed** | **6 passed, 2 skipped** — 2 skip = `test_onchain_impact.py` cần anvil trên PATH (foundry nằm ở image `ecclab/foundry`, không có trong `ecclab/lab`) |
+| Python `pytest -q -m slow lab/tests tests/integration` | **8 passed** | **6 passed, 2 skipped** — 2 skip = `tests/integration/lab-signer-swap/test_onchain_impact.py` cần anvil trên PATH (foundry nằm ở image `ecclab/foundry`, không có trong `ecclab/lab`) |
 
 Đo lại ngày 17/12/2026 trên máy soạn thảo (Linux/aarch64, không có C compiler, Docker không khả dụng) — *snapshot lịch sử*:
 `pytest -q lab/tests -m "not slow"` → **434 passed, 15 failed, 2 skipped, 5 deselected** — 15 lỗi đều là Track F cần
@@ -239,8 +239,9 @@ Container = đúng các lệnh `make test-*` chạy trong image `ecclab/*`; host
 
 | Bộ kiểm thử | Lệnh | Kết quả |
 |---|---|---|
-| Python fast | `make test-py-c` → `pytest -q lab/tests` | **541 passed / 1 skipped / 5 deselected** (152,21 s) — skip = đo OpenSSL cần image `ecclab/openssl` |
-| Python slow | `make test-py-c` → `pytest -q -m slow lab/tests tests/integration` | **6 passed / 2 skipped / 542 deselected** (210,01 s) — 2 skip = `test_onchain_impact.py` cần lab chain sống |
+| Python fast | `make test-py-c` → `pytest -q lab/tests` | **541 passed / 1 skipped / 5 deselected** (151,94 s) — skip = đo OpenSSL cần image `ecclab/openssl` |
+| Python slow | `make test-py-c` → `pytest -q -m slow lab/tests tests/integration` | **6 passed / 2 skipped / 542 deselected** (211,17 s) — 2 skip = `tests/integration/lab-signer-swap/test_onchain_impact.py`: image `ecclab/lab` không có `anvil`/`forge`/`cast` để fixture `lab_chain` tự dựng chain |
+| 2 test on-chain (chạy riêng) | cùng image `ecclab/lab`, mount thêm Foundry của host | **2 passed** (3,44 s) trên anvil do fixture tự dựng (không phải chain của stack); lệnh + log thô ở `docs/report/verification/onchain-impact-2026-12-18.txt` |
 | `forge test` (Router/Pool/Token/Order, 9 suite) | `make test-sol-c` (forge 1.5.1) · `forge test` (native 1.11.0) | **49 passed** · **47 passed** |
 | TS trong container | `make test-ts-c` | DApp **147 test / 29 tệp** + typecheck; backend unit `vitest.nolive.config.ts` **89 test / 11 tệp** + typecheck; `packages/crypto-vectors` **14 test / 2 tệp** · `packages/schemas` **25 test / 2 tệp** |
 | Backend live | `make test-backend` (anvil + Postgres) | **180 test / 25 tệp** |
@@ -261,7 +262,8 @@ Dockerfile này cho một image id khác — pin mô tả một image không ai 
 vì im lặng đến lần kiểm sau. Bảng trên là của lần `make lab-up` cuối cùng, sau khi sửa: cả bốn service `OK`.
 
 **Còn mở ở phiên này:** job `compose-smoke` chưa từng chạy trên runner GitHub; hai test
-`tests/integration/test_onchain_impact.py` vẫn skip vì cần lab chain sống; `make test-*` trên máy dev vẫn mount cả
+`tests/integration/lab-signer-swap/test_onchain_impact.py` vẫn skip trong `make test-py-c` vì image `ecclab/lab`
+thiếu toolchain Foundry (chúng đã chạy xanh khi mount toolchain của host — xem bảng); `make test-*` trên máy dev vẫn mount cả
 repo (CI dùng mount hẹp read-only — `docs/ops/ci.md`).
 
 Trên CI GitHub (runner `ubuntu-latest`, x86_64 — [run 49802485528](https://github.com/4rtist3/ecc-failure-engineering/actions/runs/49802485528)

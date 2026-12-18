@@ -271,7 +271,7 @@ và video demo là **khung + dữ liệu thật**, tác giả hoàn thiện.
 | V02 | Hiện cả run failed/timed_out; chặn path traversal (UI10/UI11) | `safe_path.resolve_artifact` (từ chối `..`/tuyệt đối/symlink); dashboard liệt kê mọi status | code-complete |
 | V03 | Compose profiles (nay: một bộ service chọn bằng `SWAP_PROFILE`, sáu profile); CI | `deploy/profiles/*.yaml` (sáu profile) + `deploy/compose/{db,stack,edge}.yml`; `.github/workflows/ci.yml` chạy `make test` | code-complete |
 | V04 | Backup/restore, fault drill, clean rebuild | `lab/ops/backup.py` (round-trip SHA-256, restore an toàn traversal); `scripts/ops/*.sh` | code-complete |
-| V05 | Đo trước/sau vá; raw logs; báo cáo 40–60 trang | `before_after.py` (từ dossier); `thesis.py` + `docs/report/prose/*.md` (18/12/2026) | **done** — văn xuôi mười chương đã viết, báo cáo sinh lại từ artifact; độ dài đo được **33 981 từ** (≈ 52–55 trang ở định dạng dày đặc, ≈ 100 trang ở định dạng luận văn 13pt/1,5 — xem `docs/report/README.md`) |
+| V05 | Đo trước/sau vá; raw logs; báo cáo 40–60 trang | `before_after.py` (từ dossier); `thesis.py` + `docs/report/prose/*.md` (18/12/2026) | **done** — văn xuôi mười chương đã viết, báo cáo sinh lại từ artifact; độ dài đo được **34 110 từ** (≈ 52–55 trang ở định dạng dày đặc, ≈ 100 trang ở định dạng luận văn 13pt/1,5 — xem `docs/report/README.md`) |
 | V06 | Slide, video demo | `slides-outline.md`, `demo-script.md` (lệnh thật) | khung; **slide/video: tác giả** |
 
 ### Bảo mật & trung thực đã kiểm
@@ -283,7 +283,7 @@ và video demo là **khung + dữ liệu thật**, tác giả hoàn thiện.
 
 ### Phần tác giả hoàn thiện (không phải lỗ hổng kỹ thuật, là deliverable người viết)
 - ~~Văn xuôi diễn giải 40–60 trang~~ — **đã viết 18/12/2026** (`docs/report/prose/01..10-*.md`, `report.md` sinh lại;
-  xem mục 10.2 của báo cáo cho các marker `PENDING` còn lại). Độ dài đo được **33 981 từ** (thân chính 31 146 + phụ lục
+  xem mục 10.2 của báo cáo cho các marker `PENDING` còn lại). Độ dài đo được **34 110 từ** (thân chính 31 275 + phụ lục
   2 790): ở định dạng kỹ thuật dày đặc (≈ 650 từ/trang) là **≈ 52–55 trang**, đúng dải 40–60; ở định dạng luận văn
   13pt/giãn dòng 1,5 (≈ 330 từ/trang) là **≈ 100 trang**, khi đó tác giả phải cắt bớt hoặc tách phụ lục bằng chứng.
 - Slide trình bày (outline đã có) và video demo (kịch bản lệnh thật đã có) — **vẫn là phần của tác giả**.

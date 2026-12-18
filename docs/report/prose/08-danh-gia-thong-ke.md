@@ -65,15 +65,18 @@ Hai lưu ý về cách đọc bảng. Thứ nhất, số test trong từng gate 
 
 | Bộ | Lệnh | Kết quả |
 |---|---|---|
-| Python fast | `pytest -q lab/tests` | **541 passed / 1 skipped / 5 deselected** (152,21 s) |
-| Python slow | `pytest -q -m slow lab/tests tests/integration` | **6 passed / 2 skipped / 542 deselected** (210,01 s) |
+| Python fast | `pytest -q lab/tests` | **541 passed / 1 skipped / 5 deselected** (151,94 s) |
+| Python slow | `pytest -q -m slow lab/tests tests/integration` | **6 passed / 2 skipped / 542 deselected** (211,17 s) |
+| 2 test on-chain (chạy riêng) | `pytest -m slow tests/integration/lab-signer-swap/test_onchain_impact.py` trong `ecclab/lab`, mount thêm Foundry của host | **2 passed** (3,44 s) |
 | forge | `make test-sol-c` (image) · `forge test` (native) | **49 passed** · **47 passed** |
 | TS | `make test-ts-c` | DApp **147 test / 29 tệp**, backend unit **89 test / 11 tệp**, `packages` **14 + 25 test**, typecheck đạt |
 | Backend live | `make test-backend` (anvil + Postgres) | **180 test / 25 tệp** |
 | Smoke | `make smoke` | `SMOKE OK` |
 | Vòng lặp đề bài | `make cycle TRACK=D\|E\|F\|G` | **4/4 `fixed_verified`** |
 
-Hai con số cần đọc đúng. Thứ nhất, `forge` báo 49 trong image `ecclab/foundry` (forge 1.5.1) và 47 với Foundry 1.11.0 native vì **cách đếm invariant**, không phải vì test bị bỏ: `forge test --list` cho cùng 49 test (46 unit + 3 invariant, 9 suite) ở cả hai nơi. Thứ hai, bộ slow còn 2 test `tests/integration/test_onchain_impact.py` bị skip vì cần lab chain sống — đó là skip do môi trường, không phải test đã xanh. Bộ test corpus (`test_corpus_registry.py`, `test_corpus_d1_d6.py`, `test_track_e_experiments.py`, `test_corpus_d8.py`) nằm trong 541 test fast ở trên; chạy riêng đúng theo lệnh ghi trong `docs/experiments/corpus.md` thì cho **41 passed / 1 deselected**. Báo cáo này được sinh lại trong cùng container và hai tệp test canh nó (`lab/tests/test_thesis.py`, `lab/tests/test_no_dangling_refs.py`) được chạy sau khi sinh.
+Hai con số cần đọc đúng. Thứ nhất, `forge` báo 49 trong image `ecclab/foundry` (forge 1.5.1) và 47 với Foundry 1.11.0 native vì **cách đếm invariant**, không phải vì test bị bỏ: `forge test --list` cho cùng 49 test (46 unit + 3 invariant, 9 suite) ở cả hai nơi. Thứ hai, bộ slow còn 2 test `tests/integration/lab-signer-swap/test_onchain_impact.py` bị skip trong `make test-py-c`: image `ecclab/lab` không có `anvil`/`forge`/`cast`, nên fixture `lab_chain` không tự dựng được chain và skip với lý do cụ thể — đó là skip do môi trường, không phải test đã xanh. Hai test ấy **đã chạy thật** trong cùng image khi mount toolchain Foundry của host: **2 passed** trên một anvil do fixture tự dựng (deploy + seed bằng `scripts/chain/reset.sh`, teardown sau phiên; **không** phải chain của stack `ecclab-standard`), lệnh và log thô ở `docs/report/verification/onchain-impact-2026-12-18.txt`. Bộ test corpus (`test_corpus_registry.py`, `test_corpus_d1_d6.py`, `test_track_e_experiments.py`, `test_corpus_d8.py`) nằm trong 541 test fast ở trên; chạy riêng đúng theo lệnh ghi trong `docs/experiments/corpus.md` thì cho **41 passed / 1 deselected**. Báo cáo này được sinh lại trong cùng container và hai tệp test canh nó (`lab/tests/test_thesis.py`, `lab/tests/test_no_dangling_refs.py`) được chạy sau khi sinh.
+
+Thời gian trong bảng là wall-clock nên dao động vài giây giữa các lần chạy trên cùng cây làm việc; ba lần chạy liên tiếp cho **cùng số test** (fast 152,21 s, 152,08 s và 151,94 s; slow 210,01 s và 211,17 s).
 
 **Phiên 17/12/2026 (host không có C compiler, không Docker/forge)** — *snapshot lịch sử, không còn là số hiện hành*: `pytest -q lab/tests -m "not slow"` cho 434 passed / 15 failed / 2 skipped / 5 deselected (15 test hỏng thuộc Track F vì thiếu trình biên dịch C); backend unit 86/86 (11 tệp); DApp 139/139 (28 tệp). Tài liệu cũ ghi `357/48/97/96` đã lỗi thời và không được dùng.
 

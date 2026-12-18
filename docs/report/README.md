@@ -23,8 +23,8 @@ các marker `PENDING` còn lại chỉ đánh dấu những con số **chưa đo
 > `lab-runner`; `make verify-images` đối chiếu digest đó với container **đang chạy** (ảnh build lại sau lần `lab-up`
 > gần nhất sẽ báo `DRIFT` thay vì âm thầm ghi manifest cho một image khác).
 
-**Độ dài báo cáo (đo 18/12/2026):** `report.md` có **33 981 từ** (thân chính chương 1–9: 31 146 từ; phụ lục chương 10:
-2 790 từ), 287 dòng bảng và 8 hình. Số trang **phụ thuộc định dạng nộp**, nên báo cáo không tự nhận một con số trang:
+**Độ dài báo cáo (đo 18/12/2026):** `report.md` có **34 110 từ** (thân chính chương 1–9: 31 275 từ; phụ lục chương 10:
+2 790 từ), 288 dòng bảng và 8 hình. Số trang **phụ thuộc định dạng nộp**, nên báo cáo không tự nhận một con số trang:
 ở định dạng kỹ thuật dày đặc (A4, 11pt, giãn dòng đơn, lề 2 cm, ≈ 650 từ/trang) báo cáo dài **≈ 52–55 trang**, tức nằm
 trong dải 40–60 trang của đề bài; ở định dạng luận văn 13pt/giãn dòng 1,5 (≈ 330 từ/trang) thì dài **≈ 100 trang** —
 khi đó phải cắt bớt hoặc tách bảng bằng chứng ra phụ lục riêng.
@@ -42,9 +42,11 @@ khi đó phải cắt bớt hoặc tách bảng bằng chứng ra phụ lục ri
   mục này là REQ-31; trong `docs/requirements/requirements-map.md` yêu cầu về raw log/bằng chứng là REQ-30, còn REQ-31
   là mục tiêu gốc của vòng lặp.
 - Kiểm chứng gần nhất (**18/12/2026**, host Linux/aarch64 có Docker + Foundry + gcc; số hiện hành):
-  Python `make test-py-c` → fast **541 passed / 1 skipped / 5 deselected** (152,21 s; skip = đo OpenSSL cần image
-  `ecclab/openssl`) và slow **6 passed / 2 skipped / 542 deselected** (210,01 s; 2 skip = `test_onchain_impact.py`
-  cần anvil trên `PATH`); forge `make test-sol-c` **49 passed** (image, forge 1.5.1) và `forge test` native
+  Python `make test-py-c` → fast **541 passed / 1 skipped / 5 deselected** (151,94 s; skip = đo OpenSSL cần image
+  `ecclab/openssl`) và slow **6 passed / 2 skipped / 542 deselected** (211,17 s; 2 skip =
+  `tests/integration/lab-signer-swap/test_onchain_impact.py` vì image `ecclab/lab` không có `anvil`/`forge`/`cast` —
+  chạy riêng trong cùng image với toolchain Foundry của host thì **2 passed**, lệnh + log thô ở
+  `docs/report/verification/onchain-impact-2026-12-18.txt`); forge `make test-sol-c` **49 passed** (image, forge 1.5.1) và `forge test` native
   **47 passed** (Foundry 1.11.0) — cùng một tập 49 test (46 unit + 3 invariant, 9 suite) theo `forge test --list`,
   chỉ khác cách đếm invariant; `make test-ts-c` → DApp **147 test / 29 tệp** + typecheck, backend unit
   (`vitest.nolive.config.ts`) **89 test / 11 tệp** + typecheck, `packages/crypto-vectors` **14 test** ·

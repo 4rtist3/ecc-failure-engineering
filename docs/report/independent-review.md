@@ -384,8 +384,9 @@ các lệnh `make test-*` chạy trong image `ecclab/*`). Số ở §7 là snaps
 
 | Bộ | Lệnh | Kết quả |
 |---|---|---|
-| Python fast | `make test-py-c` → `pytest -q lab/tests` | **541 passed / 1 skipped / 5 deselected** (152,21 s) — skip = đo OpenSSL cần image `ecclab/openssl` |
-| Python slow | `make test-py-c` → `pytest -q -m slow lab/tests tests/integration` | **6 passed / 2 skipped / 542 deselected** (210,01 s) — 2 skip = `test_onchain_impact.py` cần lab chain sống |
+| Python fast | `make test-py-c` → `pytest -q lab/tests` | **541 passed / 1 skipped / 5 deselected** (151,94 s) — skip = đo OpenSSL cần image `ecclab/openssl` |
+| Python slow | `make test-py-c` → `pytest -q -m slow lab/tests tests/integration` | **6 passed / 2 skipped / 542 deselected** (211,17 s) — 2 skip = `tests/integration/lab-signer-swap/test_onchain_impact.py`: image `ecclab/lab` không có `anvil`/`forge`/`cast` để fixture `lab_chain` tự dựng chain |
+| 2 test on-chain (chạy riêng) | cùng image `ecclab/lab`, mount thêm Foundry của host | **2 passed** (3,44 s) trên anvil do fixture tự dựng (không phải chain của stack); log ở `docs/report/verification/onchain-impact-2026-12-18.txt` |
 | forge | `make test-sol-c` (forge 1.5.1) · `forge test` (native 1.11.0) | **49 passed** · **47 passed** — cùng tập 49 test (46 unit + 3 invariant, 9 suite) theo `forge test --list` |
 | TS | `make test-ts-c` | DApp **147 test / 29 tệp** + typecheck; backend unit **89 test / 11 tệp** + typecheck; `packages/crypto-vectors` **14 test** · `packages/schemas` **25 test** |
 | Backend live | `make test-backend` (anvil + Postgres thật) | **180 test / 25 tệp** |
@@ -394,7 +395,10 @@ các lệnh `make test-*` chạy trong image `ecclab/*`). Số ở §7 là snaps
 | Stack sống | `make lab-up` + `make verify-images` | 9 container, chỉ `edge` publish `127.0.0.1:8443`, `/api/health/ready` → `{"ready":true,"problems":[]}`, `image provenance OK` |
 | Bộ bằng chứng | `evidence/extract_evidence.py` | 36 tệp; `index.json` không chứa đường dẫn tuyệt đối hay khoá bí mật |
 
-- **Hai skip của bộ slow** là `tests/integration/test_onchain_impact.py` — skip do môi trường (cần lab chain sống), không phải test đã xanh.
+- **Hai skip của bộ slow** là `tests/integration/lab-signer-swap/test_onchain_impact.py` — skip do môi trường (image
+  `ecclab/lab` không có `anvil`/`forge`/`cast` để fixture `lab_chain` tự dựng chain), không phải test đã xanh; chạy
+  riêng trong cùng image với toolchain Foundry của host mount vào thì **2 passed**, lệnh + log thô ở
+  `docs/report/verification/onchain-impact-2026-12-18.txt`.
 - **47 vs 49** là khác biệt cách đếm invariant (xem §8.5), không phải test bị bỏ.
 - **Provenance của image:** `make lab-up` trước đây ghi pin rồi mới build lại image `ecclab/backend` ở bước `up -d --build`
   (ba service dùng chung một image; mỗi lần build cho một image id khác), nên pin mô tả image không chạy và
