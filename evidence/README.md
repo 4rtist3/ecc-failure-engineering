@@ -28,16 +28,22 @@ lattice và bộ bằng chứng Track F mới nhất.
 
 ## 2. Commit
 
-- `git_commit` trong mọi manifest và trong `index.json` là `61bb18ae2eb324b88cd77fef04bc2dde47943ad8` — HEAD hiện
-  hành đọc bằng `git rev-parse HEAD`. Container `ecclab/lab` chỉ mount worktree (`.git` của worktree trỏ tới
-  đường dẫn host mà container không thấy) nên giá trị này được truyền vào qua `GIT_COMMIT`; nếu không có env và
-  không giải được git thì `lab/run_track.py::git_commit()` ghi `"unknown"` — không bao giờ bịa.
-- `index.json` ghi thêm `source_runs_git_commit = 31e9a0f5a0c0c37d32221d7aadeb3a0f4913f473`: đây là commit mà
-  **runner ghi lúc chạy** các run 16/12 (lấy từ `environment.json` của `runs/D-20261216T120419Z-aac81a`; file đó
-  không được sao chép vào bộ bằng chứng).
-- Nói rõ để không bị hiểu sai: `git_commit` là commit **mà bộ bằng chứng gắn vào**, không phải lời cam kết rằng
-  các run là kết quả của một checkout sạch của commit đó. Working tree dirty trong suốt quá trình (kiểm bằng
-  `git status --porcelain`).
+- `index.json` ghi `git_commit` = commit của **lần trích xuất** (đọc bằng `git rev-parse HEAD`). Container
+  `ecclab/lab` chỉ mount worktree (`.git` của worktree trỏ tới đường dẫn host mà container không thấy) nên giá
+  trị này được truyền vào qua `GIT_COMMIT`; nếu không có env và không giải được git thì ghi `"unknown"` — không
+  bao giờ bịa.
+- `index.json` ghi thêm `source_runs_git_commit` = commit mà **runner ghi lúc chạy**, lấy từ `environment.json`
+  của run oracle Track D (file đó không được sao chép vào bộ bằng chứng), kèm `source_runs_git_commit_basis`.
+- **Bản sao `manifest.json` giữ nguyên `git_commit` của run nguồn** — không đóng dấu đè bằng commit trích xuất;
+  `lab/tests/test_manifest.py` đối chiếu bản sao với manifest nguồn trong `runs/` khi thư mục này có mặt. Nhờ vậy
+  manifest trong `evidence/` nói đúng run được sinh ở commit nào, còn `index.json` nói bộ bằng chứng được trích
+  xuất ở commit nào. Chỉ khi run nguồn **không** ghi commit thì script mới gắn commit trích xuất, và khi đó
+  `git_commit` được khai báo trong `rewritten`.
+- Trong bộ hiện tại hai giá trị **khác nhau** và cả hai đều đọc được từ `index.json`: bốn vòng lặp được sinh lúc
+  10:16 ngày 18/12 khi công việc trong ngày còn chưa commit, nên runner ghi commit cha của commit trích xuất.
+- Nói rõ để không bị hiểu sai: `git_commit` của index là commit **mà bộ bằng chứng gắn vào**, không phải lời cam
+  kết rằng các run là kết quả của một checkout sạch của commit đó. Working tree dirty trong suốt quá trình (kiểm
+  bằng `git status --porcelain`).
 
 ## 3. Vì sao không commit `runs/` nguyên bản
 
@@ -58,7 +64,8 @@ lattice và bộ bằng chứng Track F mới nhất.
 - `artifacts[].relative_path`: `runs/<track>/<stamp>/<file>` → `<file>` (tương đối so với thư mục run).
 - `cycle.json`: `before.manifest` / `after.manifest` từ đường dẫn tuyệt đối → `../../track-x/<stamp>/manifest.json`
   (trỏ tới chính bản sao trong `evidence/`).
-- `sha256` / `size` của artifact: tính lại sau khi viết lại; thêm `git_commit` vào manifest.
+- `sha256` / `size` của artifact: tính lại sau khi viết lại. `git_commit` của manifest **không** bị sửa (bản sao
+  giữ nguyên commit mà run nguồn ghi lúc chạy — xem mục 2).
 - **Mọi** đường dẫn tuyệt đối trỏ vào repo trong payload (không chỉ `cycle.json`): ví dụ `run_dir` mà
   `comparison.json` của Track D ghi cho run oracle (`/w/runs/D-…` → `runs/D-…`), hay `/w/runtime/track_f/probe`
   → `runtime/track_f/probe` trong artifact độc lập. Mỗi lần sửa được ghi trong `rewritten` của `index.json` dưới
@@ -138,3 +145,8 @@ trả về `[]`, không đường dẫn tuyệt đối, không khoá bí mật, 
 - Bốn vòng lặp là của cây làm việc hiện tại, nhưng `sweep_n.json`, `lattice_profile.json` và 8 file Track F được
   sinh trước đó trong cùng ngày (09:10–09:45) trên cùng cây làm việc; nếu sửa code lab sau này thì chạy lại bước
   (1) rồi (3).
+- `git_commit` của index (commit **trích xuất**) và `source_runs_git_commit` (commit mà **runner** ghi lúc chạy)
+  **khác nhau**: bốn vòng lặp được sinh lúc 10:16 khi công việc 18/12 còn chưa commit, nên runner ghi commit cha.
+  Mã **sinh run** không đổi sau lần chạy cuối; thay đổi duy nhất chạm tới bộ bằng chứng là
+  `evidence/extract_evidence.py` (bỏ việc đóng dấu commit trích xuất lên manifest) cùng `lab/tests/test_manifest.py`
+  canh nó; ngoài ra chỉ tài liệu, `report.md` và `registry.json` (trường `generated_at`) được tái sinh.

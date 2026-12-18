@@ -239,8 +239,8 @@ Container = đúng các lệnh `make test-*` chạy trong image `ecclab/*`; host
 
 | Bộ kiểm thử | Lệnh | Kết quả |
 |---|---|---|
-| Python fast | `make test-py-c` → `pytest -q lab/tests` | **541 passed / 1 skipped / 5 deselected** (151,50 s) — skip = đo OpenSSL cần image `ecclab/openssl` |
-| Python slow | `make test-py-c` → `pytest -q -m slow lab/tests tests/integration` | **6 passed / 2 skipped / 542 deselected** (206,19 s) — 2 skip = `test_onchain_impact.py` cần lab chain sống |
+| Python fast | `make test-py-c` → `pytest -q lab/tests` | **541 passed / 1 skipped / 5 deselected** (152,21 s) — skip = đo OpenSSL cần image `ecclab/openssl` |
+| Python slow | `make test-py-c` → `pytest -q -m slow lab/tests tests/integration` | **6 passed / 2 skipped / 542 deselected** (210,01 s) — 2 skip = `test_onchain_impact.py` cần lab chain sống |
 | `forge test` (Router/Pool/Token/Order, 9 suite) | `make test-sol-c` (forge 1.5.1) · `forge test` (native 1.11.0) | **49 passed** · **47 passed** |
 | TS trong container | `make test-ts-c` | DApp **147 test / 29 tệp** + typecheck; backend unit `vitest.nolive.config.ts` **89 test / 11 tệp** + typecheck; `packages/crypto-vectors` **14 test / 2 tệp** · `packages/schemas` **25 test / 2 tệp** |
 | Backend live | `make test-backend` (anvil + Postgres) | **180 test / 25 tệp** |
@@ -252,6 +252,13 @@ Container = đúng các lệnh `make test-*` chạy trong image `ecclab/*`; host
 `ecclab/foundry` (forge 1.5.1) đếm từng invariant thành một test, còn Foundry 1.11.0 native gộp cả chiến dịch
 invariant thành một. `forge test --list` cho **cùng 49 test** (46 unit + 3 invariant, 9 suite) ở cả hai nơi. Vì vậy
 tài liệu không dùng con số `48/48` của phiên 16/12 nữa.
+
+**Provenance của image — một lỗi thật của `make lab-up`, đã sửa trong phiên này.** `make verify-images` từng báo
+`DRIFT` cho `api`/`relayer`/`indexer` **ngay sau** khi chạy `make lab-up`: lệnh `up -d --build` build **lại** image
+`ecclab/backend` (ba service dùng chung một image nên build ba lần) *sau* khi pin đã được ghi, và mỗi lần build
+Dockerfile này cho một image id khác — pin mô tả một image không ai chạy. Recipe nay bỏ `--build` ở bước `up` (build
+đã xong ở bước trước) và tự gọi `make verify-images` trước khi in `up`, nên sai lệch bị báo ngay lúc dựng stack thay
+vì im lặng đến lần kiểm sau. Bảng trên là của lần `make lab-up` cuối cùng, sau khi sửa: cả bốn service `OK`.
 
 **Còn mở ở phiên này:** job `compose-smoke` chưa từng chạy trên runner GitHub; hai test
 `tests/integration/test_onchain_impact.py` vẫn skip vì cần lab chain sống; `make test-*` trên máy dev vẫn mount cả

@@ -188,8 +188,14 @@ lab-up: seed-secrets sol-libs lab-config
 	$(COMPOSE) build
 	# The digests must reach compose through the env FILE: when DOCKER falls back to `sudo docker`, sudo resets the
 	# environment, so `export`ed shell values are dropped and lab-runner would record empty image provenance.
+	# NO `--build` here: api/relayer/indexer share one image, so `--build` would rebuild it once per service AFTER the
+	# pins were read, and every build of this Dockerfile yields a different image id — the pins would then describe an
+	# image nobody runs and `make verify-images` would report DRIFT straight after `make lab-up`. The build already
+	# happened above; `up` must reuse exactly the image that was just pinned.
 	@DOCKER='$(DOCKER)' bash scripts/ops/image-digests.sh | sed 's/^export //' > runtime/image-pins.env; \
-	  cat runtime/image-pins.env >> $(COMPOSE_ENV); $(COMPOSE) up -d --build --wait
+	  cat runtime/image-pins.env >> $(COMPOSE_ENV); $(COMPOSE) up -d --wait
+	# Fail loudly, at up time, if the running containers are not the pinned images (a rebuild outside `make lab-up`).
+	@$(MAKE) --no-print-directory verify-images
 	@echo "profile=$(PROFILE) up. DApp+API: https://127.0.0.1:$(or $(EDGE_PORT),8443)  (build the DApp with VITE_BACKEND_URL=/api)"
 	@mkdir -p runtime && printf '%s\n' '$(PROFILE)' > runtime/current-profile && $(OWN) runtime/current-profile
 

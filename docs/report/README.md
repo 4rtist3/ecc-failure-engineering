@@ -23,6 +23,12 @@ các marker `PENDING` còn lại chỉ đánh dấu những con số **chưa đo
 > `lab-runner`; `make verify-images` đối chiếu digest đó với container **đang chạy** (ảnh build lại sau lần `lab-up`
 > gần nhất sẽ báo `DRIFT` thay vì âm thầm ghi manifest cho một image khác).
 
+**Độ dài báo cáo (đo 18/12/2026):** `report.md` có **33 981 từ** (thân chính chương 1–9: 31 146 từ; phụ lục chương 10:
+2 790 từ), 287 dòng bảng và 8 hình. Số trang **phụ thuộc định dạng nộp**, nên báo cáo không tự nhận một con số trang:
+ở định dạng kỹ thuật dày đặc (A4, 11pt, giãn dòng đơn, lề 2 cm, ≈ 650 từ/trang) báo cáo dài **≈ 52–55 trang**, tức nằm
+trong dải 40–60 trang của đề bài; ở định dạng luận văn 13pt/giãn dòng 1,5 (≈ 330 từ/trang) thì dài **≈ 100 trang** —
+khi đó phải cắt bớt hoặc tách bảng bằng chứng ra phụ lục riêng.
+
 ## Vòng lặp đề bài (mục tiêu gốc)
 - Xem lỗi đang bật ở đâu: `cat deploy/profiles/D_missing_validation.yaml` (một file parameter cho mỗi profile; sáu profile: standard, fixed, D_missing_validation, E_nonce_bias, F_vulnerable_build, G_weak_policy).
 - Chạy cả vòng: `make cycle TRACK=D` (hoặc E/F/G) → `runs/cycles/<track>-<ts>/cycle.json`, verdict
@@ -36,8 +42,8 @@ các marker `PENDING` còn lại chỉ đánh dấu những con số **chưa đo
   mục này là REQ-31; trong `docs/requirements/requirements-map.md` yêu cầu về raw log/bằng chứng là REQ-30, còn REQ-31
   là mục tiêu gốc của vòng lặp.
 - Kiểm chứng gần nhất (**18/12/2026**, host Linux/aarch64 có Docker + Foundry + gcc; số hiện hành):
-  Python `make test-py-c` → fast **541 passed / 1 skipped / 5 deselected** (151,50 s; skip = đo OpenSSL cần image
-  `ecclab/openssl`) và slow **6 passed / 2 skipped / 542 deselected** (206,19 s; 2 skip = `test_onchain_impact.py`
+  Python `make test-py-c` → fast **541 passed / 1 skipped / 5 deselected** (152,21 s; skip = đo OpenSSL cần image
+  `ecclab/openssl`) và slow **6 passed / 2 skipped / 542 deselected** (210,01 s; 2 skip = `test_onchain_impact.py`
   cần anvil trên `PATH`); forge `make test-sol-c` **49 passed** (image, forge 1.5.1) và `forge test` native
   **47 passed** (Foundry 1.11.0) — cùng một tập 49 test (46 unit + 3 invariant, 9 suite) theo `forge test --list`,
   chỉ khác cách đếm invariant; `make test-ts-c` → DApp **147 test / 29 tệp** + typecheck, backend unit
@@ -51,11 +57,6 @@ các marker `PENDING` còn lại chỉ đánh dấu những con số **chưa đo
   xem `docs/experiments/acceptance.md` để biết gate nào chỉ code-complete.
 
 ## Files
-- **Độ dài báo cáo (đo 18/12/2026):** `report.md` có **33 686 từ** (thân chính chương 1–9: 30 942 từ; phụ lục
-  chương 10: 2 699 từ), 287 dòng bảng và 8 hình. Số trang **phụ thuộc định dạng nộp**, nên báo cáo không tự nhận
-  một con số trang: ở định dạng kỹ thuật dày đặc (A4, 11pt, giãn dòng đơn, lề 2 cm, ≈ 650 từ/trang) báo cáo dài
-  **≈ 52–55 trang**, tức nằm trong dải 40–60 trang của đề bài; ở định dạng luận văn 13pt/giãn dòng 1,5
-  (≈ 330 từ/trang) thì dài **≈ 100 trang** — khi đó phải cắt bớt hoặc tách bảng bằng chứng ra phụ lục riêng.
 - `report.md` — luận văn (10 chương): bảng số sinh từ artifact + văn xuôi từ `prose/` (sinh, không sửa tay).
 - `prose/NN-*.md` — văn xuôi từng chương (nguồn của `report.md`; chỉ dùng token dữ liệu, không gõ số tay).
 - `responsible-use.md` — phạm vi sử dụng có trách nhiệm (chỉ lab cục bộ, không hệ thống thật).

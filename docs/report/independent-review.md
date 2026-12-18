@@ -335,6 +335,11 @@ những mục vẫn không làm được thì ghi rõ là giới hạn, không s
   - *`environment.json` ghi commit thật:* `lab/common/environment.py` trước đây bỏ qua `$GIT_COMMIT` mà `make` truyền
     vào container nên mọi run sinh trong container ghi `git_commit: "unknown"` (manifest của cùng run thì ghi commit
     thật). Đã sửa + thêm test; nhờ vậy `source_runs_git_commit` của index là commit thật thay vì `"unknown"`.
+  - *Bản sao manifest không còn bị đóng dấu commit:* script trước đây ghi đè `git_commit` của manifest bằng commit
+    của lần trích xuất, nên bản sao trong `evidence/` nói sai rằng run được sinh ở commit trích xuất và tự mâu thuẫn
+    với `source_runs_git_commit` của chính index. Nay bản sao **giữ nguyên** commit của run nguồn (chỉ gắn commit
+    trích xuất khi run nguồn không ghi commit, và khai báo việc đó trong `rewritten`);
+    `lab/tests/test_manifest.py` đối chiếu bản sao với manifest nguồn trong `runs/` khi thư mục này có mặt.
   - *Ghi chú đánh số:* bản đánh giá này gọi hạng mục bằng chứng là "REQ-31"; trong
     `docs/requirements/requirements-map.md`, REQ-31 là **mục tiêu gốc** (vòng lặp tấn công → đổi parameter → tấn công
     lại), còn yêu cầu về raw log/bằng chứng trước–sau vá là **REQ-30**. Bộ bằng chứng `evidence/` phục vụ REQ-30 và
@@ -379,8 +384,8 @@ các lệnh `make test-*` chạy trong image `ecclab/*`). Số ở §7 là snaps
 
 | Bộ | Lệnh | Kết quả |
 |---|---|---|
-| Python fast | `make test-py-c` → `pytest -q lab/tests` | **541 passed / 1 skipped / 5 deselected** (151,50 s) — skip = đo OpenSSL cần image `ecclab/openssl` |
-| Python slow | `make test-py-c` → `pytest -q -m slow lab/tests tests/integration` | **6 passed / 2 skipped / 542 deselected** (206,19 s) — 2 skip = `test_onchain_impact.py` cần lab chain sống |
+| Python fast | `make test-py-c` → `pytest -q lab/tests` | **541 passed / 1 skipped / 5 deselected** (152,21 s) — skip = đo OpenSSL cần image `ecclab/openssl` |
+| Python slow | `make test-py-c` → `pytest -q -m slow lab/tests tests/integration` | **6 passed / 2 skipped / 542 deselected** (210,01 s) — 2 skip = `test_onchain_impact.py` cần lab chain sống |
 | forge | `make test-sol-c` (forge 1.5.1) · `forge test` (native 1.11.0) | **49 passed** · **47 passed** — cùng tập 49 test (46 unit + 3 invariant, 9 suite) theo `forge test --list` |
 | TS | `make test-ts-c` | DApp **147 test / 29 tệp** + typecheck; backend unit **89 test / 11 tệp** + typecheck; `packages/crypto-vectors` **14 test** · `packages/schemas` **25 test** |
 | Backend live | `make test-backend` (anvil + Postgres thật) | **180 test / 25 tệp** |
@@ -391,4 +396,8 @@ các lệnh `make test-*` chạy trong image `ecclab/*`). Số ở §7 là snaps
 
 - **Hai skip của bộ slow** là `tests/integration/test_onchain_impact.py` — skip do môi trường (cần lab chain sống), không phải test đã xanh.
 - **47 vs 49** là khác biệt cách đếm invariant (xem §8.5), không phải test bị bỏ.
+- **Provenance của image:** `make lab-up` trước đây ghi pin rồi mới build lại image `ecclab/backend` ở bước `up -d --build`
+  (ba service dùng chung một image; mỗi lần build cho một image id khác), nên pin mô tả image không chạy và
+  `make verify-images` báo `DRIFT` cho `api`/`relayer`/`indexer`. Đã sửa: `up` không build lại, và `lab-up` tự gọi
+  `verify-images` trước khi in `up`. Số trong bảng là của lần `make lab-up` cuối cùng, sau khi sửa.
 - **Chưa chạy:** job `compose-smoke` trên runner GitHub; đây vẫn là hạng mục mở duy nhất của hạ tầng CI.
