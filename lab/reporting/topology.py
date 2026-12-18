@@ -334,7 +334,7 @@ def _draw_matrix(ax, stack: Stack, top: float, width: float) -> float:
     ax.text(
         X0 + 1,
         y,
-        "lab-runner nối `front` để có thể gọi api:8080 như một client ngoài (không qua nginx), nhưng các track D–G hiện không gọi HTTP tới api: thí nghiệm chạy in-process,",
+        "lab-runner chỉ nối `lab` + `rpc` (không nối `front`/`edge`): không gọi được api:8080 vòng qua nginx/rate-limit; các track D–G chạy in-process,",
         fontsize=6.9,
         color="#444",
         va="top",

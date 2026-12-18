@@ -24,6 +24,8 @@ export interface AppConfig {
   faults: FaultParams;
   rpcUrl: string;
   databaseUrl: string;
+  /** Root of this profile's secrets: runtime/secrets/<profile> unless SECRETS_DIR overrides it
+   * (compose mounts each service's own subset of that directory at /secrets). */
   secretsDir: string;
   router: `0x${string}`;
   pool: `0x${string}`;
@@ -51,7 +53,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     faults: loadFaults(rawProfile as Profile, env.PROFILES_DIR),
     rpcUrl: env.RPC_URL ?? "http://127.0.0.1:8545",
     databaseUrl: env.DATABASE_URL ?? DEFAULT_DATABASE_URL,
-    secretsDir: env.SECRETS_DIR ?? join(REPO_ROOT, "runtime", "secrets"),
+    // `||` on purpose: an empty SECRETS_DIR (e.g. `SECRETS_DIR=` in an env file) must not silently
+    // resolve keys against the process cwd — it falls back to this profile's own directory.
+    secretsDir: env.SECRETS_DIR || join(REPO_ROOT, "runtime", "secrets", rawProfile),
     router: m.router,
     pool: m.pool,
     faucet: m.faucet,

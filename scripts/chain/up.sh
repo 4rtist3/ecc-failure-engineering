@@ -5,8 +5,14 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 mkdir -p runtime
-if [ -f runtime/anvil.pid ] && kill -0 "$(cat runtime/anvil.pid)" 2>/dev/null; then
-  echo "anvil already running (pid $(cat runtime/anvil.pid))"; exit 0
+if [ -f runtime/anvil.pid ]; then
+  pid="$(cat runtime/anvil.pid)"
+  # Trust the pid file only when that pid really IS anvil (same check down.sh uses): a stale pid may have been
+  # reused by an unrelated process, and "anvil already running" would then hide a dead chain behind a live pid.
+  case "$(ps -p "$pid" -o comm= 2>/dev/null)" in
+    *anvil*) echo "anvil already running (pid $pid)"; exit 0 ;;
+  esac
+  rm -f runtime/anvil.pid   # stale: that pid is gone, or belongs to something else
 fi
 # A new anvil is an empty chain: any previous deployment manifest no longer describes it.
 rm -f deployments/31337.json runtime/anvil.rpc

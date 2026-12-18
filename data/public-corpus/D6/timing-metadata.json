@@ -4,13 +4,13 @@
   "source_type": "synthetic",
   "label": "synthetic",
   "host_suitable_for_cve_timing": false,
-  "host": "Linux-7.0.0-1013-oracle-aarch64-with-glibc2.39",
-  "python": "3.12.3",
+  "host": "Linux-7.0.0-1013-oracle-aarch64-with-glibc2.36",
+  "python": "3.12.16",
   "collector": "native-c",
   "timer": "clock_gettime(CLOCK_MONOTONIC)",
   "cycles_counter": "cntvct_el0",
   "probe_source": "lab/corpus/d6_probe.c",
-  "compiler": "gcc (conda-forge gcc 15.3.0-7) 15.3.0",
+  "compiler": "gcc (Debian 12.2.0-14+deb12u1) 12.2.0",
   "cycles_note": "ARM virtual counter ticks at the system counter frequency — not core cycles",
   "checksum": {
     "vuln": "06c5b05f5289df20",
@@ -19,18 +19,29 @@
   "work_scale": 20000,
   "traces_per_class": 25000,
   "total_traces": 100000,
-  "order": "targets vuln,ct × trials × bits 0,1 (bit classes of a trial measured back to back)",
+  "order": "trials × pairs: each trial measures the vuln and ct targets back to back; the target that goes first alternates per trial (even trial: vuln,ct / odd trial: ct,vuln); within a target bit0 then bit1 — 4 records per trial, written in measurement order",
+  "interleave": {
+    "method": "pairwise target interleave inside one probe process (vuln and ct measured back to back)",
+    "rounds": 25000,
+    "pairs_per_round": 1,
+    "records_per_pair": 4,
+    "target_order": "alternating per trial (even: vuln,ct / odd: ct,vuln)",
+    "bit_order": "bit0 then bit1 within a target",
+    "rationale": "background noise / thermal drift hits both targets of a pair equally instead of biasing one side (the previous layout measured all vuln traces, then all ct traces)"
+  },
+  "timestamp_source": "monotonic clock read by the collector immediately before the measurement it labels (CLOCK_MONOTONIC ns since boot — NOT a wall-clock epoch, NOT assigned at write time)",
+  "measure_span_ns": 2269462531,
   "median_ns": {
     "vuln_bit0": 40.0,
-    "vuln_bit1": 33360.0,
-    "ct_bit0": 33360.0,
-    "ct_bit1": 33360.0
+    "vuln_bit1": 26680.0,
+    "ct_bit0": 26681.0,
+    "ct_bit1": 26680.0
   },
   "note": "Synthetic calibration signal only. The native C probe is the real path when clang/gcc is available.",
   "median_cpu_cycles": {
     "vuln_bit0": 1.0,
-    "vuln_bit1": 834.0,
-    "ct_bit0": 834.0,
-    "ct_bit1": 834.0
+    "vuln_bit1": 668.0,
+    "ct_bit0": 668.0,
+    "ct_bit1": 668.0
   }
 }

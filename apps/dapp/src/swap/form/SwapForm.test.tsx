@@ -37,15 +37,16 @@ describe("SwapForm", () => {
     expect(screen.queryByTestId("quote-block")).toBeNull();
   });
 
-  it("clamps invalid slippage so review never throws (#4)", async () => {
+  it("clamps invalid slippage and refuses to review when minAmountOut rounds to 0 (#4, L2)", async () => {
     const onReview = vi.fn();
     const onQuote = vi.fn(async () => ({ amountOut: 1_000_000n, blockNumber: 1n }));
     render(<SwapForm tokens={tokens} onQuote={onQuote} onReview={onReview} />);
     fireEvent.change(screen.getByLabelText("amount"), { target: { value: "1.5" } });
     await waitFor(() => expect(screen.getByTestId("quote-block")).toBeInTheDocument());
-    fireEvent.change(screen.getByLabelText("slippage-bps"), { target: { value: "99999" } }); // out of range
-    expect(() => screen.getByRole("button", { name: /xem lại/i }).click()).not.toThrow();
-    expect(onReview).toHaveBeenCalled();
+    fireEvent.change(screen.getByLabelText("slippage-bps"), { target: { value: "99999" } }); // clamped to 10000 bps => minOut 0
+    expect(screen.getByTestId("min-out-zero")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /xem lại/i })).toBeDisabled();
+    expect(onReview).not.toHaveBeenCalled();
   });
 
 

@@ -22,9 +22,14 @@
       "name": "bouncycastle",
       "version": "bcprov-jdk18on 1.78.1",
       "how_run": "ecclab/bc image (deploy/docker/bc.Dockerfile, JDK 21 + bcprov); verdicts replayed from the committed run log lab/track_g/adapters/bc/verdicts.json when docker is absent (refresh: scripts/d5_bc_refresh.sh)"
+    },
+    {
+      "name": "node_forge",
+      "version": "node-forge 1.3.3",
+      "how_run": "node-forge@1.3.3 raw Ed25519 verify (pki.ed25519.verify; ECDSA/P-256 is N/A — this version has no ECDSA verifier); verdicts replayed from the committed run log lab/track_g/adapters/node_forge/verdicts.json (refresh: scripts/d5_node_forge_refresh.sh)"
     }
   ],
-  "differential_note": "library_verdicts are RAW library validity (no low-s/range/alg/exp policy); N/A = library does not support the scheme or is unavailable (reason in library_na_reasons); error = library crashed, never folded into reject.",
+  "differential_note": "Each matrix row's `expected` is the expected verdict FOR THAT ADAPTER's policy (`expected_basis` says which rule; `expected_policy` keeps the strict fixed-policy target). library_verdicts are RAW library validity (no low-s/range/alg/exp policy); N/A = library does not support the scheme or is unavailable (reason in library_na_reasons); error = library crashed, never folded into reject.",
   "fixtures": [
     {
       "id": "G-valid-0",
@@ -246,322 +251,453 @@
       "fixture_id": "G-valid-0",
       "class": "valid",
       "scheme": "secp256k1",
+      "cve_tag": null,
       "library": "lab.common.secp256k1",
       "version": "reference",
       "adapter": "strict",
       "expected": "accept",
+      "expected_policy": "accept",
+      "expected_basis": "strict_policy",
       "actual": "accept",
+      "match": true,
       "library_verdicts": {
         "pyca": "accept",
         "secp256k1_ref": "accept",
         "openssl": "accept",
-        "bouncycastle": "accept"
+        "bouncycastle": "accept",
+        "node_forge": "N/A"
       },
-      "library_na_reasons": {}
+      "library_na_reasons": {
+        "node_forge": "node-forge 1.3.3 adapter verifies Ed25519 only; ECDSA/P-256 is not supported"
+      }
     },
     {
       "fixture_id": "G-valid-0",
       "class": "valid",
       "scheme": "secp256k1",
+      "cve_tag": null,
       "library": "lab.common.secp256k1",
       "version": "reference",
       "adapter": "lax",
       "expected": "accept",
+      "expected_policy": "accept",
+      "expected_basis": "lax_policy_accepts_high_s",
       "actual": "accept",
+      "match": true,
       "library_verdicts": {
         "pyca": "accept",
         "secp256k1_ref": "accept",
         "openssl": "accept",
-        "bouncycastle": "accept"
+        "bouncycastle": "accept",
+        "node_forge": "N/A"
       },
-      "library_na_reasons": {}
+      "library_na_reasons": {
+        "node_forge": "node-forge 1.3.3 adapter verifies Ed25519 only; ECDSA/P-256 is not supported"
+      }
     },
     {
       "fixture_id": "G-valid-0",
       "class": "valid",
       "scheme": "secp256k1",
+      "cve_tag": null,
       "library": "lab.common.secp256k1",
       "version": "reference",
       "adapter": "ed25519_na",
+      "expected": "n_a",
+      "expected_policy": "accept",
+      "expected_basis": "unsupported_scheme_for_ed25519_adapter",
+      "actual": "n_a",
+      "match": true,
+      "library_verdicts": {
+        "pyca": "accept",
+        "secp256k1_ref": "accept",
+        "openssl": "accept",
+        "bouncycastle": "accept",
+        "node_forge": "N/A"
+      },
+      "library_na_reasons": {
+        "node_forge": "node-forge 1.3.3 adapter verifies Ed25519 only; ECDSA/P-256 is not supported"
+      }
+    },
+    {
+      "fixture_id": "G-malleable-0",
+      "class": "malleable",
+      "scheme": "secp256k1",
+      "cve_tag": "CVE-2026-33895",
+      "library": "lab.common.secp256k1",
+      "version": "reference",
+      "adapter": "strict",
+      "expected": "reject",
+      "expected_policy": "reject",
+      "expected_basis": "strict_policy",
+      "actual": "reject",
+      "match": true,
+      "library_verdicts": {
+        "pyca": "accept",
+        "secp256k1_ref": "accept",
+        "openssl": "accept",
+        "bouncycastle": "accept",
+        "node_forge": "N/A"
+      },
+      "library_na_reasons": {
+        "node_forge": "node-forge 1.3.3 adapter verifies Ed25519 only; ECDSA/P-256 is not supported"
+      }
+    },
+    {
+      "fixture_id": "G-malleable-0",
+      "class": "malleable",
+      "scheme": "secp256k1",
+      "cve_tag": "CVE-2026-33895",
+      "library": "lab.common.secp256k1",
+      "version": "reference",
+      "adapter": "lax",
       "expected": "accept",
-      "actual": "n_a",
-      "library_verdicts": {
-        "pyca": "accept",
-        "secp256k1_ref": "accept",
-        "openssl": "accept",
-        "bouncycastle": "accept"
-      },
-      "library_na_reasons": {}
-    },
-    {
-      "fixture_id": "G-malleable-0",
-      "class": "malleable",
-      "scheme": "secp256k1",
-      "library": "lab.common.secp256k1",
-      "version": "reference",
-      "adapter": "strict",
-      "expected": "reject",
-      "actual": "reject",
-      "library_verdicts": {
-        "pyca": "accept",
-        "secp256k1_ref": "accept",
-        "openssl": "accept",
-        "bouncycastle": "accept"
-      },
-      "library_na_reasons": {}
-    },
-    {
-      "fixture_id": "G-malleable-0",
-      "class": "malleable",
-      "scheme": "secp256k1",
-      "library": "lab.common.secp256k1",
-      "version": "reference",
-      "adapter": "lax",
-      "expected": "reject",
+      "expected_policy": "reject",
+      "expected_basis": "lax_policy_accepts_high_s",
       "actual": "accept",
+      "match": true,
       "library_verdicts": {
         "pyca": "accept",
         "secp256k1_ref": "accept",
         "openssl": "accept",
-        "bouncycastle": "accept"
+        "bouncycastle": "accept",
+        "node_forge": "N/A"
       },
-      "library_na_reasons": {}
+      "library_na_reasons": {
+        "node_forge": "node-forge 1.3.3 adapter verifies Ed25519 only; ECDSA/P-256 is not supported"
+      }
     },
     {
       "fixture_id": "G-malleable-0",
       "class": "malleable",
       "scheme": "secp256k1",
+      "cve_tag": "CVE-2026-33895",
       "library": "lab.common.secp256k1",
       "version": "reference",
       "adapter": "ed25519_na",
-      "expected": "reject",
+      "expected": "n_a",
+      "expected_policy": "reject",
+      "expected_basis": "unsupported_scheme_for_ed25519_adapter",
       "actual": "n_a",
+      "match": true,
       "library_verdicts": {
         "pyca": "accept",
         "secp256k1_ref": "accept",
         "openssl": "accept",
-        "bouncycastle": "accept"
+        "bouncycastle": "accept",
+        "node_forge": "N/A"
       },
-      "library_na_reasons": {}
+      "library_na_reasons": {
+        "node_forge": "node-forge 1.3.3 adapter verifies Ed25519 only; ECDSA/P-256 is not supported"
+      }
     },
     {
       "fixture_id": "G-range-0",
       "class": "range",
       "scheme": "secp256k1",
+      "cve_tag": null,
       "library": "lab.common.secp256k1",
       "version": "reference",
       "adapter": "strict",
       "expected": "reject",
+      "expected_policy": "reject",
+      "expected_basis": "strict_policy",
       "actual": "reject",
+      "match": true,
       "library_verdicts": {
         "pyca": "reject",
         "secp256k1_ref": "reject",
         "openssl": "reject",
-        "bouncycastle": "reject"
+        "bouncycastle": "reject",
+        "node_forge": "N/A"
       },
-      "library_na_reasons": {}
+      "library_na_reasons": {
+        "node_forge": "node-forge 1.3.3 adapter verifies Ed25519 only; ECDSA/P-256 is not supported"
+      }
     },
     {
       "fixture_id": "G-range-0",
       "class": "range",
       "scheme": "secp256k1",
+      "cve_tag": null,
       "library": "lab.common.secp256k1",
       "version": "reference",
       "adapter": "lax",
       "expected": "reject",
+      "expected_policy": "reject",
+      "expected_basis": "lax_policy_rejects_malformed",
       "actual": "reject",
+      "match": true,
       "library_verdicts": {
         "pyca": "reject",
         "secp256k1_ref": "reject",
         "openssl": "reject",
-        "bouncycastle": "reject"
+        "bouncycastle": "reject",
+        "node_forge": "N/A"
       },
-      "library_na_reasons": {}
+      "library_na_reasons": {
+        "node_forge": "node-forge 1.3.3 adapter verifies Ed25519 only; ECDSA/P-256 is not supported"
+      }
     },
     {
       "fixture_id": "G-range-0",
       "class": "range",
       "scheme": "secp256k1",
+      "cve_tag": null,
       "library": "lab.common.secp256k1",
       "version": "reference",
       "adapter": "ed25519_na",
-      "expected": "reject",
+      "expected": "n_a",
+      "expected_policy": "reject",
+      "expected_basis": "unsupported_scheme_for_ed25519_adapter",
       "actual": "n_a",
+      "match": true,
       "library_verdicts": {
         "pyca": "reject",
         "secp256k1_ref": "reject",
         "openssl": "reject",
-        "bouncycastle": "reject"
+        "bouncycastle": "reject",
+        "node_forge": "N/A"
       },
-      "library_na_reasons": {}
+      "library_na_reasons": {
+        "node_forge": "node-forge 1.3.3 adapter verifies Ed25519 only; ECDSA/P-256 is not supported"
+      }
     },
     {
       "fixture_id": "G-field-0",
       "class": "field",
       "scheme": "secp256k1",
+      "cve_tag": null,
       "library": "lab.common.secp256k1",
       "version": "reference",
       "adapter": "strict",
       "expected": "reject",
+      "expected_policy": "reject",
+      "expected_basis": "strict_policy",
       "actual": "reject",
+      "match": true,
       "library_verdicts": {
         "pyca": "reject",
         "secp256k1_ref": "reject",
         "openssl": "reject",
-        "bouncycastle": "reject"
+        "bouncycastle": "reject",
+        "node_forge": "N/A"
       },
-      "library_na_reasons": {}
+      "library_na_reasons": {
+        "node_forge": "node-forge 1.3.3 adapter verifies Ed25519 only; ECDSA/P-256 is not supported"
+      }
     },
     {
       "fixture_id": "G-field-0",
       "class": "field",
       "scheme": "secp256k1",
+      "cve_tag": null,
       "library": "lab.common.secp256k1",
       "version": "reference",
       "adapter": "lax",
       "expected": "reject",
+      "expected_policy": "reject",
+      "expected_basis": "lax_policy_rejects_malformed",
       "actual": "reject",
+      "match": true,
       "library_verdicts": {
         "pyca": "reject",
         "secp256k1_ref": "reject",
         "openssl": "reject",
-        "bouncycastle": "reject"
+        "bouncycastle": "reject",
+        "node_forge": "N/A"
       },
-      "library_na_reasons": {}
+      "library_na_reasons": {
+        "node_forge": "node-forge 1.3.3 adapter verifies Ed25519 only; ECDSA/P-256 is not supported"
+      }
     },
     {
       "fixture_id": "G-field-0",
       "class": "field",
       "scheme": "secp256k1",
+      "cve_tag": null,
       "library": "lab.common.secp256k1",
       "version": "reference",
       "adapter": "ed25519_na",
-      "expected": "reject",
+      "expected": "n_a",
+      "expected_policy": "reject",
+      "expected_basis": "unsupported_scheme_for_ed25519_adapter",
       "actual": "n_a",
+      "match": true,
       "library_verdicts": {
         "pyca": "reject",
         "secp256k1_ref": "reject",
         "openssl": "reject",
-        "bouncycastle": "reject"
+        "bouncycastle": "reject",
+        "node_forge": "N/A"
       },
-      "library_na_reasons": {}
+      "library_na_reasons": {
+        "node_forge": "node-forge 1.3.3 adapter verifies Ed25519 only; ECDSA/P-256 is not supported"
+      }
     },
     {
       "fixture_id": "G-encoding-0",
       "class": "encoding",
       "scheme": "secp256k1",
+      "cve_tag": null,
       "library": "lab.common.secp256k1",
       "version": "reference",
       "adapter": "strict",
       "expected": "reject",
+      "expected_policy": "reject",
+      "expected_basis": "strict_policy",
       "actual": "reject",
+      "match": true,
       "library_verdicts": {
         "pyca": "accept",
         "secp256k1_ref": "accept",
         "openssl": "accept",
-        "bouncycastle": "accept"
+        "bouncycastle": "accept",
+        "node_forge": "N/A"
       },
-      "library_na_reasons": {}
+      "library_na_reasons": {
+        "node_forge": "node-forge 1.3.3 adapter verifies Ed25519 only; ECDSA/P-256 is not supported"
+      }
     },
     {
       "fixture_id": "G-encoding-0",
       "class": "encoding",
       "scheme": "secp256k1",
+      "cve_tag": null,
       "library": "lab.common.secp256k1",
       "version": "reference",
       "adapter": "lax",
       "expected": "reject",
+      "expected_policy": "reject",
+      "expected_basis": "lax_policy_rejects_malformed",
       "actual": "reject",
+      "match": true,
       "library_verdicts": {
         "pyca": "accept",
         "secp256k1_ref": "accept",
         "openssl": "accept",
-        "bouncycastle": "accept"
+        "bouncycastle": "accept",
+        "node_forge": "N/A"
       },
-      "library_na_reasons": {}
+      "library_na_reasons": {
+        "node_forge": "node-forge 1.3.3 adapter verifies Ed25519 only; ECDSA/P-256 is not supported"
+      }
     },
     {
       "fixture_id": "G-encoding-0",
       "class": "encoding",
       "scheme": "secp256k1",
+      "cve_tag": null,
       "library": "lab.common.secp256k1",
       "version": "reference",
       "adapter": "ed25519_na",
-      "expected": "reject",
+      "expected": "n_a",
+      "expected_policy": "reject",
+      "expected_basis": "unsupported_scheme_for_ed25519_adapter",
       "actual": "n_a",
+      "match": true,
       "library_verdicts": {
         "pyca": "accept",
         "secp256k1_ref": "accept",
         "openssl": "accept",
-        "bouncycastle": "accept"
+        "bouncycastle": "accept",
+        "node_forge": "N/A"
       },
-      "library_na_reasons": {}
+      "library_na_reasons": {
+        "node_forge": "node-forge 1.3.3 adapter verifies Ed25519 only; ECDSA/P-256 is not supported"
+      }
     },
     {
       "fixture_id": "G-length-0",
       "class": "length",
       "scheme": "secp256k1",
+      "cve_tag": null,
       "library": "lab.common.secp256k1",
       "version": "reference",
       "adapter": "strict",
       "expected": "reject",
+      "expected_policy": "reject",
+      "expected_basis": "strict_policy",
       "actual": "reject",
+      "match": true,
       "library_verdicts": {
         "pyca": "reject",
         "secp256k1_ref": "reject",
         "openssl": "reject",
-        "bouncycastle": "reject"
+        "bouncycastle": "reject",
+        "node_forge": "N/A"
       },
-      "library_na_reasons": {}
+      "library_na_reasons": {
+        "node_forge": "node-forge 1.3.3 adapter verifies Ed25519 only; ECDSA/P-256 is not supported"
+      }
     },
     {
       "fixture_id": "G-length-0",
       "class": "length",
       "scheme": "secp256k1",
+      "cve_tag": null,
       "library": "lab.common.secp256k1",
       "version": "reference",
       "adapter": "lax",
       "expected": "reject",
+      "expected_policy": "reject",
+      "expected_basis": "lax_policy_rejects_malformed",
       "actual": "reject",
+      "match": true,
       "library_verdicts": {
         "pyca": "reject",
         "secp256k1_ref": "reject",
         "openssl": "reject",
-        "bouncycastle": "reject"
+        "bouncycastle": "reject",
+        "node_forge": "N/A"
       },
-      "library_na_reasons": {}
+      "library_na_reasons": {
+        "node_forge": "node-forge 1.3.3 adapter verifies Ed25519 only; ECDSA/P-256 is not supported"
+      }
     },
     {
       "fixture_id": "G-length-0",
       "class": "length",
       "scheme": "secp256k1",
+      "cve_tag": null,
       "library": "lab.common.secp256k1",
       "version": "reference",
       "adapter": "ed25519_na",
-      "expected": "reject",
+      "expected": "n_a",
+      "expected_policy": "reject",
+      "expected_basis": "unsupported_scheme_for_ed25519_adapter",
       "actual": "n_a",
+      "match": true,
       "library_verdicts": {
         "pyca": "reject",
         "secp256k1_ref": "reject",
         "openssl": "reject",
-        "bouncycastle": "reject"
+        "bouncycastle": "reject",
+        "node_forge": "N/A"
       },
-      "library_na_reasons": {}
+      "library_na_reasons": {
+        "node_forge": "node-forge 1.3.3 adapter verifies Ed25519 only; ECDSA/P-256 is not supported"
+      }
     },
     {
       "fixture_id": "G-ed25519-valid-0",
       "class": "valid",
       "scheme": "ed25519",
+      "cve_tag": null,
       "library": "pyca/cryptography",
       "version": "50.0.2",
       "adapter": "ed25519_strict",
       "expected": "accept",
+      "expected_policy": "accept",
+      "expected_basis": "strict_policy",
       "actual": "accept",
+      "match": true,
       "library_verdicts": {
         "pyca": "accept",
         "secp256k1_ref": "N/A",
         "openssl": "accept",
-        "bouncycastle": "accept"
+        "bouncycastle": "accept",
+        "node_forge": "accept"
       },
       "library_na_reasons": {
         "secp256k1_ref": "in-repo reference implements secp256k1 ECDSA only"
@@ -571,16 +707,21 @@
       "fixture_id": "G-ed25519-noncanon-0",
       "class": "non_canonical",
       "scheme": "ed25519",
+      "cve_tag": "CVE-2026-33895",
       "library": "pyca/cryptography",
       "version": "50.0.2",
       "adapter": "ed25519_strict",
       "expected": "reject",
+      "expected_policy": "reject",
+      "expected_basis": "strict_policy",
       "actual": "reject",
+      "match": true,
       "library_verdicts": {
         "pyca": "reject",
         "secp256k1_ref": "N/A",
         "openssl": "reject",
-        "bouncycastle": "reject"
+        "bouncycastle": "reject",
+        "node_forge": "accept"
       },
       "library_na_reasons": {
         "secp256k1_ref": "in-repo reference implements secp256k1 ECDSA only"
@@ -590,152 +731,200 @@
       "fixture_id": "G-jwt-valid-0",
       "class": "valid",
       "scheme": "jwt-es256",
+      "cve_tag": null,
       "library": "pyca/cryptography",
       "version": "50.0.2",
       "adapter": "jwt_es256_strict",
       "expected": "accept",
+      "expected_policy": "accept",
+      "expected_basis": "strict_policy",
       "actual": "accept",
+      "match": true,
       "library_verdicts": {
         "pyca": "accept",
         "secp256k1_ref": "N/A",
         "openssl": "accept",
-        "bouncycastle": "accept"
+        "bouncycastle": "accept",
+        "node_forge": "N/A"
       },
       "library_na_reasons": {
-        "secp256k1_ref": "in-repo reference implements secp256k1 ECDSA only"
+        "secp256k1_ref": "in-repo reference implements secp256k1 ECDSA only",
+        "node_forge": "node-forge 1.3.3 adapter verifies Ed25519 only; ECDSA/P-256 is not supported"
       }
     },
     {
       "fixture_id": "G-jwt-valid-0",
       "class": "valid",
       "scheme": "jwt-es256",
+      "cve_tag": null,
       "library": "pyca/cryptography",
       "version": "50.0.2",
       "adapter": "jwt_es256_weak",
       "expected": "accept",
+      "expected_policy": "accept",
+      "expected_basis": "weak_policy_keeps_other_checks",
       "actual": "accept",
+      "match": true,
       "library_verdicts": {
         "pyca": "accept",
         "secp256k1_ref": "N/A",
         "openssl": "accept",
-        "bouncycastle": "accept"
+        "bouncycastle": "accept",
+        "node_forge": "N/A"
       },
       "library_na_reasons": {
-        "secp256k1_ref": "in-repo reference implements secp256k1 ECDSA only"
+        "secp256k1_ref": "in-repo reference implements secp256k1 ECDSA only",
+        "node_forge": "node-forge 1.3.3 adapter verifies Ed25519 only; ECDSA/P-256 is not supported"
       }
     },
     {
       "fixture_id": "G-jwt-noncanon-0",
       "class": "non_canonical",
       "scheme": "jwt-es256",
+      "cve_tag": null,
       "library": "pyca/cryptography",
       "version": "50.0.2",
       "adapter": "jwt_es256_strict",
       "expected": "reject",
+      "expected_policy": "reject",
+      "expected_basis": "strict_policy",
       "actual": "reject",
+      "match": true,
       "library_verdicts": {
         "pyca": "accept",
         "secp256k1_ref": "N/A",
         "openssl": "accept",
-        "bouncycastle": "accept"
+        "bouncycastle": "accept",
+        "node_forge": "N/A"
       },
       "library_na_reasons": {
-        "secp256k1_ref": "in-repo reference implements secp256k1 ECDSA only"
+        "secp256k1_ref": "in-repo reference implements secp256k1 ECDSA only",
+        "node_forge": "node-forge 1.3.3 adapter verifies Ed25519 only; ECDSA/P-256 is not supported"
       }
     },
     {
       "fixture_id": "G-jwt-noncanon-0",
       "class": "non_canonical",
       "scheme": "jwt-es256",
+      "cve_tag": null,
       "library": "pyca/cryptography",
       "version": "50.0.2",
       "adapter": "jwt_es256_weak",
-      "expected": "reject",
+      "expected": "accept",
+      "expected_policy": "reject",
+      "expected_basis": "weak_policy_accepts_high_s",
       "actual": "accept",
+      "match": true,
       "library_verdicts": {
         "pyca": "accept",
         "secp256k1_ref": "N/A",
         "openssl": "accept",
-        "bouncycastle": "accept"
+        "bouncycastle": "accept",
+        "node_forge": "N/A"
       },
       "library_na_reasons": {
-        "secp256k1_ref": "in-repo reference implements secp256k1 ECDSA only"
+        "secp256k1_ref": "in-repo reference implements secp256k1 ECDSA only",
+        "node_forge": "node-forge 1.3.3 adapter verifies Ed25519 only; ECDSA/P-256 is not supported"
       }
     },
     {
       "fixture_id": "G-jwt-algconf-0",
       "class": "alg_confusion",
       "scheme": "jwt-es256",
+      "cve_tag": null,
       "library": "pyca/cryptography",
       "version": "50.0.2",
       "adapter": "jwt_es256_strict",
       "expected": "reject",
+      "expected_policy": "reject",
+      "expected_basis": "strict_policy",
       "actual": "reject",
+      "match": true,
       "library_verdicts": {
         "pyca": "accept",
         "secp256k1_ref": "N/A",
         "openssl": "accept",
-        "bouncycastle": "accept"
+        "bouncycastle": "accept",
+        "node_forge": "N/A"
       },
       "library_na_reasons": {
-        "secp256k1_ref": "in-repo reference implements secp256k1 ECDSA only"
+        "secp256k1_ref": "in-repo reference implements secp256k1 ECDSA only",
+        "node_forge": "node-forge 1.3.3 adapter verifies Ed25519 only; ECDSA/P-256 is not supported"
       }
     },
     {
       "fixture_id": "G-jwt-algconf-0",
       "class": "alg_confusion",
       "scheme": "jwt-es256",
+      "cve_tag": null,
       "library": "pyca/cryptography",
       "version": "50.0.2",
       "adapter": "jwt_es256_weak",
       "expected": "reject",
+      "expected_policy": "reject",
+      "expected_basis": "weak_policy_keeps_other_checks",
       "actual": "reject",
+      "match": true,
       "library_verdicts": {
         "pyca": "accept",
         "secp256k1_ref": "N/A",
         "openssl": "accept",
-        "bouncycastle": "accept"
+        "bouncycastle": "accept",
+        "node_forge": "N/A"
       },
       "library_na_reasons": {
-        "secp256k1_ref": "in-repo reference implements secp256k1 ECDSA only"
+        "secp256k1_ref": "in-repo reference implements secp256k1 ECDSA only",
+        "node_forge": "node-forge 1.3.3 adapter verifies Ed25519 only; ECDSA/P-256 is not supported"
       }
     },
     {
       "fixture_id": "G-jwt-expired-0",
       "class": "expired",
       "scheme": "jwt-es256",
+      "cve_tag": null,
       "library": "pyca/cryptography",
       "version": "50.0.2",
       "adapter": "jwt_es256_strict",
       "expected": "reject",
+      "expected_policy": "reject",
+      "expected_basis": "strict_policy",
       "actual": "reject",
+      "match": true,
       "library_verdicts": {
         "pyca": "accept",
         "secp256k1_ref": "N/A",
         "openssl": "accept",
-        "bouncycastle": "accept"
+        "bouncycastle": "accept",
+        "node_forge": "N/A"
       },
       "library_na_reasons": {
-        "secp256k1_ref": "in-repo reference implements secp256k1 ECDSA only"
+        "secp256k1_ref": "in-repo reference implements secp256k1 ECDSA only",
+        "node_forge": "node-forge 1.3.3 adapter verifies Ed25519 only; ECDSA/P-256 is not supported"
       }
     },
     {
       "fixture_id": "G-jwt-expired-0",
       "class": "expired",
       "scheme": "jwt-es256",
+      "cve_tag": null,
       "library": "pyca/cryptography",
       "version": "50.0.2",
       "adapter": "jwt_es256_weak",
       "expected": "reject",
+      "expected_policy": "reject",
+      "expected_basis": "weak_policy_keeps_other_checks",
       "actual": "reject",
+      "match": true,
       "library_verdicts": {
         "pyca": "accept",
         "secp256k1_ref": "N/A",
         "openssl": "accept",
-        "bouncycastle": "accept"
+        "bouncycastle": "accept",
+        "node_forge": "N/A"
       },
       "library_na_reasons": {
-        "secp256k1_ref": "in-repo reference implements secp256k1 ECDSA only"
+        "secp256k1_ref": "in-repo reference implements secp256k1 ECDSA only",
+        "node_forge": "node-forge 1.3.3 adapter verifies Ed25519 only; ECDSA/P-256 is not supported"
       }
     }
   ]

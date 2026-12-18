@@ -33,7 +33,7 @@ def _evidence_for(cve: str, attempt: dict) -> dict:
         notes = json.dumps(payload, ensure_ascii=False) if payload else "{}"
     ev = {"kind": kind, "notes": notes[:400]}
     if kind != "none":
-        ev["relative_path"] = f"data/public-corpus/D7/{cve}.json"
+        ev["relative_path"] = attempt.get("evidence_path") or f"data/public-corpus/D7/{cve}.json"
     return ev
 
 

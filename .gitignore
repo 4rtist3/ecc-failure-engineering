@@ -5,11 +5,17 @@ runtime/
 node_modules/
 contracts/out/
 contracts/cache/
+# forge ghi cache ABI ở gốc repo khi chạy `forge test --list` từ thư mục gốc — không phải nguồn, không commit
+cache/
 .venv/
 __pycache__/
 .pytest_cache/
 runs/
 !runs/.gitkeep
+# REQ-31: bộ bằng chứng ĐÃ BIÊN TẬP để commit (manifest + artifact công khai, đường dẫn tương đối so với
+# thư mục run, không có truth). `runs/` nguyên bản vẫn bị ignore — chỉ thư mục này được track.
+!evidence/
+!evidence/**
 deployments/*.json
 contracts/broadcast/
 

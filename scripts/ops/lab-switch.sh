@@ -9,25 +9,47 @@ NEW="${1:?profile: standard|fixed|D_missing_validation|E_nonce_bias|F_vulnerable
 STATE=runtime/current-profile
 DOCKER="${DOCKER:-$(docker info >/dev/null 2>&1 && echo docker || echo sudo docker)}"
 PROFILES="standard fixed D_missing_validation E_nonce_bias F_vulnerable_build G_weak_policy"
-OLD="$(cat "$STATE" 2>/dev/null || true)"
-if [ -z "$OLD" ]; then
-  # No state file (stack was started some other way): detect a running ecclab-<profile> project, never skip silently.
+
+# M7 — one switch at a time. Two `make lab-switch` runs at once would export/stop/start the same stack and
+# overwrite $STATE; a non-blocking file lock turns the second run into an immediate, loud refusal.
+LOCK=runtime/lab-switch.lock
+mkdir -p runtime
+if command -v flock >/dev/null 2>&1; then
+  : > "$LOCK" 2>/dev/null || { echo "cannot write lock file $LOCK" >&2; exit 1; }
+  exec 9>>"$LOCK"
+  flock -n 9 || { echo "another lab-switch is running (lock $LOCK); retry when it finishes" >&2; exit 1; }
+  # `sudo make lab-switch` runs as root: hand the lock file to the INVOKING user so their next non-sudo run can take it.
+  [ -n "${SUDO_UID:-}" ] && chown "${SUDO_UID}:${SUDO_GID:-$(id -g)}" "$LOCK" 2>/dev/null || true
+else
+  echo "WARN: flock not found — two lab-switch runs can interleave (install util-linux)" >&2
+fi
+
+detect_running() {
   RUNNING=""
+  local p n
   for p in $PROFILES; do
     n="$(echo "$p" | tr A-Z a-z)"
     if [ -n "$($DOCKER ps -q --filter "label=com.docker.compose.project=ecclab-$n" 2>/dev/null)" ]; then RUNNING="$RUNNING $p"; fi
   done
+}
+
+OLD="$(cat "$STATE" 2>/dev/null || true)"
+if [ -n "$OLD" ] && [ -z "$($DOCKER ps -q --filter "label=com.docker.compose.project=ecclab-$(echo "$OLD" | tr A-Z a-z)" 2>/dev/null)" ]; then
+  # State file names a stack that is no longer running (lab-down / crash / reboot): nothing live to export or tear
+  # down, so do not abort — but the detection below MUST still run (M7): skipping it would leave a running stack
+  # unexported and standing next to the new one.
+  echo "stale $STATE (profile=$OLD is not running); detecting a running stack"
+  OLD=""
+fi
+if [ -z "$OLD" ]; then
+  # No state file, or a stale one: detect a running ecclab-<profile> project, never skip silently.
+  detect_running
   set -- $RUNNING
   case $# in
     0) ;;
     1) OLD="$1"; echo "no $STATE; detected running profile=$OLD" ;;
     *) echo "no $STATE and several stacks running ($RUNNING ); run make lab-down PROFILE=<p> for each, then retry" >&2; exit 1 ;;
   esac
-fi
-if [ -n "$OLD" ] && [ -z "$($DOCKER ps -q --filter "label=com.docker.compose.project=ecclab-$(echo "$OLD" | tr A-Z a-z)" 2>/dev/null)" ]; then
-  # stale state file (lab-down / crash / reboot): nothing live to export or tear down -> do not abort the switch
-  echo "stale $STATE (profile=$OLD is not running); skipping export/down for it"
-  OLD=""
 fi
 MAKE_BIN="${MAKE:-make}"
 DRY="${LAB_SWITCH_DRY_RUN:-0}"
@@ -70,7 +92,7 @@ run rm -f deployments/31337.json
 
 # STEP lab-up: start the NEW profile (seeds runtime/secrets/<new>, waits for compose healthchecks).
 run "$MAKE_BIN" lab-up PROFILE="$NEW"
-run bash -c "mkdir -p runtime && printf '%s\n' '$NEW' > $STATE"
+run bash -c 'mkdir -p runtime && printf "%s\n" "$1" > "$2"' _ "$NEW" "$STATE"
 own runtime/current-profile
 
 # STEP healthcheck: edge -> api liveness through the HTTPS edge (self-signed lab cert, loopback only).

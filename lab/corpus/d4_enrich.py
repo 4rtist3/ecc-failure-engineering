@@ -36,6 +36,7 @@ def enrich_point(point: dict, target: dict) -> dict:
     out = dict(point)
     out.update({
         "curve_id": "D4-target",
+        "point_class": cls,  # spec field name; `class` kept as the legacy alias
         "on_curve": on_curve,
         "subgroup_class": _CLASS_TO_SUBGROUP[cls],
         "coordinate_range": "in_range" if cls != "out_of_range" else "out_of_range",

@@ -1,5 +1,6 @@
 import json
 import os
+from pathlib import Path
 
 from lab.common.manifest import MANIFEST_NAME, RunMeta, sha256_file, verify_manifest, write_manifest
 from lab.common.schemas import validate
@@ -115,3 +116,55 @@ def test_aggregate_manifest_records_image_digests(tmp_path, monkeypatch):
     mf = write_aggregate_manifest(d, tmp_path, track="D", profile="standard", status="completed",
                                   outcome="blocked", sample_count=1, curve="toy", build="lab")
     assert json.loads(mf.read_text())["images"] == {"api": DIGEST_A}
+
+
+EVIDENCE = Path(__file__).resolve().parents[2] / "evidence"
+_EVIDENCE_NOT_LISTED = {"README.md", "index.json", "extract_evidence.py"}
+_EVIDENCE_SECRET_KEYS = {"private_key", "private_scalar", "secret", "secret_key", "seed_secret", "truth",
+                         "nonces", "nonce_values", "d_values", "k_values", "d", "k"}
+
+
+def _secret_keys(obj) -> list[str]:
+    found = []
+    if isinstance(obj, dict):
+        for k, v in obj.items():
+            if str(k).lower() in _EVIDENCE_SECRET_KEYS and v is not None and not isinstance(v, bool):
+                found.append(str(k))
+            found += _secret_keys(v)
+    elif isinstance(obj, list):
+        for v in obj:
+            found += _secret_keys(v)
+    return found
+
+
+def test_committed_evidence_bundle_is_self_consistent():
+    """REQ-31: evidence/ holds EDITED copies of real runs — every hash matches, every path is relative to
+    the run directory, no file carries a secret, and evidence/index.json lists exactly what is committed."""
+    index = json.loads((EVIDENCE / "index.json").read_text())
+    assert index["git_commit"] == "unknown" or len(index["git_commit"]) == 40
+    listed = {e["path"]: e for e in index["entries"]}
+    files = sorted(str(p.relative_to(EVIDENCE)) for p in EVIDENCE.rglob("*")
+                   if p.is_file() and p.name not in _EVIDENCE_NOT_LISTED and "__pycache__" not in p.parts)
+    assert files == sorted(listed), "index.json phải liệt kê đúng mọi file bằng chứng đã commit"
+    for rel, e in listed.items():
+        path = EVIDENCE / rel
+        assert not Path(rel).is_absolute() and ".." not in Path(rel).parts
+        assert sha256_file(path) == e["sha256"] and path.stat().st_size == e["size"]
+    manifests = sorted(EVIDENCE.rglob("manifest.json"))
+    assert manifests, "bộ bằng chứng phải có run manifest"
+    for mf_path in manifests:
+        mf = json.loads(mf_path.read_text())
+        assert validate("run-manifest", mf) == []
+        assert verify_manifest(mf_path.parent) == [], f"{mf_path}: artifact trong thư mục run không khớp manifest"
+        assert mf["git_commit"] == index["git_commit"]
+        for art in mf["artifacts"]:
+            assert not Path(art["relative_path"]).is_absolute()
+    for cyc in sorted(EVIDENCE.glob("cycles/*/cycle.json")):
+        data = json.loads(cyc.read_text())
+        for side in ("before", "after"):
+            rel = data[side]["manifest"]
+            assert not Path(rel).is_absolute(), f"{cyc}: {side}.manifest còn đường dẫn tuyệt đối"
+            assert (cyc.parent / rel).is_file(), f"{cyc}: {side}.manifest không trỏ tới bản sao trong evidence/"
+    for path in sorted(EVIDENCE.rglob("*.json")):
+        assert not _secret_keys(json.loads(path.read_text())), f"{path}: có khoá bí mật"
+        assert "/home/" not in path.read_text(), f"{path}: còn đường dẫn tuyệt đối của host"

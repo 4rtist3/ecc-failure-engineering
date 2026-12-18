@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>ECC Failure Engineering</title>
-<meta name="description" content="Đồ án: phân tích thất bại triển khai ECC — 4 track tấn công, 6 CVE, lattice/HNP, báo cáo tái lập.">
+<meta name="description" content="Đồ án: phân tích thất bại triển khai ECC — 4 track tấn công, 7 CVE, lattice/HNP, báo cáo tái lập.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap">
@@ -283,7 +283,7 @@ footer .mono{font-family:var(--mono)}
 </div></section>
 
 <section id="cve"><div class="wrap">
-  <div class="kicker">6 CVE historical · trạng thái thực</div>
+  <div class="kicker">7 CVE historical · trạng thái thực</div>
   <h2>Tái hiện CVE, không overclaim</h2>
   <p class="lead">Trạng thái do status-guard suy ra: bằng chứng class-level synthetic không bao giờ đạt
     <code>reproduced</code>; thử nghiệm lỗi toolchain luôn thành <code>blocked</code>. Phiên bản affected/fixed
@@ -302,13 +302,18 @@ footer .mono{font-family:var(--mono)}
       <tr><td><code>2026-26007</code></td><td>pyca/cryptography (Py)</td><td>SECT subgroup → D</td>
         <td><span class="pill s-warn">partially</span></td></tr>
       <tr><td><code>2024-13176</code></td><td>OpenSSL (C)</td><td>ECDSA timing ~300ns → F</td>
+        <td><span class="pill s-bad">blocked</span></td></tr>
+      <tr><td><code>2019-9155</code></td><td>OpenPGP.js (JS)</td><td>invalid-curve ECDH → D</td>
         <td><span class="pill s-lit">literature_only</span></td></tr>
     </tbody>
   </table></div>
-  <div class="note"><b>Vì sao "partially"</b><br>
+  <div class="note"><b>Vì sao "partially" / "blocked"</b><br>
     PuTTY khôi phục khóa P-521 thật qua HNP recentered, nhưng chữ ký là synthetic (không phải binary PuTTY) nên
     giữ <code>partially</code>. go-jose xác nhận thiếu curve-check đúng ranh giới 1.0.3→1.0.4, nhưng Go stdlib hiện
-    đại chặn rò âm thầm. OpenSSL timing cần host Linux x86_64 pin core — không đo trên máy M1, ghi rõ là literature_only.</div>
+    đại chặn rò âm thầm. OpenSSL: đã đo detection-level cặp 3.0.15/3.0.16 bằng OpenSSL thật (D6, aarch64
+    <code>cntvct_el0</code>, 40 ns/tick) — kết quả null (<code>detectable=false</code>); host không đủ chuẩn
+    ~300 ns (cần Linux x86_64 pin core, tắt turbo) và chưa trích khóa nên dossier để <code>blocked</code>, không
+    overclaim. OpenPGP.js chưa dựng build/oracle → <code>literature_only</code>.</div>
 </div></section>
 
 <section id="how"><div class="wrap">
@@ -346,7 +351,9 @@ footer .mono{font-family:var(--mono)}
   <h3>Những quyết định làm nên tính tin cậy</h3>
   <ul class="steps">
     <li><b>Evidence có cấu trúc.</b> <span>Mỗi run: <code>manifest.json</code> (SHA-256 mọi file), observations, metrics,
-      evaluation, environment, report. Chạy lại luôn tạo run_id mới.</span></li>
+      evaluation, environment, report. Chạy lại luôn tạo run_id mới. Bản đã biên tập (manifest + artifact công khai,
+      đường dẫn tương đối, <b>không</b> có ground truth) được commit trong <code>evidence/</code>; <code>runs/</code> thô
+      vẫn bị <code>.gitignore</code> vì chứa đường dẫn tuyệt đối của host và khoá lab của Track D.</span></li>
     <li><b>Status tách outcome.</b> <span><code>completed</code> chỉ nghĩa pipeline chạy xong; kết quả thật nằm ở
       outcome (<code>recovered</code> / <code>not_recovered</code> / <code>detected</code>…).</span></li>
     <li><b>Thống kê thành thật.</b> <span>Success-rate theo N với khoảng tin cậy Wilson 95%; giữ cả trial thất bại và
@@ -360,7 +367,12 @@ footer .mono{font-family:var(--mono)}
   <div class="kicker">Cách chạy</div>
   <h2>Bắt đầu trong vài lệnh</h2>
   <p class="lead">Yêu cầu: Node 22 (pnpm), Python 3.12 (uv), Foundry; một số tái hiện CVE cần Docker/npm/JDK.
-    Test nặng (P-521) đánh dấu <code>slow</code> nên mặc định bỏ qua.</p>
+    Test nặng (P-521) đánh dấu <code>slow</code> nên mặc định bỏ qua. Các entry point lab
+    (<code>make cycle</code>, <code>make run-track</code>, <code>make report</code>, <code>make dashboard</code>) chạy
+    Python <b>trong image <code>ecclab/lab</code></b> vì <code>fpylll</code>/<code>cysignals</code> cần toolchain C;
+    <code>HOST_PY=1</code> chạy lại đúng lệnh đó bằng toolchain host. Stack sản phẩm dựng bằng
+    <code>make lab-up PROFILE=standard</code> (chỉ <code>edge</code> publish <code>127.0.0.1:8443</code>) và
+    <code>make verify-images</code> đối chiếu digest image với container đang chạy.</p>
   <pre><span class="c"># cài phụ thuộc</span>
 pnpm install  <span class="c">&amp;&amp;</span>  uv sync
 
@@ -375,7 +387,7 @@ make <span class="p">test-eplus</span>        <span class="c"># Track E+ lattice
   <pre><span class="c"># baseline ECDLP (track A) — một run thật</span>
 uv run python -m lab.cli run --track A --curve toy24 --solver rho --seed 7 --budget 30
 
-<span class="c"># 6 CVE historical: build thật + sinh dossier + registry</span>
+<span class="c"># 7 CVE historical: build thật + sinh dossier + registry</span>
 uv run python -m lab.cve.run_h <span class="p">--live</span> --out data/public-corpus
 
 <span class="c"># quét success-rate HNP (CI 95%) + sinh corpus challenge D8</span>

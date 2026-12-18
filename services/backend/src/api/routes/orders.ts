@@ -10,6 +10,8 @@ const PUBLIC_MESSAGE = {
   INVALID_REQUEST: "request body must be {\"jwe\": \"<compact JWE>\"} with a valid order payload",
   ENVELOPE_REJECTED: "envelope rejected",
   ORDER_REJECTED: "order rejected",
+  // A rejected order is terminal and idempotent by orderHash: re-sending the same signed order is a no-op.
+  ORDER_ALREADY_REJECTED: "order already rejected; sign a new order",
 } as const;
 
 export function orderRoutes(app: FastifyInstance, cfg: AppConfig, db: Db, client: PublicClient, now: () => Date, telemetry?: Telemetry) {

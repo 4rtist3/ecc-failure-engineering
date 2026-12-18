@@ -20,7 +20,8 @@
       "coordinate_range": "in_range",
       "validator_result": "accept",
       "protocol_result": "accept",
-      "vulnerable_behavior": "accept"
+      "vulnerable_behavior": "accept",
+      "point_class": "valid"
     },
     {
       "id": "D4-valid-1",
@@ -36,7 +37,8 @@
       "coordinate_range": "in_range",
       "validator_result": "accept",
       "protocol_result": "accept",
-      "vulnerable_behavior": "accept"
+      "vulnerable_behavior": "accept",
+      "point_class": "valid"
     },
     {
       "id": "D4-infinity-0",
@@ -52,7 +54,8 @@
       "coordinate_range": "in_range",
       "validator_result": "reject",
       "protocol_result": "reject",
-      "vulnerable_behavior": "reject"
+      "vulnerable_behavior": "reject",
+      "point_class": "infinity"
     },
     {
       "id": "D4-out_of_range-0",
@@ -68,7 +71,8 @@
       "coordinate_range": "out_of_range",
       "validator_result": "reject",
       "protocol_result": "reject",
-      "vulnerable_behavior": "reject"
+      "vulnerable_behavior": "reject",
+      "point_class": "out_of_range"
     },
     {
       "id": "D4-off_curve-0",
@@ -84,7 +88,8 @@
       "coordinate_range": "in_range",
       "validator_result": "reject",
       "protocol_result": "reject",
-      "vulnerable_behavior": "accept"
+      "vulnerable_behavior": "accept",
+      "point_class": "off_curve"
     },
     {
       "id": "D4-subgroup-0",
@@ -100,7 +105,8 @@
       "coordinate_range": "in_range",
       "validator_result": "reject",
       "protocol_result": "reject",
-      "vulnerable_behavior": "accept"
+      "vulnerable_behavior": "accept",
+      "point_class": "subgroup"
     },
     {
       "id": "D4-subgroup-1",
@@ -116,7 +122,8 @@
       "coordinate_range": "in_range",
       "validator_result": "reject",
       "protocol_result": "reject",
-      "vulnerable_behavior": "accept"
+      "vulnerable_behavior": "accept",
+      "point_class": "subgroup"
     },
     {
       "id": "D4-subgroup-2",
@@ -132,7 +139,8 @@
       "coordinate_range": "in_range",
       "validator_result": "reject",
       "protocol_result": "reject",
-      "vulnerable_behavior": "accept"
+      "vulnerable_behavior": "accept",
+      "point_class": "subgroup"
     },
     {
       "id": "D4-subgroup-3",
@@ -148,7 +156,8 @@
       "coordinate_range": "in_range",
       "validator_result": "reject",
       "protocol_result": "reject",
-      "vulnerable_behavior": "accept"
+      "vulnerable_behavior": "accept",
+      "point_class": "subgroup"
     },
     {
       "id": "D4-subgroup-4",
@@ -164,7 +173,8 @@
       "coordinate_range": "in_range",
       "validator_result": "reject",
       "protocol_result": "reject",
-      "vulnerable_behavior": "accept"
+      "vulnerable_behavior": "accept",
+      "point_class": "subgroup"
     }
   ],
   "curve_id": "D4-target"

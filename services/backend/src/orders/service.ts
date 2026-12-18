@@ -18,7 +18,7 @@ export interface SubmitDeps {
 
 export type SubmitResult =
   | { status: 202; orderHash: string; orderStatus: OrderStatus }
-  | { status: 400 | 422; code: "INVALID_REQUEST" | "ENVELOPE_REJECTED" | "ORDER_REJECTED"; reason: string };
+  | { status: 400 | 409 | 422; code: "INVALID_REQUEST" | "ENVELOPE_REJECTED" | "ORDER_REJECTED" | "ORDER_ALREADY_REJECTED"; reason: string };
 
 /** The single public outcome of any post-parse failure. `reason` is for server logs only. */
 const POST_PARSE_REFUSAL = (reason: string): SubmitResult => ({ status: 422, code: "ORDER_REJECTED", reason });
@@ -95,7 +95,12 @@ export async function submitOrder(deps: SubmitDeps, compactJwe: unknown): Promis
     payload: env.payload,
   });
   // A duplicate still in `received` (earlier chain check hit an RPC error) gets re-checked: resubmitting is the user's retry.
-  if (!ins.inserted && ins.status !== "received") return { status: 202, orderHash: v.orderHash, orderStatus: ins.status };
+  // A duplicate that already ended `rejected` can never run again — the insert is keyed by (chain, router, orderHash)
+  // and only a `validated` order gets a relay job — so a 202 here would promise work that will not happen (L5).
+  if (!ins.inserted && ins.status !== "received") {
+    if (ins.status === "rejected") return { status: 409, code: "ORDER_ALREADY_REJECTED", reason: "duplicate_of_rejected_order" };
+    return { status: 202, orderHash: v.orderHash, orderStatus: ins.status };
+  }
   const out = await advanceReceived(deps, ins.id, { owner: v.owner as `0x${string}`, nonce: v.order.nonce, deadline: v.order.deadline });
   return { status: 202, orderHash: v.orderHash, orderStatus: out.orderStatus };
 }

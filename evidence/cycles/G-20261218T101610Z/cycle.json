@@ -1,0 +1,27 @@
+{
+  "track": "G",
+  "verdict": "fixed_verified",
+  "verdict_vi": "T\u1ea5n c\u00f4ng th\u00e0nh c\u00f4ng \u1edf b\u1ea3n l\u1ed7i v\u00e0 b\u1ecb ch\u1eb7n \u1edf b\u1ea3n v\u00e1",
+  "before": {
+    "track": "G",
+    "profile": "G_weak_policy",
+    "status": "completed",
+    "outcome": "accepted_invalid",
+    "attack_succeeded": true,
+    "manifest": "../../track-g/20261218T101610Z/manifest.json",
+    "curve": "P-256 (JWT ES256) + secp256k1 (orders)",
+    "build": "lab/track_g verifier adapters (strict/lax, jwt_es256 strict/weak; policy from the profile)"
+  },
+  "after": {
+    "track": "G",
+    "profile": "fixed",
+    "status": "completed",
+    "outcome": "enforced",
+    "attack_succeeded": false,
+    "manifest": "../../track-g/20261218T101610Z-2/manifest.json",
+    "curve": "P-256 (JWT ES256) + secp256k1 (orders)",
+    "build": "lab/track_g verifier adapters (strict/lax, jwt_es256 strict/weak; policy from the profile)"
+  },
+  "attack_unchanged": true,
+  "parameter_changed": "deploy/profiles/G_weak_policy.yaml \u2192 deploy/profiles/fixed.yaml"
+}

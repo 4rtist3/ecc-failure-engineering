@@ -5,9 +5,15 @@
  * wall time by clock_gettime(CLOCK_MONOTONIC) and a hardware counter — RDTSC on x86, the ARM
  * virtual counter CNTVCT_EL0 on aarch64 (a fixed-frequency counter, not core cycles).
  *
- * usage: d6_probe <vuln|ct> <trials> [scale]
- * output: one JSON object per trial, the two bit classes measured back to back (interleaved):
- *   {"trial":0,"ns":[<bit0>,<bit1>],"cyc":[<bit0>,<bit1>]}
+ * Both targets are measured in ONE process, interleaved pair by pair: every trial measures the
+ * vuln and the ct build back to back, and which of the two goes first alternates per trial, so
+ * background noise / thermal drift hits both sides of a pair equally instead of biasing one side
+ * (review item L12). The timestamp of a record is read from CLOCK_MONOTONIC immediately BEFORE
+ * that measurement — it is part of the measurement record, not assigned when the file is written.
+ *
+ * usage: d6_probe <trials> [scale]
+ * output: one JSON object per measurement, in measurement order (4 per trial):
+ *   {"trial":0,"target":"vuln","bit":0,"ns":40,"cyc":1,"ts":1234567890}
  * The last line carries a checksum so the compiler cannot drop the work. */
 #include <stdint.h>
 #include <stdio.h>
@@ -51,37 +57,36 @@ static uint64_t work(unsigned secret_bit, int constant_time, uint32_t scale) {
 }
 
 int main(int argc, char **argv) {
-  if (argc < 3 || argc > 4) {
-    fprintf(stderr, "usage: d6_probe <vuln|ct> <trials> [scale]\n");
+  if (argc < 2 || argc > 3) {
+    fprintf(stderr, "usage: d6_probe <trials> [scale]\n");
     return 2;
   }
-  if (strcmp(argv[1], "vuln") != 0 && strcmp(argv[1], "ct") != 0) {
-    fprintf(stderr, "target must be vuln or ct\n");
-    return 2;
-  }
-  int ct = strcmp(argv[1], "ct") == 0;
-  long trials = atol(argv[2]);
-  uint32_t scale = argc == 4 ? (uint32_t)strtoul(argv[3], NULL, 10) : 20000u;
+  long trials = atol(argv[1]);
+  uint32_t scale = argc == 3 ? (uint32_t)strtoul(argv[2], NULL, 10) : 20000u;
   if (trials <= 0 || scale == 0) {
     fprintf(stderr, "trials and scale must be positive\n");
     return 2;
   }
-  uint64_t sum = 0;
+  uint64_t sum_vuln = 0, sum_ct = 0;
   for (long t = 0; t < trials; t++) {
-    uint64_t ns[2], cyc[2];
-    for (int b = 0; b < 2; b++) {
-      uint64_t c0 = cycles_now(), n0 = ns_now();
-      uint64_t acc = work((unsigned)b, ct, scale);
-      uint64_t n1 = ns_now(), c1 = cycles_now();
-      ns[b] = n1 - n0;
-      cyc[b] = c1 - c0;
-      sum += acc;
+    for (int j = 0; j < 2; j++) {
+      /* even trial: vuln then ct — odd trial: ct then vuln */
+      int ct = (t & 1) ? (j == 0) : (j == 1);
+      const char *target = ct ? "ct" : "vuln";
+      for (int b = 0; b < 2; b++) {
+        uint64_t ts = ns_now(); /* measurement-time stamp, outside the timed region */
+        uint64_t c0 = cycles_now(), n0 = ns_now();
+        uint64_t acc = work((unsigned)b, ct, scale);
+        uint64_t n1 = ns_now(), c1 = cycles_now();
+        if (ct) sum_ct += acc; else sum_vuln += acc;
+        printf("{\"trial\":%ld,\"target\":\"%s\",\"bit\":%d,\"ns\":%llu,\"cyc\":%llu,\"ts\":%llu}\n", t,
+               target, b, (unsigned long long)(n1 - n0), (unsigned long long)(c1 - c0),
+               (unsigned long long)ts);
+      }
     }
-    printf("{\"trial\":%ld,\"ns\":[%llu,%llu],\"cyc\":[%llu,%llu]}\n", t,
-           (unsigned long long)ns[0], (unsigned long long)ns[1],
-           (unsigned long long)cyc[0], (unsigned long long)cyc[1]);
   }
-  g_sink = sum;
-  printf("{\"checksum\":\"%016llx\",\"cycles_counter\":\"%s\"}\n", (unsigned long long)sum, CYCLES_COUNTER);
+  g_sink = sum_vuln + sum_ct;
+  printf("{\"checksum\":{\"vuln\":\"%016llx\",\"ct\":\"%016llx\"},\"cycles_counter\":\"%s\"}\n",
+         (unsigned long long)sum_vuln, (unsigned long long)sum_ct, CYCLES_COUNTER);
   return 0;
 }

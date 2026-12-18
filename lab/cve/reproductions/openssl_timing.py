@@ -1,29 +1,84 @@
 """CVE-2024-13176 — OpenSSL ECDSA timing side-channel (~300 ns). Maps to Track F.
 
-LITERATURE ONLY: a faithful measurement needs a Linux x86_64 host with core pinning and turbo
-disabled (ADR 0010). Nothing in this module pins a core or switches turbo off, so it does NOT
-measure — whatever the host is (the author's arm64 machines, an x86_64 CI runner). The host flag
-and the reason are reported from the live host, never assumed. The Track F methodology (controls,
-effect size/CI, HNP threading) is established on synthetic controls in M7; the OpenSSL
-vuln-vs-fixed timing pair that Track F did measure on an aarch64 host (no detectable difference)
-is recorded by `make track-f-openssl` in data/public-corpus/D6/openssl-cve-2024-13176-timing.json.
+What was measured: a committed detection-level record (`D6/openssl-cve-2024-13176-timing.json`)
+timed real OpenSSL 3.0.15 (vulnerable) and 3.0.16 (patched) P-521 signing on an aarch64 host with
+the ARM generic timer `cntvct_el0` (40 ns/tick). That host is NOT suitable for the ~300 ns CVE
+timing (needs Linux x86_64, core pinning, turbo off), and the record found no detectable
+difference (`detectable=false`); no key extraction was attempted. The honest dossier status is
+therefore `blocked` (a real attempt that could not reproduce the vulnerability), never
+`reproduced`/`partially_reproduced`.
+
+If the committed D6 record is absent, this module reports `literature_only` with a reason that
+describes the live host; it never claims a measurement it does not have.
 """
 
 import json
+from pathlib import Path
+
+_RECORD = Path(__file__).resolve().parents[3] / "data" / "public-corpus" / "D6" / "openssl-cve-2024-13176-timing.json"
 
 
-def attempt() -> dict:
-    """No measurement here; record the honest literature-only status with a reason that describes THIS host."""
+def _load_record(path: Path | None = None) -> dict | None:
+    p = path or _RECORD
+    try:
+        doc = json.loads(p.read_text())
+    except (OSError, json.JSONDecodeError):
+        return None
+    rec = doc.get("record") or {}
+    if rec.get("cve") != "CVE-2024-13176" or rec.get("level") != "detection":
+        return None
+    return doc
+
+
+def attempt(record_path: Path | None = None) -> dict:
+    """Summarise the committed detection-level measurement (or literature_only if it is absent)."""
+    doc = _load_record(record_path)
+    if doc is not None:
+        rec = doc["record"]
+        builds = rec.get("builds", {})
+        diff = rec.get("difference", {})
+        vuln, patched = builds.get("vuln", {}), builds.get("patched", {})
+        suitable = bool(rec.get("host_suitable_for_cve_timing", False))
+        reason = (
+            f"real OpenSSL {vuln.get('openssl', '?')} vs {patched.get('openssl', '?')} timed at detection level "
+            f"(counter {rec.get('counter_source', '?')}, {vuln.get('n', '?')} signatures/build): "
+            f"median {vuln.get('median_ns', 0) / 1e6:.3f} ms vs {patched.get('median_ns', 0) / 1e6:.3f} ms, "
+            f"detectable={str(bool(diff.get('detectable'))).lower()}; host_suitable_for_cve_timing={str(suitable).lower()} "
+            "(needs Linux x86_64, core pinning, turbo off); key extraction not attempted — blocked from reproduction."
+        )
+        return {
+            "tier": "real_build",
+            "component": "OpenSSL (ECDSA inversion timing)",
+            "ok": False,
+            "host_suitable_for_cve_timing": suitable,
+            "measurement": {
+                "level": rec.get("level"),
+                "record": "data/public-corpus/D6/openssl-cve-2024-13176-timing.json",
+                "not_rdtsc": rec.get("not_rdtsc"),
+                "counter_source": rec.get("counter_source"),
+                "iters": vuln.get("n"),
+                "vuln_median_ns": vuln.get("median_ns"),
+                "patched_median_ns": patched.get("median_ns"),
+                "median_diff_ns": diff.get("median_diff_ns"),
+                "relative_diff": diff.get("relative_diff"),
+                "detectable": diff.get("detectable"),
+                "key_extraction_attempted": rec.get("key_extraction_attempted"),
+                "key_recovered": rec.get("key_recovered"),
+            },
+            "evidence_path": "data/public-corpus/D6/openssl-cve-2024-13176-timing.json",
+            "reason": reason,
+        }
+
     from lab.track_f.environment import describe_timing_host
 
     host = describe_timing_host()
     suitable = bool(host.get("host_suitable_for_cve_timing", False))
     if suitable:
-        reason = ("not measured here: this host is Linux x86_64 but nothing in this module pins the core or "
-                  "disables turbo, so a ~300 ns ECDSA timing would not be faithful (ADR 0010).")
+        reason = ("no committed D6 OpenSSL record: this host is Linux x86_64 but no measurement was run here "
+                  "(needs core pinning and turbo off to time ~300 ns; ADR 0010).")
     else:
-        reason = (f"host {host['host']['machine']} not suitable for ~300 ns ECDSA timing (ADR 0010): "
-                  "needs Linux x86_64, core pinning, turbo off. Not measured here.")
+        reason = (f"no committed D6 OpenSSL record; host {host['host']['machine']} not suitable for ~300 ns "
+                  "ECDSA timing (ADR 0010): needs Linux x86_64, core pinning, turbo off.")
     return {
         "tier": "literature_only",
         "component": "OpenSSL (ECDSA inversion timing)",

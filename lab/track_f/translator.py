@@ -11,14 +11,15 @@ gate. Everything here is SYNTHETIC: the timing signal is a calibrated branch, no
 
 import hashlib
 import random
-import statistics
 
 from lab.common.curves import Curve
 from lab.common.ec import mul
 from lab.common.ecdsa import sign
 from lab.track_e.hnp import recover_msb
+from lab.track_f.threshold import VALIDATION_THRESHOLD, unlabeled_threshold
 
-VALIDATION_THRESHOLD = 0.9
+#: same fitter, same name as before: the threshold is defined once in lab/track_f/threshold.py.
+_unlabeled_threshold = unlabeled_threshold
 
 
 def _msg_hash(c: Curve, i: int) -> int:
@@ -45,35 +46,47 @@ def paired_signatures(c: Curve, msb_bits: str, zero_msb_bits: int, seed: int):
 
 
 def identify_leak(traces: list[dict], truth_bits: str, claimed_quantity: str = "nonce_msb") -> dict:
-    """Validate that timing predicts the TRUTH MSB bits on a holdout (not just any label)."""
-    rows = [t for t in traces if not t.get("error")]
+    """Fit a timing threshold on the first half WITHOUT labels, then validate on the held-out half
+    against the truth MSB bits. The leak hypothesis fixes the direction (slower trace => bit 1);
+    the direction is never picked from ground-truth labels."""
+    rows = [(i, t) for i, t in enumerate(traces) if not t.get("error")]
+    if len(rows) < 4:
+        return {"quantity": "unverified", "validated": False, "holdout_accuracy": 0.0}
     half = len(rows) // 2
-    thr = statistics.median([r["ns"] for r in rows[:half]])
-    hi_is_1 = statistics.median([r["ns"] for r in rows[:half] if r["bit"] == 1] or [thr]) >= thr
-    correct = sum(((rows[half + i]["ns"] >= thr) == hi_is_1) == (truth_bits[half + i] == "1")
-                  for i in range(len(rows) - half))
-    acc = correct / max(1, len(rows) - half)
+    train = [t["ns"] for _, t in rows[:half]]
+    holdout = rows[half:]
+    thr = _unlabeled_threshold(train)
+    correct = sum((int(t["ns"] >= thr) == int(truth_bits[i] == "1"))
+                  for i, t in holdout)
+    acc = correct / max(1, len(holdout))
     validated = acc >= VALIDATION_THRESHOLD
-    return {"quantity": claimed_quantity if validated else "unverified", "validated": validated, "holdout_accuracy": acc}
+    return {
+        "quantity": claimed_quantity if validated else "unverified",
+        "validated": validated,
+        "holdout_accuracy": acc,
+        "threshold_ns": thr,
+        "direction": "ns>=threshold => bit=1",
+        "n_train": half,
+        "n_holdout": len(holdout),
+    }
 
 
-def _predict_msb(traces: list[dict]) -> list[int]:
-    thr = statistics.median([t["ns"] for t in traces])
-    c0 = statistics.median([t["ns"] for t in traces if t["bit"] == 0] or [thr])
-    c1 = statistics.median([t["ns"] for t in traces if t["bit"] == 1] or [thr])
-    hi_is_1 = c1 >= c0
-    return [int((t["ns"] >= thr) == hi_is_1) for t in traces]
+def _predict_msb(traces: list[dict], threshold_ns: float) -> list[int]:
+    """Classify each trace from its timing alone — no ground-truth `bit` label is consulted."""
+    return [int(t.get("ns", 0.0) >= threshold_ns) for t in traces]
 
 
 def to_constraint_and_recover(c: Curve, leak: dict, *, traces=None, truth_bits=None,
                               zero_msb_bits: int = 8, budget: float = 60, seed: int = 1) -> dict:
     """Open the gate ONLY for a validated nonce_msb leak. Then thread timing→key: build paired
-    signatures, select those PREDICTED (from timing) to be biased, and recover via the HNP lattice.
-    Without traces/truth it cannot thread, so it stays gated at detection."""
-    if not leak.get("validated") or leak.get("quantity") != "nonce_msb" or traces is None or truth_bits is None:
+    signatures, select those PREDICTED (from timing alone) to be biased, and recover via the HNP
+    lattice. `truth_bits` is ground truth used only to construct the synthetic signer and to judge
+    the recovered key — never to predict/select signatures. Without traces it stays gated."""
+    if (not leak.get("validated") or leak.get("quantity") != "nonce_msb"
+            or "threshold_ns" not in leak or traces is None or truth_bits is None):
         return {"gated": True, "stage": "detection_only", "reason": "leak not a validated nonce_msb constraint"}
     d, Q, sigs = paired_signatures(c, truth_bits, zero_msb_bits, seed)
-    predicted = _predict_msb(traces)
+    predicted = _predict_msb(traces, float(leak["threshold_ns"]))
     biased = [sigs[i] for i in range(min(len(sigs), len(predicted))) if predicted[i] == 0]
     found, meta = recover_msb(c, Q, biased, zero_msb_bits=zero_msb_bits)
     return {

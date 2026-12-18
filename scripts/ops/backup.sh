@@ -7,6 +7,11 @@ mkdir -p "$(dirname "$OUT")"
 uv run python -m lab.ops.backup "$OUT"
 # Optional DB dump (only if the lab postgres is running on 55432)
 if pg_isready -h 127.0.0.1 -p 55432 >/dev/null 2>&1; then
-  PGPASSWORD=ecclab pg_dump -h 127.0.0.1 -p 55432 -U ecclab ecclab > "${OUT%.tar.gz}.sql" || true
+  SQL="${OUT%.tar.gz}.sql"
+  if ! PGPASSWORD=ecclab pg_dump -h 127.0.0.1 -p 55432 -U ecclab ecclab > "$SQL"; then
+    rm -f "$SQL"
+    echo "ERROR: pg_dump failed; evidence tarball kept at $OUT" >&2
+    exit 1
+  fi
 fi
 echo "backup -> $OUT"

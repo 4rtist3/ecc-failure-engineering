@@ -1,4 +1,4 @@
-.PHONY: images image-lab image-foundry image-backend image-edge image-openssl images-ensure track-f-openssl sol-libs test test-py-c test-sol-c test-ts-c test-host doctor test-ts test-py test-sol test-slow test-m5 test-m6 test-dapp test-m7 test-m8 test-m9 test-eplus test-dapp-e2e chain-down chain-reset test-chain db-up db-down test-backend test-backend-smoke chain-up seed-secrets compose-env print-compose lab-config lab-down lab-logs seed-demo smoke lab-switch cycle run-track report reset-demo dashboard
+.PHONY: images image-lab image-foundry image-backend image-edge image-openssl images-ensure track-f-openssl sol-libs test test-py-c test-sol-c test-ts-c test-host doctor test-ts test-py test-sol test-slow test-m5 test-m6 test-dapp test-m7 test-m8 test-m9 test-eplus test-dapp-e2e chain-down chain-reset test-chain db-up db-down test-backend test-backend-smoke chain-up seed-secrets compose-env print-compose lab-config lab-down lab-logs verify-images seed-demo smoke lab-switch cycle run-track report reset-demo dashboard
 
 doctor:
 	@bash scripts/doctor/doctor.sh
@@ -10,6 +10,8 @@ DOCKER ?= $(shell docker info >/dev/null 2>&1 && echo docker || echo sudo docker
 # uid:gid of the INVOKING user (sudo sets SUDO_UID/SUDO_GID): under `sudo make` the containers still run as the
 # operator, not as root, so they match the 0700 secret dirs. `OWN` hands root-created files back to them.
 UIDGID := $(or $(SUDO_UID),$(shell id -u)):$(or $(SUDO_GID),$(shell id -g))
+COMPOSE_UID := $(firstword $(subst :, ,$(UIDGID)))
+COMPOSE_GID := $(lastword $(subst :, ,$(UIDGID)))
 OWN := $(if $(SUDO_UID),chown $(SUDO_UID):$(SUDO_GID),true)
 
 images: image-lab image-foundry image-backend image-edge
@@ -162,8 +164,8 @@ COMPOSE = $(DOCKER) compose --project-name "$(COMPOSE_PROJECT_NAME)" --env-file 
 
 compose-env:
 	@mkdir -p runtime
-	@printf 'SWAP_PROFILE=%s\nCOMPOSE_PROJECT_NAME=%s\nUIDGID=%s\nGIT_COMMIT=%s\nEDGE_PORT=%s\nEDGE_BIND=%s\n' \
-	    '$(PROFILE)' '$(COMPOSE_PROJECT_NAME)' '$(UIDGID)' '$(GIT_COMMIT)' '$(EDGE_PORT)' '$(EDGE_BIND)' > $(COMPOSE_ENV)
+	@printf 'SWAP_PROFILE=%s\nCOMPOSE_PROJECT_NAME=%s\nUIDGID=%s\nUID=%s\nGID=%s\nGIT_COMMIT=%s\nEDGE_PORT=%s\nEDGE_BIND=%s\n' \
+	    '$(PROFILE)' '$(COMPOSE_PROJECT_NAME)' '$(UIDGID)' '$(COMPOSE_UID)' '$(COMPOSE_GID)' '$(GIT_COMMIT)' '$(EDGE_PORT)' '$(EDGE_BIND)' > $(COMPOSE_ENV)
 	@$(OWN) runtime $(COMPOSE_ENV)
 
 # For scripts that must call compose with exactly the operator contract above (scripts/ops/lab-switch.sh).
@@ -180,9 +182,14 @@ lab-config: compose-env
 	@$(COMPOSE) config -q && echo "compose config OK ($(PROFILE))"
 
 lab-up: seed-secrets sol-libs lab-config
+	# the lab evidence bundle directory must exist and belong to the operator BEFORE compose mounts it (see edge.yml)
+	@mkdir -p apps/dapp/public/lab && $(OWN) apps/dapp/public/lab
 	# build FIRST, then read image ids: the manifest must attest to the image that actually runs, not a previous build
 	$(COMPOSE) build
-	@eval "$$(DOCKER='$(DOCKER)' bash scripts/ops/image-digests.sh)"; $(COMPOSE) up -d --build --wait
+	# The digests must reach compose through the env FILE: when DOCKER falls back to `sudo docker`, sudo resets the
+	# environment, so `export`ed shell values are dropped and lab-runner would record empty image provenance.
+	@DOCKER='$(DOCKER)' bash scripts/ops/image-digests.sh | sed 's/^export //' > runtime/image-pins.env; \
+	  cat runtime/image-pins.env >> $(COMPOSE_ENV); $(COMPOSE) up -d --build --wait
 	@echo "profile=$(PROFILE) up. DApp+API: https://127.0.0.1:$(or $(EDGE_PORT),8443)  (build the DApp with VITE_BACKEND_URL=/api)"
 	@mkdir -p runtime && printf '%s\n' '$(PROFILE)' > runtime/current-profile && $(OWN) runtime/current-profile
 
@@ -196,6 +203,23 @@ lab-switch:
 lab-logs: compose-env
 	$(COMPOSE) logs -f
 
+# Image provenance (review L12 "pin tag không digest"). A locally built image has no registry digest to pin by
+# tag, so `make lab-up` records the CONTENT digest (image id) of every lab image in runtime/image-pins.env and
+# forwards it to lab-runner, which writes it into the run manifest. This target proves the containers that are
+# running NOW are still those images — a rebuild after the last `lab-up` shows up as DRIFT instead of silently
+# putting a different image behind an old manifest.
+verify-images:
+	@set -e; ok=1; \
+	for svc in api relayer indexer lab-runner; do \
+	  key=DOCKER_IMAGE_DIGEST_$$(printf '%s' "$$svc" | tr 'a-z-' 'A-Z_'); \
+	  want=$$(sed -n "s/^$$key=//p" runtime/image-pins.env 2>/dev/null); \
+	  got=$$($(DOCKER) inspect --format '{{.Image}}' $(COMPOSE_PROJECT_NAME)-$$svc-1 2>/dev/null || echo missing); \
+	  if [ -z "$$want" ]; then echo "$$svc: no recorded digest (run make lab-up)"; ok=0; \
+	  elif [ "$$want" = "$$got" ]; then echo "$$svc: OK $$got"; \
+	  else echo "$$svc: DRIFT recorded=$$want running=$$got"; ok=0; fi; \
+	done; \
+	if [ $$ok -eq 1 ]; then echo "image provenance OK"; else echo "image provenance MISMATCH" >&2; exit 1; fi
+
 # Fresh chain: deploy + seed (Alice = anvil #1, relayer = anvil #2, pool 100k/200k).
 seed-demo:
 	@bash scripts/chain/reset.sh
@@ -205,14 +229,27 @@ smoke:
 
 # Một lệnh cho vòng lặp đề bài: tấn công bản lỗi → đổi parameter → tấn công lại (phải thất bại).
 # Tham số lỗi nằm ở deploy/profiles/<profile>.yaml; tấn công giữ nguyên ở cả hai lần.
+#
+# Lab Python chạy trong image ecclab/lab (cùng môi trường sinh artifact đã commit: ECCLAB_IMAGE=lab, fpylll/cysignals
+# đã cài sẵn). Host venv có thể thiếu fpylll/cysignals — hai gói này cần toolchain C để build — nên `uv run` không
+# phải lúc nào cũng dùng được. HOST_PY=1 chạy lại đúng các entry point đó bằng toolchain host (uv).
+# Values are passed EXPLICITLY (never `-e VAR`): `sudo docker` resets the environment, so a passthrough would be empty.
+LAB_RUN = $(DOCKER) run --rm --init --user $(UIDGID) -v "$(CURDIR)":/w -w /w
+LAB_ENV = -e GIT_COMMIT="$(GIT_COMMIT)" \
+          -e DOCKER_IMAGE_DIGEST_API="$$DOCKER_IMAGE_DIGEST_API" \
+          -e DOCKER_IMAGE_DIGEST_RELAYER="$$DOCKER_IMAGE_DIGEST_RELAYER" \
+          -e DOCKER_IMAGE_DIGEST_INDEXER="$$DOCKER_IMAGE_DIGEST_INDEXER" \
+          -e DOCKER_IMAGE_DIGEST_LAB_RUNNER="$$DOCKER_IMAGE_DIGEST_LAB_RUNNER"
+LAB_PY = $(if $(HOST_PY),uv run python,$(LAB_RUN) $(LAB_ENV) ecclab/lab python)
+
 cycle:
-	uv run python -m lab.cycle --track $(TRACK)
+	@eval "$$(DOCKER='$(DOCKER)' bash scripts/ops/image-digests.sh)"; $(LAB_PY) -m lab.cycle --track $(TRACK)
 
 run-track:
-	@eval "$$(DOCKER='$(DOCKER)' bash scripts/ops/image-digests.sh)"; uv run python -m lab.run_track --track $(TRACK) --profile $(PROFILE)
+	@eval "$$(DOCKER='$(DOCKER)' bash scripts/ops/image-digests.sh)"; $(LAB_PY) -m lab.run_track --track $(TRACK) --profile $(PROFILE)
 
 report:
-	uv run python -m lab.cli report --run-id $(RUN_ID)
+	$(LAB_PY) -m lab.cli report --run-id $(RUN_ID)
 
 # Destructive: removes the lab DB volume and chain state. Export evidence first.
 reset-demo: compose-env
@@ -221,4 +258,4 @@ reset-demo: compose-env
 
 # Dashboard read-only + bundle bằng chứng cho tab "Kết quả lab" của DApp (apps/dapp/public/lab/).
 dashboard:
-	uv run python -m lab.reporting.dashboard --bundle apps/dapp/public/lab
+	$(LAB_PY) -m lab.reporting.dashboard --bundle apps/dapp/public/lab

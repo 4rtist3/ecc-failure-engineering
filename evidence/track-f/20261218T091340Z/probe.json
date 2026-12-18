@@ -1,0 +1,40 @@
+{
+  "probe_source": "lab/track_f/probe/probe.c",
+  "probe_binary": "runtime/track_f/probe",
+  "probe_sha256": "ac3525de55e2bd585e4a8d25d1a37d35a3fff5c78bec0d73575605d9af7db169",
+  "compiler": "gcc: gcc (Debian 12.2.0-14+deb12u1) 12.2.0",
+  "timer": {
+    "timer": "clock_gettime(CLOCK_MONOTONIC)",
+    "resolution_ns": 40.0,
+    "resolution_method": "measured in C: median of smallest observed increments",
+    "calibrated_by": "runtime/track_f/probe"
+  },
+  "host": {
+    "os": "Linux 7.0.0-1013-oracle",
+    "machine": "aarch64",
+    "cpu": "aarch64"
+  },
+  "host_suitable_for_cve_timing": false,
+  "reason": "Linux/aarch64: not Linux x86_64; timer resolution ~40.00 ns, no core pinning/turbo control \u2014 real-CVE timing measurement is not done here (see track-f.md)",
+  "timer_backend_is_rdtsc": false,
+  "quantization": {
+    "tick_ns": 40,
+    "n_traces_checked": 400,
+    "min_ns": 1960,
+    "max_ns": 4000,
+    "gcd_ns": 40,
+    "n_multiples_of_tick": 400,
+    "fraction_multiples_of_tick": 1.0,
+    "all_multiples_of_tick": true
+  },
+  "host_native_probe": {
+    "built_by": "host gcc (outside the ecclab/lab container)",
+    "compiler": "gcc (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0",
+    "command": "gcc -O2 -o runtime/track_f/probe-host-native lab/track_f/probe/probe.c && runtime/track_f/probe-host-native timer",
+    "output": {
+      "timer": "clock_gettime(CLOCK_MONOTONIC)",
+      "resolution_ns": 40.0,
+      "resolution_method": "measured in C: median of smallest observed increments"
+    }
+  }
+}

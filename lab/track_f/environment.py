@@ -149,22 +149,40 @@ def _compiler() -> str:
         return f"{cmd}: unknown version"
 
 
+#: A ~300 ns CVE timing signal needs a timer whose measured resolution is well below it; 5 ns is the
+#: conservative ceiling (a Python estimate is an upper bound, so this never overstates suitability).
+MAX_CVE_TIMER_RESOLUTION_NS = 5.0
+
+
 def describe_timing_host() -> dict:
     machine = platform.machine()
     system = platform.system()
-    suitable = system == "Linux" and machine == "x86_64"
     timer = timer_info()
+    linux_x86 = system == "Linux" and machine == "x86_64"
+    fine_timer = float(timer.get("resolution_ns", 0.0)) <= MAX_CVE_TIMER_RESOLUTION_NS
+    suitable = linux_x86 and fine_timer
+    if suitable:
+        reason = (
+            f"Linux x86_64 with timer resolution ~{timer['resolution_ns']:.2f} ns <= "
+            f"{MAX_CVE_TIMER_RESOLUTION_NS:.0f} ns (still no verified core pinning/turbo control here)"
+        )
+    elif not linux_x86:
+        reason = (
+            f"{system}/{machine}: not Linux x86_64; timer resolution ~{timer['resolution_ns']:.2f} ns, "
+            "no core pinning/turbo control — real-CVE timing measurement is not done here (see track-f.md)"
+        )
+    else:
+        reason = (
+            f"Linux x86_64 but timer resolution ~{timer['resolution_ns']:.2f} ns > "
+            f"{MAX_CVE_TIMER_RESOLUTION_NS:.0f} ns, and no verified core pinning/turbo control — "
+            "real-CVE timing measurement is not done here (see track-f.md)"
+        )
     return {
         "host": {"os": f"{system} {platform.release()}", "machine": machine, "cpu": platform.processor() or machine},
         "compiler": _compiler(),
         "timer": timer,
         "host_suitable_for_cve_timing": suitable,
-        "reason": (
-            "host meets the Linux x86_64 requirement (still no core pinning/turbo control here)"
-            if suitable
-            else f"{system}/{machine}: not Linux x86_64; timer resolution ~{timer['resolution_ns']:.2f} ns, "
-            "no core pinning/turbo control — real-CVE timing measurement is not done here (see track-f.md)"
-        ),
+        "reason": reason,
     }
 
 

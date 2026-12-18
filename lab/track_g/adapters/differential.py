@@ -17,12 +17,15 @@ import subprocess
 import tempfile
 from pathlib import Path
 
-LIBRARIES = ("pyca", "secp256k1_ref", "openssl", "bouncycastle")
+LIBRARIES = ("pyca", "secp256k1_ref", "openssl", "bouncycastle", "node_forge")
 NA = "N/A"
 BC_DIR = Path(__file__).resolve().parent / "bc"
 BC_CACHE = BC_DIR / "verdicts.json"
 BC_IMAGE = "ecclab/bc"
 BC_VERSION = "bcprov-jdk18on 1.78.1"
+NF_VERSION = "1.3.3"
+NF_DIR = Path(__file__).resolve().parent / "node_forge"
+NF_CACHE = NF_DIR / "verdicts.json"
 
 # SubjectPublicKeyInfo prefixes (uncompressed point follows).
 _SPKI = {
@@ -224,10 +227,52 @@ def bouncycastle(f):
     return v, None
 
 
+# ---- node-forge (JS; raw library verification through the committed run log) -------------------------
+def nf_inputs(fixtures: list[dict]) -> list[str]:
+    """Normalized Ed25519 fixtures for lab/track_g/adapters/node_forge/verify.js.
+
+    node-forge 1.3.3 only implements Ed25519 verification (its pki layer exposes RSA public keys; there is no
+    ECDSA verifier), so ECDSA/P-256 fixtures are reported N/A by the adapter rather than as errors.
+    """
+    out = []
+    for f in fixtures:
+        n = normalize(f)
+        if n is not None and n["kind"] == "ed25519":
+            out.append("\t".join([n["kind"], n["pub"].hex(), n["msg"].hex(), n["sig"].hex()]))
+    return sorted(set(out))
+
+
+def nf_write_cache(lines: list[str], verdicts: list[str]) -> Path:
+    """Commit the node-forge@1.3.3 run log (inputs hashed; refresh with scripts/d5_node_forge_refresh.sh)."""
+    assert len(lines) == len(verdicts), f"{len(lines)} lines vs {len(verdicts)} verdicts"
+    for v in verdicts:
+        assert v.startswith(("accept", "reject", "error")), f"unexpected node-forge verdict: {v!r}"
+    NF_DIR.mkdir(parents=True, exist_ok=True)
+    NF_CACHE.write_text(json.dumps({"library": f"node-forge {NF_VERSION}", "verdicts": {_line_key(a): v for a, v in zip(lines, verdicts)}},
+                                   indent=2, sort_keys=True) + "\n")
+    return NF_CACHE
+
+
+def node_forge(f):
+    if f.get("scheme") != "ed25519":
+        return NA, "node-forge 1.3.3 adapter verifies Ed25519 only; ECDSA/P-256 is not supported"
+    line = bc_line(f)
+    if line is None:
+        return _unsupported(f, "node_forge")
+    cache = json.loads(NF_CACHE.read_text()) if NF_CACHE.exists() else {"verdicts": {}}
+    v = cache["verdicts"].get(_line_key(line))
+    if v is None:
+        return NA, "library unavailable in this environment (no recorded node-forge run for this input; refresh: scripts/d5_node_forge_refresh.sh)"
+    if v.startswith("error"):
+        return "error", v
+    return v, None
+
+
 def differential(f) -> dict:
-    """{library: {"verdict": ..., "reason": ...?}} for one fixture, across all four libraries."""
+    """{library: {"verdict": ..., "reason": ...?}} for one fixture, across all five libraries."""
     cells = {}
-    for name, fn in (("pyca", pyca), ("secp256k1_ref", secp256k1_ref), ("openssl", openssl), ("bouncycastle", bouncycastle)):
+    for name, fn in (("pyca", pyca), ("secp256k1_ref", secp256k1_ref), ("openssl", openssl),
+                     ("bouncycastle", bouncycastle), ("node_forge", node_forge)):
         try:
             v, reason = fn(f)
         except Exception as e:  # a crash is `error`, never a quiet reject

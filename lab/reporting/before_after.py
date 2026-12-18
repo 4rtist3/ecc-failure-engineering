@@ -46,7 +46,9 @@ def _summ_fixed(cve: str, att: dict) -> tuple[str, str]:
     if cve == "CVE-2026-26007":
         return "46.0.5 / receiver có subgroup-check: từ chối điểm bậc nhỏ", "class-level trên receiver Track D; không dựng witness SECT binary"
     if cve == "CVE-2024-13176":
-        return "n/a", "không đo trên host này: cần Linux x86_64 pin core (ADR 0010)"
+        return ("n/a", "blocked: đã đo detection-level OpenSSL 3.0.15 vs 3.0.16 (D6, aarch64 cntvct_el0, 40 ns/tick) "
+                       "— không phát hiện khác biệt (detectable=false); host không đạt chuẩn ~300 ns (cần Linux x86_64 pin core, "
+                       "turbo off); chưa thử trích khóa")
     if cve == "CVE-2019-9155":
         return "n/a", "literature_only: chưa dựng build OpenPGP.js <=4.2.0 / 4.2.1 trong lab này"
     return "n/a", ""

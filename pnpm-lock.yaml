@@ -113,6 +113,9 @@ importers:
       pino:
         specifier: ^9.14.0
         version: 9.14.0
+      tsx:
+        specifier: ^4.23.15
+        version: 4.23.15
       viem:
         specifier: ^2.58.8
         version: 2.58.8(bufferutil@4.2.0)(typescript@5.9.3)(utf-8-validate@5.0.10)(zod@4.6.7)
@@ -123,9 +126,6 @@ importers:
       '@types/pg':
         specifier: ^8.23.1
         version: 8.23.1
-      tsx:
-        specifier: ^4.23.15
-        version: 4.23.15
       vitest:
         specifier: ^3.2.7
         version: 3.2.7(@types/debug@4.1.13)(@types/node@26.6.11)(jsdom@25.0.1(bufferutil@4.2.0)(utf-8-validate@5.0.10))(tsx@4.23.15)

@@ -100,6 +100,32 @@ def test_db_not_published():
     assert "ports" not in _all_services()["db"]
 
 
+def test_db_clients_use_least_privilege_roles():
+    """L7: no service logs in as the bootstrap superuser; only `api` may run DDL, relayer/indexer are DML-only."""
+    svcs = _all_services()
+    roles = {}
+    for name in ("api", "relayer", "indexer"):
+        url = str(svcs[name]["environment"]["DATABASE_URL"])
+        m = re.match(r"postgres://([^:@]+):", url)
+        assert m, f"{name}: DATABASE_URL không parse được: {url}"
+        roles[name] = m.group(1)
+    assert roles == {"api": "ecclab_api", "relayer": "ecclab_relayer", "indexer": "ecclab_indexer"}, roles
+    assert "postgres://ecclab:ecclab@" not in (ROOT / "deploy" / "compose" / "stack.yml").read_text()
+
+    sql = (ROOT / "deploy" / "postgres" / "init-roles.sql").read_text()
+    for role in roles.values():
+        assert f"CREATE ROLE {role} LOGIN" in sql, role
+    # DDL belongs to the api role alone; relayer/indexer never get CREATE on a schema.
+    assert "GRANT CREATE ON SCHEMA %I TO ecclab_api" in sql
+    assert not re.search(r"GRANT CREATE ON SCHEMA %I TO [^\n]*ecclab_(relayer|indexer)", sql)
+
+    db = _compose("db.yml")["services"]["db"]
+    assert any("init-roles.sql" in str(v) and "02-roles.sql" in str(v) for v in db["volumes"]), \
+        "init-roles.sql phải chạy sau 01-profiles.sql trên volume mới"
+    # the bootstrap role stays for the healthcheck + init scripts only
+    assert db["environment"]["POSTGRES_USER"] == "ecclab"
+
+
 def test_chain_and_lab_runner_services_exist():
     svcs = _all_services()
     assert {"edge", "api", "relayer", "indexer", "db", "chain", "deployer", "lab-runner", "dashboard"} <= set(svcs)
@@ -164,10 +190,35 @@ def test_relayer_key_is_read_only_and_secrets_stay_out_of_git():
     assert "receiver" in sh and "jwt" in sh and "relayer.key" in sh
 
 
+def test_lab_runner_cannot_bypass_edge_or_rate_limit():
+    """lab-runner reaches only chain (rpc) + research network (lab); it is never on `front`/`edge`."""
+    svcs = _all_services()
+    nets = _nets(svcs["lab-runner"])
+    assert nets == {"lab", "rpc"}
+    assert not (nets & {"front", "edge"})
+
+
+def test_services_are_hardened_and_egress_claim_is_scoped():
+    svcs = _all_services()
+    for name, svc in svcs.items():
+        assert "no-new-privileges:true" in (svc.get("security_opt") or []), name
+        assert "ALL" in (svc.get("cap_drop") or []), name
+        assert svc.get("read_only") is True, name
+    assert svcs["deployer"]["user"] != "0:0"
+    stack = (ROOT / "deploy" / "compose" / "stack.yml").read_text()
+    assert "NOT a host" in stack or "routing property" in stack
+    assert "lab-runner" not in _compose("edge.yml")["services"]
+
+
 def test_nginx_edge_rate_limits_and_proxies_api():
     conf = (ROOT / "deploy" / "nginx" / "edge.conf").read_text()
     assert "limit_req_zone" in conf and "limit_req zone=" in conf
     assert "proxy_pass http://api:8080/" in conf
+    csp = next(line for line in conf.splitlines() if "Content-Security-Policy" in line)
+    script_src = csp.split("script-src", 1)[1].split(";", 1)[0]
+    assert "'unsafe-inline'" not in script_src
+    for directive in ("frame-ancestors 'none'", "base-uri 'self'", "object-src 'none'"):
+        assert directive in csp
 
 
 #: Views that only DISPLAY which profile a past run used (the evidence bundle). They may name the

@@ -6,20 +6,21 @@ Tổng hợp **chỉ từ artifact thật** (`runs/`, `data/public-corpus/`). Hi
 
 | track | tổng run | theo status |
 | --- | --- | --- |
-| D | 15 | {"completed": 15} |
-| E | 9 | {"completed": 9} |
-| F | 9 | {"completed": 9} |
-| G | 9 | {"completed": 9} |
+| D | 28 | {"completed": 28} |
+| E | 15 | {"completed": 15} |
+| F | 15 | {"completed": 15} |
+| G | 15 | {"completed": 15} |
 
 
-Tổng số run: **42**. Mọi status được liệt kê (gồm failed/timed_out).
+Tổng số run: **73**. Mọi status được liệt kê (gồm failed/timed_out).
 
 
 ## CVE historical (D7)
 
 | status | số CVE |
 | --- | --- |
-| literature_only | 2 |
+| blocked | 1 |
+| literature_only | 1 |
 | partially_reproduced | 3 |
 | reproduced | 2 |
 
@@ -38,7 +39,7 @@ Tổng: **7** CVE.
 | D5 | synthetic | 1 |
 | D6 | synthetic | 3 |
 | D7 | historical | 7 |
-| D8 | ctf-style | 4 |
+| D8 | ctf-style | 9 |
 
 
 ## Biểu đồ
@@ -53,5 +54,7 @@ Tổng: **7** CVE.
 ![system-topology](figures/system-topology.png)
 
 ![track-d-queries](figures/track-d-queries.png)
+
+![track-e-success-vs-n](figures/track-e-success-vs-n.png)
 
 ![transaction-flow](figures/transaction-flow.png)

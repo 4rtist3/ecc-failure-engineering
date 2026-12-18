@@ -35,7 +35,8 @@
         "D_missing_validation",
         "E_nonce_bias",
         "F_vulnerable_build",
-        "G_weak_policy"
+        "G_weak_policy",
+        "cycle"
       ]
     },
     "source_type": {
@@ -78,6 +79,15 @@
         "not_recovered",
         "detected",
         "not_detected",
+        "blocked",
+        "bypassed",
+        "accepted_invalid",
+        "enforced",
+        "regressed",
+        "clean",
+        "fixed_verified",
+        "not_fixed",
+        "attack_never_worked",
         "inconclusive",
         null
       ]
@@ -103,6 +113,86 @@
         "minLength": 1
       },
       "description": "service -> container image digest (from DOCKER_IMAGE_DIGEST_<SERVICE>); optional provenance"
+    },
+    "git_commit": {
+      "type": "string",
+      "pattern": "^([0-9a-f]{40}|unknown)$",
+      "description": "commit the evidence belongs to: $GIT_COMMIT, else `git rev-parse HEAD`, else \"unknown\" — never guessed. A full 40-hex id or the literal \"unknown\"; anything else fails validation"
+    },
+    "controls": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "required": ["disabled"],
+      "properties": {
+        "disabled": {
+          "type": "array",
+          "items": {"type": "string", "minLength": 1},
+          "uniqueItems": true
+        }
+      },
+      "description": "control IDs switched off for this run (Proposal 7.8)"
+    },
+    "fault_params": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "required": ["profile", "receiver", "signer", "verifier", "timing", "disabled_controls"],
+      "properties": {
+        "profile": {
+          "enum": [
+            "standard",
+            "fixed",
+            "D_missing_validation",
+            "E_nonce_bias",
+            "F_vulnerable_build",
+            "G_weak_policy"
+          ]
+        },
+        "receiver": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["validate_point"],
+          "properties": {
+            "validate_point": {"type": "boolean"}
+          }
+        },
+        "signer": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["nonce", "zero_msb_bits", "curve", "samples"],
+          "properties": {
+            "nonce": {"enum": ["deterministic", "msb_zero"]},
+            "zero_msb_bits": {"type": "integer", "minimum": 0, "maximum": 32},
+            "curve": {"type": "string", "minLength": 1},
+            "samples": {"type": "integer", "minimum": 1}
+          }
+        },
+        "verifier": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["enforce_low_s", "check_range"],
+          "properties": {
+            "enforce_low_s": {"type": "boolean"},
+            "check_range": {"type": "boolean"}
+          }
+        },
+        "timing": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["build"],
+          "properties": {
+            "build": {"enum": ["vuln", "fixed"]}
+          }
+        },
+        "disabled_controls": {
+          "type": "array",
+          "items": {"type": "string", "minLength": 1},
+          "uniqueItems": true
+        }
+      }
+    },
+    "attack_succeeded": {
+      "type": ["boolean", "null"],
+      "description": "whether the attack got past the target; null when the run is inconclusive or a cycle aggregate"
     },
     "seed_policy": {
       "enum": [

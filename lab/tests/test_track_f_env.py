@@ -23,11 +23,14 @@ def test_timer_info_converts_ticks_to_ns(monkeypatch):
     assert t["resolution_ns"] > 1  # ns đã quy đổi, không để tick thô
 
 
-def test_host_suitable_iff_linux_x86_64():
+def test_host_suitable_requires_linux_x86_64_and_fine_timer():
     d = describe_timing_host()
-    assert d["host_suitable_for_cve_timing"] is (platform.system() == "Linux" and platform.machine() == "x86_64")
+    t = timer_info()
+    expected = (platform.system() == "Linux" and platform.machine() == "x86_64"
+                and t["resolution_ns"] <= env.MAX_CVE_TIMER_RESOLUTION_NS)
+    assert d["host_suitable_for_cve_timing"] is expected
     assert d["reason"]
-    assert d["timer"]["timer"] == timer_info()["timer"]
+    assert d["timer"]["timer"] == t["timer"]
     assert d["compiler"]
 
 

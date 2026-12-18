@@ -1,9 +1,16 @@
 export type SubmitPhase = "idle" | "encrypting" | "submitting" | "submitted" | "error";
 
-export interface SubmitPanelProps { phase: SubmitPhase; orderHash?: string; error?: string | null; onRetry?: () => void }
+export interface SubmitPanelProps {
+  phase: SubmitPhase;
+  orderHash?: string;
+  error?: string | null;
+  /** false for a terminal refusal: re-sending the same signed order cannot succeed, so no retry is offered. */
+  retryable?: boolean;
+  onRetry?: () => void;
+}
 
 /** U04: encrypt + submit progress; retains orderHash. 202 shows "received/waiting", not success. */
-export function SubmitPanel({ phase, orderHash, error, onRetry }: SubmitPanelProps) {
+export function SubmitPanel({ phase, orderHash, error, retryable = true, onRetry }: SubmitPanelProps) {
   const labels: Record<SubmitPhase, string> = {
     idle: "Chưa gửi",
     encrypting: "Đang mã hóa envelope (ECDH-ES + A256GCM cho receiver)…",
@@ -24,7 +31,9 @@ export function SubmitPanel({ phase, orderHash, error, onRetry }: SubmitPanelPro
       {phase === "error" && (
         <>
           <p className="alert" role="alert" data-testid="submit-error">{error ?? "Lỗi không xác định"}</p>
-          <button type="button" className="btn" onClick={onRetry}>Thử gửi lại (cùng order hash — idempotent)</button>
+          {retryable
+            ? <button type="button" className="btn" onClick={onRetry}>Thử gửi lại (cùng order hash — idempotent)</button>
+            : <p className="muted" data-testid="submit-not-retryable">Gửi lại cùng chữ ký không có tác dụng — hãy ký một lệnh mới.</p>}
         </>
       )}
     </section>

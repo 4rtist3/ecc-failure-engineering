@@ -41,7 +41,8 @@ def test_matrix_model_is_the_compose_contract():
     assert set(st.service("relayer").networks) == {"app", "rpc"}
     assert st.service("chain").networks == ("rpc",)
     assert st.service("db").networks == ("app",)
-    assert set(st.service("lab-runner").networks) == {"lab", "rpc", "front"}
+    assert set(st.service("lab-runner").networks) == {"lab", "rpc"}
+    assert "front" not in st.service("lab-runner").networks  # cannot bypass edge nginx/rate-limit
     assert st.service("dashboard").networks == ("lab",)
     # the profile directory is read-only wherever it is mounted; lab-runner and dashboard read runs/ only if ro
     for s in st.services:

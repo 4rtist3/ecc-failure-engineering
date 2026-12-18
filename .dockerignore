@@ -19,3 +19,10 @@ contracts/broadcast
 deployments/*.json
 apps/dapp/public/lab
 *.log
+docs
+data
+contracts/lib
+lab/tests
+tests
+ontology
+db

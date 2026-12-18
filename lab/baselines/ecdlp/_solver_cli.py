@@ -22,6 +22,10 @@ def run(method: str) -> None:
         from lab.baselines.ecdlp.bsgs import bsgs
 
         d, ops = bsgs(c, c.G, Q, c.n)
+    elif method == "exhaustive":
+        from lab.baselines.ecdlp.exhaustive import exhaustive
+
+        d, ops = exhaustive(c, c.G, Q, c.n)
     else:
         from lab.baselines.ecdlp.rho import pollard_rho
 

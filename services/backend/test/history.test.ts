@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import { buildApp } from "../src/api/app.js";
-import { MemoryChallengeStore } from "../src/auth/challenge.js";
 import { issueToken } from "../src/auth/token.js";
 import { STRICT } from "../src/auth/verify.js";
 import { newJwtKeyring } from "../src/keys/jwtKeys.js";
 import { backendFixture } from "./helpers/backend.js";
+import { MemoryChallengeStore } from "./helpers/memoryChallengeStore.js";
 
 let fx: Awaited<ReturnType<typeof backendFixture>>;
 let app: ReturnType<typeof buildApp>;

@@ -22,6 +22,11 @@ map yêu cầu ở `docs/requirements/requirements-map.md`.
 
 ### (a) Spec yêu cầu nhưng repo chưa có
 
+> Bảng này là **ảnh chụp của phiên đánh giá 17/12/2026** và được giữ nguyên làm bản ghi lịch sử. Trạng thái sau khi
+> xử lý (18/12/2026) nằm ở **mục 8**: mục 1 (REQ-31), 2 (sweep `N` + hình), 4 (X25519), 5 (CRT trên P-256 thật),
+> 6 (test cycle E/F), 9 (đồng bộ D7 ↔ D6) và 10 (văn xuôi) đã được xử lý; mục 3 (`cpu_cycles`), 7 (x86_64 pin core)
+> và 8 (D5 `cve_tag` đã có, node-forge chỉ Ed25519) được ghi lại phạm vi trung thực trong mục 8.5.
+
 | # | Yêu cầu | Hiện trạng | Việc cần làm |
 |---|---|---|---|
 | 1 | REQ-31: bằng chứng lab gắn với commit | `runs/` nằm trong `.gitignore`; 0 file được track; chỉ 8 `cycle.json` ngày 16/12 nằm trên host, không trong repo | Commit bộ bằng chứng (manifest + `cycle.json` + `analysis.json`, không có truth) tại commit hiện hành, hoặc ghi rõ trong báo cáo rằng bằng chứng chỉ tồn tại trên host đo |
@@ -75,17 +80,17 @@ không track nào gọi HTTP tới api — năng lực chưa dùng; trong stack,
 | D1 | Cao | `docs/report/report.md`, `portfolio.md`, `figures/cve-status.png`, `corpus-coverage.png` | Bản sinh cũ: 6 CVE / 1 `literature_only`; dữ liệu là 7 / 2 | Đã sửa: generator lấy số từ D7/registry, sinh lại | ✓ |
 | D2 | Cao | `security-architecture.md` ("Còn mở" 7, chú thích `ro*`, ô "Tiết lộ qua web/mạng") | Mô tả vấn đề "relayer mount cả thư mục secret" đã được sửa từ `e385fa5`; mâu thuẫn với chính tài liệu | Đã sửa: chuyển sang "Đã đóng", trích guard test | ✓ |
 | D3 | Cao | `security-architecture.md` (rủi ro F) | "chênh median 1,84 ns" không có trong artifact nào | Đã sửa: số đo thật 2 000 vs 3 960 ns, CI `[1960, 1960]`, n = 200/200 (`runs/track-f/20261216T120421Z`) | ✓ |
-| D4 | Cao | `README.md`, `security-architecture.md` | Bằng chứng cycle theo profile từng track không được commit; `runs/` không track | **Chưa sửa** — cần quyết định commit bằng chứng (mục 1.a.1) | ✓ |
+| D4 | Cao | `README.md`, `security-architecture.md` | Bằng chứng cycle theo profile từng track không được commit; `runs/` không track | **Còn mở (bằng chứng host-only)**: 17/12/2026 đã ghi rõ trong `docs/report/README.md` + `security-architecture.md` rằng `runs/`/log phiên chỉ nằm trên host đo, bị `.gitignore`, không commit; chưa commit `runs/cycles/*` | ✓ |
 | D5 | Cao | `security-architecture.md` a.1 (bảng vùng, ASCII) | Chain "chạy trên host, ngoài compose", DB "chỉ loopback 55432" — đúng với T2, sai với T1 | Đã sửa theo compose | ✓ |
-| D6 | Trung bình | `report.md:113`, `docs/experiments/track-f.md:104`, `docs/index.html:311` | "chưa đo trên host" trong khi D6 có record OpenSSL aarch64 (null result) | Chưa sửa | ◐ |
+| D6 | Trung bình | `report.md:113`, `docs/experiments/track-f.md:104`, `docs/index.html:311` | "chưa đo trên host" trong khi D6 có record OpenSSL aarch64 (null result) | Đã sửa 17/12/2026: báo cáo/index/track-f ghi rõ record OpenSSL aarch64 null (D6), host ~300 ns còn thiếu; `docs/spec/README` ghi D6 là workload stand-in synthetic | ✓ |
 | D7 | Trung bình | `figures/track-d-queries.png` | Biểu đồ một cột (đọc một `comparison.json` một phía) | Đã sửa: gộp hai phía của cycle, vẽ truy vấn + số residue | ✓ |
-| D8 | Trung bình | `report.md`, `slides-outline.md`, `track-h.md` | "D1–D7" (đúng là D1–D8); D5 gán nhãn `ctf-style` (đúng là `synthetic`) | Sửa một phần (generator); văn bản tay chưa sửa | ◐ |
-| D9 | Trung bình | Nhiều file (`README.md` report, `requirements-map.md`, `index.html`, `acceptance.md`) | Số test cũ và không thống nhất (357/362/419/429…) | Chưa sửa — nên quy về một lần đo có ngày | ◐ |
-| D10 | Trung bình | `docs/experiments/track-e-plus.md:32-33` | "248-bit known, 10 sig → 1.00": tham số đảo, không tái lập được với grid hiện tại (N = 24/40) | Chưa sửa | — |
-| D11 | Trung bình | `docs/experiments/track-f.md:44-56` | Số M1 (4375/8791/4416 ns) không có artifact | Chưa sửa — gắn nhãn "phiên M1, không commit" hoặc thay bằng số đã commit | — |
-| D12 | Trung bình | `security-architecture.md` "Bằng chứng" | Script E2E JWT 15 kiểm tra và log phiên 16/12 không lưu trong repo | Chưa sửa — commit script + log đã lọc bí mật | — |
-| D13 | Trung bình | `docs/report/README.md:23-24`, `docs/experiments/acceptance.md:244`, `docs/spec/README.md` | Trạng thái "chưa chạy lab-up", đường dẫn `deploy/compose/profiles.yml` không tồn tại, đoạn khoảng cách D2/D6/CVE-2019-9155 lỗi thời | Sửa `docs/spec/README.md`; hai file kia chưa | ✓ / — |
-| D14 | Thấp | `report.md:169` (`Q*.md` đã xoá), `adr/0001` (`lab/cve-adapters/`), `adr/0009` (chưa ghi bị ADR 0012 thay một phần), `acceptance.md` (số test từng gate) | Tham chiếu treo / lỗi thời | Chưa sửa | — |
+| D8 | Trung bình | `report.md`, `slides-outline.md`, `track-h.md` | "D1–D7" (đúng là D1–D8); D5 gán nhãn `ctf-style` (đúng là `synthetic`) | Đã sửa 17/12/2026: văn bản tay dùng D1–D8; `acceptance.md` sửa D5=`synthetic`, D8=`ctf-style`; D5 matrix thêm `cve_tag`. Bộ low-entropy/PRNG D8 (gợi ý tuỳ chọn) vẫn để mở, đã ghi rõ | ✓ |
+| D9 | Trung bình | Nhiều file (`README.md` report, `requirements-map.md`, `index.html`, `acceptance.md`) | Số test cũ và không thống nhất (357/362/419/429…) | Đã sửa 17/12/2026: thống nhất số đo 17/12 (Python 434 pass/15 fail do thiếu compiler/2 skip; backend unit 86/86; DApp 139/139) trong `docs/report/README.md`, `requirements-map.md`, `security-architecture.md`; số trong gate cũ giữ kèm ghi chú snapshot. **Đo lại 18/12/2026 trên host có đủ công cụ và thống nhất lại lần nữa** (Python fast 541 passed / 1 skipped; forge 47 native · 49 container; backend unit 89 + live 180; DApp 147) — xem §8.6 | ✓ |
+| D10 | Trung bình | `docs/experiments/track-e-plus.md:32-33` | "248-bit known, 10 sig → 1.00": tham số đảo, không tái lập được với grid hiện tại (N = 24/40) | Đã sửa 17/12/2026: bảng khớp `GRID` (8 bit known = 248 bit ẩn; 24 sig 0.00, 40 sig 1.00; CI seeds 1..10) | ✓ |
+| D11 | Trung bình | `docs/experiments/track-f.md:44-56` | Số M1 (4375/8791/4416 ns) không có artifact | Đã sửa 17/12/2026: `track-f.md` ghi rõ M1 không commit; `acceptance.md` thay 4416 ns bằng 1960 ns có artifact 16/12/2026 | ✓ |
+| D12 | Trung bình | `security-architecture.md` "Bằng chứng" | Script E2E JWT 15 kiểm tra và log phiên 16/12 không lưu trong repo | **Còn mở**: chưa có script/log trong repo; 17/12/2026 đã ghi rõ trong bảng bằng chứng đây là phiên 16/12 với script tạm không lưu | ✓ |
+| D13 | Trung bình | `docs/report/README.md:23-24`, `docs/experiments/acceptance.md:244`, `docs/spec/README.md` | Trạng thái "chưa chạy lab-up", đường dẫn `deploy/compose/profiles.yml` không tồn tại, đoạn khoảng cách D2/D6/CVE-2019-9155 lỗi thời | Đã sửa 17/12/2026: `spec/README` cập nhật D2/D6/CVE-2019-9155; `report/README` nói rõ Docker không khả dụng + không có `profiles.yml`; `acceptance.md` ghi chú số test snapshot | ✓ |
+| D14 | Thấp | `report.md:169` (`Q*.md` đã xoá), `adr/0001` (`lab/cve-adapters/`), `adr/0009` (chưa ghi bị ADR 0012 thay một phần), `acceptance.md` (số test từng gate) | Tham chiếu treo / lỗi thời | Đã sửa 17/12/2026: `thesis.py` dẫn `acceptance.md` (sinh lại report); ADR 0001 dẫn `deploy/docker` + adapter paths; ADR 0009 ghi ADR 0012 bổ sung; `acceptance.md` ghi chú số test lịch sử | ✓ |
 | D15 | Thấp | `README.md:29/:32`, `demo-script.md:29` | `lab-runner` ở `edge`; chỉ `app`/`rpc` internal; "1 literature_only" | Đã sửa | ✓ |
 
 Tài liệu được kiểm và **không** thấy vấn đề substantive: `track-d.md`, `track-e.md`, `track-g.md`, `baseline-a.md`,
@@ -159,3 +164,231 @@ Các mục 4.2 M5–M11 và L12–L22 nên gộp vào một vòng "honesty của
 - Nội dung dossier D7 so với advisory công khai; ranh giới phiên bản CVE-2024-13176.
 - Verdict Bouncy Castle không chạy lại; chỉ kiểm cache đã commit.
 - `lab/cve/*`, `lab/tools/*`, một phần `lab/baselines/*`, `lab/reporting/{dashboard,before_after}.py` chỉ ở mức grep.
+
+
+---
+
+## 7. Cập nhật xử lý (17/12/2026, working tree nhánh `revised-alignment`, chưa commit)
+
+Các mục dưới đây đã được sửa và kiểm lại bằng test cục bộ trong phiên 17/12/2026.
+
+**Đã sửa (ứng dụng)**
+- **H1:** indexer chỉ rollback khi `BlockNotFoundError`/hash mismatch; rollback scope `relay_jobs` theo `orders.chain_id` và xóa lease; thêm `test/unit/indexer.test.ts`.
+- **M1:** `lab-runner` bỏ mạng `front` (chỉ `lab + rpc`); CI assertion cập nhật.
+- **M2:** `/auth/challenge` không ghi đè challenge còn hạn (memory trả lại; Postgres upsert atomic có điều kiện hết hạn); test auth cập nhật.
+- **M3:** thêm script `typecheck` cho backend; `deploy/docker/ts-tests.sh` chạy `tsc --noEmit`; đã chạy pass cục bộ.
+- **L2:** DApp từ chối ký khi `minAmountOut` làm tròn về 0 (không mặc định `1n`); thêm test.
+- **L4:** CSP bỏ `'unsafe-inline'` khỏi `script-src`, thêm `frame-ancestors 'none'`, `base-uri 'self'`, `object-src 'none'`; test giữ.
+- **M9:** hardening container (`read_only`, `no-new-privileges`, `cap_drop: [ALL]`, tmpfs, deployer non-root); egress ghi đúng là thuộc tính định tuyến; test giữ.
+
+**Đã sửa (lab/corpus/manifest)**
+- **H2:** mở rộng `run-manifest.schema.json` theo field writer thực sự ghi, thêm fixture `run-manifest__aggregate_cycle.json`, writer gọi `validate("run-manifest", …)` và raise khi sai schema.
+- **H3:** truyền `status` solver; verdict `inconclusive` khi một phía không `completed`; thêm bản dịch verdict VI.
+- **H4:** Track E/F fixed dùng RFC 6979 (`deterministic_signatures`), chỉ Track E biased dùng biased signer; metadata seed policy/budget/status theo hành vi thật.
+- **M5:** profile `fixed` dùng signer RFC 6979 (không còn nonce MT).
+- **M6:** Track F shuffle cân bằng theo seed; translator học ngưỡng từ nửa đầu timing không nhãn (1-D two-cluster), chiều cố định theo giả thuyết rò, kiểm holdout accuracy trên truth bits; `_predict_msb` không đọc `bit`.
+- **M9/M10/M11:** xem trên; M10 experiment trả `run_dir` tường minh (bỏ `_latest_dir` theo mtime), dùng chung `_repo_root`; M11 `expected` theo policy từng adapter kèm `expected_policy`/`expected_basis`/`match`.
+- **D2:** thêm solver exhaustive (`lab/baselines/ecdlp/exhaustive.py`), ghi rõ phạm vi BSGS/rho + toy curves + lý do `cpu_cycles`/`memory` null; đường cong chuẩn ghi rõ không benchmark.
+- **D3:** thêm hai negative control (RFC 6979 không bias; nonce reuse) vào corpus, không lộ d/nonce/seed.
+- **D4:** thêm trường `point_class`.
+- **D5:** thêm adapter node-forge 1.3.3 (chỉ Ed25519 — bản này không có verifier ECDSA nên ECDSA là N/A trung thực, không phải lỗi), cache verdict có log tái lập (`scripts/d5_node_forge_refresh.sh`), thêm `cve_tag` vào fixture + matrix.
+- **D6:** metadata/docs ghi rõ workload stand-in synthetic; record OpenSSL thật 3.0.15/3.0.16 detection-level (null) giữ riêng; D7 dossier OpenSSL = `blocked` đồng bộ với D6 (không còn `literature_only`).
+- **Low:** `restore.sh` truyền đường dẫn qua argv (không nội suy shell vào Python); `backup.sh` không nuốt lỗi `pg_dump`; `lab-switch.sh` không nội suy `profile` vào `bash -c`; `chain/lib.sh` dùng `$DOCKER`; tmpfs uid/gid theo người gọi qua `UID`/`GID` trong `compose.env`; `.dockerignore` loại bớt `docs/data/contracts/lib/lab/tests/tests/ontology/db`; test Wilson kiểm giá trị chính xác; `host_suitable_for_cve_timing` thêm ngưỡng resolution đo được (không chỉ `uname`); `truth-isolation.md` ghi rõ phạm vi từng track.
+
+**Kết quả kiểm chứng cục bộ 17/12/2026 (Linux/aarch64, không C compiler, không Docker/forge)** — *snapshot lịch sử; số hiện hành ở §8.6*
+- Python fast: 434 passed / 15 failed / 2 skipped / 5 deselected — 15 fail đều do thiếu C compiler cho Track F.
+- Backend unit (`vitest.nolive.config.ts`): 86/86 pass (11 file); `tsc --noEmit` pass.
+- DApp: 139/139 pass (28 file); `tsc --noEmit` pass.
+- Không chạy lại được: Docker compose stack, backend live (anvil+Postgres), forge, Track F native probe, OpenSSL record.
+
+**Còn mở (chưa sửa trong phiên này)**
+- Commit bằng chứng `runs/cycles/*`/log phiên (D4/D12) — hiện ghi rõ là host-only.
+- Track E sweep N P-521 + hình từ `sweep_n.json` (mục 1.a.2).
+- X25519 (Master IV-D) và CRT đầy đủ trên receiver P-256 thật (mục 1.a.4–1.a.5), Track F x86_64 pinned core (1.a.7), văn xuôi 40–60 trang (1.a.10).
+- D8 low-entropy/PRNG (tuỳ chọn); D6 timestamp gán trong lúc đo, đo vuln/patched lặp/interleave; pin image theo digest; `kill -9` theo pattern trong `scripts/e2e/dapp.sh`; cô lập truth bằng container cho E/F/G; L1 `Smoke.t.sol` rỗng, L3 `secretsDir` chưa theo profile, L5–L11; M4 retry/bump phí relayer; M8 chạy integration/compose smoke trong CI.
+- Các mục chỉ chạy được khi có Docker/forge/anvil/compiler vẫn chưa được xác nhận ở host này.
+
+---
+
+## 8. Cập nhật xử lý (18/12/2026, working tree nhánh `revised-alignment`, chưa commit)
+
+Phiên 18/12/2026 chạy trên host Linux **aarch64** có **Docker, Foundry 1.11.0 và gcc** — khác hẳn phiên 17/12
+(không Docker/forge/compiler). Những mục ở §7 ghi "chưa chạy được vì thiếu công cụ" đã được chạy thật ở đây;
+những mục vẫn không làm được thì ghi rõ là giới hạn, không suy ra số.
+
+### 8.1 Hạ tầng: stack compose chạy thật
+
+- `make lab-up PROFILE=standard` dựng đủ **9 container** (`edge`, `api`, `relayer`, `indexer`, `db`, `chain`,
+  `lab-runner`, `dashboard`, `deployer` one-shot). Topology đo trên container đang chạy: **chỉ `edge`** publish
+  `127.0.0.1:8443`; `lab-runner` chỉ ở `lab`+`rpc` (M1 đã xác nhận trên stack sống); `db` chỉ `app`;
+  `chain` chỉ `rpc`; `indexer`/`relayer` ở `app`+`rpc`; `dashboard` chỉ `lab`. DB dev `ecclab-db-1` tách riêng
+  ở `127.0.0.1:55432`.
+- Qua edge thật: `GET /` 200, `/api/config` trả manifest deploy thật, `/api/health/ready` →
+  `{"ready":true,"problems":[]}`, `/api/auth/challenge` hoạt động, CSP có `frame-ancestors 'none'`.
+- **Deployer blocker đã sửa** (đây là lỗi chặn cả stack): `deploy/compose/stack.yml` tạo `$$W/deployments`
+  trước khi chạy forge scripts và `cp $$W/deployments/31337.json $$M` sau `Seed.s.sol`;
+  `deploy/docker/foundry.Dockerfile` thêm `chmod -R a+rwX /w` để uid 1001 ghi được volume `deployments`.
+  Deployer chạy lại là idempotent (`already deployed: 0x5FbDB231…`).
+- **E2E DApp trên stack thật**: `tests/e2e/dapp-swap.ts` chạy trong `ecclab/backend:test` trên mạng
+  `ecclab-standard_rpc`/`_front` với `BACKEND_URL=http://api:8080`, `RPC_URL=http://chain:8545` →
+  `DAPP E2E OK — status=confirmed, amountOut=3987761, recipient delta matches` (18/12/2026).
+- **Bundle lab trong DApp**: `deploy/compose/edge.yml` mount `../../apps/dapp/public/lab` →
+  `/usr/share/nginx/html/lab` (`:ro`); `make lab-up` tạo và chown thư mục trước khi compose mount. `make dashboard`
+  sinh `lab-runs.json` + hình; `https://127.0.0.1:8443/lab/lab-runs.json` trả JSON thật (DApp fetch đúng URL đó),
+  `https://127.0.0.1:8443/lab/figures/cve-status.png` trả 200.
+- **Provenance image (L12 "pin tag không digest")**: `make lab-up` ghi content digest (image id) vào
+  `runtime/image-pins.env` và truyền qua env file (vì `sudo docker` xoá môi trường); `make verify-images` đối chiếu
+  digest đó với container **đang chạy** → `image provenance OK` cho api/relayer/indexer/lab-runner. Build lại sau
+  lần `lab-up` gần nhất sẽ báo `DRIFT` thay vì âm thầm ghi manifest cho một image khác.
+- **L7 (role DB tối thiểu quyền)**: `deploy/postgres/init-roles.sql` (mount thành `02-roles.sql`, chạy sau
+  `01-profiles.sql`) tạo `ecclab_api` (role duy nhất được DDL), `ecclab_relayer`, `ecclab_indexer` (chỉ DML);
+  `deploy/compose/stack.yml` đổi ba `DATABASE_URL` sang đúng role. Script chạy lại được trên volume cũ (chuyển
+  ownership bảng sang `ecclab_api`). Đã áp cho volume đang chạy và kiểm bằng `pg_stat_activity`: api/relayer/indexer
+  kết nối đúng role, stack healthy, e2e DApp vẫn `OK`. Guard mới trong `lab/tests/test_ops_config.py`
+  (`test_db_clients_use_least_privilege_roles`) khoá cả ba URL + script init + thứ tự mount.
+
+### 8.2 Ứng dụng (M4, L1, L3, L5–L11) — đã sửa, có test
+
+- **M4:** `reconcile` không gửi lại cùng raw tx; tx mất có nonce còn trống được thay bằng attempt **mới** ký cùng
+  nonce với phí **+25 %**, lưu `replaces_id` + `rebroadcasts`; quá `MAX_REBROADCASTS = 3` → attempt `dropped`, order
+  `rejected` ("sign a new order"). Migration `0004` thêm `rebroadcasts`, `gas_price`.
+- **L1:** xoá `contracts/test/Smoke.t.sol` (test rỗng `assertTrue(true)`, không nơi nào tham chiếu).
+- **L3:** `secretsDir` mặc định `runtime/secrets/<profile>`; `SECRETS_DIR` rỗng cũng fallback về thư mục profile.
+- **L5:** gửi lại order đã `rejected` trả **409 `ORDER_ALREADY_REJECTED`** thay vì 202 giả; DApp không hiện
+  "submitted"/nút retry cho lần từ chối kết thúc.
+- **L6:** stage `prod-deps` trong `services/backend/Dockerfile` — runtime image chỉ cài dependency production
+  (`NODE_ENV=production` là thật), `tsx` chuyển sang `dependencies`.
+- **L8:** xác minh JWT từ chối token có `typ` khác `JWT` (kiểm sau `alg`).
+- **L9:** `publicKeyOf`/`MemoryChallengeStore` chuyển khỏi `src/` vào `test/helpers/`.
+- **L10:** `src/db/prune.ts` xoá order `rejected` cũ hơn 7 ngày (một transaction, 200 bản ghi/lượt), gọi mỗi giờ
+  từ vòng lặp relayer.
+- **L11:** `ANVIL_DEV_SECRET` tách sang `apps/dapp/src/anvilDevKey.ts`, nạp bằng `await import()` ở đúng một call
+  site ký ⇒ chunk riêng, không nằm trong entry bundle (`src/bundle.test.ts` kiểm trên `dist`).
+
+### 8.3 CI + vận hành (M8, M7, L12–L22) — đã sửa
+
+- `.github/workflows/ci.yml` viết lại thành **4 job**: `containers` (mount hẹp từng thư mục, **không** mount
+  `runtime/`, `runs/`, `deploy/certs`, `.env*`, `.git`), `lab` (thêm `-m slow` + bước **chặn skip**), `compose-smoke`
+  (dựng stack thật → healthcheck qua edge → `seed-demo` → `smoke` → dọn dẹp), `ops` (assert mạng/cổng/hardening;
+  sửa assertion sai `lab-runner networks ["front","lab","rpc"]` → `["lab","rpc"]`). Mô tả đầy đủ ở `docs/ops/ci.md`.
+- `scripts/e2e/dapp.sh` không còn `kill -9` theo port/pattern: chỉ dừng pid **do chính script ghi** và chỉ khi
+  cmdline vẫn khớp `src/main/(api|relayer|indexer).ts`; cổng bị tiến trình lạ chiếm ⇒ báo lỗi và thoát.
+- `scripts/ops/lab-switch.sh`: state file cũ không còn bỏ qua bước dò stack; thêm khoá `flock -n`.
+- `scripts/chain/up.sh`: chỉ tin pidfile khi `ps -o comm=` khớp `*anvil*`; `scripts/chain/lib.sh` fallback `sudo docker`.
+- Đã chạy `bash -n` + `shellcheck -S warning` (0 cảnh báo trên file sửa), guard test 42 passed, `forge test` 49/49
+  với mount hẹp. **Chưa chạy được ở đây:** job `compose-smoke` trên runner GitHub (không có runner).
+
+### 8.4 Lab, corpus, X25519, Track F
+
+- **Corpus (D8/D6/D2)** — chi tiết ở `docs/experiments/corpus.md`:
+  - D8 = **9 artifact** (4 challenge ctf-style + 5 low-entropy/PRNG), trong đó **hai đối chứng âm tính**
+    (PRNG yếu nhưng đầu ra đủ 256 bit; nonce RFC 6979) — cả hai đều không thu hồi được khoá.
+  - D6: 100 000 vết đo **xen kẽ theo từng cặp** trong một tiến trình, `timestamp_ns` gán **ngay trước** phép đo
+    (đơn điệu kể từ boot, không phải epoch); `timing-traces.jsonl` 22 675 456 B; median 40 / 26 680 / 26 681 / 26 680 ns.
+    Workload vẫn là **stand-in tổng hợp** (nhãn `synthetic`), không phải đo CVE.
+  - D2: `cpu_seconds`, `memory_bytes` (peak RSS của **tiến trình solver cô lập**, không phải cấp phát của thuật toán)
+    và `timer_ticks` (`cntvct_el0`, **không** phải chu kỳ CPU) đã đo thật cho cả 120 dòng; **`cpu_cycles` vẫn `null`**
+    kèm lý do `perf_event_open` bị `EPERM` — không điền 0, không ước lượng.
+  - Registry tái sinh trong container; `test_corpus_registry.py` so bản commit với bản dựng lại.
+- **X25519 (mục 1.a.4)**: `lab/common/x25519_rules.py` + `docs/adr/0013-x25519-validation-rules.md` +
+  `docs/experiments/x25519.md` + **24 test**. Bảy giá trị `u` bậc thấp đều cho shared secret toàn zero (21/21),
+  byte-match 20/20 với `cryptography` 50.0.2, vector RFC 7748 §5.2/§6.1 khớp.
+  - **Quyết định (ghi lại để không bị hiểu là bỏ sót):** X25519 **không** được trộn vào corpus D4. D4 là corpus
+    invalid-curve **Weierstrass**, còn ADR 0013 cấm trộn kiểm tra Weierstrass với X25519; bộ quy tắc + ADR + test
+    đáp ứng mục 1.a.4 mà không phá tính nhất quán của corpus.
+- **Track D (mục 1.a.5 — CRT trên receiver P-256 thật)** — chi tiết ở `docs/experiments/track-d.md` §D06 và
+  `docs/adr/0014-track-d-real-p256-crt.md`:
+  - 19 điểm bậc nguyên tố **thật** trên các đường cong invalid cùng trường `p` và cùng `a = -3` của P-256
+    (`lab/track_d/p256_points.py`, cache JSON commit kèm vì dò lại mất 1927,3 s); 680 truy vấn oracle cho mỗi receiver;
+    solver là subprocess chỉ nhận `{"accept": bool}`.
+  - Kết quả 18/12/2026 (`runs/track-d/20261218T094822Z/p256_crt.json`): `vulnerable_full_point` ghim **19/19**
+    residue (modulus `20994620263333847806005330` ≈ 2^84,118), `vulnerable_x_only` — đúng hình dạng backend, chỉ so
+    toạ độ x — ghim **1/19** (18 bậc lẻ mơ hồ `±d`, solver **không đoán**), `fixed` **0/19** với 19 bậc bị từ chối và
+    `scalar_ops = 0`. Cả ba run `status = completed`, `outcome = not_recovered`, `d = null`.
+  - Số đo đã kiểm lại độc lập với khoá thật của từng run: mọi hit của bản full-point đúng bằng `d mod r`, tập hit của
+    bản x-only đúng bằng `{d mod r, −d mod r}`, và `d mod M` khớp giá trị CRT trong artifact.
+  - **Phạm vi trung thực:** `M ≈ 2^84,118 ≪ n ≈ 2^256` nên còn ≈ 2^171,882 ứng viên; đây **không** phải bằng chứng phá
+    được P-256, và receiver là mô hình do repo tự viết (không phải thư viện sản phẩm hay `services/backend` chạy thật).
+- **Track E (mục 1.a.2 — sweep theo `N` + hình, và bảng lattice/δ)** — chi tiết ở `docs/experiments/track-e.md` §E08:
+  - **Sweep `N`** (18/12/2026, P-521, `zero_msb_bits = 9`, 10 seed mỗi `N`): 0/10 ở mọi `N ≤ 64`, 1/10 ở `N = 68`,
+    7/10 ở `N = 72`, 10/10 ở `N = 76` và `N = 80` (CI Wilson 95 %). Vùng chuyển tiếp `N ∈ [64, 76]` **cùng cỡ**
+    với mốc ~60 chữ ký của đề bài nhưng **không đồng nhất** với nó (bộ ký/độ thiên lệch khác).
+  - **Hình** `docs/report/figures/track-e-success-vs-n.png` nay được `lab/reporting/charts.py` sinh từ đúng
+    `sweep_n.json` mới nhất (trước đây generator giữ caption mà không có file hình).
+  - **Hồ sơ lattice theo mô hình rò rỉ** (`lab/track_e/experiments/lattice_profile.py`): 9 dòng (secp256k1 /
+    P-256 / P-521 × `msb_zero`, `msb_known`, `lsb_known`, `window`), gồm số chiều, thời gian giải, `δ` tham số LLL
+    (đọc từ `LLL.DEFAULT_DELTA`) và hệ số Hermite gốc **đo được** của cơ sở đã rút gọn; dòng cuối là ca thất bại
+    có chủ đích (20 chữ ký / 4 bit) với các trường khoá `null`. Công thức `det(L) = n^(2m+1)·beff²` được kiểm bằng
+    định thức Bareiss trên đường cong toy; test khoá lại việc vector cơ sở ngắn nhất là vector cấu trúc
+    `±n·beff·e_m` chứ không phải vector khoá.
+- **Bằng chứng gắn commit (mục 1 của bảng (a))**: `evidence/extract_evidence.py` nay trích thêm (a) `sweep_n.json` và
+  `lattice_profile.json` mới nhất, (b) **8 file bằng chứng Track F** (`holdout.json`, `p256_control.json`,
+  `analysis*.json`, `collection*.json`, `fixed_retest.json`, `probe.json`) của run 18/12 — run này không có
+  `manifest.json` nên trước đây không vào được `evidence/`. Đường dẫn tuyệt đối trỏ vào repo được viết lại thành
+  tương đối (ghi trong `rewritten`), file không có gì để sửa được sao chép nguyên byte, và mọi bản sao vẫn phải
+  qua bước quét khoá bí mật/đường dẫn tuyệt đối. `evidence/README.md` — tệp mà script dẫn chiếu nhưng chưa tồn tại —
+  đã được viết, nêu đúng 6 quy tắc của script.
+  - *Quy tắc 3 được mở rộng khi chạy lại vòng lặp:* writer hiện nay ghi thêm `run_dir` (đường dẫn tuyệt đối của
+    run oracle) vào `comparison.json` của Track D, nên bản sao nguyên byte sẽ bị bước quét chặn. Script nay viết lại
+    **mọi** đường dẫn tuyệt đối trỏ vào repo trong mọi payload (không chỉ `cycle.json`), vẫn ghi đường dẫn trường vào
+    `rewritten`, và tệp không có gì để sửa vẫn được sao chép nguyên byte.
+  - *`environment.json` ghi commit thật:* `lab/common/environment.py` trước đây bỏ qua `$GIT_COMMIT` mà `make` truyền
+    vào container nên mọi run sinh trong container ghi `git_commit: "unknown"` (manifest của cùng run thì ghi commit
+    thật). Đã sửa + thêm test; nhờ vậy `source_runs_git_commit` của index là commit thật thay vì `"unknown"`.
+  - *Ghi chú đánh số:* bản đánh giá này gọi hạng mục bằng chứng là "REQ-31"; trong
+    `docs/requirements/requirements-map.md`, REQ-31 là **mục tiêu gốc** (vòng lặp tấn công → đổi parameter → tấn công
+    lại), còn yêu cầu về raw log/bằng chứng trước–sau vá là **REQ-30**. Bộ bằng chứng `evidence/` phục vụ REQ-30 và
+    được dẫn chiếu từ REQ-31; không sửa lại số của bản đánh giá gốc.
+- **Track F (mục 1.b)** — chi tiết ở `docs/experiments/track-f.md`:
+  - Held-out FP/FN (tách theo thứ tự thu thập, 200 train / 200 holdout): `vuln` ngưỡng 2960 ns → FP 0,0 / FN 0,0 /
+    accuracy 1,0 (Wilson CI [0,981; 1,0]) ⇒ đạt ngưỡng 0,9 nên mới được nối HNP; `ct` → FP 0,990 / FN 0,010 /
+    accuracy 0,485 (CI [0,417; 0,554]) ⇒ **không** đạt, cổng HNP để `unverified`.
+  - **Âm tính đối chứng trên backend P-256 thật** (OpenSSL 3.0.22, 200 trace/ô, 30 trial; `ct` = `EC_POINT_mul`,
+    `nct` = double-and-add): nonce MSB → `ct` chênh 0 ns (p 0,476), `nct` chênh 3 379,5 ns nhưng CI chứa 0 ⇒
+    **không** kết luận được; nonce 128 bit đỉnh → `ct` chênh 1 ns (p 0,121), `nct` chênh 248 762 ns, p 2,56e-34 ⇒
+    **phát hiện được** (pipeline không mất nhạy).
+  - `fixed_retest`: `not_detected` (giới hạn nhạy 40 ns), `key_recovery=not_attempted`.
+  - **Giới hạn không khắc phục được ở đây:** phép đo ~300 ns trên **x86_64 pin core** (mục 1.a.7) **chưa đo**;
+    host là aarch64, `host_suitable_for_cve_timing=false`, `clock_gettime(CLOCK_MONOTONIC)` độ phân giải đo được
+    40,00 ns, không pin core, không tắt turbo. Không có số nào được ghi thay cho nó.
+  - Record OpenSSL 3.0.15/3.0.16 (D6, mức detection) **tái đo 18/12** bằng đúng lệnh sinh record: vẫn
+    `detectable=false` (median 5 226 220 vs 5 211 820 ns, 0,276 %); bản commit 16/12 (5 157 560 vs 5 152 320 ns)
+    được giữ nguyên để mọi trích dẫn khớp artifact.
+
+### 8.5 Vẫn còn mở (ghi trung thực, không tính là xong)
+
+- **Cô lập truth bằng container cho E/F/G**: chưa làm. Các experiment E/F/G vẫn gọi solver/translator in-process;
+  bảo đảm thực sự là evaluator kiểm bằng toán (`d·G = Q`, verify holdout) — xem `docs/experiments/truth-isolation.md`.
+- **`make test` trên máy dev vẫn mount cả repo** (kể cả `runtime/secrets`): CI dùng mount hẹp read-only
+  (`docs/ops/ci.md`); đề xuất thu hẹp mount trong Makefile để lại cho vòng sau.
+- **Job `compose-smoke` chưa chạy trên runner GitHub**; trình tự đã đối chiếu với Makefile/compose và stack đã
+  chạy thật trên host này.
+- **Track F x86_64 pinned core** (1.a.7) — không đo được trên aarch64.
+- **Track D trên P-256 mới phủ 84,118 / 256 bit** (mục 1.a.5): `d = null` ở cả ba receiver; khôi phục đầy đủ đòi hỏi
+  tích các bậc nhỏ ≥ `n`, tức thêm rất nhiều bậc và thêm thời gian dò điểm (ADR 0014).
+- **Đối chiếu độc lập với công cụ ngoài (ví dụ SageMath) cho lattice Track E**: chưa làm; mọi số trong bảng
+  hồ sơ lattice đến từ `fpylll` và bộ ký của lab.
+- **Số test forge khác nhau theo bộ đếm**: image `ecclab/foundry` báo 49 (đếm 3 invariant), Foundry 1.11.0 native
+  báo 47 (gộp chiến dịch invariant thành 1) — cùng một bộ test, không phải test bị bỏ.
+
+
+### 8.6 Kiểm chứng cuối cùng (18/12/2026) — số hiện hành
+
+Toàn bộ bộ kiểm thử được chạy lại trên cây làm việc cuối cùng (host Linux aarch64 có Docker + Foundry 1.11.0 + gcc;
+các lệnh `make test-*` chạy trong image `ecclab/*`). Số ở §7 là snapshot của phiên 17/12 và không còn hiện hành.
+
+| Bộ | Lệnh | Kết quả |
+|---|---|---|
+| Python fast | `make test-py-c` → `pytest -q lab/tests` | **541 passed / 1 skipped / 5 deselected** (151,50 s) — skip = đo OpenSSL cần image `ecclab/openssl` |
+| Python slow | `make test-py-c` → `pytest -q -m slow lab/tests tests/integration` | **6 passed / 2 skipped / 542 deselected** (206,19 s) — 2 skip = `test_onchain_impact.py` cần lab chain sống |
+| forge | `make test-sol-c` (forge 1.5.1) · `forge test` (native 1.11.0) | **49 passed** · **47 passed** — cùng tập 49 test (46 unit + 3 invariant, 9 suite) theo `forge test --list` |
+| TS | `make test-ts-c` | DApp **147 test / 29 tệp** + typecheck; backend unit **89 test / 11 tệp** + typecheck; `packages/crypto-vectors` **14 test** · `packages/schemas` **25 test** |
+| Backend live | `make test-backend` (anvil + Postgres thật) | **180 test / 25 tệp** |
+| Smoke | `make smoke` | `SMOKE OK router=0x5FbDB2315678afecb367f032d93F642f64180aa3 pool=0xDc64a140Aa3E981100a9becA4E685f962f0cF6C9` |
+| Vòng lặp đề bài | `make cycle TRACK=D\|E\|F\|G` | **4/4 `fixed_verified`**, `attack_unchanged = true` |
+| Stack sống | `make lab-up` + `make verify-images` | 9 container, chỉ `edge` publish `127.0.0.1:8443`, `/api/health/ready` → `{"ready":true,"problems":[]}`, `image provenance OK` |
+| Bộ bằng chứng | `evidence/extract_evidence.py` | 36 tệp; `index.json` không chứa đường dẫn tuyệt đối hay khoá bí mật |
+
+- **Hai skip của bộ slow** là `tests/integration/test_onchain_impact.py` — skip do môi trường (cần lab chain sống), không phải test đã xanh.
+- **47 vs 49** là khác biệt cách đếm invariant (xem §8.5), không phải test bị bỏ.
+- **Chưa chạy:** job `compose-smoke` trên runner GitHub; đây vẫn là hạng mục mở duy nhất của hạ tầng CI.

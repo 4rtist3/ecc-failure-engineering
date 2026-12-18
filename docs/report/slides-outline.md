@@ -6,7 +6,7 @@
 Đề tài 14: ECC Cryptanalysis & Implementation Failure Engineering. Đồ án môn mật mã học, cục bộ.
 
 ## 2. Mục tiêu & phạm vi
-Sàn swap EVM cục bộ + lab ECC 4 track + baseline + 6 CVE + corpus + báo cáo tái lập.
+Sàn swap EVM cục bộ + lab ECC 4 track + baseline + 7 CVE (6 Proposal + CVE-2019-9155 Revised) + corpus + báo cáo tái lập.
 
 ## 3. Cơ sở: ECC, ECDLP, ECDH, ECDSA, HNP
 Nhắc nhanh nền tảng để hiểu các lớp thất bại.
@@ -29,8 +29,8 @@ Ma trận accept/reject, replay, before/after.
 ## 9. Baseline A/B/C
 ECDLP toy, weak curve Pohlig–Hellman, nonce reuse.
 
-## 10. Sáu CVE historical — trạng thái thực
-2 reproduced / 3 partially / 1 literature_only; bảng provenance.
+## 10. Bảy CVE historical — trạng thái thực
+2 reproduced / 3 partially_reproduced / 1 literature_only (OpenPGP.js) / 1 blocked (OpenSSL, đã đo detection-level null trong D6); bảng provenance.
 
 ## 11. So sánh vulnerable/fixed
 node-forge, go-jose, Bouncy Castle: trước/sau vá.
@@ -39,7 +39,7 @@ node-forge, go-jose, Bouncy Castle: trước/sau vá.
 Không overclaim: class-level vs real build; phần không đo/không build ghi rõ.
 
 ## 13. Corpus & tái lập
-Registry D1–D7, nhãn, SHA-256; backup/restore; clean-rebuild; compose profiles; CI.
+Registry D1–D8, nhãn, SHA-256; backup/restore; clean-rebuild; compose profiles; CI.
 
 ## 14. Thống kê & đánh giá
 CI 95%, p-value, đo trước/sau cùng ngân sách; evaluator độc lập.

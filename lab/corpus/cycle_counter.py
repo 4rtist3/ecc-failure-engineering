@@ -26,6 +26,14 @@ uint64_t ecclab_cntfrq(void) { uint64_t v; __asm__ volatile("mrs %0, cntfrq_el0"
 _PERF_NR = {"aarch64": 241, "x86_64": 298}
 
 
+def perf_event_paranoid() -> int | None:
+    """`kernel.perf_event_paranoid` when the file is readable, else None."""
+    try:
+        return int(Path("/proc/sys/kernel/perf_event_paranoid").read_text().strip())
+    except (OSError, ValueError):
+        return None
+
+
 def perf_cycles_probe() -> tuple[bool, str]:
     """(usable, detail). Opens a CPU_CYCLES counter on this process and closes it again."""
     nr = _PERF_NR.get(platform.machine())
@@ -39,9 +47,19 @@ def perf_cycles_probe() -> tuple[bool, str]:
     fd = libc.syscall(nr, buf, 0, -1, -1, 0)
     if fd < 0:
         e = ctypes.get_errno()
-        return False, f"perf_event_open(CPU_CYCLES) refused: errno {e} ({errno.errorcode.get(e, '?')}: {os.strerror(e)})"
+        paranoid = perf_event_paranoid()
+        return False, (f"perf_event_open(CPU_CYCLES) refused: errno {e} "
+                       f"({errno.errorcode.get(e, '?')}: {os.strerror(e)}); "
+                       f"kernel.perf_event_paranoid={paranoid if paranoid is not None else 'unreadable'}")
     os.close(fd)
     return True, "perf_event_open(CPU_CYCLES) opened"
+
+
+def load_tick_counter(library: str):
+    """Load an already compiled cntvct helper (the D2 measurement child uses this)."""
+    lib = ctypes.CDLL(library)
+    lib.ecclab_cntvct.restype = lib.ecclab_cntfrq.restype = ctypes.c_uint64
+    return lib.ecclab_cntvct, {"type": "arm_cntvct_el0", "hz": int(lib.ecclab_cntfrq()), "library": library}
 
 
 def open_tick_counter(workdir: Path | None = None):
@@ -62,4 +80,4 @@ def open_tick_counter(workdir: Path | None = None):
         lib.ecclab_cntvct()  # fail here (SIGILL would kill us) only if EL0 access were disabled; Track F relies on the same
     except Exception as e:  # no compiler etc.
         return None, f"cntvct_el0 helper could not be built/run: {type(e).__name__}"
-    return lib.ecclab_cntvct, {"type": "arm_cntvct_el0", "hz": hz}
+    return lib.ecclab_cntvct, {"type": "arm_cntvct_el0", "hz": hz, "library": str(so)}

@@ -11,14 +11,19 @@ measurement and the host is not claimed to be suitable for one. The native Track
 (`lab/track_f/probe/probe.c`) is the real measurement path of the fault loop; this corpus is the
 reproducible starting set the spec asks for.
 
-Layout: targets vuln/ct × `traces_per_class` trials × 2 bit classes, bit0 and bit1 measured back to
-back (interleaved), so every (target, bit) class has `traces_per_class` traces.
+Layout (review item L12): the two targets are measured in ONE process, interleaved pair by pair.
+Every trial measures the vuln and the ct build back to back and the target that goes first
+alternates per trial, so background noise / thermal drift hits both sides of a pair equally instead
+of biasing one side. Each trial therefore contributes 4 traces (target × bit class) and every
+(target, bit) class has `traces_per_class` traces.
+
+`timestamp_ns` is read from the monotonic clock by the collector immediately before the measurement
+it labels — it is part of the measurement record, not assigned when the file is written.
 """
 
 import argparse
 import json
 import platform
-import shutil
 import statistics
 import subprocess
 import time
@@ -35,6 +40,14 @@ DEFAULT_TRACES_PER_CLASS = 25_000
 TARGETS = ("vuln", "ct")
 _SCALE = 20_000  # ≈ 35 µs a trace on the reference host: ~800 clock quanta of a 25 MHz counter
 _PY_WORK = 2500
+
+#: one (target, bit) record of a trial, in the order the probe emits it
+PAIR_BITS = (0, 1)
+
+
+def pair_order(trial: int) -> tuple[str, ...]:
+    """Target order of one trial: alternates so neither target is always measured first."""
+    return ("ct", "vuln") if trial % 2 else ("vuln", "ct")
 
 
 def compiler() -> str | None:
@@ -58,24 +71,33 @@ def compile_probe(src: Path = PROBE_SRC, out_dir: Path = BUILD_DIR) -> Path:
     return binary
 
 
-def _native_rows(target: str, trials: int, binary: Path) -> tuple[list[tuple[int, int]], dict]:
-    """[(ns, cycles)] for bit0 of every trial then bit1 — one probe run; interleaving is restored by the caller."""
-    proc = subprocess.run([str(binary), target, str(trials), str(_SCALE)], check=True, capture_output=True, text=True, timeout=600)
+def _native_rows(trials: int, binary: Path) -> tuple[list[dict], dict]:
+    """One probe run: both targets interleaved, 4 measurement records per trial, in measurement order."""
+    proc = subprocess.run([str(binary), str(trials), str(_SCALE)], check=True, capture_output=True, text=True,
+                          timeout=1800)
     lines = proc.stdout.strip().splitlines()
     footer = json.loads(lines[-1])
     rows = [json.loads(x) for x in lines[:-1]]
-    if len(rows) != trials:
-        raise RuntimeError(f"D6 probe returned {len(rows)} trials, expected {trials}")
+    if len(rows) != 4 * trials:
+        raise RuntimeError(f"D6 probe returned {len(rows)} measurements, expected {4 * trials}")
+    for trial in range(trials):
+        block = rows[4 * trial:4 * trial + 4]
+        expected = [(t, b) for t in pair_order(trial) for b in PAIR_BITS]
+        got = [(r["target"], r["bit"]) for r in block]
+        if got != expected or {r["trial"] for r in block} != {trial}:
+            raise RuntimeError(f"D6 probe broke the interleave schedule at trial {trial}: {got}")
     return rows, footer
 
 
-def _python_ns(bit: int, target: str) -> int:
+def _python_sample(bit: int, target: str) -> tuple[int, int]:
+    """(wall ns, measurement-time monotonic stamp) of one synthetic sample."""
+    stamp = time.monotonic_ns()
     t0 = time.perf_counter_ns()
     acc = 0
     for i in range(_PY_WORK if (target == "vuln" and bit) or target == "ct" else 1):
         acc += i & 1
     t1 = time.perf_counter_ns()
-    return t1 - t0 + (acc & 0)
+    return t1 - t0 + (acc & 0), stamp
 
 
 def _medians(rows: list[dict], key: str) -> dict:
@@ -95,14 +117,9 @@ def build_d6(traces_per_class: int = DEFAULT_TRACES_PER_CLASS, collector: str = 
     info: dict = {}
     if collector == "native":
         binary = compile_probe()
-        raw: dict[str, list[dict]] = {}
-        footers: dict[str, dict] = {}
-        for target in TARGETS:
-            raw[target], footers[target] = _native_rows(target, traces_per_class, binary)
+        raw, footer = _native_rows(traces_per_class, binary)
         build, operation, timer = "c-native-1.0", "scalar_mult_step_stand-in", "clock_gettime(CLOCK_MONOTONIC)"
-        cycles_counter = footers[TARGETS[0]]["cycles_counter"]
-        if len({f["cycles_counter"] for f in footers.values()}) != 1:
-            raise RuntimeError("D6 probe reported different counters for the two targets")
+        cycles_counter = footer["cycles_counter"]
         info = {
             "collector": "native-c",
             "probe_source": "lab/corpus/d6_probe.c",
@@ -113,34 +130,45 @@ def build_d6(traces_per_class: int = DEFAULT_TRACES_PER_CLASS, collector: str = 
                 "cntvct_el0": "ARM virtual counter ticks at the system counter frequency — not core cycles",
                 "none": "no hardware counter on this architecture: cpu_cycles is null",
             }[cycles_counter],
-            "checksum": {t: footers[t]["checksum"] for t in TARGETS},
+            "checksum": footer["checksum"],
             "work_scale": _SCALE,
         }
+        for rec in raw:
+            cyc = None if cycles_counter == "none" else rec["cyc"]
+            rows.append({
+                "operation": operation,
+                "curve": "stand-in",
+                "build": build,
+                "mitigation": "constant-time" if rec["target"] == "ct" else "vulnerable",
+                "trial": rec["trial"],
+                "cpu_cycles": cyc,
+                "timestamp_ns": rec["ts"],
+                "wall_time_ns": rec["ns"],
+                "leakage_label": rec["bit"],
+                "target": rec["target"],
+            })
     else:
         build, operation, timer = "python-synthetic-1.0", "scalar_mult_step_stand-in", "time.perf_counter_ns"
         info = {"collector": "python-synthetic", "cycles_counter": "none", "work_scale": _PY_WORK}
-
-    for target in TARGETS:
         for trial in range(traces_per_class):
-            for bit in (0, 1):  # interleaved class order: bit0 and bit1 of one trial are adjacent
-                if collector == "native":
-                    rec = raw[target][trial]
-                    ns, cyc = rec["ns"][bit], rec["cyc"][bit]
-                    cyc = None if info["cycles_counter"] == "none" else cyc
-                else:
-                    ns, cyc = _python_ns(bit, target), None
-                rows.append({
-                    "operation": operation,
-                    "curve": "stand-in",
-                    "build": build,
-                    "mitigation": "constant-time" if target == "ct" else "vulnerable",
-                    "trial": trial,
-                    "cpu_cycles": cyc,
-                    "timestamp_ns": time.time_ns(),
-                    "wall_time_ns": ns,
-                    "leakage_label": bit,
-                    "target": target,
-                })
+            for target in pair_order(trial):
+                for bit in PAIR_BITS:
+                    ns, stamp = _python_sample(bit, target)
+                    rows.append({
+                        "operation": operation,
+                        "curve": "stand-in",
+                        "build": build,
+                        "mitigation": "constant-time" if target == "ct" else "vulnerable",
+                        "trial": trial,
+                        "cpu_cycles": None,
+                        "timestamp_ns": stamp,
+                        "wall_time_ns": ns,
+                        "leakage_label": bit,
+                        "target": target,
+                    })
+    stamps = [r["timestamp_ns"] for r in rows]
+    if any(b < a for a, b in zip(stamps, stamps[1:])):
+        raise RuntimeError("D6 timestamps are not monotonic in measurement order")
     meta = {
         "schema_version": 2,
         "description": "D6: timing trace corpus. Real measurement (native C probe when available); synthetic workload standing in for a scalar multiplication — not a CVE measurement.",
@@ -155,7 +183,22 @@ def build_d6(traces_per_class: int = DEFAULT_TRACES_PER_CLASS, collector: str = 
         **{k: v for k, v in info.items() if k not in ("collector", "cycles_counter")},
         "traces_per_class": traces_per_class,
         "total_traces": len(rows),
-        "order": "targets vuln,ct × trials × bits 0,1 (bit classes of a trial measured back to back)",
+        "order": "trials × pairs: each trial measures the vuln and ct targets back to back; the target "
+                 "that goes first alternates per trial (even trial: vuln,ct / odd trial: ct,vuln); "
+                 "within a target bit0 then bit1 — 4 records per trial, written in measurement order",
+        "interleave": {
+            "method": "pairwise target interleave inside one probe process (vuln and ct measured back to back)",
+            "rounds": traces_per_class,
+            "pairs_per_round": 1,
+            "records_per_pair": 4,
+            "target_order": "alternating per trial (even: vuln,ct / odd: ct,vuln)",
+            "bit_order": "bit0 then bit1 within a target",
+            "rationale": "background noise / thermal drift hits both targets of a pair equally instead of "
+                         "biasing one side (the previous layout measured all vuln traces, then all ct traces)",
+        },
+        "timestamp_source": "monotonic clock read by the collector immediately before the measurement it "
+                            "labels (CLOCK_MONOTONIC ns since boot — NOT a wall-clock epoch, NOT assigned at write time)",
+        "measure_span_ns": stamps[-1] - stamps[0],
         "median_ns": _medians(rows, "wall_time_ns"),
         "note": "Synthetic calibration signal only. The native C probe is the real path when clang/gcc is available.",
     }

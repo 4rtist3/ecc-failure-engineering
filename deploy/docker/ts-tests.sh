@@ -14,6 +14,8 @@ echo "== DApp vitest =="
 pnpm --filter @ecclab/dapp test
 echo "== DApp typecheck =="
 pnpm --filter @ecclab/dapp typecheck
+echo "== backend typecheck =="
+pnpm --filter @ecclab/backend typecheck
 echo "== backend vitest (test/unit only; live-chain/DB suites are out of scope here) =="
 cd services/backend
 pnpm exec vitest run --config vitest.nolive.config.ts

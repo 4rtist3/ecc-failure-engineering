@@ -1,0 +1,534 @@
+{
+  "schema": "ecc-ra/evidence-index/1",
+  "git_commit": "61bb18ae2eb324b88cd77fef04bc2dde47943ad8",
+  "git_commit_source": "env GIT_COMMIT",
+  "extracted_at": "2026-12-18T10:16:25Z",
+  "source_root": "runs",
+  "selection": "cycle m\u1edbi nh\u1ea5t theo t\u00ean c\u1ee7a m\u1ed7i track D/E/F/G + hai run ph\u00eda c\u1ee7a n\u00f3 + sweep N P-521 m\u1edbi nh\u1ea5t + h\u1ed3 s\u01a1 lattice Track E m\u1edbi nh\u1ea5t + b\u1eb1ng ch\u1ee9ng Track F c\u1ee7a run kh\u00f4ng c\u00f3 manifest m\u1edbi nh\u1ea5t",
+  "source_runs_git_commit": "61bb18ae2eb324b88cd77fef04bc2dde47943ad8",
+  "source_runs_git_commit_basis": "environment.json c\u1ee7a runs/D-20261218T101602Z-b93bd6 (runner Track D ghi git_commit l\u00fac ch\u1ea1y)",
+  "schema_validated": true,
+  "entries": [
+    {
+      "path": "cycles/D-20261218T101604Z/cycle.json",
+      "kind": "artifact",
+      "source": "runs/cycles/D-20261218T101604Z/cycle.json",
+      "source_sha256": "ae0d2bf1d19a9cb35832815cfc15e54bbc856a02d26c3131a1e1f0ecf630aedc",
+      "source_size": 967,
+      "sha256": "45480045c35e78ed0c70da88df0a4123c92bd9ebed7916fd1107468c78b54ebe",
+      "size": 963,
+      "rewritten": [
+        "before.manifest",
+        "after.manifest"
+      ]
+    },
+    {
+      "path": "cycles/D-20261218T101604Z/manifest.json",
+      "kind": "run-manifest",
+      "source": "runs/cycles/D-20261218T101604Z/manifest.json",
+      "source_sha256": "c921e45d7d5fb9c37a90f8ef4ffa37603a0e6f9b5934eb0f7fcb8cd9185226e1",
+      "source_size": 1207,
+      "sha256": "58b2225130aef3baac5346ad56b8c047c3848c70453ad13a52af304f55f19f76",
+      "size": 1176,
+      "rewritten": [
+        "artifacts[].relative_path",
+        "artifacts[].sha256",
+        "artifacts[].size",
+        "git_commit"
+      ],
+      "run_id": "D-20261218T101604Z-5fbcd8",
+      "track": "D",
+      "profile": "cycle",
+      "outcome": "fixed_verified",
+      "created_at": "2026-12-18T10:16:04.787569+00:00"
+    },
+    {
+      "path": "cycles/E-20261218T101606Z/cycle.json",
+      "kind": "artifact",
+      "source": "runs/cycles/E-20261218T101606Z/cycle.json",
+      "source_sha256": "8307a774a852a2892bec152a8f429a51a303eea449945e2ec22897b5de0d4f0e",
+      "source_size": 941,
+      "sha256": "e1d49e3a233a57acaabb441eb3a6b1899690c9ea1ee5673af990dccb8452626f",
+      "size": 937,
+      "rewritten": [
+        "before.manifest",
+        "after.manifest"
+      ]
+    },
+    {
+      "path": "cycles/E-20261218T101606Z/manifest.json",
+      "kind": "run-manifest",
+      "source": "runs/cycles/E-20261218T101606Z/manifest.json",
+      "source_sha256": "584d3012cd6c7d2cc2de21e7e455a991bd61ca4e062b73291677aa68f80389ae",
+      "source_size": 1201,
+      "sha256": "d10b759144580e33a19e37827c634bc4a46bd4ba81e9f2a89b8eede2a8666701",
+      "size": 1170,
+      "rewritten": [
+        "artifacts[].relative_path",
+        "artifacts[].sha256",
+        "artifacts[].size",
+        "git_commit"
+      ],
+      "run_id": "E-20261218T101606Z-037b3e",
+      "track": "E",
+      "profile": "cycle",
+      "outcome": "fixed_verified",
+      "created_at": "2026-12-18T10:16:06.388601+00:00"
+    },
+    {
+      "path": "cycles/F-20261218T101608Z/cycle.json",
+      "kind": "artifact",
+      "source": "runs/cycles/F-20261218T101608Z/cycle.json",
+      "source_sha256": "4f1f3df7eb1db80efb7146172eeeaa308c980724250642fd782abd37b70c7680",
+      "source_size": 1000,
+      "sha256": "a654e7ba802f5e5bdd2ca88ab069543411be2369467e3978546744df7b2aec85",
+      "size": 996,
+      "rewritten": [
+        "before.manifest",
+        "after.manifest"
+      ]
+    },
+    {
+      "path": "cycles/F-20261218T101608Z/manifest.json",
+      "kind": "run-manifest",
+      "source": "runs/cycles/F-20261218T101608Z/manifest.json",
+      "source_sha256": "3ea97ec112259f7911af46fe41302f1bf3b234a8050fcde06feb0c23d8b211b3",
+      "source_size": 1276,
+      "sha256": "54b5780d085b0823240852b8266b6a5e813a2e4d398a3135089d087f4b9ce0ba",
+      "size": 1244,
+      "rewritten": [
+        "artifacts[].relative_path",
+        "artifacts[].sha256",
+        "artifacts[].size",
+        "git_commit"
+      ],
+      "run_id": "F-20261218T101608Z-d38838",
+      "track": "F",
+      "profile": "cycle",
+      "outcome": "fixed_verified",
+      "created_at": "2026-12-18T10:16:08.138535+00:00"
+    },
+    {
+      "path": "cycles/G-20261218T101610Z/cycle.json",
+      "kind": "artifact",
+      "source": "runs/cycles/G-20261218T101610Z/cycle.json",
+      "source_sha256": "73393395c083a3f9e4fa4f87a8c1620bc55579381f6e420d475cf6319adf396c",
+      "source_size": 1069,
+      "sha256": "e18b155bec6a1238b538624b39c3bb49d5cd67ee97184979e24ae02cec93b4c7",
+      "size": 1065,
+      "rewritten": [
+        "before.manifest",
+        "after.manifest"
+      ]
+    },
+    {
+      "path": "cycles/G-20261218T101610Z/manifest.json",
+      "kind": "run-manifest",
+      "source": "runs/cycles/G-20261218T101610Z/manifest.json",
+      "source_sha256": "c86a8d964dc2ce8bcdc87ea4b190ebfcefd6b0576a0449ba4d1d9017e6624f2e",
+      "source_size": 1261,
+      "sha256": "fe42faee533684f3ba249df1c27c42f2bb29d1b62998f62f733077a337b72eb0",
+      "size": 1230,
+      "rewritten": [
+        "artifacts[].relative_path",
+        "artifacts[].sha256",
+        "artifacts[].size",
+        "git_commit"
+      ],
+      "run_id": "G-20261218T101610Z-fcfcb5",
+      "track": "G",
+      "profile": "cycle",
+      "outcome": "fixed_verified",
+      "created_at": "2026-12-18T10:16:10.761496+00:00"
+    },
+    {
+      "path": "track-d/20261218T101603Z/comparison.json",
+      "kind": "artifact",
+      "source": "runs/track-d/20261218T101603Z/comparison.json",
+      "source_sha256": "08e5c7ca61260d5450feee3ce7430fccb3253736ebf33c6b69ece69d4d08ce60",
+      "source_size": 379,
+      "sha256": "6f3df4d5f376f499b92f328645b797b843d498bd5ab70c7797e714833dba2e3c",
+      "size": 376,
+      "rewritten": [
+        "/D_missing_validation/run_dir"
+      ]
+    },
+    {
+      "path": "track-d/20261218T101603Z/manifest.json",
+      "kind": "run-manifest",
+      "source": "runs/track-d/20261218T101603Z/manifest.json",
+      "source_sha256": "d88604de5bffbe30639ebb5e9a7ae856843a38a8a0e7a36c2b420e599a8f7444",
+      "source_size": 1664,
+      "sha256": "76778f1e36ab5a9cb56f1d0f3e7b5b3b67b4f65ef2445fae2d728ac5ba2d7cc8",
+      "size": 1634,
+      "rewritten": [
+        "artifacts[].relative_path",
+        "artifacts[].sha256",
+        "artifacts[].size",
+        "git_commit"
+      ],
+      "run_id": "D-20261218T101603Z-08e5c7",
+      "track": "D",
+      "profile": "D_missing_validation",
+      "outcome": "recovered",
+      "created_at": "2026-12-18T10:16:03.701924+00:00"
+    },
+    {
+      "path": "track-d/20261218T101604Z/comparison.json",
+      "kind": "artifact",
+      "source": "runs/track-d/20261218T101604Z/comparison.json",
+      "source_sha256": "37e1807ab53834da4ea61e26b7211c9d215f5cd5d6c16ea029850f3f1c94a51c",
+      "source_size": 429,
+      "sha256": "abd9b9077fb5f7d0af081cf1467b5d2ecc134b230110a4c25192c94d21077b48",
+      "size": 426,
+      "rewritten": [
+        "/fixed/run_dir"
+      ]
+    },
+    {
+      "path": "track-d/20261218T101604Z/manifest.json",
+      "kind": "run-manifest",
+      "source": "runs/track-d/20261218T101604Z/manifest.json",
+      "source_sha256": "dc535de0aaae558b39b8e4686e9d47a1ce1d986906e46efd70d1b8a17475ad5e",
+      "source_size": 1590,
+      "sha256": "2ba069f3422323c6f6da65ccf590d3ee20c0fcf9f4a24cab937b8b6a49434eb9",
+      "size": 1560,
+      "rewritten": [
+        "artifacts[].relative_path",
+        "artifacts[].sha256",
+        "artifacts[].size",
+        "git_commit"
+      ],
+      "run_id": "D-20261218T101604Z-37e180",
+      "track": "D",
+      "profile": "fixed",
+      "outcome": "blocked",
+      "created_at": "2026-12-18T10:16:04.785905+00:00"
+    },
+    {
+      "path": "track-e/20261218T091003Z/sweep_n.json",
+      "kind": "sweep",
+      "source": "runs/track-e/20261218T091003Z/sweep_n.json",
+      "source_sha256": "9c54a3264d695033ee014d57ced408dc36cdb372a4bd1cc53eba61304d9a0284",
+      "source_size": 1631,
+      "sha256": "9c54a3264d695033ee014d57ced408dc36cdb372a4bd1cc53eba61304d9a0284",
+      "size": 1631,
+      "rewritten": [],
+      "manifest": null,
+      "note": "sweep tham s\u1ed1 N (kh\u00f4ng \u0111\u1ecdc deploy/profiles/*.yaml n\u00ean kh\u00f4ng c\u00f3 run manifest)"
+    },
+    {
+      "path": "track-e/20261218T094523Z/lattice_profile.json",
+      "kind": "lattice-profile",
+      "source": "runs/track-e/20261218T094523Z/lattice_profile.json",
+      "source_sha256": "c7b160a3197ac24379f680bb0a30ac852fdae6555470b8681063676b4d203ab4",
+      "source_size": 5313,
+      "sha256": "c7b160a3197ac24379f680bb0a30ac852fdae6555470b8681063676b4d203ab4",
+      "size": 5313,
+      "rewritten": [],
+      "manifest": null,
+      "note": "h\u1ed3 s\u01a1 lattice Track E (s\u1ed1 chi\u1ec1u / th\u1eddi gian / \u03b4), sinh b\u1edfi lab.track_e.experiments.lattice_profile"
+    },
+    {
+      "path": "track-e/20261218T101606Z-2/manifest.json",
+      "kind": "run-manifest",
+      "source": "runs/track-e/20261218T101606Z-2/manifest.json",
+      "source_sha256": "1c7731090ed03eae5d109c9e38da1fd9ba9c4587b51fc393a9db56c002ee009e",
+      "source_size": 1579,
+      "sha256": "447bff17cea36c36da035da3c888b3130bb6943634ca374a7392e70c20964ce2",
+      "size": 1547,
+      "rewritten": [
+        "artifacts[].relative_path",
+        "artifacts[].sha256",
+        "artifacts[].size",
+        "git_commit"
+      ],
+      "run_id": "E-20261218T101606Z-5d3512",
+      "track": "E",
+      "profile": "fixed",
+      "outcome": "blocked",
+      "created_at": "2026-12-18T10:16:06.386992+00:00"
+    },
+    {
+      "path": "track-e/20261218T101606Z-2/sweep.json",
+      "kind": "artifact",
+      "source": "runs/track-e/20261218T101606Z-2/sweep.json",
+      "source_sha256": "7d847fee0f7ea86c0e23f4460bbde8089a2a5fbeb247427bd9090cf78081f55a",
+      "source_size": 1322,
+      "sha256": "7d847fee0f7ea86c0e23f4460bbde8089a2a5fbeb247427bd9090cf78081f55a",
+      "size": 1322,
+      "rewritten": []
+    },
+    {
+      "path": "track-e/20261218T101606Z/manifest.json",
+      "kind": "run-manifest",
+      "source": "runs/track-e/20261218T101606Z/manifest.json",
+      "source_sha256": "aa76289d2dbe82b7a5c1b86d99cb44a24c537f6da5e62a5acdf5b5475b64f29e",
+      "source_size": 1629,
+      "sha256": "e9e2fe598e969a019baf7d949586b45ebede94cdf863a90a01a56e1d2a7447c3",
+      "size": 1599,
+      "rewritten": [
+        "artifacts[].relative_path",
+        "artifacts[].sha256",
+        "artifacts[].size",
+        "git_commit"
+      ],
+      "run_id": "E-20261218T101606Z-2d8599",
+      "track": "E",
+      "profile": "E_nonce_bias",
+      "outcome": "recovered",
+      "created_at": "2026-12-18T10:16:06.360852+00:00"
+    },
+    {
+      "path": "track-e/20261218T101606Z/sweep.json",
+      "kind": "artifact",
+      "source": "runs/track-e/20261218T101606Z/sweep.json",
+      "source_sha256": "30d829e2a65f18d83ae61e6cf5fd040fe91edeb8dfc3d94c658b92185ff82a81",
+      "source_size": 1313,
+      "sha256": "30d829e2a65f18d83ae61e6cf5fd040fe91edeb8dfc3d94c658b92185ff82a81",
+      "size": 1313,
+      "rewritten": []
+    },
+    {
+      "path": "track-f/20261218T091340Z/analysis.json",
+      "kind": "track-f-evidence",
+      "source": "runs/track-f/20261218T091340Z/analysis.json",
+      "source_sha256": "d6f5ee519cccea421511cd4b1128c57052d944c38b51f422c43e13cb906cd20f",
+      "source_size": 1627,
+      "sha256": "d6f5ee519cccea421511cd4b1128c57052d944c38b51f422c43e13cb906cd20f",
+      "size": 1627,
+      "rewritten": [],
+      "manifest": null,
+      "note": "b\u1eb1ng ch\u1ee9ng Track F (holdout FP/FN + \u0111\u1ed1i ch\u1ee9ng P-256) c\u1ee7a run kh\u00f4ng c\u00f3 manifest"
+    },
+    {
+      "path": "track-f/20261218T091340Z/analysis_ct.json",
+      "kind": "track-f-evidence",
+      "source": "runs/track-f/20261218T091340Z/analysis_ct.json",
+      "source_sha256": "bdb0ae1c2dc1676ab863a70526ff46d614bb1ad8d1b0fdb46f10676c83e7c15c",
+      "source_size": 1750,
+      "sha256": "bdb0ae1c2dc1676ab863a70526ff46d614bb1ad8d1b0fdb46f10676c83e7c15c",
+      "size": 1750,
+      "rewritten": [],
+      "manifest": null,
+      "note": "b\u1eb1ng ch\u1ee9ng Track F (holdout FP/FN + \u0111\u1ed1i ch\u1ee9ng P-256) c\u1ee7a run kh\u00f4ng c\u00f3 manifest"
+    },
+    {
+      "path": "track-f/20261218T091340Z/collection.json",
+      "kind": "track-f-evidence",
+      "source": "runs/track-f/20261218T091340Z/collection.json",
+      "source_sha256": "a19f45b62e6b7ae468785f794eafbfdf9d7715140f97701ea6e7a519b11e90d1",
+      "source_size": 450,
+      "sha256": "a19f45b62e6b7ae468785f794eafbfdf9d7715140f97701ea6e7a519b11e90d1",
+      "size": 450,
+      "rewritten": [],
+      "manifest": null,
+      "note": "b\u1eb1ng ch\u1ee9ng Track F (holdout FP/FN + \u0111\u1ed1i ch\u1ee9ng P-256) c\u1ee7a run kh\u00f4ng c\u00f3 manifest"
+    },
+    {
+      "path": "track-f/20261218T091340Z/collection_ct.json",
+      "kind": "track-f-evidence",
+      "source": "runs/track-f/20261218T091340Z/collection_ct.json",
+      "source_sha256": "b801a86a42af4104b413aa1720681a37041a9490e182c0f9bb0d0d153f5e7a57",
+      "source_size": 448,
+      "sha256": "b801a86a42af4104b413aa1720681a37041a9490e182c0f9bb0d0d153f5e7a57",
+      "size": 448,
+      "rewritten": [],
+      "manifest": null,
+      "note": "b\u1eb1ng ch\u1ee9ng Track F (holdout FP/FN + \u0111\u1ed1i ch\u1ee9ng P-256) c\u1ee7a run kh\u00f4ng c\u00f3 manifest"
+    },
+    {
+      "path": "track-f/20261218T091340Z/fixed_retest.json",
+      "kind": "track-f-evidence",
+      "source": "runs/track-f/20261218T091340Z/fixed_retest.json",
+      "source_sha256": "1df2709860301968a2aee0a223052a52cdca861b17a8bb6cede5a97c79251329",
+      "source_size": 356,
+      "sha256": "1df2709860301968a2aee0a223052a52cdca861b17a8bb6cede5a97c79251329",
+      "size": 356,
+      "rewritten": [],
+      "manifest": null,
+      "note": "b\u1eb1ng ch\u1ee9ng Track F (holdout FP/FN + \u0111\u1ed1i ch\u1ee9ng P-256) c\u1ee7a run kh\u00f4ng c\u00f3 manifest"
+    },
+    {
+      "path": "track-f/20261218T091340Z/holdout.json",
+      "kind": "track-f-evidence",
+      "source": "runs/track-f/20261218T091340Z/holdout.json",
+      "source_sha256": "04e23082f5536db82c7662aa5b45f457dcb157a94e8053cc314081f3d1c863bb",
+      "source_size": 5155,
+      "sha256": "04e23082f5536db82c7662aa5b45f457dcb157a94e8053cc314081f3d1c863bb",
+      "size": 5155,
+      "rewritten": [],
+      "manifest": null,
+      "note": "b\u1eb1ng ch\u1ee9ng Track F (holdout FP/FN + \u0111\u1ed1i ch\u1ee9ng P-256) c\u1ee7a run kh\u00f4ng c\u00f3 manifest"
+    },
+    {
+      "path": "track-f/20261218T091340Z/p256_control.json",
+      "kind": "track-f-evidence",
+      "source": "runs/track-f/20261218T091340Z/p256_control.json",
+      "source_sha256": "9348a5b48bbfff0884ec6a019af8e70f4666b75446d147042b68ef9b7e680d9e",
+      "source_size": 18693,
+      "sha256": "e16006f215ea570726ddda9ba3e1e5dcf2d9e7608a5dfaace5f90fd471693e99",
+      "size": 18690,
+      "rewritten": [
+        "/timer/calibrated_by"
+      ],
+      "manifest": null,
+      "note": "b\u1eb1ng ch\u1ee9ng Track F (holdout FP/FN + \u0111\u1ed1i ch\u1ee9ng P-256) c\u1ee7a run kh\u00f4ng c\u00f3 manifest"
+    },
+    {
+      "path": "track-f/20261218T091340Z/probe.json",
+      "kind": "track-f-evidence",
+      "source": "runs/track-f/20261218T091340Z/probe.json",
+      "source_sha256": "6bcfe30351fbfc694c17ce085e4e2bc64ce825852471cfa18960cf9ef00fbf0a",
+      "source_size": 1523,
+      "sha256": "79b6605f8f68e390c51d3ad13f6e8857e25fa7bf895365c38dee3e48e1372606",
+      "size": 1517,
+      "rewritten": [
+        "/probe_binary",
+        "/timer/calibrated_by"
+      ],
+      "manifest": null,
+      "note": "b\u1eb1ng ch\u1ee9ng Track F (holdout FP/FN + \u0111\u1ed1i ch\u1ee9ng P-256) c\u1ee7a run kh\u00f4ng c\u00f3 manifest"
+    },
+    {
+      "path": "track-f/20261218T101607Z/analysis.json",
+      "kind": "artifact",
+      "source": "runs/track-f/20261218T101607Z/analysis.json",
+      "source_sha256": "b146ddc4cc146f502d842d092d30be74c23c9e34d3a25d027c42f0a495d43e47",
+      "source_size": 1629,
+      "sha256": "b146ddc4cc146f502d842d092d30be74c23c9e34d3a25d027c42f0a495d43e47",
+      "size": 1629,
+      "rewritten": []
+    },
+    {
+      "path": "track-f/20261218T101607Z/collection.json",
+      "kind": "artifact",
+      "source": "runs/track-f/20261218T101607Z/collection.json",
+      "source_sha256": "064ce56154e80ad05ffa144741727b3cb646c63c4244e484473f7f227b283e0b",
+      "source_size": 450,
+      "sha256": "064ce56154e80ad05ffa144741727b3cb646c63c4244e484473f7f227b283e0b",
+      "size": 450,
+      "rewritten": []
+    },
+    {
+      "path": "track-f/20261218T101607Z/manifest.json",
+      "kind": "run-manifest",
+      "source": "runs/track-f/20261218T101607Z/manifest.json",
+      "source_sha256": "d36f8af4cefdcdff1cb10627746ab5389c84aaa52377713bc66367158b3cb223",
+      "source_size": 1940,
+      "sha256": "e4eac10b392e376330d98067708bb1a41c4809ad6fdbb84a377d8413f17db801",
+      "size": 1880,
+      "rewritten": [
+        "artifacts[].relative_path",
+        "artifacts[].sha256",
+        "artifacts[].size",
+        "git_commit"
+      ],
+      "run_id": "F-20261218T101607Z-2a8da9",
+      "track": "F",
+      "profile": "F_vulnerable_build",
+      "outcome": "detected",
+      "created_at": "2026-12-18T10:16:07.907675+00:00"
+    },
+    {
+      "path": "track-f/20261218T101608Z/analysis.json",
+      "kind": "artifact",
+      "source": "runs/track-f/20261218T101608Z/analysis.json",
+      "source_sha256": "c8b354477f743ee364739519b2468bf21e4f260f3071dc446bcc5ae0692fde0f",
+      "source_size": 1763,
+      "sha256": "c8b354477f743ee364739519b2468bf21e4f260f3071dc446bcc5ae0692fde0f",
+      "size": 1763,
+      "rewritten": []
+    },
+    {
+      "path": "track-f/20261218T101608Z/collection.json",
+      "kind": "artifact",
+      "source": "runs/track-f/20261218T101608Z/collection.json",
+      "source_sha256": "d3a33095ad30bc9fde688bd71ad1d89ae3ba4d9e5f87ba5659083759f1cfed73",
+      "source_size": 448,
+      "sha256": "d3a33095ad30bc9fde688bd71ad1d89ae3ba4d9e5f87ba5659083759f1cfed73",
+      "size": 448,
+      "rewritten": []
+    },
+    {
+      "path": "track-f/20261218T101608Z/manifest.json",
+      "kind": "run-manifest",
+      "source": "runs/track-f/20261218T101608Z/manifest.json",
+      "source_sha256": "42dc4024e903414ea67eb4443530f1e2373143443058deb81a169bb9b68a2824",
+      "source_size": 1879,
+      "sha256": "dca528d1d8e1d6d9bd4ed8b2bac0feb039b17c07b6361efc5f1de873f232da58",
+      "size": 1819,
+      "rewritten": [
+        "artifacts[].relative_path",
+        "artifacts[].sha256",
+        "artifacts[].size",
+        "git_commit"
+      ],
+      "run_id": "F-20261218T101608Z-e0e8b8",
+      "track": "F",
+      "profile": "fixed",
+      "outcome": "not_detected",
+      "created_at": "2026-12-18T10:16:08.136673+00:00"
+    },
+    {
+      "path": "track-g/20261218T101610Z-2/before_after.json",
+      "kind": "artifact",
+      "source": "runs/track-g/20261218T101610Z-2/before_after.json",
+      "source_sha256": "ee43a500ddde14045af1885dfa21e6520024436cbf5f91eacce32bdac93b3ab1",
+      "source_size": 962,
+      "sha256": "ee43a500ddde14045af1885dfa21e6520024436cbf5f91eacce32bdac93b3ab1",
+      "size": 962,
+      "rewritten": []
+    },
+    {
+      "path": "track-g/20261218T101610Z-2/manifest.json",
+      "kind": "run-manifest",
+      "source": "runs/track-g/20261218T101610Z-2/manifest.json",
+      "source_sha256": "859f350cdec95136c127adbfe100aef3774d6667d2a9977212629e7d754214be",
+      "source_size": 1648,
+      "sha256": "8e06df9c3f939cb127e850f32cc2f9c0a52822244806965c160c44b1dc98a636",
+      "size": 1616,
+      "rewritten": [
+        "artifacts[].relative_path",
+        "artifacts[].sha256",
+        "artifacts[].size",
+        "git_commit"
+      ],
+      "run_id": "G-20261218T101610Z-4f066f",
+      "track": "G",
+      "profile": "fixed",
+      "outcome": "enforced",
+      "created_at": "2026-12-18T10:16:10.759848+00:00"
+    },
+    {
+      "path": "track-g/20261218T101610Z/before_after.json",
+      "kind": "artifact",
+      "source": "runs/track-g/20261218T101610Z/before_after.json",
+      "source_sha256": "a95e8d005c82e2e74dbe2888a0bd7affe87c5081e1fe915b36d3cadd7a32793b",
+      "source_size": 1042,
+      "sha256": "a95e8d005c82e2e74dbe2888a0bd7affe87c5081e1fe915b36d3cadd7a32793b",
+      "size": 1042,
+      "rewritten": []
+    },
+    {
+      "path": "track-g/20261218T101610Z/manifest.json",
+      "kind": "run-manifest",
+      "source": "runs/track-g/20261218T101610Z/manifest.json",
+      "source_sha256": "71604ceb11c61627123a14eecafdf088103fa54e628ebcc96bf39f57446b7395",
+      "source_size": 1713,
+      "sha256": "a210e26f83d8ed212a275fc9efc04c909451301a62a5d4baf145a57158236786",
+      "size": 1683,
+      "rewritten": [
+        "artifacts[].relative_path",
+        "artifacts[].sha256",
+        "artifacts[].size",
+        "git_commit"
+      ],
+      "run_id": "G-20261218T101610Z-98950f",
+      "track": "G",
+      "profile": "G_weak_policy",
+      "outcome": "accepted_invalid",
+      "created_at": "2026-12-18T10:16:10.680519+00:00"
+    }
+  ]
+}

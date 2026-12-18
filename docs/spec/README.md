@@ -40,7 +40,17 @@ md5sum docs/spec/*.docx
 | 7.11 `make lab-up / seed-demo / smoke / run-track / report / reset-demo` | `Makefile` | `test_ops_config.py::test_makefile_exposes_7_11_contract` |
 | Revised: plots, W_eff, CPU cycles, responsible-use, checklist | `lab/reporting/charts.py`, `lab/work_factor.py`, `docs/report/figures/`, `docs/report/responsible-use.md` | `test_charts.py`, `test_work_factor.py` |
 
-D6: đã bổ sung 100.000 vết đo thật (probe C, `cpu_cycles` = số đo CNTVCT/RDTSC trên host đo). Khoảng cách còn lại:
-D2 (`ecdlp-benchmarks.json`) có `cpu_cycles` và `memory_bytes` đang là `null` ở cả 121 dòng — `perf_event_open` bị
-`EPERM` trong container đo, ghi rõ lý do, không điền 0. CVE-2019-9155 (bản Revised) đã có dossier
-(`D7/CVE-2019-9155.json`, trạng thái `literature_only`).
+D6: đã có 100.000 vết (probe C đo thật bằng `clock_gettime`/`CNTVCT_EL0`, nhưng workload là
+**stand-in tổng hợp** cho phép nhân vô hướng — nhãn `synthetic`, không phải đo CVE; record OpenSSL thật 3.0.15/3.0.16
+detection-level nằm riêng trong `D6/openssl-cve-2024-13176-timing.json`, kết quả null). Bản tái sinh 18/12/2026 đo
+**xen kẽ theo từng cặp** trong một tiến trình (target đo trước đổi luân phiên theo trial) và gán `timestamp_ns`
+**ngay trước** phép đo (đơn điệu kể từ boot, không phải epoch) — xem `docs/experiments/corpus.md` §2.
+D2 (`ecdlp-benchmarks.json`, 120 dòng dữ liệu): có thêm solver exhaustive
+(`lab/baselines/ecdlp/exhaustive.py`) và ghi rõ phạm vi BSGS/rho trên toy16/20/24; `cpu_seconds`, `memory_bytes`
+(peak RSS của **tiến trình solver cô lập**, không phải riêng cấp phát của thuật toán) và `timer_ticks`
+(`cntvct_el0`, **không** phải chu kỳ CPU) đã đo thật 18/12/2026; **`cpu_cycles` vẫn `null`** vì `perf_event_open`
+bị `EPERM` trong container đo — lý do ghi trong metadata, không điền 0; đường cong chuẩn không benchmark vì bất khả
+thi — xem `docs/experiments/corpus.md` §3.
+D8: 9 artifact (4 challenge ctf-style + 5 low-entropy/PRNG, trong đó **hai đối chứng âm tính**: PRNG yếu nhưng đầu
+ra đủ 256 bit, và nonce RFC 6979) — xem `docs/experiments/corpus.md` §1.
+CVE-2019-9155 (bản Revised) đã có dossier (`D7/CVE-2019-9155.json`, trạng thái `literature_only`).

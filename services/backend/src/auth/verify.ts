@@ -27,6 +27,9 @@ export async function verifyJwt(token: string, ring: JwtKeyring, policy: VerifyP
     if (parts.length !== 3) throw new JwtError("malformed");
     const h = decodeProtectedHeader(token);
     if (h.alg !== "ES256") throw new JwtError("alg must be ES256");
+    // Explicit type: an access token is a `JWT`. A token minted for another purpose under the same
+    // signing key (e.g. `at+jwt`) or with no `typ` at all must never be replayed as a session.
+    if (h.typ !== "JWT") throw new JwtError("typ must be JWT");
     if (h.jwk || h.jku || h.x5u || h.x5c || h.crit) throw new JwtError("embedded key material not allowed");
     const kid = h.kid;
     const pub = typeof kid === "string" ? ring.publicKeys.get(kid) : undefined;

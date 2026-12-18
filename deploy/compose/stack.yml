@@ -2,15 +2,18 @@
 # operator: `make lab-up PROFILE=<p>` exports SWAP_PROFILE=<p> and COMPOSE_PROJECT_NAME=ecclab-<p>, so
 # every container, network and volume is project-scoped and profiles never mix. The DApp has no toggle.
 #
-# Five trust zones (networks). `front`, `app`, `rpc`, `lab` are internal: no container on them has outbound internet.
-#   edge  : the published HTTPS edge only          front : edge <-> api (lab-runner joins as the "external" client)
-#   app   : api/relayer/indexer <-> db             rpc   : api/relayer/indexer/deployer <-> chain
+# Five trust zones (networks). `front`, `app`, `rpc`, `lab` are internal by Docker config.
+#   edge  : the published HTTPS edge only          front : edge <-> api (only these two containers)
+#   app   : api/relayer/indexer <-> db             rpc   : api/relayer/indexer/deployer/chain/lab-runner <-> chain
 #   lab   : lab-runner + dashboard (research side)
 # `edge` is the ONE non-internal network and carries the edge container only: Docker publishes no port for a container
 # attached to internal networks only (verified: PortBindings set, Ports null), so the published port needs it.
-# It masquerades nothing: without NAT the edge container's packets leave the bridge with a private source address
-# and are dropped off-host (verified: curl 1.1.1.1 from edge -> no reply). The published port is DNAT, unaffected.
-# Only `edge` publishes a port, on the host loopback by default (EDGE_BIND=0.0.0.0 to demo from another machine).
+# The `edge` bridge has IP masquerade disabled, so no lab container has a routed off-host IPv4 egress: the edge
+# keeps a private source address and packets are dropped off-host (verified: curl 1.1.1.1 from edge -> no reply);
+# internal networks have no gateway route. This is a routing property of the lab compose networks, NOT a host
+# firewall/egress policy — for a hard guarantee run the stack in an isolated host/VM or add an explicit egress deny.
+# The published port is DNAT, unaffected. Only `edge` publishes a port, on the host loopback by default
+# (EDGE_BIND=0.0.0.0 to demo from another machine).
 #
 # Per-service secrets (runtime/secrets/<profile>/, git-ignored, created by scripts/ops/seed-secrets.sh):
 #   api      : receiver/ (rw, it generates/rotates ECDH keys) and jwt/ (rw)
@@ -25,6 +28,13 @@ services:
   chain:
     image: ecclab/foundry
     restart: unless-stopped
+    user: "${UIDGID:-1000:1000}"
+    read_only: true
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    tmpfs:
+      - /tmp
+      - /home/forge:mode=1777
     # Binds the container address on the rpc bridge network; NO ports: => unreachable from the host.
     command: ["anvil", "--chain-id", "31337", "--host", "0.0.0.0", "--port", "8545", "--silent"]
     networks: [rpc]
@@ -40,7 +50,13 @@ services:
   deployer:
     image: ecclab/foundry
     restart: "no"
-    user: "0:0"
+    user: "${UIDGID:-1000:1000}"
+    read_only: true
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    tmpfs:
+      - /tmp
+      - /home/forge/.foundry:mode=1777
     environment:
       HOME: /home/forge
       RPC_URL: http://chain:8545
@@ -56,6 +72,7 @@ services:
       - sh
       - -ec
       - |
+        W=/tmp/work
         PK=0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80
         M=/w/deployments/31337.json
         if [ -s $$M ]; then
@@ -63,10 +80,14 @@ services:
           if [ -n "$$R" ] && [ "$$(cast code $$R --rpc-url $$RPC_URL)" != "0x" ]; then echo "already deployed: $$R"; exit 0; fi
         fi
         rm -f $$M
-        [ -f /w/contracts/foundry.toml ] || cp -a /src/contracts/. /w/contracts/
-        cd /w/contracts
+        mkdir -p $$W $$W/deployments
+        [ -f $$W/contracts/foundry.toml ] || cp -a /src/contracts/. $$W/contracts/
+        cd $$W/contracts
         forge script script/Deploy.s.sol --rpc-url $$RPC_URL --private-key $$PK --broadcast -q
         forge script script/Seed.s.sol --rpc-url $$RPC_URL --private-key $$PK --broadcast -q
+        # Deploy.s.sol writes ../deployments/<chainId>.json RELATIVE TO THE PROJECT ROOT (W/contracts), i.e.
+        # W/deployments — the volume the api/relayer/indexer read is /w/deployments.
+        cp $$W/deployments/31337.json $$M
         G=$$(cast block 0 --field hash --rpc-url $$RPC_URL)
         sed -i "0,/{/s//{\n  \"genesisHash\": \"$$G\",\n  \"gitCommit\": \"$$GIT_COMMIT\",/" $$M
         echo "deployed: $$(sed -n 's/.*"router": *"\(0x[0-9a-fA-F]*\)".*/\1/p' $$M | head -1)"
@@ -76,12 +97,17 @@ services:
     user: "${UIDGID:-1000:1000}"   # = owner of the 0700 secret dirs (seed-secrets.sh)
     build: { context: ../.., dockerfile: services/backend/Dockerfile, target: runtime }
     restart: unless-stopped
+    read_only: true
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    tmpfs:
+      - /tmp
     environment:
       SWAP_PROFILE: ${SWAP_PROFILE:-standard}
       PORT: "8080"
       API_HOST: 0.0.0.0
       RPC_URL: http://chain:8545
-      DATABASE_URL: postgres://ecclab:ecclab@db:5432/ecclab?options=-c%20search_path%3D${SWAP_PROFILE:-standard}
+      DATABASE_URL: postgres://ecclab_api:ecclab@db:5432/ecclab?options=-c%20search_path%3D${SWAP_PROFILE:-standard}
       SECRETS_DIR: /secrets
     volumes:
       - deployments:/app/deployments:ro            # chain manifest from the deployer (never baked into the image)
@@ -105,13 +131,18 @@ services:
     user: "${UIDGID:-1000:1000}"   # = owner of the 0700 secret dirs (seed-secrets.sh)
     build: { context: ../.., dockerfile: services/backend/Dockerfile, target: runtime }
     restart: unless-stopped
+    read_only: true
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    tmpfs:
+      - /tmp
     command: ["pnpm", "relayer"]
     environment:
       SWAP_PROFILE: ${SWAP_PROFILE:-standard}
       PORT: "8080"
       API_HOST: 0.0.0.0
       RPC_URL: http://chain:8545
-      DATABASE_URL: postgres://ecclab:ecclab@db:5432/ecclab?options=-c%20search_path%3D${SWAP_PROFILE:-standard}
+      DATABASE_URL: postgres://ecclab_relayer:ecclab@db:5432/ecclab?options=-c%20search_path%3D${SWAP_PROFILE:-standard}
       SECRETS_DIR: /secrets
     volumes:
       - deployments:/app/deployments:ro
@@ -126,13 +157,18 @@ services:
     image: ecclab/backend
     build: { context: ../.., dockerfile: services/backend/Dockerfile, target: runtime }
     restart: unless-stopped
+    read_only: true
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    tmpfs:
+      - /tmp
     command: ["pnpm", "indexer"]
     environment:
       SWAP_PROFILE: ${SWAP_PROFILE:-standard}
       PORT: "8080"
       API_HOST: 0.0.0.0
       RPC_URL: http://chain:8545
-      DATABASE_URL: postgres://ecclab:ecclab@db:5432/ecclab?options=-c%20search_path%3D${SWAP_PROFILE:-standard}
+      DATABASE_URL: postgres://ecclab_indexer:ecclab@db:5432/ecclab?options=-c%20search_path%3D${SWAP_PROFILE:-standard}
       SECRETS_DIR: /secrets
     volumes:
       - deployments:/app/deployments:ro
@@ -142,15 +178,21 @@ services:
     depends_on:
       api: { condition: service_healthy }
 
-  # Research side: attack/experiment container. Reaches the chain (rpc) and the edge over `front` as the "external"
-  # client (so it needs no non-internal network and has no internet egress); holds no service secret (no
-  # secrets/certs path is mounted). Use: docker compose exec lab-runner python -m lab.run_track ...
+  # Research side: attack/experiment container. Reaches the chain over `rpc` only (no `front`/`edge`, so it cannot
+  # bypass nginx/rate-limit and has no internet egress); holds no service secret (no secrets/certs path is mounted).
+  # Use: docker compose exec lab-runner python -m lab.run_track ...
   lab-runner:
     image: ecclab/lab
     restart: unless-stopped
     user: "${UIDGID:-1000:1000}"
+    read_only: true
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
     working_dir: /w
     command: ["sleep", "infinity"]
+    tmpfs:
+      - /tmp
+      - /w/runtime:mode=1777
     environment:
       SWAP_PROFILE: ${SWAP_PROFILE:-standard}
       RPC_URL: http://chain:8545
@@ -166,13 +208,16 @@ services:
       - ../../data:/w/data:ro
       - ../profiles:/w/deploy/profiles:ro
       - deployments:/w/deployments:ro
-    networks: [lab, rpc, front]
+    networks: [lab, rpc]
 
   # Read-only evidence view: renders runs/**/manifest.json to static HTML. No ports published, evidence mounted :ro.
   dashboard:
     image: ecclab/lab
     restart: unless-stopped
     user: "${UIDGID:-1000:1000}"
+    read_only: true
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
     working_dir: /w
     command: ["sh", "-c", "python -m lab.reporting.dashboard && exec python -m http.server 8000 --directory runtime/dashboard"]
     volumes:
@@ -181,8 +226,9 @@ services:
       - ../../data:/w/data:ro
       - ../profiles:/w/deploy/profiles:ro
     tmpfs:
-      - /w/runtime/dashboard:uid=1000,gid=1000
-      - /w/docs/report/figures:uid=1000,gid=1000   # chart renderer scratch; nothing persists
+      - /tmp
+      - /w/runtime/dashboard:uid=${UID:-1000},gid=${GID:-1000}
+      - /w/docs/report/figures:uid=${UID:-1000},gid=${GID:-1000}   # chart renderer scratch; nothing persists
     networks: [lab]
 
 volumes:

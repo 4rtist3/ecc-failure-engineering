@@ -32,6 +32,7 @@ def run_policy(profile: str, runs_root: Path | None = None) -> dict:
     if runs_root is not None:
         out_dir = new_run_dir(runs_root / "track-g")
         (out_dir / "before_after.json").write_text(json.dumps(out, indent=2) + "\n")
+        out["run_dir"] = str(out_dir)
     return out
 
 

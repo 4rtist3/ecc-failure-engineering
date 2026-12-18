@@ -8,7 +8,7 @@ import { createQuoter } from "../lib/quote.js";
 import type { AppConfig, TokenInfo } from "../lib/config.js";
 import { buildDomain, buildOrder, deadlineLabel, ORDER_TYPES, resolveRecipient, toPayload, type SwapOrder } from "../lib/order.js";
 import { encryptOrder } from "../lib/envelope.js";
-import { fetchReceiverKey, submitOrder } from "../lib/submit.js";
+import { fetchReceiverKey, submissionOutcome, submitOrder } from "../lib/submit.js";
 import { shortError } from "../lib/tx.js";
 import { useTx } from "../lib/useTx.js";
 import { POLL } from "../lib/wagmiQuery.js";
@@ -58,6 +58,7 @@ export function SwapFlow({ owner, config, onAccepted, onQuoted, onConfirmed }: S
   const [phase, setPhase] = useState<SubmitPhase>("idle");
   const [orderHash, setOrderHash] = useState<string | undefined>();
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [retryable, setRetryable] = useState(true);
   const signed = useRef<{ order: SwapOrder; signature: Hex } | null>(null);
   const poll = useOrderPoll(orderHash, BACKEND_URL);
   const confirmedNow = poll.status === "confirmed";
@@ -91,21 +92,24 @@ export function SwapFlow({ owner, config, onAccepted, onQuoted, onConfirmed }: S
     else { setApproveState("idle"); setReviewError(r.message); }
   }
 
-  /** Sends the already-signed order. Safe to retry: the backend keys orders by orderHash (idempotent). */
+  /** Sends the already-signed order. Safe to retry while the backend has not decided; a terminal
+   *  refusal (rejected / 409) is NOT retryable — the same signed order can never run again. */
   async function submitSigned() {
     const s = signed.current;
     if (!s) return;
     setSubmitError(null);
+    setRetryable(true);
     setPhase("encrypting");
     try {
       const rk = await fetchReceiverKey(BACKEND_URL);
       const jwe = await encryptOrder(toPayload(s.order, s.signature), rk.jwk, rk.kid);
       setPhase("submitting");
-      const res = await submitOrder(BACKEND_URL, jwe);
-      if (res.ok) { setOrderHash(res.orderHash); setPhase("submitted"); onAccepted?.(res.orderHash); }
-      else { setSubmitError(`Backend trả ${res.status} · ${res.code}. Lệnh chưa được nhận.`); setPhase("error"); }
+      const out = submissionOutcome(await submitOrder(BACKEND_URL, jwe));
+      if (out.accepted) { setOrderHash(out.orderHash); setPhase("submitted"); onAccepted?.(out.orderHash); }
+      else { setSubmitError(out.message); setRetryable(out.retryable); setPhase("error"); }
     } catch (e) {
       setSubmitError(`Không gửi được lệnh: ${shortError(e)}`);
+      setRetryable(true);
       setPhase("error");
     }
   }
@@ -113,6 +117,11 @@ export function SwapFlow({ owner, config, onAccepted, onQuoted, onConfirmed }: S
   async function onSign() {
     const rc = resolveRecipient(recipientInput, owner);
     if (!rc.ok) { setReviewError(rc.error); return; }
+    if (review && review.minOut <= 0n) {
+      setSignState("idle");
+      setReviewError("minAmountOut làm tròn về 0 — từ chối ký; tăng slippage hoặc lượng vào để có mức nhận tối thiểu > 0.");
+      return;
+    }
     setSignState("pending");
     setReviewError(null);
     try {
@@ -121,7 +130,7 @@ export function SwapFlow({ owner, config, onAccepted, onQuoted, onConfirmed }: S
       const dl = await deadline();
       const order = buildOrder({
         owner, tokenIn: review.tokenIn.address, tokenOut: review.tokenOut.address,
-        amountIn: review.amountIn.toString(), minAmountOut: (review.minOut > 0n ? review.minOut : 1n).toString(),
+        amountIn: review.amountIn.toString(), minAmountOut: review.minOut.toString(),
         recipient: rc.recipient, nonce: nonce.toString(), deadline: dl.toString(),
       });
       const domain = buildDomain(chainId, router);
@@ -142,12 +151,13 @@ export function SwapFlow({ owner, config, onAccepted, onQuoted, onConfirmed }: S
     setReviewError(null);
     setPhase("idle");
     setSubmitError(null);
+    setRetryable(true);
     signed.current = null;
   }
 
   const rc = resolveRecipient(recipientInput, owner);
   const inLabel = review ? `${formatUnits(review.amountIn, review.tokenIn.decimals)} ${review.tokenIn.symbol}` : "";
-  const outLabel = review ? `${formatUnits(review.minOut > 0n ? review.minOut : 1n, review.tokenOut.decimals)} ${review.tokenOut.symbol}` : "";
+  const outLabel = review ? `${formatUnits(review.minOut, review.tokenOut.decimals)} ${review.tokenOut.symbol}` : "";
   const needApprove = allowance !== null && review !== null && allowance < review.amountIn && approveState !== "done";
   const progress: StepState[] = [
     // approve: done when the tx exists or the allowance already covers it; active while it is being asked for
@@ -194,7 +204,7 @@ export function SwapFlow({ owner, config, onAccepted, onQuoted, onConfirmed }: S
           onApprove={() => void onApprove()} onSign={() => void onSign()} onReject={cancelReview}
         />
       )}
-      {phase !== "idle" && <SubmitPanel phase={phase} orderHash={orderHash} error={submitError} onRetry={() => void submitSigned()} />}
+      {phase !== "idle" && <SubmitPanel phase={phase} orderHash={orderHash} error={submitError} retryable={retryable} onRetry={() => void submitSigned()} />}
       {orderHash && (
         <HistoryPanel orderHash={orderHash} status={poll.status} txHash={poll.txHash} offline={poll.offline} reason={poll.reason}
                       steps={steps} onRefresh={() => void poll.refresh()} />

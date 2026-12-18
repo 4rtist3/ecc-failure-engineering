@@ -20,35 +20,29 @@ const fresh = (now: Date): Challenge => ({ nonce: randomBytes(16).toString("hex"
 export const challengeMessage = (address: string, c: Challenge) =>
   `ecclab login\naddress: ${key(address)}\nnonce: ${c.nonce}\nexpires: ${c.exp}`;
 
-export class MemoryChallengeStore implements ChallengeStore {
-  private m = new Map<string, Challenge>();
-  async issue(address: string, now: Date) {
-    const c = fresh(now);
-    this.m.set(key(address), c);
-    return c;
-  }
-  async peek(address: string, now: Date) {
-    const c = this.m.get(key(address));
-    return c && c.exp > now.getTime() / 1000 ? c : null;
-  }
-  async consume(address: string, nonce: string, now: Date) {
-    const c = this.m.get(key(address));
-    if (!c || c.nonce !== nonce || c.exp <= now.getTime() / 1000) return false;
-    this.m.delete(key(address));
-    return true;
-  }
-}
-
 export class PgChallengeStore implements ChallengeStore {
   constructor(private db: Db) {}
   async issue(address: string, now: Date) {
+    const nowSec = Math.floor(now.getTime() / 1000);
     const c = fresh(now);
-    await this.db.query(
-      `INSERT INTO auth_challenges (address, nonce, exp) VALUES ($1, $2, $3)
-       ON CONFLICT (address) DO UPDATE SET nonce = EXCLUDED.nonce, exp = EXCLUDED.exp`,
-      [key(address), c.nonce, c.exp],
-    );
-    return c;
+    // Atomic: keep an unexpired outstanding challenge instead of overwriting it (ON CONFLICT ... WHERE).
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const r = await this.db.query(
+        `WITH ins AS (
+           INSERT INTO auth_challenges (address, nonce, exp) VALUES ($1, $2, $3)
+           ON CONFLICT (address) DO UPDATE SET nonce = EXCLUDED.nonce, exp = EXCLUDED.exp
+           WHERE auth_challenges.exp <= $4
+           RETURNING nonce, exp
+         )
+         SELECT nonce, exp FROM ins
+         UNION ALL
+         SELECT nonce, exp FROM auth_challenges WHERE address = $1 AND exp > $4
+         LIMIT 1`,
+        [key(address), c.nonce, c.exp, nowSec],
+      );
+      if (r.rows[0]) return { nonce: r.rows[0].nonce, exp: Number(r.rows[0].exp) };
+    }
+    throw new Error("could not issue auth challenge");
   }
   async peek(address: string, now: Date) {
     const r = await this.db.query(`SELECT nonce, exp FROM auth_challenges WHERE address = $1 AND exp > $2`, [key(address), Math.floor(now.getTime() / 1000)]);

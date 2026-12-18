@@ -26,7 +26,7 @@ Vận hành: user nên ở nhóm `docker` (`sudo usermod -aG docker $USER`, đă
 | Z1 | DApp (React + wagmi), ví EOA | edge (từ ngoài) | Không giữ private key, không có nút bật/tắt lỗi |
 | Z2 | `edge` (nginx), `api`, `relayer`, `indexer` | edge, front, app, rpc | api: JWE P-256, verifier lệnh, JWT ES256. Relayer chỉ đọc `relayer.key` (ro) |
 | Z3 | `chain` (anvil), `deployer` (one-shot) | rpc (internal) | Router tự xác minh, không tin backend |
-| Z4 | `lab-runner`, `dashboard` | lab (+rpc, front cho lab-runner) | Không mount secret; dashboard chỉ đọc evidence |
+| Z4 | `lab-runner`, `dashboard` | lab (+rpc cho lab-runner; không nối front/edge) | Không mount secret; dashboard chỉ đọc evidence |
 | Z5 | `db` (Postgres), corpus, evidence | app (internal) | Truth chỉ evaluator đọc; log JSON đã lọc secret |
 
 `front`, `app`, `rpc`, `lab` là mạng internal; chỉ `edge` publish cổng (8443, loopback). Một stack tham số hóa bởi `PROFILE`

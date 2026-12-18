@@ -11,6 +11,9 @@ RUN mkdir -p /tmp/warm/src && cd /tmp/warm \
  && printf '// SPDX-License-Identifier: MIT\npragma solidity 0.8.28;\ncontract W {}\n' > src/W.sol \
  && forge build >/dev/null \
  && rm -rf /tmp/warm \
+ && mkdir -p /w/deployments /w/contracts \
+ && chown -R 1000:1000 /w \
+ && chmod -R a+rwX /w \
  && chmod -R a+rwX /home/forge
 WORKDIR /w/contracts
 # The base image sets ENTRYPOINT ["/bin/sh","-c"]; clear it so `docker run ecclab/foundry forge test` works.

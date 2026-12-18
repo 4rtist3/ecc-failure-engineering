@@ -25,17 +25,18 @@ def hnp_from_msb(c: Curve, sigs, zero_msb_bits: int):
     return t, a, B
 
 
-def recover_hnp(c: Curve, Q: Point, t: list[int], a: list[int], B: int,
-                recenter: bool = True, block_size: int = 20):
-    """Recover d from k_i = a_i + t_i·d (mod n), 0 <= k_i < B. Return (d | None, meta).
+def build_matrix(n: int, t: list[int], a: list[int], B: int, recenter: bool = True):
+    """Build the (m+2)-dimensional Kannan-embedded HNP lattice. Returns `(M, beff)`.
 
-    `block_size` is accepted for backward compatibility but unused (LLL only; see module docs).
+    The basis is block-lower-triangular: rows `0..m-1` are `n²` on the diagonal, row `m` carries
+    `n·t_i` and `beff`, row `m+1` carries `n·a_eff_i` and `n·beff`, so
+    `det(M) = n^(2m+1) · beff²` exactly (proved by block expansion; `lab/tests/test_track_e_lattice_profile.py`
+    checks it against a fraction-free determinant on a toy curve). `(None, 0)` when the bound is empty.
     """
-    n = c.n
     m = len(t)
     beff = B // 2 if recenter else B
     if beff <= 0:
-        return None, {"error": "bound too small"}
+        return None, 0
     a_eff = [(a[i] - (B // 2)) % n for i in range(m)] if recenter else [a[i] % n for i in range(m)]
 
     M = IntegerMatrix(m + 2, m + 2)
@@ -45,10 +46,29 @@ def recover_hnp(c: Curve, Q: Point, t: list[int], a: list[int], B: int,
         M[m + 1, i] = n * a_eff[i]
     M[m, m] = beff
     M[m + 1, m + 1] = n * beff
+    return M, beff
+
+
+def recover_hnp(c: Curve, Q: Point, t: list[int], a: list[int], B: int,
+                recenter: bool = True, block_size: int = 20, keep_matrix: bool = False):
+    """Recover d from k_i = a_i + t_i·d (mod n), 0 <= k_i < B. Return (d | None, meta).
+
+    `block_size` is accepted for backward compatibility but unused (LLL only; see module docs).
+    `keep_matrix=True` additionally returns the LLL-reduced basis as `meta["matrix"]` (an fpylll
+    IntegerMatrix) so a profiler can read the row norms and compute the root Hermite factor; the default
+    keeps the previous behaviour (meta carries only JSON-serialisable scalars).
+    """
+    n = c.n
+    m = len(t)
+    M, beff = build_matrix(n, t, a, B, recenter)
+    if M is None:
+        return None, {"error": "bound too small"}
     meta = {"lattice_dim": m + 2, "bound_bits": beff.bit_length(),
             "block_size": block_size, "recentered": recenter, "reductions": "LLL"}
 
     LLL.reduction(M)
+    if keep_matrix:
+        meta["matrix"] = M
     for row in range(M.nrows):
         if abs(M[row, m + 1]) != n * beff:
             continue

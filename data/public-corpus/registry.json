@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-16T11:39:29Z",
+  "generated_at": "2026-12-18T10:34:52Z",
   "entries": [
     {
       "id": "D1",
@@ -25,8 +25,8 @@
         {
           "artifact_id": "D2-ecdlp-benchmarks",
           "relative_path": "data/public-corpus/D2/ecdlp-benchmarks.json",
-          "sha256": "faf4d0eb9acdde6abb636ad6f8974d393bae70d01d173ccdf1852fc5d32f6f5a",
-          "size": 86967,
+          "sha256": "9a601261e66f41bb833d310e8c0b41df7daa02c3d46c8f7eb02056430421f590",
+          "size": 110288,
           "media_type": "application/json"
         }
       ]
@@ -40,8 +40,8 @@
         {
           "artifact_id": "D3-biased-signatures",
           "relative_path": "data/public-corpus/D3/biased-signatures.json",
-          "sha256": "83a4e384748e6118b6d43e4f403d24c7386e2ba6fecfb5c3babbd20a5099437a",
-          "size": 49070,
+          "sha256": "524c4542a755a84e1a2032e0696713b3c3a2ac040d21c89e5df592df00b319e9",
+          "size": 59017,
           "media_type": "application/json"
         }
       ]
@@ -55,8 +55,8 @@
         {
           "artifact_id": "D4-points",
           "relative_path": "data/public-corpus/D4/points.json",
-          "sha256": "26fee1774f9dcda6fac4e730a1aa99e0c892369a834c9186337ff0b9b0bd482a",
-          "size": 4668,
+          "sha256": "af664b7166206a861ba157333c6c7a0d25023ed61c54e43b980b3233c7d4e4fa",
+          "size": 4997,
           "media_type": "application/json"
         }
       ]
@@ -70,8 +70,8 @@
         {
           "artifact_id": "D5-verification",
           "relative_path": "data/public-corpus/D5/verification.json",
-          "sha256": "f4203c9431b2f68446560cf6bf3b1a4ad36d4d1c1fed34a581791f4bc63dfff2",
-          "size": 24519,
+          "sha256": "edf4af4a1ad4d5c2e2f32a8ff9139848f114915454267cc5a2a03eee95b12e4e",
+          "size": 32305,
           "media_type": "application/json"
         }
       ]
@@ -80,20 +80,20 @@
       "id": "D6",
       "label": "synthetic",
       "source_type": "collected-timing-traces",
-      "description": "Timing trace corpus, 100 000 traces (Track F): native C probe, real wall time + hardware counter; synthetic workload standing in for a scalar multiplication, not a CVE measurement",
+      "description": "Timing trace corpus, 100 000 traces (Track F): native C probe, real wall time + hardware counter; vuln/ct interleaved pair by pair with the stamp taken at measurement time; synthetic workload standing in for a scalar multiplication, not a CVE measurement",
       "artifacts": [
         {
           "artifact_id": "D6-timing-traces",
           "relative_path": "data/public-corpus/D6/timing-traces.jsonl",
-          "sha256": "253870a53a145633b21cde5ff82634b71e8dd1016c9931f1b7d7c6c9e5f6c642",
-          "size": 22975253,
+          "sha256": "53c25e4d0df0234e16099e912f3f333e389e218f069c8ef5a2bc99b0488c5281",
+          "size": 22675456,
           "media_type": "application/x-ndjson"
         },
         {
           "artifact_id": "D6-timing-metadata",
           "relative_path": "data/public-corpus/D6/timing-metadata.json",
-          "sha256": "298393263b35603dd3970bc2ec16ac35c1b2387c67f574deccbbf2e713751a2e",
-          "size": 1295,
+          "sha256": "15d25e2b97fd22d07c99eb7e5ff22f42c6b3db89e17d27553d0e339ace7dea4f",
+          "size": 2203,
           "media_type": "application/json"
         },
         {
@@ -114,42 +114,42 @@
         {
           "artifact_id": "D7-CVE-2015-7940",
           "relative_path": "data/public-corpus/D7/CVE-2015-7940.json",
-          "sha256": "db7925ed33ed9efb0e569b6a1c26c00b9bff639346a2193912704b7b121cb10c",
+          "sha256": "3961707b00b40a7e7a0bbbb5877649b46494989fbdf804c12dd6efa79f62460b",
           "size": 1183,
           "media_type": "application/json"
         },
         {
           "artifact_id": "D7-CVE-2016-9121",
           "relative_path": "data/public-corpus/D7/CVE-2016-9121.json",
-          "sha256": "c0b28234a542a235bd383ea4d759ef581f9bd7ded6a53897bc1fea69bdae25df",
+          "sha256": "5ede0f2ea9551886fe7c84a5e056444a51c9b279b45b20f9f95f89c18dfcf1ec",
           "size": 1721,
           "media_type": "application/json"
         },
         {
           "artifact_id": "D7-CVE-2024-31497",
           "relative_path": "data/public-corpus/D7/CVE-2024-31497.json",
-          "sha256": "21221064ba92c42ad65ca437c0a7e9487b1a44679288310a2d4a6e96dd8b55e7",
+          "sha256": "b9dbb503fb55ba9d92eab69cf01e92617addb4a766a1220d1698b02bfd676cb3",
           "size": 1460,
           "media_type": "application/json"
         },
         {
           "artifact_id": "D7-CVE-2024-13176",
           "relative_path": "data/public-corpus/D7/CVE-2024-13176.json",
-          "sha256": "8a04db9d552931a4a2b40736faa3833b920dd39d880f1917b9e8e000b7f59384",
-          "size": 1304,
+          "sha256": "adea4459371d4c29fd8d7a0d0b110f0fb63282dc1ce3d91fff4efeca37e5b829",
+          "size": 2335,
           "media_type": "application/json"
         },
         {
           "artifact_id": "D7-CVE-2026-26007",
           "relative_path": "data/public-corpus/D7/CVE-2026-26007.json",
-          "sha256": "eb351e37e381f5c18e68ed30d3efdd8a36f8ecd575d9d1583ae7e29f9c7c3df8",
+          "sha256": "b0fcf4d0add891d21d718e4276dc68623c4c6d0920b11e91b4da29c004f1e986",
           "size": 1848,
           "media_type": "application/json"
         },
         {
           "artifact_id": "D7-CVE-2026-33895",
           "relative_path": "data/public-corpus/D7/CVE-2026-33895.json",
-          "sha256": "09547adbb8b417b259b5e8c78ef00068b0ce6239d0c7970376c8b6ddb910db8d",
+          "sha256": "753b58321eb2e4a11303fdbd956e2ee3ef5008058a746335e6658f1282718501",
           "size": 1149,
           "media_type": "application/json"
         },
@@ -166,7 +166,7 @@
       "id": "D8",
       "label": "ctf-style",
       "source_type": "generated-lattice-challenges",
-      "description": "ECDSA nonce-leak lattice challenges (Track E+): MSB/LSB/window/linear",
+      "description": "ECDSA nonce-leak lattice challenges (Track E+): MSB/LSB/window/linear plus low-entropy/weak-PRNG instances (LCG with public parameters, MT19937 32-bit word, truncated nonce) and two negative controls (full-width MT19937 output, RFC 6979)",
       "artifacts": [
         {
           "artifact_id": "D8-msb_known",
@@ -194,6 +194,41 @@
           "relative_path": "data/public-corpus/D8/linear.json",
           "sha256": "3586fc1b91f14b489d7fc7b9febae934f86ab981ce490029df1be2fbbabf510a",
           "size": 908,
+          "media_type": "application/json"
+        },
+        {
+          "artifact_id": "D8-prng_lcg_public",
+          "relative_path": "data/public-corpus/D8/prng_lcg_public.json",
+          "sha256": "324590343ba11e441a25dea3de61270902ce4f2dd811d9f34cdb997721eaee8f",
+          "size": 4337,
+          "media_type": "application/json"
+        },
+        {
+          "artifact_id": "D8-prng_mt19937",
+          "relative_path": "data/public-corpus/D8/prng_mt19937.json",
+          "sha256": "244645df1512d43ff8a3ba02e4865700648a1594d68c91acd3cb359d568decd1",
+          "size": 3089,
+          "media_type": "application/json"
+        },
+        {
+          "artifact_id": "D8-truncated_nonce",
+          "relative_path": "data/public-corpus/D8/truncated_nonce.json",
+          "sha256": "841d9f253c205a69f29ba4720031aab60fbb3fcba14c4c684ff4c0e4c74cb971",
+          "size": 3081,
+          "media_type": "application/json"
+        },
+        {
+          "artifact_id": "D8-prng_mt19937_full_width",
+          "relative_path": "data/public-corpus/D8/prng_mt19937_full_width.json",
+          "sha256": "94be265cbd170e74273f37940daf8a8899ad7c2a73ed340e5514081631fd2dbe",
+          "size": 4256,
+          "media_type": "application/json"
+        },
+        {
+          "artifact_id": "D8-csprng_rfc6979",
+          "relative_path": "data/public-corpus/D8/csprng_rfc6979.json",
+          "sha256": "e058c88f98dec056144f253d28e6ca17acd28b96c193b587811b8440057f05c0",
+          "size": 4231,
           "media_type": "application/json"
         }
       ]

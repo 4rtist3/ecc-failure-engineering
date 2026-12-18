@@ -1,0 +1,83 @@
+{
+  "profile": "E_nonce_bias",
+  "signer": {
+    "implementation": "biased_msb_zero",
+    "nonce": "msb_zero",
+    "zero_msb_bits": 8,
+    "curve": "toy32",
+    "samples": 6
+  },
+  "attack": {
+    "zero_msb_bits_assumed": 8,
+    "solver": "HNP + LLL (recover_msb)"
+  },
+  "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10
+  ],
+  "recovered": 10,
+  "trials": 10,
+  "success_rate": 1.0,
+  "rows": [
+    {
+      "seed": 1,
+      "solver_claimed": true,
+      "verified": true
+    },
+    {
+      "seed": 2,
+      "solver_claimed": true,
+      "verified": true
+    },
+    {
+      "seed": 3,
+      "solver_claimed": true,
+      "verified": true
+    },
+    {
+      "seed": 4,
+      "solver_claimed": true,
+      "verified": true
+    },
+    {
+      "seed": 5,
+      "solver_claimed": true,
+      "verified": true
+    },
+    {
+      "seed": 6,
+      "solver_claimed": true,
+      "verified": true
+    },
+    {
+      "seed": 7,
+      "solver_claimed": true,
+      "verified": true
+    },
+    {
+      "seed": 8,
+      "solver_claimed": true,
+      "verified": true
+    },
+    {
+      "seed": 9,
+      "solver_claimed": true,
+      "verified": true
+    },
+    {
+      "seed": 10,
+      "solver_claimed": true,
+      "verified": true
+    }
+  ],
+  "failures_kept": true,
+  "claims_rejected": 0
+}

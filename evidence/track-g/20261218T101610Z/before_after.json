@@ -1,0 +1,47 @@
+{
+  "profile": "G_weak_policy",
+  "policy": "low_s=False range=True",
+  "rows": [
+    {
+      "fixture_id": "G-valid-0",
+      "class": "valid",
+      "adapter": "G_weak_policy",
+      "verdict": "accept"
+    },
+    {
+      "fixture_id": "G-malleable-0",
+      "class": "malleable",
+      "adapter": "G_weak_policy",
+      "verdict": "accept"
+    },
+    {
+      "fixture_id": "G-range-0",
+      "class": "range",
+      "adapter": "G_weak_policy",
+      "verdict": "reject"
+    },
+    {
+      "fixture_id": "G-field-0",
+      "class": "field",
+      "adapter": "G_weak_policy",
+      "verdict": "reject"
+    },
+    {
+      "fixture_id": "G-encoding-0",
+      "class": "encoding",
+      "adapter": "G_weak_policy",
+      "verdict": "reject"
+    },
+    {
+      "fixture_id": "G-length-0",
+      "class": "length",
+      "adapter": "G_weak_policy",
+      "verdict": "reject"
+    }
+  ],
+  "accepted_invalid": [
+    "G-malleable-0"
+  ],
+  "regressions": [],
+  "note": "Ed25519 fixtures are adapter-level only; the EVM Router policy is secp256k1"
+}

@@ -16,9 +16,9 @@ export function createAppConfig(connectors: CreateConnectorFn[] = [injected()], 
 
 /** anvil dev account #1 (public dev key) — the owner the Seed script funds with LBA/LBB. */
 export const ANVIL_DEV_ACCOUNT = "0x70997970C51812dc3A010C7d01b50e0d17dc79C8" as const;
-/** Its private half, from anvil's published dev mnemonic. No secret — but a wallet that signs
- * LOCALLY with it chooses its own nonce, which anvil's unlocked-account signing never would. */
-export const ANVIL_DEV_SECRET: Hex = "0x59c6995e998f97a5a0044966f0945389dc9e86dae88c7a8412f4603b6b78690d";
+/** Its private half (anvil's published dev mnemonic) is NOT exported here: it lives in
+ * ./anvilDevKey.ts and is imported dynamically, at the one call site that signs with it, so the
+ * entry chunk does not carry it (review L11). */
 
 const DETERMINISTIC: SignerFault = { nonce: "deterministic", zero_msb_bits: 0 };
 let policy: SignerFault | null = null;
@@ -72,7 +72,11 @@ export function labWallet(account: Hex): CreateConnectorFn {
             const from = Array.isArray(params) ? (params[0] as string | undefined) : undefined;
             if (method === "eth_signTypedData_v4" && shouldSignLocally(current, from, account)) {
               const json = Array.isArray(params) ? (params[1] as string) : null;
-              if (typeof json === "string") return signSerializedTypedData(json, ANVIL_DEV_SECRET, current);
+              if (typeof json === "string") {
+                // lazy chunk: the dev key is fetched only here, never by the entry bundle (L11)
+                const { ANVIL_DEV_SECRET } = await import("./anvilDevKey.js");
+                return signSerializedTypedData(json, ANVIL_DEV_SECRET, current);
+              }
             }
             return provider.request({ method, params } as never);
           },

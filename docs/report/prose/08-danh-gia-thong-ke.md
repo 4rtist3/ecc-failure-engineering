@@ -1,0 +1,103 @@
+### 8.1 Cách đọc các con số trong báo cáo
+
+Chương này không thêm thí nghiệm mới; nó đặt mọi con số của các chương trước vào một khung đọc thống nhất, và nói rõ chỗ nào khung đó **không** đủ để kết luận.
+
+Báo cáo dùng ba loại số, và người đọc cần biết mình đang đọc loại nào:
+
+- **Số đo** — đọc được từ artifact: median thời gian, số truy vấn oracle, số phép toán nhóm, tỉ lệ thành công, độ chính xác trên holdout. Đây là loại số duy nhất được dùng để kết luận.
+- **Số mô hình** — ước lượng từ tham số đại diện, ví dụ bảng `W_eff` ở chương 2. Bảng đó ghi rõ nó là *model estimate*, không phải số đo.
+- **Số trích dẫn từ đề bài** — các mốc công bố (PuTTY, Minerva, TPM-FAIL). Chúng chưa được kiểm chứng độc lập trong repo và không được dùng làm mục tiêu phải đạt.
+
+Bốn quy tắc thống kê được áp dụng xuyên suốt:
+
+1. **Lưới tham số chốt trước khi chạy.** Sweep của Track E dùng `run_e.GRID` cố định; việc tinh chỉnh và tập holdout được tách riêng.
+2. **Giữ mọi trial, kể cả thất bại.** Tỉ lệ thành công luôn đi kèm số trial và khoảng tin cậy Wilson 95%; các cấu hình quá ít dữ liệu (ví dụ 8-bit/4 chữ ký) được giữ lại với tỉ lệ 0,0 chứ không bị xoá.
+3. **Quyết định bằng cỡ hiệu ứng và khoảng tin cậy trước, p-value sau.** Mọi bảng phân tích đều ghi `ci_also_reported_not_only_p = true`.
+4. **Kết quả null luôn đi kèm giới hạn nhạy.** `p > 0,05` không được dịch thành "không có rò rỉ"; nó chỉ nói rằng ở cỡ mẫu và độ phân giải này, không phân biệt được.
+
+### 8.2 Tổng hợp run và bản bằng chứng trong `evidence/`
+
+Bảng tổng hợp run ở đầu chương 4 (track, tổng run, phân bố theo status) được sinh từ `runs/` của host đo, nơi mọi status — kể cả `failed` và `timed_out` — đều được liệt kê. Bản bằng chứng trong `evidence/` chỉ giữ phần chọn lọc: 12 manifest gồm bốn vòng lặp `cycle` và hai run phía của mỗi track. Vì vậy hai con số khác nhau là đúng và không mâu thuẫn: `runs/` là toàn bộ lịch sử trên host, `evidence/` là bản biên tập của bốn vòng lặp mới nhất.
+
+Bốn vòng lặp trong `evidence/cycles/*/cycle.json` cho cùng một verdict `fixed_verified`, và mỗi vòng ghi `attack_unchanged = true` cùng `parameter_changed` là đường dẫn tệp hồ sơ trước/sau:
+
+| Track | Trước (hồ sơ lỗi) | Sau (hồ sơ `fixed`) | Verdict |
+|---|---|---|---|
+| D | `D_missing_validation` → `recovered`, 111 truy vấn, 5/5 residue | `fixed` → `blocked`, 111 truy vấn, 0/5 residue, `ambiguous = {3, 7, 11, 37, 53}` | `fixed_verified` |
+| E | `E_nonce_bias` → `recovered`, 10/10 seed | `fixed` → `blocked`, 0/10 seed | `fixed_verified` |
+| F | `F_vulnerable_build` → `detected` | `fixed` → `not_detected` | `fixed_verified` |
+| G | `G_weak_policy` → `accepted_invalid` | `fixed` → `enforced` | `fixed_verified` |
+
+Điểm quan trọng của bảng này không phải là bốn chữ `fixed_verified`, mà là ở chỗ **tấn công giữ nguyên** ở cả hai lần: cùng solver, cùng corpus, cùng seed, cùng ngân sách; khác biệt duy nhất là tệp tham số. Đó mới là điều biến một vòng lặp thành bằng chứng nhân quả thay vì hai lần chạy độc lập.
+
+### 8.3 Thống kê theo từng track
+
+**Track D.** Vòng lặp trong `evidence/` cho 111 truy vấn oracle ở cả hai phía. Bản lỗi khôi phục 5/5 residue nhóm con (bậc 3, 7, 11, 37, 53; tích 452 991 > 65 357 nên ghép CRT trên modulus vượt bậc nhóm), bản vá khôi phục 0/5 và giữ nguyên tập `ambiguous` — tức bản vá không "che" kết quả, nó vẫn trả lời nhưng trả lời từ chối. Số truy vấn không đổi giữa hai lần chạy, nên chi phí của việc vá là bằng không về mặt truy vấn.
+
+**Track E.** Vòng lặp trong `evidence/` (`evidence/track-e/*/sweep.json`) dùng 10 seed, 6 chữ ký, 8 bit cao của nonce bằng 0, đường cong `toy32`: bản lỗi khôi phục 10/10 (`success_rate = 1,0`), bản vá 0/10. Cả hai tệp ghi `failures_kept = true` và `claims_rejected = 0`, nghĩa là không có lời khai nào của solver bị evaluator bác bỏ. Với 10/10, khoảng tin cậy Wilson 95% là [0,72; 1,0] — đủ để nói "cấu hình này luôn thành công trong 10 lần thử", nhưng **không** đủ để nói tỉ lệ thành công thật là 1,0. Các cấu hình rộng hơn của sweep (8-bit/4 chữ ký: 0,0 [0; 0,28]; 6-bit/8 chữ ký: 1,0; secp256k1 với 24 và 40 chữ ký) được trình bày ở mục 4.2 và đều giữ lại cả thất bại.
+
+**Track F.** Có hai đợt đo trong ngày 18/12/2026 và báo cáo giữ cả hai. Vòng lặp trong `evidence/` (`make cycle TRACK=F`, `evidence/track-f/*/analysis.json`): `vuln` median 2000 ns so với 3960 ns, chênh 1960 ns, CI [1960; 1960], p ≈ 3,5·10⁻⁷⁸, cỡ hiệu ứng 1,96, FP/FN = 0,0/0,0 ở ngưỡng 2980 ns (holdout 200/200, accuracy 1,0, CI [0,981; 1,0]); `ct` chênh 0 ns, p ≈ 0,21, `detected = false`, giới hạn nhạy 40 ns. Đợt đo bằng chứng (`lab.track_f.experiments.evidence_run`, `evidence/track-f/20261218T091340Z/`, xem `docs/experiments/track-f.md`): `vuln` median 1960 ns so với 3960 ns, chênh 2000 ns, CI [2000; 2000], p = 1,55·10⁻⁷⁷, cỡ hiệu ứng 2,0; `ct` chênh 0 ns, p = 0,866. Đợt sau bổ sung những thứ vòng lặp không có: **âm tính đối chứng trên số học P-256 thật** (mục 4.3.5), probe hiệu chuẩn timer (mục 4.3.1) và bảng holdout ở cả bốn ô (mục 4.3.3). Cả hai đợt đều trên host aarch64, không ghim nhân, `host_suitable_for_cve_timing = false`.
+
+Một chi tiết của bản vá trong vòng lặp của `evidence/` cần được đọc đúng: `analysis.json` của target `ct` ghi `false_positive_rate = 0,971` và `false_negative_rate = 0,010` tại ngưỡng 3960 ns (holdout accuracy 0,495, CI [0,426; 0,564]). Ngưỡng đó trùng với median của **cả hai** lớp, nên bộ phân loại dự đoán bit 1 cho gần như mọi vết; đây là hành vi thoái hoá của một kênh không có tín hiệu, không phải chỉ số chất lượng. Verdict phát hiện vẫn là `not_detected`. Đợt đo bằng chứng tách bạch điều này rõ hơn bằng cách báo cáo holdout accuracy kèm CI ([0,417; 0,554]) cho cả hai chế độ ngưỡng.
+
+**Track G.** Vòng lặp trong `evidence/` (`evidence/track-g/*/before_after.json`) dùng sáu fixture thuộc sáu lớp gốc: dưới chính sách `low_s=False, range=True` có đúng một fixture không chuẩn được chấp nhận (`accepted_invalid = ["G-malleable-0"]`), dưới chính sách `low_s=True, range=True` không còn fixture nào lọt, và `regressions = []` — tức bản vá không làm hỏng fixture hợp lệ. Ma trận D5 mở rộng (28 dòng, ba sơ đồ, năm thư viện) khớp ở mọi dòng (`match = true`); tám dòng có `expected` khác `expected_policy`, và đó chính là các dòng minh hoạ khoảng cách giữa chính sách hiện tại và chính sách sau khi vá.
+
+**Baseline A/B/C.** Baseline A dùng 20 trial mỗi ô, và tài liệu `docs/experiments/baseline-a.md` tự ghi rõ 20 trial **chưa đủ** để công bố khoảng tin cậy; báo cáo này giữ nguyên giới hạn đó thay vì tính CI trên 20 mẫu rồi gọi nó là kết luận. Baseline B và C là kiểm chứng toán học (Pohlig–Hellman trên bậc mịn 65 296 = 16·7·11·53; công thức đóng cho nonce dùng lại), nên ở đó vấn đề không phải thống kê mà là evaluator xác minh độc lập.
+
+### 8.4 Trạng thái nghiệm thu theo gate
+
+`docs/experiments/acceptance.md` gộp sáu gate Q1–Q6 (các tệp `Q*.md` riêng lẻ đã bị xoá, nội dung giữ nguyên). Trạng thái tại thời điểm viết:
+
+| Gate | Ngày | Trạng thái | Phần còn lại |
+|---|---|---|---|
+| Q1 — Chain | 02/12/2026 | **PASS** | Ngoài phạm vi: token fee-on-transfer/rebasing, huỷ order, nhiều pool |
+| Q2 — Backend + DApp | 02/12/2026 | **PASS** | UI10/UI11 (dashboard lab) thuộc M9 |
+| Q3 — Corpus & tái lập | 03/12/2026 | **PASS** (phần corpus/registry của M8) | Văn bản gate viết khi registry phủ D1–D7; nay phủ D1–D8 |
+| Q4 — Bốn track | 02–03/12/2026 | **CONDITIONAL** | Track D, E, G đạt; Track F đạt ở mức phương pháp, phần đo CVE thực trên x86_64 chưa hoàn thành |
+| Q5 — CVE historical | 03/12/2026 | **CONDITIONAL** | Đo timing ~300 ns trên x86_64; witness SECT cho pyca; build OpenPGP.js |
+| Q6 — Bàn giao | 03/12/2026 | **CONDITIONAL** | Code bàn giao đạt; văn xuôi, slide, video là phần của tác giả |
+
+Hai lưu ý về cách đọc bảng. Thứ nhất, số test trong từng gate là **ảnh chụp tại ngày của gate đó**, không phải tổng hiện tại. Thứ hai, Q4 ở trạng thái CONDITIONAL không phải vì thiếu bằng chứng cho D/E/G mà vì một hạng mục cụ thể — phép đo timing chuẩn trên host x86_64 — chưa thực hiện được; đợt 18/12/2026 đã thu hẹp khoảng trống đó bằng holdout và âm tính đối chứng P-256, nhưng không thay thế được nó.
+
+### 8.5 Kiểm chứng gần nhất
+
+**Phiên 18/12/2026 — số hiện hành** (host Linux aarch64 có Docker + Foundry + gcc; các lệnh `make test-*` chạy trong image `ecclab/*`). Toàn bộ bộ kiểm thử được chạy lại trên cây làm việc cuối cùng, sau khi tái sinh corpus và bộ bằng chứng:
+
+| Bộ | Lệnh | Kết quả |
+|---|---|---|
+| Python fast | `pytest -q lab/tests` | **541 passed / 1 skipped / 5 deselected** (151,50 s) |
+| Python slow | `pytest -q -m slow lab/tests tests/integration` | **6 passed / 2 skipped / 542 deselected** (206,19 s) |
+| forge | `make test-sol-c` (image) · `forge test` (native) | **49 passed** · **47 passed** |
+| TS | `make test-ts-c` | DApp **147 test / 29 tệp**, backend unit **89 test / 11 tệp**, `packages` **14 + 25 test**, typecheck đạt |
+| Backend live | `make test-backend` (anvil + Postgres) | **180 test / 25 tệp** |
+| Smoke | `make smoke` | `SMOKE OK` |
+| Vòng lặp đề bài | `make cycle TRACK=D\|E\|F\|G` | **4/4 `fixed_verified`** |
+
+Hai con số cần đọc đúng. Thứ nhất, `forge` báo 49 trong image `ecclab/foundry` (forge 1.5.1) và 47 với Foundry 1.11.0 native vì **cách đếm invariant**, không phải vì test bị bỏ: `forge test --list` cho cùng 49 test (46 unit + 3 invariant, 9 suite) ở cả hai nơi. Thứ hai, bộ slow còn 2 test `tests/integration/test_onchain_impact.py` bị skip vì cần lab chain sống — đó là skip do môi trường, không phải test đã xanh. Bộ test corpus (`test_corpus_registry.py`, `test_corpus_d1_d6.py`, `test_track_e_experiments.py`, `test_corpus_d8.py`) nằm trong 541 test fast ở trên; báo cáo này được sinh lại trong cùng container và hai tệp test canh nó (`lab/tests/test_thesis.py`, `lab/tests/test_no_dangling_refs.py`) được chạy sau khi sinh.
+
+**Phiên 17/12/2026 (host không có C compiler, không Docker/forge)** — *snapshot lịch sử, không còn là số hiện hành*: `pytest -q lab/tests -m "not slow"` cho 434 passed / 15 failed / 2 skipped / 5 deselected (15 test hỏng thuộc Track F vì thiếu trình biên dịch C); backend unit 86/86 (11 tệp); DApp 139/139 (28 tệp). Tài liệu cũ ghi `357/48/97/96` đã lỗi thời và không được dùng.
+
+Cần nói rõ ranh giới: các con số trên là **ảnh chụp theo phiên**, không phải bảo đảm. Chúng cho biết trạng thái tại thời điểm đo, và một thay đổi corpus hay một host khác sẽ cho con số khác.
+
+### 8.6 So sánh với mốc công bố: đọc thế nào cho đúng
+
+Bảng **so sánh với mốc công bố** nằm ở chương 4 (sinh từ `MILESTONES` trong generator). Ba quy tắc đọc bảng đó:
+
+1. **Cột số lượng đã công bố là số trích từ đề bài**, chưa được kiểm chứng độc lập trong repo. Không dùng chúng làm mục tiêu.
+2. **Chỉ so sánh khi cùng mô hình rò rỉ và cùng ngưỡng đo.** PuTTY là P-521 với 9 bit thiên lệch; sweep mới nhất của đồ án (mục 4.2.5) cũng là P-521 với 9 bit cao bằng 0, nhưng dùng bộ ký **tổng hợp** của lab chứ không phải bản dựng PuTTY, nên chỉ so sánh được về **cỡ độ** của ngưỡng; sweep cũ là `toy32` với 8 bit và 6 chữ ký, còn `D3-p521-msb9-80` là 80 chữ ký **tổng hợp** ở mức lớp lỗi. Vì vậy đồ án **không tái hiện PuTTY**; nó chỉ minh hoạ cùng một cơ chế.
+3. **Với timing, so chiều hướng chứ không so số tuyệt đối.** TPM-FAIL công bố ~40 000 vết trước vá và ~900 vết sau vá; Track F của đồ án so sánh rò rỉ trước/sau trên **cùng một runner**, với cỡ mẫu 200 mỗi lớp và bộ đếm thô 40 ns. Hai con số không cùng thang đo, và báo cáo không đặt chúng cạnh nhau như thể là một.
+
+### 8.7 Những gì thống kê chưa chứng minh được
+
+Danh sách này được giữ ở đây để người đọc không phải tự tìm:
+
+- **Sweep theo số chữ ký `N` đã có** (mục 4.2.5) nhưng nó **không** xác định được một ngưỡng `N` tới hạn: với 10 seed, CI Wilson 95 % của `N = 68` (`[0,0179; 0,4042]`) và `N = 72` (`[0,3968; 0,8922]`) còn chồng nhau, nên báo cáo chỉ nêu "vùng chuyển tiếp nằm giữa `N = 64` và `N = 76`" chứ không kết luận ngưỡng. Đường cong đo trên P-521 với 9 bit cao bằng 0, không phải trên bộ ký của mốc công bố.
+- **Bảng thời gian giải lattice, số chiều và `δ`** theo từng mô hình đã có (mục 4.2.5), nhưng **chưa có đối chiếu độc lập với công cụ ngoài** (ví dụ SageMath): mọi con số đến từ `fpylll` và bộ ký của lab. Ngoài ra `δ` đo được mô tả vector cấu trúc `±n·beff·e_m` chứ không phải chất lượng LLL, nên không so sánh được với con số ~1,02 của lattice ngẫu nhiên.
+- **Phép đo chuẩn ~300 ns trên x86_64 có ghim nhân** chưa thực hiện (mục 4.3.6 và mục 6); kết quả null ở OpenSSL là null **của phép đo mức phát hiện trên host aarch64**, không phải bằng chứng rằng CVE-2024-13176 không quan sát được.
+- **Ghép CRT trên receiver P-256 thật đã chạy** (mục 4.1.4) nhưng mới phủ 84,118 bit trên 256: `d = null` ở cả ba receiver, còn ≈ 2^171,882 ứng viên, và khôi phục đầy đủ đòi hỏi modulus ≥ `n`. Bản x-only chỉ ghim được 1/19 bậc vì 18 bậc lẻ cho tập `{d mod r, −d mod r}`.
+- **`cpu_cycles` của D2** vẫn `null` vì `perf_event_open` bị `EPERM` (mục 5.1.3).
+- **Witness off-subgroup thật trên binary pyca (SECT)** và **bản dựng OpenPGP.js** chưa có (chương 6).
+- **Baseline A với 20 trial mỗi ô** chưa đủ để công bố khoảng tin cậy, theo chính tài liệu của baseline đó.
+- **Cách ly solver của Track E/F/G** là trong cùng tiến trình (giới hạn L4, mục 7.3); evaluator vẫn xác minh bằng toán, nhưng đây không phải sandbox.
+
+Mỗi hạng mục có marker `<!-- PENDING:... -->` tại đúng chỗ nó thuộc về trong văn xuôi, và phụ lục liệt kê đầy đủ.

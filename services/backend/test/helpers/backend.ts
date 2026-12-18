@@ -5,11 +5,12 @@ import type { JWK } from "jose";
 import { privateKeyToAccount } from "viem/accounts";
 import { makeClient } from "../../src/chain.js";
 import { loadConfig, type AppConfig } from "../../src/config.js";
-import { generateReceiverKey, publicKeyOf } from "../../src/keys/receiverKeys.js";
+import { generateReceiverKey } from "../../src/keys/receiverKeys.js";
 import { submitOrder } from "../../src/orders/service.js";
 import { viemRelayRpc } from "../../src/relayer/rpc.js";
 import { freshDb } from "./db.js";
 import { makeOrder, RELAYER_PK, seal, type OrderJson } from "./orders.js";
+import { publicKeyOf } from "./receiverKeys.js";
 
 /** Fresh DB schema + secrets dir (receiver key, relayer gas key) + helpers to submit orders. */
 export async function backendFixture() {

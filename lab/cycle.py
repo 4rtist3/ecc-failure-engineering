@@ -19,7 +19,7 @@ from pathlib import Path
 
 from lab.common.environment import REPO_ROOT
 from lab.common.paths import next_run_name
-from lab.run_track import write_aggregate_manifest
+from lab.run_track import _repo_root, write_aggregate_manifest
 
 # One profile per track: each switches exactly ONE control off (Proposal 7.8 / 7.10).
 PROFILE_TRACK = {"D": "D_missing_validation", "E": "E_nonce_bias", "F": "F_vulnerable_build", "G": "G_weak_policy"}
@@ -28,6 +28,7 @@ VERDICT_VI = {
     "fixed_verified": "Tấn công thành công ở bản lỗi và bị chặn ở bản vá",
     "not_fixed": "Tấn công VẪN thành công sau khi đổi parameter — chưa đủ",
     "attack_never_worked": "Tấn công không thành công ngay ở bản lỗi — chưa có bằng chứng",
+    "inconclusive": "Một phía không hoàn tất hoặc cho kết quả inconclusive — không thể kết luận",
 }
 
 
@@ -37,7 +38,10 @@ def run_cycle(track: str, runs_root: Path, truth_root: Path) -> dict:
     fault_profile = PROFILE_TRACK[track]
     before = run_track(track, fault_profile, runs_root, truth_root)
     after = run_track(track, "fixed", runs_root, truth_root)
-    if not before["attack_succeeded"]:
+    sides = (before, after)
+    if any(side.get("status", "completed") != "completed" or side.get("outcome") == "inconclusive" for side in sides):
+        verdict = "inconclusive"
+    elif not before["attack_succeeded"]:
         verdict = "attack_never_worked"
     elif after["attack_succeeded"]:
         verdict = "not_fixed"
@@ -55,7 +59,7 @@ def run_cycle(track: str, runs_root: Path, truth_root: Path) -> dict:
         "parameter_changed": f"deploy/profiles/{fault_profile}.yaml → deploy/profiles/fixed.yaml",
     }
     (out_dir / "cycle.json").write_text(json.dumps(out, indent=2) + "\n")
-    mf = write_aggregate_manifest(out_dir, runs_root.resolve().parent, track=track, profile="cycle",
+    mf = write_aggregate_manifest(out_dir, _repo_root(runs_root), track=track, profile="cycle",
                                   status="completed", outcome=verdict, sample_count=2,
                                   curve=_attacked("curve", before, after), build=_attacked("build", before, after))
     return {**out, "manifest": str(mf)}

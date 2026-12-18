@@ -18,7 +18,7 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from lab.track_g.adapters import (ed25519_na, ed25519_strict, jwt_es256_strict, jwt_es256_weak, lax_evm,
                                   strict_evm)
 from lab.track_g.adapters.differential import (LIBRARIES, NA, bouncycastle_version, differential,
-                                               openssl_version)
+                                               NF_VERSION, openssl_version)
 from lab.track_g.mutations.gen_mutations import generate
 
 import cryptography
@@ -127,6 +127,28 @@ def build_d5_fixtures() -> list[dict]:
     return fixtures
 
 
+def _expected_for_adapter(adapter: str, scheme: str, cls: str, expected_policy: str) -> tuple[str, str]:
+    """What this adapter is EXPECTED to return, given its own policy (not the strict policy applied to all).
+
+    The fixture's `expected_policy` is the strict fixed-policy verdict. A lax/weak adapter deliberately accepts
+    the class of input the strict policy rejects, and an adapter for another scheme returns `n_a`; recording
+    that explicitly stops a correct differential result from reading like a test failure.
+    """
+    if adapter == "strict" and scheme == "secp256k1":
+        return expected_policy, "strict_policy"
+    if adapter == "lax" and scheme == "secp256k1":
+        return ("accept", "lax_policy_accepts_high_s") if cls in {"valid", "malleable"} else (expected_policy, "lax_policy_rejects_malformed")
+    if adapter == "ed25519_na" and scheme == "secp256k1":
+        return "n_a", "unsupported_scheme_for_ed25519_adapter"
+    if adapter == "ed25519_strict" and scheme == "ed25519":
+        return expected_policy, "strict_policy"
+    if adapter == "jwt_es256_strict" and scheme == "jwt-es256":
+        return expected_policy, "strict_policy"
+    if adapter == "jwt_es256_weak" and scheme == "jwt-es256":
+        return ("accept", "weak_policy_accepts_high_s") if cls == "non_canonical" else (expected_policy, "weak_policy_keeps_other_checks")
+    return expected_policy, "strict_policy"
+
+
 def build_d5() -> dict:
     fixtures = build_d5_fixtures()
     rows = []
@@ -142,8 +164,12 @@ def build_d5() -> dict:
         na_reasons = {lib: cells[lib]["reason"] for lib in LIBRARIES if cells[lib]["verdict"] == NA}
         errs = {lib: cells[lib]["reason"] for lib in LIBRARIES if cells[lib]["verdict"] == "error"}
         for adapter, actual in verdicts.items():
+            expected, basis = _expected_for_adapter(adapter, f["scheme"], f["class"], f["expected_policy"])
             rows.append({"fixture_id": f["id"], "class": f["class"], "scheme": f["scheme"],
-                         "library": f["library"], "version": f["version"], "adapter": adapter, "expected": f["expected_policy"], "actual": actual,
+                         "cve_tag": f.get("cve_tag"),
+                         "library": f["library"], "version": f["version"], "adapter": adapter,
+                         "expected": expected, "expected_policy": f["expected_policy"], "expected_basis": basis,
+                         "actual": actual, "match": actual == expected,
                          "library_verdicts": lib_verdicts, "library_na_reasons": na_reasons,
                          **({"library_error_reasons": errs} if errs else {})})
     return {
@@ -158,9 +184,15 @@ def build_d5() -> dict:
             {"name": "bouncycastle", "version": bouncycastle_version(),
              "how_run": "ecclab/bc image (deploy/docker/bc.Dockerfile, JDK 21 + bcprov); verdicts replayed from the committed run log "
                         "lab/track_g/adapters/bc/verdicts.json when docker is absent (refresh: scripts/d5_bc_refresh.sh)"},
+            {"name": "node_forge", "version": f"node-forge {NF_VERSION}",
+             "how_run": "node-forge@1.3.3 raw Ed25519 verify (pki.ed25519.verify; ECDSA/P-256 is N/A — this version has no ECDSA "
+                        "verifier); verdicts replayed from the committed run log lab/track_g/adapters/node_forge/verdicts.json "
+                        "(refresh: scripts/d5_node_forge_refresh.sh)"},
         ],
-        "differential_note": "library_verdicts are RAW library validity (no low-s/range/alg/exp policy); N/A = library does not support the "
-                             "scheme or is unavailable (reason in library_na_reasons); error = library crashed, never folded into reject.",
+        "differential_note": "Each matrix row's `expected` is the expected verdict FOR THAT ADAPTER's policy (`expected_basis` says "
+                             "which rule; `expected_policy` keeps the strict fixed-policy target). library_verdicts are RAW "
+                             "library validity (no low-s/range/alg/exp policy); N/A = library does not support the scheme or is "
+                             "unavailable (reason in library_na_reasons); error = library crashed, never folded into reject.",
         "fixtures": fixtures,
         "matrix": rows,
     }

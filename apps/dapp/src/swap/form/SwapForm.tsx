@@ -69,6 +69,7 @@ export function SwapForm({ tokens, balanceIn, disabled, onQuote, onReview }: Swa
   let amountIn: bigint | null = null;
   try { amountIn = amount ? parseUnits(amount, tokenIn.decimals) : null; } catch { amountIn = null; }
   const minOut = quote && amountIn ? minAmountOut(quote.amountOut, slippageBps) : null;
+  const zeroMinOut = minOut !== null && minOut <= 0n;
   const rate = quote && amountIn
     ? Number(formatUnits(quote.amountOut, tokenOut.decimals)) / Number(formatUnits(amountIn, tokenIn.decimals))
     : null;
@@ -146,13 +147,17 @@ export function SwapForm({ tokens, balanceIn, disabled, onQuote, onReview }: Swa
             <span className="muted">Quote tại block</span>
             <span><span className="mono" data-testid="quote-block-number">{quote.blockNumber.toString()}</span></span>
           </div>
+          {zeroMinOut && <p className="alert" role="alert" data-testid="min-out-zero">minAmountOut = 0 — từ chối ký; tăng slippage hoặc lượng vào.</p>}
           <p className="muted small" style={{ margin: 0 }}>Quote không bảo đảm thực thi; minOut rào trượt giá.</p>
           <div className="quote-actions">
-            <button type="button" className="btn btn-primary" disabled={disabled || minOut === null} onClick={() => onReview({
-              amountIn: parseUnits(amount, tokenIn.decimals),
-              minOut: minOut ?? minAmountOut(quote.amountOut, slippageBps),
-              tokenIn, tokenOut, quoteBlock: quote.blockNumber,
-            })}>Xem lại</button>
+            <button type="button" className="btn btn-primary" disabled={disabled || minOut === null || zeroMinOut} onClick={() => {
+              if (minOut === null || minOut <= 0n) return;
+              onReview({
+                amountIn: parseUnits(amount, tokenIn.decimals),
+                minOut,
+                tokenIn, tokenOut, quoteBlock: quote.blockNumber,
+              });
+            }}>Xem lại</button>
           </div>
         </div>
       )}

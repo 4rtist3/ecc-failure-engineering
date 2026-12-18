@@ -3,8 +3,9 @@ import { getTypesForEIP712Domain, hashTypedData, parseSignature, recoverAddress,
 import { privateKeyToAccount } from "viem/accounts";
 import type { CreateConnectorFn } from "wagmi";
 import { HALF_N, SECP256K1_N } from "@ecclab/crypto-vectors/policy";
+import { ANVIL_DEV_SECRET } from "./anvilDevKey.js";
 import { labChain } from "./chain.js";
-import { ANVIL_DEV_ACCOUNT, ANVIL_DEV_SECRET, devWalletAccount, labSignerPolicy, labWallet, resetLabSignerPolicy, selectConnectors, shouldSignLocally } from "./wagmi.js";
+import { ANVIL_DEV_ACCOUNT, devWalletAccount, labSignerPolicy, labWallet, resetLabSignerPolicy, selectConnectors, shouldSignLocally } from "./wagmi.js";
 
 const fakeConfig = { chains: [labChain], emitter: { emit() {} } } as never;
 const connectorType = (fn: CreateConnectorFn) => fn(fakeConfig).type;

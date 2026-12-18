@@ -1,5 +1,6 @@
 """V05 — 40–60p thesis skeleton: real evidence tables + author-prose markers, no secrets."""
 
+import json
 from pathlib import Path
 
 from lab.reporting.thesis import CHAPTERS, _cve_count, build_thesis
@@ -45,3 +46,19 @@ def test_thesis_has_published_milestones_with_honest_scope():
         assert needle in text, needle
     assert "trích từ đề bài" in text and "không tái hiện PuTTY" in text
     assert "Vòng lặp đề bài" in text and "fixed_verified" in text
+
+
+def test_thesis_evidence_appendix_is_generated_from_the_index():
+    """Appendix 10.1 is generated from `evidence/index.json`, never typed by hand.
+
+    Every committed evidence file must appear in the report, and the summary sentence must carry the
+    entry count read from the index — so a stale hand-written table cannot survive a rebuild.
+    """
+    index = json.loads((ROOT / "evidence" / "index.json").read_text())
+    entries = index["entries"]
+    assert entries, "evidence/index.json lists no file"
+    md = build_thesis(ROOT)
+    for e in entries:
+        assert f"`{e['path']}`" in md, e["path"]
+    assert f"**{len(entries)} mục**" in md
+    assert index["extracted_at"] in md

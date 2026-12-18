@@ -1,5 +1,9 @@
 # Track H — CVE historical & corpus (M8)
 
+> Cập nhật 17/12/2026: đồng bộ dossier OpenSSL CVE-2024-13176 với record D6 (`blocked`, đo
+> detection-level null, không phải `literature_only`); bổ sung CVE-2019-9155 vào bảng provenance
+> và sửa phạm vi corpus thành D1–D8.
+
 Đồ án môn mật mã học, chạy cục bộ, **không nhắm hệ thống thật**. Mỗi hồ sơ ghi rõ loại bằng chứng
 và phần **không phải** binary gốc. Trạng thái được suy ra bởi status guard
 ([ADR 0011](../adr/0011-cve-reproduction-scope.md)), không do người viết khẳng định.
@@ -14,8 +18,10 @@ và phần **không phải** binary gốc. Trạng thái được suy ra bởi s
 | CVE-2024-13176 | OpenSSL (C) | <3.0.16/3.1.8/3.2.4/3.3.3 | các bản trên | ECDSA timing ~300ns | F | NVD; OpenSSL secadv 20250120 |
 | CVE-2026-26007 | pyca/cryptography (Py) | <46.0.5 | 46.0.5 | thiếu subgroup check SECT → small-subgroup | D | NVD; GHSA-r6ph-v2qm-q3c2 |
 | CVE-2026-33895 | node-forge (JS) | 0.7.4–1.3.3 | 1.4.0 | Ed25519 nhận S≥L (non-canonical) | G | NVD; CERT/CC VU#725167 |
+| CVE-2019-9155 | OpenPGP.js (JS) | ≤4.2.0 | 4.2.1 (một số advisory ghi 4.3.0) | invalid-curve ECDH + phản hồi giải mã → oracle khóa | D | NVD |
 
 > **Đính chính proposal:** go-jose vá ở **1.0.4** (advisory), không phải 1.0.5 (version đóng gói Debian).
+> Proposal (cao học) nêu 6 CVE; bản Revised bổ sung **CVE-2019-9155** (đã có dossier `D7/CVE-2019-9155.json`).
 
 ## H02/H03 — Tái lập & trạng thái thực
 
@@ -26,21 +32,29 @@ và phần **không phải** binary gốc. Trạng thái được suy ra bởi s
 | CVE-2016-9121 go-jose | real_build (container golang) | v1.0.3: epk off-curve **không** bị jose từ chối (forward → stdlib panic); v1.0.4: jose từ chối "not on declared curve" | partially_reproduced |
 | CVE-2026-26007 pyca | class_synthetic | SECT hỗ trợ trên host; witness off-subgroup thật chưa dựng → demo class small-order(3) trên receiver Track D không check | partially_reproduced |
 | CVE-2024-31497 PuTTY P-521 | class_synthetic (Track E) | P-521 với 9 bit MSB nonce=0, khôi phục khóa d qua HNP recentered (80 chữ ký, real recovery) | partially_reproduced |
-| CVE-2024-13176 OpenSSL | literature_only | host M1 arm64 không đạt chuẩn đo ~300ns (ADR 0010) — **không đo** | literature_only |
+| CVE-2024-13176 OpenSSL | real_build (detection-level, D6) | OpenSSL 3.0.15 vs 3.0.16 (P-521, aarch64 `cntvct_el0`, 3000 chữ ký/bản): median 5.158 ms vs 5.152 ms, `detectable=false`; host không đạt chuẩn ~300 ns, chưa trích khóa | **blocked** |
+| CVE-2019-9155 OpenPGP.js | literature_only | chưa dựng build OpenPGP.js ≤4.2.0 / 4.2.1 hay oracle trong lab này; provenance từ NVD | literature_only |
+
+Phân bố: **2 reproduced** (node-forge, Bouncy Castle), **3 partially_reproduced** (go-jose, PuTTY P-521,
+pyca), **1 literature_only** (OpenPGP.js), **1 blocked** (OpenSSL).
 
 **Phần không phải binary gốc / không trọn vẹn:**
 - go-jose: xác nhận **thiếu curve check** ở lớp thư viện + bản vá ở đúng ranh giới version; Go
   stdlib hiện đại chặn rò bí mật âm thầm (panic), nên **không** khai thác trọn vẹn → partial.
 - PuTTY: dùng curve P-521 thật nhưng **chữ ký synthetic** (ta tự tạo bias), **không** build PuTTY.
 - pyca: demo lớp lỗi trên receiver toy Track D, **không** dựng được witness SECT trên binary pyca.
-- OpenSSL: **không đo** trên host này (giới hạn phần cứng, như M7).
+- OpenSSL: **đã đo detection-level** trên cặp bản dựng thật (D6) nhưng kết quả **null** và host
+  aarch64 không đủ điều kiện đo ~300 ns (cần Linux x86_64, pin core, tắt turbo); chưa thử trích khóa
+  → `blocked`, không overclaim.
+- OpenPGP.js: **chưa đo/chưa build** — chỉ literature từ advisory.
 
-## L04 — Registry corpus D1–D7
+## L04 — Registry corpus D1–D8
 
 `data/public-corpus/registry.json` (sinh bởi `lab/corpus/registry.py`): D1 toy-curves (synthetic),
-D2 golden EIP-712 (synthetic), D3 biased-nonce ECDSA (synthetic), D4 invalid-curve points
-(synthetic), D5 verifier mutations (ctf-style), D6 timing traces (synthetic), D7 CVE dossiers
-(historical). Mỗi artifact có trên đĩa được ghi SHA-256 + size.
+D2 ECDLP benchmark (synthetic), D3 biased-nonce ECDSA (synthetic), D4 invalid-curve points
+(synthetic), D5 verifier mutations (synthetic), D6 timing traces (synthetic) + record OpenSSL
+detection-level, D7 CVE dossiers (historical), D8 CTF corpus (ctf-style; bổ sung ngoài D1–D7 của
+Revised). Mỗi artifact có trên đĩa được ghi SHA-256 + size.
 
 ## Chạy
 - `make test-m8` — logic thuần + dossier (không mạng/Docker).

@@ -43,3 +43,59 @@ Reproduce: `uv run python -m lab.track_d.experiments.run_d` (writes `runs/track-
 **Application impact.** A recovered static ECDH receiver key lets an attacker derive the ECDH-ES shared secret and **decrypt JWE order envelopes** addressed to that key — a confidentiality break on the submission channel. It does **not** reveal the user's wallet signing key, so it cannot forge an EIP-712 order or move funds; authorization is unaffected. This separation is asserted in `run_d.compare(...)["impact"]` (`breaks=confidentiality_envelope`, `not=wallet_authorization`).
 
 **Historical adapter.** Library-specific invalid-curve cases (advisory versions) are recorded separately under Track H / M8; they are not merged into these synthetic results.
+
+## D06 — Nhánh P-256: CRT trên receiver P-256 thật (mục 1.a.5)
+
+> Bổ sung 18/12/2026 theo [ADR 0014](../adr/0014-track-d-real-p256-crt.md). Nhánh này **không** thay
+> thế nhánh toy ở D01–D05: nó dùng chung hạ tầng oracle (broker giữ khoá, solver là subprocess bị tẩy
+> môi trường, evaluator độc lập) nhưng chạy trên receiver **P-256 thật** (cùng trường `p` 256-bit,
+> cùng `a = -3`).
+
+**Receiver.** `lab/track_d/p256_receiver.py` mô phỏng `services/backend/src/envelope/{p256,decrypt}.ts`:
+`p256Multiply` dùng công thức Jacobian chỉ với `a = -3` (không dùng `b`) nên mọi điểm `(x, y)` được
+xử lý trên `E_{a,b'}` với `b' = y² − x³ − a·x`; `p256EcdhX` chỉ trả về toạ độ x và mã hoá điểm vô cực
+thành 32 byte 0. `validate=True` tương ứng receiver nghiêm ngặt (gọi `isOnP256` trước khi nhân),
+`validate=False` tương ứng `legacyOpen` (SEC-C01 tắt). Đây là mô hình do repo tự viết (số học affine
+`lab/common/ec.py`), **không** phải thư viện sản xuất và **không** phải backend chạy thật.
+
+**Điểm tấn công** (`lab/track_d/p256_small_order_points.json`, 19 điểm bậc nguyên tố, chỉ dữ liệu công khai):
+
+| Nguồn | Bậc |
+|---|---|
+| cofactor clearing trên `E_{a,-b}` (quadratic twist của P-256, `#E = 2(p+1) − n`) | 3, 5, 13, 179 |
+| cofactor clearing trên `E_{a,0}` (j = 1728, siêu kỳ dị vì `p ≡ 3 mod 4`, `#E = p + 1`) | 7 |
+| điểm `(x, 0)` với `b' = −x³ − a·x`, `x ≠ 0` | 2 |
+| đa thức chia `ψ_r(x0; a, Y − c) = 0` theo `Y = y²`, nghiệm trong F_p | 11, 17, 19, 23, 29, 31, 37, 41, 43, 47, 53, 59, 61 |
+
+Dò lại toàn bộ cache mất 1927.3 s trong container (`python -m lab.track_d.p256_points`); test chỉ đọc
+cache, không dò lại. Cách "chọn ngẫu nhiên `(b', x, y)` rồi thử `r·P = O`" không khả thi: xác suất mỗi
+phép thử là ≈ O(1)/p, không phải 1/r² (đo: 0 hit / 2000 phép thử với r = 3).
+
+**Kết quả đo (18/12/2026, artifact `runs/track-d/20261218T094822Z/p256_crt.json`)** — cùng 19 điểm, cùng
+680 truy vấn oracle (tổng các bậc):
+
+| Receiver | Truy vấn | Residue ghim được | Bậc mơ hồ | Bậc bị từ chối | Modulus phủ | Bit phủ / 256 | `d` |
+|---|---|---|---|---|---|---|---|
+| `vulnerable_full_point` (so sánh cả điểm) | 680 | 19 / 19 | 0 | 0 | 20994620263333847806005330 | 84.118 | `null` |
+| `vulnerable_x_only` (đúng hình dạng backend) | 680 | 1 / 19 | 18 | 0 | 2 | 1.0 | `null` |
+| `fixed` (SEC-C01 bật) | 680 | 0 / 19 | 0 | 19 | 1 | 0 | `null` |
+
+Cả ba run đều `status = completed`, `outcome = not_recovered` (evaluator độc lập đọc `Q` từ `truth/`).
+Bản vá chặn hoàn toàn: 680 truy vấn, 0 residue, và không phép nhân vô hướng nào chạy cho điểm invalid
+(`scalar_ops = 0`), trong khi đường đi ECDH trung thực vẫn chạy.
+
+**Kiểm chứng residue.** Với khoá thật của từng run (đọc từ `runtime/truth/<run_id>/private_key`):
+`vulnerable_full_point` cho đúng `d mod r` ở cả 19 bậc và `d mod M` khớp CRT; `vulnerable_x_only` cho
+đúng `{d mod r, −d mod r}` ở mọi bậc — bậc 2 không mơ hồ vì `−d ≡ d (mod 2)`, còn 18 bậc lẻ đều mơ hồ
+nên solver **không đoán** (chỉ ghim được 1 bit). Ở run này khoá `d` lẻ và không chia hết bậc lẻ nào;
+nếu `d ≡ 0 (mod r)` thì `±d` trùng nhau và bậc đó trở thành residue ghim được.
+
+**Phạm vi trung thực.** Tích 19 bậc nhỏ là `M ≈ 2^84.118` ≪ `n ≈ 2^256`: biết `d mod M`, còn lại
+≈ 2^171.882 ứng viên trong `[0, n)`. Khôi phục đầy đủ `d` đòi hỏi modulus ≥ n, tức phải có điểm bậc lớn
+hơn rất nhiều so với những gì tìm được. Vì vậy `d = null` ở mọi run và đây **không** phải bằng chứng
+phá được P-256; kết quả chỉ chứng minh lỗi invalid-curve rò từng residue trên receiver P-256 thật và
+bản vá chặn hoàn toàn.
+
+**Tái lập.** `sudo -n docker run --rm --init --user 1001:1001 -v "$PWD":/w -w /w ecclab/lab python -m
+lab.track_d.experiments.run_d_p256` (ghi `runs/track-d/<ts>/p256_crt.json`); kiểm thử:
+`… ecclab/lab pytest -q -p no:cacheprovider lab/tests/test_track_d_p256.py` (18 test).

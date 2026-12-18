@@ -5,6 +5,13 @@
 services:
   db:
     image: postgres:16-alpine
+    read_only: true
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID]
+    tmpfs:
+      - /tmp
+      - /var/run/postgresql:mode=1777
     environment:
       POSTGRES_USER: ecclab
       POSTGRES_PASSWORD: ecclab
@@ -12,6 +19,8 @@ services:
     volumes:
       - ecclab-db:/var/lib/postgresql/data
       - ../postgres/init-profiles.sql:/docker-entrypoint-initdb.d/01-profiles.sql:ro
+      # L7: ecclab_api / ecclab_relayer / ecclab_indexer (least privilege); runs after 01-profiles.sql.
+      - ../postgres/init-roles.sql:/docker-entrypoint-initdb.d/02-roles.sql:ro
     networks: [app]
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ecclab"]

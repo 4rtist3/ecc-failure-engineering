@@ -18,9 +18,9 @@ CORPUS_LABELS: dict[str, tuple[str, str, str]] = {
     "D3": ("synthetic", "generated-biased-nonce-ecdsa", "Biased-nonce ECDSA signature sets (Track E HNP, CVE-2024-31497 class)"),
     "D4": ("synthetic", "generated-invalid-curve-points", "Invalid-curve / small-subgroup point-validation corpus (Track D)"),
     "D5": ("synthetic", "generated-verifier-mutations", "Signature/verifier differential corpus (Track G policy matrix)"),
-    "D6": ("synthetic", "collected-timing-traces", "Timing trace corpus, 100 000 traces (Track F): native C probe, real wall time + hardware counter; synthetic workload standing in for a scalar multiplication, not a CVE measurement"),
+    "D6": ("synthetic", "collected-timing-traces", "Timing trace corpus, 100 000 traces (Track F): native C probe, real wall time + hardware counter; vuln/ct interleaved pair by pair with the stamp taken at measurement time; synthetic workload standing in for a scalar multiplication, not a CVE measurement"),
     "D7": ("historical", "cve-dossiers", "Seven historical CVE dossiers with reproduction status"),
-    "D8": ("ctf-style", "generated-lattice-challenges", "ECDSA nonce-leak lattice challenges (Track E+): MSB/LSB/window/linear"),
+    "D8": ("ctf-style", "generated-lattice-challenges", "ECDSA nonce-leak lattice challenges (Track E+): MSB/LSB/window/linear plus low-entropy/weak-PRNG instances (LCG with public parameters, MT19937 32-bit word, truncated nonce) and two negative controls (full-width MT19937 output, RFC 6979)"),
 }
 
 _VALID_LABELS = {"historical", "synthetic", "ctf-style"}
@@ -49,7 +49,13 @@ _ARTIFACTS: dict[str, list[str]] = {
     ],
     "D8": [
         f"data/public-corpus/D8/{name}.json"
-        for name in ("msb_known", "lsb_known", "window", "linear")
+        for name in (
+            # ctf-style nonce-leak challenges (lab/track_e/ctf_corpus.py)
+            "msb_known", "lsb_known", "window", "linear",
+            # low-entropy / weak-PRNG instances + negative controls (lab/corpus/d8_low_entropy.py)
+            "prng_lcg_public", "prng_mt19937", "truncated_nonce",
+            "prng_mt19937_full_width", "csprng_rfc6979",
+        )
     ],
 }
 
@@ -107,3 +113,13 @@ def write_registry(root: Path, out: Path | None = None) -> Path:
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(build_registry(root), indent=2, ensure_ascii=False) + "\n")
     return out
+
+
+if __name__ == "__main__":
+    import argparse
+
+    ap = argparse.ArgumentParser(description="Regenerate data/public-corpus/registry.json from the files on disk.")
+    ap.add_argument("--root", type=Path, default=Path(__file__).resolve().parents[2])
+    ap.add_argument("--out", type=Path, default=None)
+    args = ap.parse_args()
+    print(write_registry(args.root, args.out))

@@ -1,0 +1,55 @@
+{
+  "run_id": "E-20261218T101606Z-5d3512",
+  "track": "E",
+  "profile": "fixed",
+  "source_type": "synthetic",
+  "curve": "lab curve toy32 (lab/common/curves.py)",
+  "build": "lab/track_e signer + HNP solver",
+  "seed": 1,
+  "sample_count": 10,
+  "status": "completed",
+  "outcome": "blocked",
+  "created_at": "2026-12-18T10:16:06.386992+00:00",
+  "artifacts": [
+    {
+      "artifact_id": "track-e-sweep",
+      "relative_path": "sweep.json",
+      "sha256": "7d847fee0f7ea86c0e23f4460bbde8089a2a5fbeb247427bd9090cf78081f55a",
+      "size": 1322,
+      "media_type": "application/json"
+    }
+  ],
+  "budget_seconds": 60.0,
+  "seed_policy": "key_and_solver",
+  "git_commit": "61bb18ae2eb324b88cd77fef04bc2dde47943ad8",
+  "controls": {
+    "disabled": []
+  },
+  "fault_params": {
+    "profile": "fixed",
+    "receiver": {
+      "validate_point": true
+    },
+    "signer": {
+      "nonce": "deterministic",
+      "zero_msb_bits": 0,
+      "curve": "toy32",
+      "samples": 6
+    },
+    "verifier": {
+      "enforce_low_s": true,
+      "check_range": true
+    },
+    "timing": {
+      "build": "fixed"
+    },
+    "disabled_controls": []
+  },
+  "attack_succeeded": false,
+  "images": {
+    "api": "sha256:3f36bedb6f570070f5282a817084732c3759586cde7cf4622344c9a39114138d",
+    "indexer": "sha256:3f36bedb6f570070f5282a817084732c3759586cde7cf4622344c9a39114138d",
+    "lab-runner": "sha256:7ac3a9f50028345eff2724d3b7f8684a24304e4739804412af13cd184c5db107",
+    "relayer": "sha256:3f36bedb6f570070f5282a817084732c3759586cde7cf4622344c9a39114138d"
+  }
+}

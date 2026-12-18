@@ -7,13 +7,167 @@
 
 Bối cảnh, mục tiêu, phạm vi (sàn swap EVM cục bộ + lab ECC 4 track + 7 CVE).
 
-> _[Phần văn xuôi: tác giả hoàn thiện]_
+### 1.1 Bối cảnh
+
+Mật mã đường cong elliptic (ECC) hiện diện ở gần như mọi tầng của một ứng dụng blockchain thực tế: chữ ký ECDSA trên secp256k1 dùng cho ví và giao dịch, ECDH dùng để mã hoá kênh gửi đơn hàng, và Ed25519 xuất hiện trong một số thành phần xác thực. Ở mức toán học, độ an toàn của các sơ đồ này dựa trên bài toán logarit rời rạc trên nhóm điểm của đường cong, một bài toán mà các thuật toán tổng quát đã biết đều cần khoảng `O(√n)` phép toán nhóm với `n` là bậc của nhóm. Với các đường cong chuẩn như P-256, secp256k1 hay P-521, con số đó nằm ngoài khả năng tính toán thực tế.
+
+Điểm yếu thực sự của ECC trong các hệ thống đang chạy hầu như không nằm ở toán học, mà nằm ở **cách cài đặt**. Một thư viện bỏ sót một bước kiểm tra điểm đầu vào, một bộ sinh nonce ký để lộ vài bit cao của số ngẫu nhiên, một nhánh điều kiện phụ thuộc vào bit bí mật, hay một bộ xác minh chấp nhận biểu diễn không chuẩn của chữ ký, đều có thể biến một bài toán logarit rời rạc có độ khó `2^128` thành một bài toán giải được trong vài phút. Lịch sử các lỗ hổng công khai trong Bouncy Castle, go-jose, PuTTY, OpenSSL, pyca/cryptography và node-forge minh hoạ đúng điều đó: cùng một đường cong chuẩn, nhưng hành vi của phần mềm quyết định kết quả.
+
+Đề tài của báo cáo này — *ECC Cryptanalysis & Implementation Failure Engineering* (Topic 14) — được đặt ra trong bối cảnh đó. Thay vì hỏi "đường cong này có an toàn không", đề tài hỏi một câu khó hơn và sát thực tế hơn: **khi một cài đặt cụ thể có lỗi, năng lực tấn công thực sự đạt tới đâu, bằng chứng nào chứng minh điều đó, và sau khi vá thì cùng cuộc tấn công đó còn hiệu lực không**.
+
+### 1.2 Hai khối sản phẩm
+
+Đồ án gồm hai khối gắn chặt với nhau, cùng dùng chung một kho mã nguồn và một bộ quy ước về bằng chứng.
+
+Khối thứ nhất là **một sàn swap EVM cục bộ** hoạt động trên chuỗi anvil (chainId 31337): người dùng ký một lệnh swap theo chuẩn EIP-712 trong ví, ứng dụng web mã hoá lệnh đó thành một envelope JWE (ECDH-ES + A256GCM trên P-256) rồi gửi cho backend; backend giải mã, kiểm tra chữ ký, tạo đơn hàng và giao việc cho relayer; relayer ký và gửi giao dịch `executeSwap` lên hợp đồng Router; Router tự xác minh lại mọi điều kiện ảnh hưởng tới token trước khi thực thi. Mục đích của khối này không phải là xây dựng một sàn giao dịch hoàn chỉnh, mà là tạo ra một **hệ thống thật** có đủ các bề mặt mật mã (ký, mã hoá, xác minh, quản lý khoá, triển khai container) để các lỗi cài đặt có chỗ để tồn tại và để lộ tác động.
+
+Khối thứ hai là **phòng thí nghiệm nghiên cứu** gồm bốn track tấn công D (invalid-curve / small-subgroup trên receiver ECDH), E (rò rỉ nonce ECDSA và bài toán Hidden Number Problem), F (kênh phụ thời gian) và G (chính sách xác minh chữ ký và phát lại), ba baseline toán học A/B/C, một bộ adapter tái lập lỗ hổng lịch sử, và một corpus công khai `D1–D8` có nhãn rõ ràng. Phòng thí nghiệm này không chạy trên hệ thống của ai: toàn bộ target là do repo tự dựng, khoá là khoá lab, token là token không có giá trị.
+
+### 1.3 Mục tiêu
+
+Mục tiêu gốc của đề bài được phát biểu dưới dạng một vòng lặp: *hệ thống có sẵn lỗi → tấn công thành công → chỉnh tham số → chạy lại đúng cuộc tấn công đó → thất bại*. Vòng lặp này được hiện thực bằng sáu profile triển khai (`standard`, `fixed`, `D_missing_validation`, `E_nonce_bias`, `F_vulnerable_build`, `G_weak_policy`), mỗi profile lỗi tắt **đúng một** control bảo mật, và bằng lệnh `make cycle TRACK=<D|E|F|G>` chạy trọn vòng lặp rồi tự chấm kết quả.
+
+Từ mục tiêu gốc, báo cáo này theo đuổi bốn mục tiêu cụ thể:
+
+1. **Định lượng năng lực tấn công**: với mỗi lớp lỗi, xác định cần bao nhiêu truy vấn, bao nhiêu chữ ký, bao nhiêu vết đo để đạt được một kết quả có kiểm chứng; đồng thời giữ lại mọi thử nghiệm thất bại để tỉ lệ thành công không bị chọn lọc.
+2. **Tách bạch các mức kết luận**: phát hiện rò rỉ khác với khôi phục khoá; lộ khóa receiver khác với lộ khóa ví; một chữ ký không chuẩn được chấp nhận khác với việc ký được một thông điệp mới. Báo cáo không được phép gộp các mức này lại.
+3. **Chứng minh bằng bằng chứng tái lập được**: mọi con số trong báo cáo phải truy được tới một artifact hoặc một tài liệu đã commit; solver không được đọc ground truth; evaluator luôn xác minh bằng toán (ví dụ `d·G = Q`) chứ không tin lời khai của solver.
+4. **Nêu rõ giới hạn**: những gì chưa đo, chưa dựng được, hoặc đo được nhưng không đủ điều kiện để kết luận, phải được ghi lại thành trạng thái trung thực thay vì được làm cho đẹp.
+
+### 1.4 Phạm vi và những gì nằm ngoài phạm vi
+
+Phạm vi của đồ án là môi trường nghiên cứu cục bộ. Mọi mã tấn công chỉ nhắm vào chuỗi lab (anvil, chainId 31337), token không có giá trị (`LBA`, `LBB`), khoá dev của anvil và các target do repo tự dựng. Không có target nào ngoài lab, không có tài sản thật, không thu thập dữ liệu người dùng. Lỗi chỉ được bật qua file profile do operator chọn lúc dựng môi trường; ứng dụng web không có nút bật hay tắt lỗi.
+
+Nằm ngoài phạm vi — và được ghi rõ trong threat model để không ai phải suy đoán — là: fault injection (thành phần `W_fault` trong mô hình work factor), phân tích công suất và điện từ, HSM vật lý, MEV và front-running, bridge, nhiều pool, token fee-on-transfer hoặc rebasing, tài sản thật, Kubernetes, và forward secrecy cho kênh envelope.
+
+Về phía lỗ hổng lịch sử, đồ án tái lập 7 hồ sơ CVE trong phạm vi một phòng thí nghiệm môn học: dựng bản dựng thật ở nơi khả thi, dựng mô phỏng ở mức lớp lỗi ở nơi không khả thi, và ghi rõ phần nào **không** phải binary gốc. Đồ án không phát hành exploit cho sản phẩm thật.
+
+### 1.5 Phương pháp làm việc
+
+Phương pháp của đồ án là **thực nghiệm có kiểm soát**, không phải mô phỏng lý thuyết. Mỗi track được tổ chức theo cùng một dây chuyền: target (thành phần có lỗi và bản vá) → generator sinh corpus → solver (mã tấn công) → evaluator độc lập → manifest ghi lại bằng chứng. Ground truth (khóa, nonce, seed sinh khóa) nằm trong thư mục riêng chỉ evaluator đọc; solver chỉ nhận input công khai.
+
+Thống kê được dùng một cách có kỷ luật: lưới tham số được chốt **trước** khi chạy; mọi trial, kể cả thất bại và cấu hình quá ít dữ liệu, đều được giữ lại; tỉ lệ thành công đi kèm khoảng tin cậy Wilson 95%; quyết định phát hiện rò rỉ dựa trên cỡ hiệu ứng và khoảng tin cậy trước, p-value sau; và một kết quả null luôn được báo cáo kèm giới hạn cảm biến của phép đo.
+
+Cuối cùng, toàn bộ báo cáo này được **sinh lại từ artifact** bằng `python -m lab.reporting.thesis`: các bảng số (trạng thái CVE, registry corpus, so sánh bản lỗi và bản vá, tổng hợp run, mốc công bố) đến từ dữ liệu trên đĩa, còn phần văn xuôi diễn giải do tác giả hoàn thiện. Cách làm này bảo đảm rằng khi dữ liệu thay đổi, bảng số thay đổi theo, và người đọc có thể kiểm tra lại từng con số.
+
+### 1.6 Cấu trúc báo cáo
+
+Báo cáo gồm mười chương. Chương 2 trình bày cơ sở toán học cần thiết, từ nhóm điểm trên đường cong, bài toán logarit rời rạc, ECDH và ECDSA, tới bài toán Hidden Number Problem, mô hình work factor hiệu dụng và các công cụ thống kê được dùng xuyên suốt. Chương 3 mô tả mô hình đe doạ: năm vùng tin cậy, sáu profile và bảy control, cùng phân loại các thất bại triển khai.
+
+Chương 4 là chương dài nhất, trình bày chi tiết bốn track tấn công D/E/F/G: mô hình oracle, cấu hình thí nghiệm, số liệu đo được, bản vá, và những gì chưa làm được. Chương 5 trình bày ba baseline toán học A/B/C đóng vai trò kiểm chứng đường ống và đối chứng. Chương 6 bàn về 7 hồ sơ CVE lịch sử với trạng thái thực và so sánh trước/sau vá.
+
+Chương 7 mô tả corpus `D1–D8`, cách ly ground truth, sao lưu/khôi phục và tái lập. Chương 8 bàn về thống kê và cách đọc các con số, kể cả việc đối chiếu với các mốc đã công bố. Chương 9 kết luận với đóng góp, giới hạn và hướng mở rộng. Chương 10 là phụ lục bằng chứng.
+
+### 1.7 Quy ước trình bày và giới hạn của báo cáo
+
+Ba quy ước được áp dụng xuyên suốt. Thứ nhất, mọi con số xuất hiện trong văn xuôi đều phải đọc được từ một artifact đã commit hoặc một tài liệu đã commit; khi một con số chưa tồn tại, báo cáo ghi một marker `<!-- PENDING:... -->` tại đúng chỗ đó thay vì điền một giá trị ước lượng, và danh sách các marker được liệt kê ở phụ lục. Thứ hai, báo cáo phân biệt rõ **số đo** (đo được từ artifact), **số mô hình** (ước lượng từ tham số đại diện, ví dụ bảng work factor) và **số trích dẫn từ đề bài** (ví dụ các mốc công bố của PuTTY, Minerva, TPM-FAIL). Thứ ba, các phát biểu về tác động luôn kèm phạm vi: "làm lộ bí mật của envelope" không đồng nghĩa với "lấy được khóa ví".
+
+Báo cáo này có ba giới hạn cần nói ngay từ đầu. Thứ nhất, toàn bộ phép đo thời gian được thực hiện trên host Linux aarch64 với bộ đếm thô (40 ns mỗi tick), không phải trên host Linux x86_64 có ghim nhân và tắt turbo như đề bài yêu cầu cho phép đo CVE ở mức ~300 ns. Thứ hai, bằng chứng chạy thật có hai bản: thư mục `runs/` nguyên bản vẫn bị `.gitignore` và chỉ tồn tại trên host đo, còn repo chứa `evidence/` — bản đã biên tập của `runs/` (manifest và artifact công khai, đường dẫn tương đối, **không** có ground truth) — cùng corpus công khai `D1–D8`. Vì vậy mọi con số trong báo cáo đọc được từ `evidence/`, từ corpus hoặc từ tài liệu đã commit, chứ không cần tới `runs/`. Thứ ba, các thí nghiệm trên đường cong toy minh hoạ **cơ chế**, không ngoại suy thành mức an toàn của đường cong chuẩn; báo cáo không tuyên bố P-256 hay bất kỳ đường cong chuẩn nào bị phá, và không tuyên bố khóa sản phẩm nào bị lộ.
 
 ## Cơ sở lý thuyết ECC
 
 Đường cong elliptic, ECDLP, ECDH, ECDSA, HNP.
 
-> _[Phần văn xuôi: tác giả hoàn thiện]_
+### 2.1 Nhóm điểm trên đường cong elliptic
+
+Cho số nguyên tố `p > 3` và hai hệ số `a, b ∈ F_p` thoả `4a³ + 27b² ≠ 0 (mod p)`, đường cong elliptic dạng Weierstrass ngắn là tập
+
+`E_{a,b}(F_p) = { (x, y) ∈ F_p × F_p : y² = x³ + a·x + b } ∪ { O }`
+
+cùng với điểm vô cực `O`. Điều kiện khác không của định thức `Δ = −16(4a³ + 27b²)` bảo đảm đường cong không suy biến; khi `Δ = 0` ta có đường cong singular và phép cộng điểm không còn tạo thành nhóm — đây chính là trường hợp được đưa vào corpus D1 dưới tên `unsafe-singular14` để minh hoạ.
+
+Tập này là một nhóm Abel với phép cộng dựa trên công thức cộng dây cung và tiếp tuyến. Điểm quan trọng cho toàn bộ đề tài nằm ở công thức cộng: **nó chỉ dùng hệ số `a`, không dùng hệ số `b`**. Cụ thể, khi cộng hai điểm khác nhau `P = (x₁, y₁)` và `Q = (x₂, y₂)`, độ dốc là `λ = (y₂ − y₁)/(x₂ − x₁)`, và toạ độ điểm tổng là `x₃ = λ² − x₁ − x₂`, `y₃ = λ(x₁ − x₃) − y₁`; hệ số `b` không xuất hiện ở bất kỳ đâu. Hệ quả trực tiếp: một cài đặt nhân vô hướng nhận điểm `P` nằm trên đường cong khác `E_{a,b'}` (cùng `p`, cùng `a`, khác `b`) vẫn tính toán "bình thường" và cho ra một điểm nằm trên `E_{a,b'}`. Nếu `E_{a,b'}` có bậc mịn, ta tìm được các điểm bậc nguyên tố nhỏ và biến phép nhân vô hướng thành một oracle rò rỉ từng phần khoá. Đó là toàn bộ cơ sở của Track D.
+
+Một đường cong "tốt" cho mật mã còn cần ba tính chất: bậc `n` là số nguyên tố (hoặc ít nhất có nhân tử nguyên tố lớn), hệ số `h` (cofactor) bằng 1 hoặc nhỏ, và điểm sinh `G` nằm trong nhóm con bậc nguyên tố. Khi `h = 1` và `n` nguyên tố, mọi điểm nằm trên đường cong đều là phần tử hợp lệ của nhóm, nên việc kiểm tra "điểm có nằm trên đường cong không" là đủ để loại bỏ toàn bộ lớp tấn công small-subgroup. Ngược lại, với đường cong có `h > 1` — hoặc với đường cong nhị phân SECT mà một số thư viện không kiểm tra nhóm con — việc kiểm tra phương trình đường cong là **không đủ**, và đó là lý do CVE-2026-26007 tồn tại.
+
+### 2.2 Bài toán logarit rời rạc và các thuật toán tổng quát
+
+Bài toán logarit rời rạc trên đường cong elliptic (ECDLP) phát biểu: cho `G` là điểm sinh bậc `n` và `Q = d·G`, tìm `d`. Các thuật toán tổng quát không khai thác cấu trúc nào của đường cong, nên độ phức tạp của chúng chỉ phụ thuộc vào `n`:
+
+- **Baby-step giant-step (BSGS)**: cần `O(√n)` phép toán nhóm và `O(√n)` bộ nhớ; xác định, phù hợp cho nhóm nhỏ.
+- **Pollard rho** (phân hoạch ba nhánh, phát hiện chu trình Floyd): cần `O(√n)` phép toán nhóm nhưng chỉ `O(1)` bộ nhớ; thực tế hơn BSGS khi nhóm lớn hơn.
+- **Tìm kiếm vét cạn**: `O(n)`; chỉ dùng cho các kiểm thử hồi quy cực nhỏ.
+
+Với `n ≈ 2^256`, `√n ≈ 2^128` phép toán nhóm — con số nằm ngoài khả năng tính toán. Đó là lý do bảo mật của P-256 và secp256k1 được đặt ở mức ~128 bit.
+
+Tuy nhiên, "không có cấu trúc" là một giả định. Ba lớp đường cong có cấu trúc đặc biệt phá vỡ giả định đó:
+
+- **Bậc mịn** (`N = ∏ qᵢ^{eᵢ}` với các `qᵢ` nhỏ): thuật toán Pohlig–Hellman đưa ECDLP về một bài toán con trong mỗi nhóm con bậc `qᵢ`, giải bằng BSGS, rồi ghép bằng định lý số dư Trung Hoa (CRT). Độ phức tạp bị chi phối bởi **nhân tử nguyên tố lớn nhất**, không phải bởi `N`. Đây là baseline B.
+- **Đường cong anomalous** (`#E(F_p) = p`): tồn tại đẳng cấu hiệu quả giữa nhóm điểm và nhóm cộng `F_p`, nên ECDLP giải được trong thời gian đa thức. Trường `anomalous` trong corpus D1 đánh dấu đúng tính chất này.
+- **Đường cong supersingular** (bậc nhúng nhỏ): cho phép chuyển ECDLP về bài toán logarit rời rạc trong trường hữu hạn mở rộng thông qua cặp (pairing); trường `embedding_degree` trong corpus D1 ghi lại bậc nhúng, bằng 2 cho `unsafe-supersingular14`.
+
+Các đường cong chuẩn dùng trong đồ án (P-256, secp256k1, P-521) đều có `n` nguyên tố, `h = 1`, không anomalous, và `embedding_degree` không xác định trong phạm vi tính toán — nghĩa là chúng nằm đúng trong lớp "không có cấu trúc" mà các thuật toán tổng quát áp dụng.
+
+### 2.3 Corpus đường cong D1
+
+Corpus D1 (`data/public-corpus/D1/curves.json`) chứa mười hai đường cong, chia thành bốn nhóm nhãn:
+
+- Năm đường cong **toy** (`toy16`, `toy20`, `toy24`, `toy28`, `toy32`) sinh bằng công cụ nội bộ, đều có bậc nguyên tố và `h = 1`, với mức an toàn tổng quát lần lượt là 8, 10, 12, 14 và 16 bit. Chúng được dùng cho các baseline và cho các thí nghiệm cần chạy trong ngân sách thời gian ngắn.
+- Ba đường cong **chuẩn** (`P-256`, `secp256k1`, `P-521`) lấy tham số từ SEC 2 / FIPS 186-5, mức an toàn tổng quát 128 bit, 128 bit và 260,5 bit. Chúng xuất hiện trong corpus để các thí nghiệm có thể đối chiếu tham số, **không** phải để giải ECDLP trên chúng.
+- Bốn đường cong **teaching** có chủ đích không an toàn: `unsafe-smooth20` (bậc 26000, `h = 36`, nhân tử nguyên tố lớn nhất 13), `unsafe-anomalous13` (anomalous), `unsafe-singular14` (singular) và `unsafe-supersingular14` (supersingular, bậc nhúng 2).
+
+Việc đưa cả đường cong an toàn lẫn đường cong cố ý không an toàn vào cùng một corpus, với đầy đủ trường `discriminant_ok`, `generator_on_curve`, `n_prime`, `largest_prime_factor`, `anomalous`, `embedding_degree`, cho phép kiểm thử tự động rằng bộ phân loại đường cong không chỉ "nhãn mác" mà thật sự tính toán lại các tính chất.
+
+### 2.4 ECDH và envelope JWE
+
+Giao thức trao đổi khoá Diffie–Hellman trên đường cong elliptic (ECDH) cho phép hai bên thống nhất một bí mật chung: bên nhận công bố `Q = d·G`, bên gửi chọn nonce `k`, tính `R = k·G` và `Z = k·Q`; bên nhận tính `Z = d·R`. Hai cách tính cho cùng một điểm vì `k·Q = k·(d·G) = d·(k·G) = d·R`. Trong ứng dụng của đồ án, ECDH được dùng ở dạng ECDH-ES kết hợp với A256GCM để tạo envelope JWE Compact: khoá tĩnh `d` của receiver nằm ở backend, còn ứng dụng web chỉ đọc JWK công khai tương ứng.
+
+Điểm yếu cố hữu của thiết kế này là **khoá tĩnh**: nếu `d` bị lộ, mọi envelope đã từng bị chụp lại đều giải mã được, vì không có forward secrecy. Đây là một giới hạn đã biết và được ghi trong bảng "còn mở" của tài liệu kiến trúc bảo mật; đề xuất khắc phục là dùng ECDH tạm thời, nhưng nằm ngoài phạm vi đồ án.
+
+Về mặt toán học, ECDH trên đường cong có `h = 1` và `n` nguyên tố chỉ an toàn khi bên nhận **kiểm tra điểm đầu vào nằm trên đường cong trước khi nhân vô hướng**. Nếu bỏ bước kiểm tra đó, bên tấn công gửi một điểm `P` nằm trên `E_{a,b'}` có bậc nguyên tố nhỏ `r`; khi đó `d·P` chỉ phụ thuộc vào `d mod r`, và bằng cách dò `r` giá trị của `d mod r` (thông qua phản hồi chấp nhận hay từ chối của ứng dụng), bên tấn công thu được một đồng dư. Lặp lại với đủ nhiều số nguyên tố nhỏ `r₁, r₂, …, r_k` sao cho `r₁·r₂·…·r_k > n`, CRT cho ra `d` duy nhất trong `[0, n)`.
+
+### 2.5 ECDSA: ký, xác minh và tính dẻo của chữ ký
+
+Sơ đồ chữ ký số ECDSA trên đường cong bậc `n` với điểm sinh `G` và khoá `d` (công khai `Q = d·G`) ký một thông điệp có giá trị băm `z` (cắt còn `bitlen(n)` bit cao nhất) như sau:
+
+1. Chọn nonce `k` ngẫu nhiên đều trong `[1, n−1]`.
+2. Tính `R = k·G`, đặt `r = R.x mod n`; nếu `r = 0` thì chọn lại `k`.
+3. Tính `s = k⁻¹·(z + r·d) mod n`; nếu `s = 0` thì chọn lại `k`.
+4. Chữ ký là cặp `(r, s)`.
+
+Xác minh: tính `u₁ = z·s⁻¹ mod n`, `u₂ = r·s⁻¹ mod n`, rồi kiểm tra `(u₁·G + u₂·Q).x mod n = r`.
+
+Từ công thức ký, hai hệ quả trực tiếp rất quan trọng cho đồ án:
+
+**Thứ nhất — tái sử dụng nonce phá khoá ngay lập tức.** Nếu hai chữ ký `(r, s₁)` và `(r, s₂)` dùng chung `k` cho hai giá trị băm `z₁ ≠ z₂`, thì `s₁ − s₂ = k⁻¹(z₁ − z₂) mod n`, suy ra `k = (z₁ − z₂)·(s₁ − s₂)⁻¹ mod n`, và `d = r⁻¹(s₁·k − z₁) mod n`. Không cần tìm kiếm, không cần lattice: đây là baseline C, một công thức đóng.
+
+**Thứ hai — chữ ký không chuẩn tắc (malleability).** Vì `s` và `n − s` cho cùng một điểm `R` (do `−R = (x, −y)`), cặp `(r, n − s)` cũng là một chữ ký hợp lệ về mặt toán cho cùng thông điệp. Chính sách EVM chuẩn yêu cầu `s ≤ n/2` (low-s) để mỗi thông điệp chỉ có **một** biểu diễn chữ ký hợp lệ. Nếu một bộ xác minh bỏ qua ràng buộc này, cùng một lệnh có thể mang hai chữ ký "khác nhau" cùng hợp lệ, và mọi cơ chế khử trùng lặp dựa trên byte chữ ký sẽ hỏng. Với Ed25519, vấn đề tương tự xuất hiện ở dạng chấp nhận scalar `S ≥ L` — đúng là lỗi của node-forge trong CVE-2026-33895.
+
+**Thứ ba — rò rỉ một phần nonce.** Nếu `k` không đều mà bị thiên lệch (ví dụ `b` bit cao bằng 0), mỗi chữ ký cho một bất phương trình tuyến tính xấp xỉ trên `d`, và việc giải đồng thời nhiều bất phương trình như vậy chính là bài toán Hidden Number Problem.
+
+### 2.6 Hidden Number Problem và rút gọn lattice
+
+Bài toán Hidden Number Problem (HNP), theo cách phát biểu của Boneh–Venkatesan và Howgrave-Graham–Smart, là: cho số nguyên tố `n`, biết các giá trị `tᵢ` và `aᵢ` sao cho `kᵢ = (tᵢ·d + aᵢ) mod n` và `|kᵢ − B/2| ≤ B/2` với `B` nhỏ hơn nhiều so với `n`, hãy tìm `d`. Từ ECDSA, với `rᵢ`, `sᵢ`, `zᵢ` công khai, ta có `kᵢ ≡ (zᵢ + rᵢ·d)·sᵢ⁻¹ (mod n)`, tức `kᵢ ≡ tᵢ·d + aᵢ (mod n)` với `tᵢ = rᵢ·sᵢ⁻¹` và `aᵢ = zᵢ·sᵢ⁻¹`. Ràng buộc "bit cao của `kᵢ` bằng 0" trở thành `0 ≤ kᵢ < 2^(bitlen(n)−b)`, tức là `kᵢ` nhỏ hơn `n` một nhân tử `2^b`.
+
+Cách giải được dùng trong đồ án là xây dựng một lattice từ các bất phương trình này, dùng **Kannan embedding** để đưa bài toán tìm vector ngắn về bài toán tìm vector gần nhất, nhân toạ độ với `n` để giữ mọi thứ nguyên, và rút gọn bằng **LLL**. Với `m` chữ ký, số chiều của lattice là `m + 2`. Điều kiện thành công về trực giác là tổng số bit rò rỉ `m·b` phải vượt quá `bitlen(n)`: ví dụ với `b = 8` trên secp256k1 (`bitlen(n) = 256`), cần khoảng `256/8 = 32` chữ ký trở lên; bảng sweep của đồ án cho thấy 24 chữ ký (192 bit rò) thất bại và 40 chữ ký (320 bit rò) thành công, đúng như dự đoán.
+
+Một cải tiến quan trọng được áp dụng ở Track E+ là **recentering**: thay vì ràng buộc `0 ≤ kᵢ < B`, ta viết `kᵢ − B/2 ∈ [−B/2, B/2)`, tức dịch tâm của khoảng về 0. Điều này thu nhỏ bán kính mục tiêu đi một nửa, tương đương với việc có thêm khoảng một bit bias, và trong thực nghiệm nó đủ để LLL đơn thuần giải được các ca biên mà trước đó phải dùng BKZ (và BKZ còn crash trên modulus 256/521 bit). Quyết định bỏ BKZ và lấy recentering làm mặc định được ghi ở ADR 0012.
+
+Ngoài ra, Track E+ còn giải quyết các biến thể rò rỉ khác bằng cách đưa về cùng một phép biến đổi cửa sổ: `msb_zero` (bit cao bằng 0), `msb_known` (bit cao bằng giá trị đã biết), `lsb_known` (bit thấp đã biết, xử lý bằng cách nhân nghịch đảo của `2^w`), `window` (biết cả hai đầu), và một trường hợp tách riêng `linear` (`k₁ = A·k₀ + C` với `A, C` đã biết) giải được bằng **đại số** với hai chữ ký, không phải lattice.
+
+### 2.7 Mô hình work factor hiệu dụng
+
+Để so sánh các kịch bản tấn công trên cùng một thang đo, đồ án dùng mô hình work factor hiệu dụng:
+
+`W_eff = min{ W_ECDLP, W_curve, W_nonce, W_oracle, W_side-channel, W_fault, W_verifier }`
+
+Mỗi thành phần được biểu diễn dưới dạng **độ dài bit của không gian tìm kiếm** còn lại, hoặc bằng 0 đối với các lối tắt đại số hay vượt chính sách, nơi không cần tìm kiếm khoá nào cả. Ý nghĩa của `min` là: an toàn của một hệ thống bằng thành phần yếu nhất, chứ không bằng thành phần mạnh nhất. Một khoá ECDH trên P-256 có `W_ECDLP ≈ 2^128`, nhưng nếu receiver bỏ kiểm tra điểm thì `W_oracle` có thể chỉ còn vài chục bit; khi đó `W_eff` rơi xuống mức của oracle.
+
+Mô hình được hiện thực trong `lab/work_factor.py` và cần được đọc đúng phạm vi: đó là **số mô hình** tính từ tham số đại diện, không phải số đo. Ví dụ, hàng B của bảng dùng một đường cong có nhân tử nguyên tố lớn nhất là 257, trong khi đường cong thật dùng cho baseline B trong lab có bậc `65296 = 2⁴·7·11·53`, tức nhân tử lớn nhất là 53. Sự khác biệt này là có chủ đích: bảng minh hoạ **cách tính**, còn các thí nghiệm minh hoạ **cơ chế trên một ca cụ thể**. Tương tự, `W_fault` được khai báo trong công thức nhưng không có thí nghiệm nào trong phạm vi đồ án (fault injection nằm ngoài phạm vi), nên nó không xuất hiện như một hàng riêng trong bảng.
+
+### 2.8 Công cụ thống kê
+
+Ba công cụ thống kê được dùng xuyên suốt, tất cả đều cài đặt thuần Python để không phụ thuộc numpy hay scipy trong CI:
+
+- **Khoảng tin cậy Wilson 95% cho tỉ lệ thành công.** Khi có `k` thành công trên `n` trial với `n` nhỏ (10 seed), khoảng tin cậy Wald chuẩn sẽ cho kết quả vô nghĩa ở `k = 0` hay `k = n` (ví dụ `[0, 0]`). Wilson cho khoảng hợp lệ ở cả hai đầu, ví dụ `0/10 → [0,00; 0,28]` và `10/10 → [0,72; 1,00]`. Đó là lý do bảng sweep của Track E trông "rộng" dù tỉ lệ thành công là 0 hay 1: với 10 seed, không thể khẳng định tỉ lệ thật cao hơn 0,72.
+- **Kiểm định Mann–Whitney U** cho sự khác biệt giữa hai phân phối thời gian, kèm **bootstrap** khoảng tin cậy của hiệu số median.
+- **Cỡ hiệu ứng** để diễn giải kết quả thay vì chỉ dựa vào p-value.
+
+Nguyên tắc ra quyết định được ghi ở ADR 0010: **cỡ hiệu ứng và khoảng tin cậy trước, p-value sau**. Một kết quả null (không phát hiện khác biệt) không bao giờ được diễn giải là "không có rò rỉ"; nó luôn được báo cáo kèm **giới hạn cảm biến** của phép đo — tức là mức chênh lệch nhỏ nhất mà phép đo có thể phát hiện. Đây là điểm khác biệt giữa "không thấy" và "không có".
+
+### 2.9 Dẫn vào bảng work factor
+
+Bảng dưới đây áp dụng mô hình `W_eff` cho bảy kịch bản đại diện A–G, dùng tham số minh hoạ. Cột "thành phần giới hạn" cho biết thành phần nào quyết định mức an toàn trong kịch bản đó, và cột "ghi chú" ghi lại tham số đại diện đã dùng. Cần nhấn mạnh hai điều khi đọc bảng: các con số là **số mô hình**, không phải số đo; và bảy kịch bản không nằm trên cùng một thang đo thực nghiệm — các hàng A, B, C là baseline toán học trên đường cong toy hoặc đường cong cố ý yếu, hàng D và E là các kịch bản có số đo thật trong lab, còn hàng F là kịch bản mà phép đo thật ở mức ~300 ns chưa thực hiện được trên host hiện tại.
 
 ### Effective Work Factor (W_eff)
 
@@ -36,7 +190,109 @@ Bối cảnh, mục tiêu, phạm vi (sàn swap EVM cục bộ + lab ECC 4 track
 
 Phân loại thất bại triển khai: invalid-curve, small-subgroup, biased-nonce, timing, signature malleability.
 
-> _[Phần văn xuôi: tác giả hoàn thiện]_
+### 3.1 Mô hình kẻ tấn công
+
+Mỗi track tấn công trong đồ án được gắn với một mô hình kẻ tấn công tường minh, gồm những gì kẻ tấn công **được giả định** và những gì **không**. Việc ghi rõ cả hai vế quan trọng không kém việc mô tả cuộc tấn công: một kết quả "khôi phục được khoá" chỉ có ý nghĩa khi biết kẻ tấn công đã có sẵn những gì.
+
+Với **Track D** (invalid-curve / small-subgroup), kẻ tấn công được giả định có khả năng gửi một điểm công khai tuỳ ý tới receiver đang dùng khoá tĩnh, và quan sát phản hồi thành công hay thất bại của việc giải mã theo mô hình oracle đã mô tả. Kẻ tấn công **không** được giả định đọc trực tiếp `d·P` từ API, và không đọc được bộ nhớ của receiver.
+
+Với **Track E** (rò rỉ nonce), kẻ tấn công thu các chữ ký `(r, s, hash)` công khai của cùng một khoá và biết mô hình rò rỉ (ví dụ 9 bit cao của nonce bằng 0 với PuTTY trên P-521). Kẻ tấn công **không** biết nonce đầy đủ và không biết seed sinh nonce.
+
+Với **Track F** (timing), kẻ tấn công chạy trên cùng host và đo thời gian ký cục bộ bằng bộ đếm đã hiệu chuẩn. Kẻ tấn công **không** đo qua mạng, không đo qua thời gian xác nhận block, và không dùng phân tích công suất hay điện từ.
+
+Với **Track G** (verifier), kẻ tấn công biến đổi byte của một chữ ký hợp lệ (biến thể `S+L`, high-s, DER không chuẩn), phát lại đơn hàng, đổi domain hoặc người nhận. Kẻ tấn công **không** ký được thông điệp mới mà không có khoá.
+
+Với ứng dụng swap nói chung, kẻ tấn công gửi lại đơn hàng, đổi trường sau khi ký, dùng báo giá cũ, dùng token callback, gửi đồng thời; nhưng **không** kiểm soát node EVM, và MEV/front-running nằm ngoài phạm vi.
+
+### 3.2 Năm vùng tin cậy và ranh giới triển khai
+
+Hệ thống được chia thành năm vùng tin cậy, mỗi vùng có một lý do tồn tại riêng và một ranh giới cụ thể:
+
+- **Z1 — Người dùng**: ví EOA trên secp256k1 và ứng dụng web. Khoá bí mật chỉ nằm trong ví; ứng dụng web là mã chạy trong trình duyệt, không đáng tin với khoá. Ứng dụng chỉ đọc cấu hình, khoá công khai của receiver, báo giá và lịch sử đơn hàng, rồi mã hoá envelope và gửi đi; nó không có nút bật hay tắt lỗi.
+- **Biên (edge)**: nginx 1.27, cổng 8443. Đây là cổng publish **duy nhất** của stack và mặc định chỉ gắn vào loopback; mọi đường `/api/*` đi qua đây, có TLS, CSP và giới hạn kích thước body.
+- **Z2 — Backend**: api, relayer, indexer. Vùng này được coi là **tin cậy một phần**: api đọc được đơn hàng ở dạng rõ và giữ khoá receiver, relayer giữ khoá gas, nhưng không dịch vụ nào có quyền rút token. Hợp đồng Router trên chuỗi không tin backend.
+- **Z3 — Chuỗi**: anvil, hợp đồng Router, Pool, hai token lab và faucet. Đây là nguồn sự thật về số dư, nonce đã tiêu và finality; Router tự xác minh lại mọi điều kiện ảnh hưởng tới token.
+- **Z5 — Lưu trữ**: PostgreSQL, thư mục bí mật theo profile, corpus và bằng chứng chạy. Mỗi profile có một schema riêng và một thư mục bí mật riêng; thư mục ground truth chỉ evaluator đọc.
+- **Z4 — Lab và cấu hình**: file profile, solver của bốn track, probe đo thời gian, adapter CVE và compose. Lỗi mật mã chỉ được bật **lúc triển khai** qua profile, không phải qua tham số API.
+
+Ở mức triển khai, stack compose gồm chín container trên năm mạng (`edge`, `front`, `app`, `rpc`, `lab`), trong đó bốn mạng là internal. Chỉ container `edge` nằm trên mạng `edge` và chỉ nó publish cổng. Mạng `edge` tắt masquerade, nên không container nào có đường ra IPv4 được định tuyến ra ngoài host — đây là thuộc tính định tuyến của mạng compose, không phải chính sách tường lửa của host, và báo cáo ghi đúng như vậy. Mỗi service khai báo mạng tường minh: `api` nằm trên `front + app + rpc`; `relayer` và `indexer` trên `app + rpc`; `lab-runner` trên `lab + rpc` (từ ngày 17/12/2026 đã bỏ mạng `front`); `db` chỉ ở `app` và không publish cổng trong stack; `chain` và `deployer` chỉ ở `rpc`; `dashboard` chỉ ở `lab`. `relayer` được mount **đúng một tệp** khoá gas ở chế độ chỉ đọc, `indexer` không mount bí mật nào, còn `api` chỉ được ghi trong hai thư mục khoá của nó.
+
+Trong phiên 18/12/2026, stack `ecclab-standard` đã được dựng và **chạy thật** với đúng chín container đó, và các thuộc tính mạng nêu trên được kiểm trên container đang chạy: chỉ `edge` publish `127.0.0.1:8443`; `lab-runner` chỉ nằm trên `lab` + `rpc`; `db` chỉ trên `app`; `chain` chỉ trên `rpc`. Mọi service trong `stack.yml`, `db.yml` và `edge.yml` đều khai báo `read_only: true`, `cap_drop: [ALL]`, `no-new-privileges` và tmpfs tối thiểu, nên lần chạy này đã bao gồm phần hardening container bổ sung từ phiên 17/12.
+
+Sơ đồ triển khai đầy đủ (container × mạng, cổng publish, tệp bí mật, bind mount) được **sinh từ chính ba file compose** mà Makefile đưa cho `docker compose`, bởi `lab/reporting/topology.py`. Nhờ vậy, khi compose thay đổi mà sơ đồ không đổi, test sẽ báo lỗi. Tương tự, bảng "control ↔ điểm thực thi" là dữ liệu trong `lab/reporting/control_map.py`, và test kiểm tra rằng mỗi ô trích dẫn của bảng còn tồn tại trong mã nguồn, và rằng mỗi profile lỗi tắt **đúng một** control như bảng khai báo.
+
+### 3.3 Sáu profile và bảy control
+
+Một profile là **một file tham số** duy nhất mà operator chỉnh để bật hoặc tắt một lỗi. Sáu profile tồn tại trong `deploy/profiles/`: `standard` và `fixed` (không tắt control nào), cùng bốn profile lỗi, mỗi cái tắt đúng một control:
+
+| Profile | Control bị tắt | Track | Nhãn khi tấn công | Nhãn ở `fixed` |
+|---|---|---|---|---|
+| `D_missing_validation` | `SEC-C01` — kiểm tra điểm đầu vào của receiver ECDH | D | `recovered` | `blocked` |
+| `E_nonce_bias` | `SEC-N01` — nonce ký xác định, không thiên lệch | E | `recovered` | `blocked` |
+| `F_vulnerable_build` | `SEC-F01` — bản dựng constant-time | F | `detected` | `not_detected` |
+| `G_weak_policy` | `SEC-V01` — chính sách verifier (low-s + kiểm tra miền) | G | `accepted_invalid` | `enforced` |
+
+Ba control **không bao giờ** được tắt bởi bất kỳ profile nào: `SEC-L01` (nonce đơn hàng theo owner và domain EIP-712 ở hợp đồng Router), `SEC-E01` (toàn vẹn bằng chứng: manifest có băm SHA-256, phát hiện can thiệp, thư mục ground truth quyền 0700) và `SEC-S01` (bí mật mount theo service; relayer chỉ có một tệp khoá gas chỉ đọc).
+
+Một chi tiết thiết kế đáng nêu là cơ chế **kiểm chéo**: mỗi file profile khai báo danh sách `disabled_controls`, và cả backend lẫn lab đều kiểm tra rằng danh sách khai báo khớp với giá trị suy ra từ các tham số thực tế. Nếu không khớp, tiến trình không khởi động. Nói cách khác, file profile không thể "nói dối" về việc control nào đang tắt. Ngoài ra, profile được cố định lúc khởi động: không header hay tham số truy vấn nào đổi được profile, và ứng dụng web chỉ hiển thị trạng thái lỗi ở chế độ chỉ đọc.
+
+Cần ghi nhận trung thực một điểm: `SEC-N01` và `SEC-F01` không được thực thi ở tầng backend hay hợp đồng — backend chỉ **công bố** cấu hình lỗi qua `GET /config`, còn signer bị tấn công và probe đo thời gian nằm trong lab (và ví dev của ứng dụng web đối với Track E). Điều này phù hợp với mô hình "lab nghiên cứu, không phải sản phẩm mật mã thương mại", và nó cũng giải thích vì sao vòng lặp đề bài đo được trên lab mà không cần dựng lại toàn bộ stack cho mọi lần chạy.
+
+### 3.4 Phân loại thất bại triển khai
+
+Năm lớp thất bại triển khai được đồ án tách riêng, mỗi lớp có một mô hình tấn công, một tài sản bị ảnh hưởng và một control tương ứng. Bảng dưới đây kèm mã CWE ghi trong hồ sơ CVE tương ứng (khi có).
+
+**Lớp 1 — Bỏ kiểm tra điểm đầu vào (invalid-curve).** Receiver ECDH tính `Z = d·P` mà không kiểm tra `P` nằm trên đường cong. Kẻ tấn công gửi điểm nằm trên đường cong khác có bậc mịn, dò từng đồng dư `d mod r`, rồi ghép CRT. Tài sản bị ảnh hưởng là khoá tĩnh của receiver, tức tính bí mật của mọi envelope gửi tới khoá đó — **không** phải khoá ký của ví. Control: `SEC-C01`. Mã CWE trong hồ sơ CVE: `CWE-20` (improper input validation).
+
+**Lớp 2 — Bỏ kiểm tra nhóm con (small-subgroup).** Điểm nằm trên đường cong nhưng không nằm trong nhóm con bậc nguyên tố; phép nhân vô hướng rò rỉ `d mod r` theo cùng cơ chế. Lớp này chỉ tồn tại khi `h > 1` hoặc khi đường cong là nhị phân (SECT) và thư viện không kiểm tra nhóm con — đúng là trường hợp CVE-2026-26007. Với P-256 (`h = 1`, `n` nguyên tố), kiểm tra phương trình đường cong là đủ; đây là điểm cần được kiểm chứng lại khi đổi đường cong. Control: `SEC-C01` (cùng control, khác biểu hiện).
+
+**Lớp 3 — Nonce ký bị thiên lệch (biased nonce).** Bộ sinh nonce để lộ một phần thông tin về `k` (bit cao bằng 0, bit thấp đã biết, hoặc quan hệ tuyến tính giữa hai nonce). Kẻ tấn công dùng lattice HNP để khôi phục `d`. Tài sản bị ảnh hưởng là **khoá ký**, tức toàn bộ quyền hạn của ví — khác hẳn lớp 1. Control: `SEC-N01`. Mã CWE: `CWE-330` (insufficiently random values).
+
+**Lớp 4 — Kênh phụ thời gian (timing).** Thời gian thực thi của một thao tác phụ thuộc vào dữ liệu bí mật. Kẻ tấn công đo thời gian để suy ra bit của nonce hoặc của scalar, rồi đưa các bit đó vào bài toán HNP. Tài sản bị ảnh hưởng là khoá lab signer. Control: `SEC-F01`. Mã CWE: `CWE-208` (observable timing discrepancy).
+
+**Lớp 5 — Chính sách xác minh lỏng (malleability / non-canonical).** Bộ xác minh chấp nhận một biểu diễn chữ ký không chuẩn (high-s, `S ≥ L`, DER sai, độ dài sai). Hệ quả là cùng một thông điệp có nhiều chữ ký "khác nhau" cùng hợp lệ, làm hỏng cơ chế khử trùng lặp và cho phép gây rối. Tài sản bị ảnh hưởng là tính bất khả phủ của đơn hàng và tính đúng của việc khử trùng lặp; **không** phải khoá. Control: `SEC-V01`. Mã CWE: `CWE-347` (improper verification of cryptographic signature).
+
+Ngoài năm lớp trên, đồ án còn ghi nhận một nhóm rủi ro giao thức và vận hành không phải mật mã: phát lại đơn hàng, đổi trường sau khi ký, sai domain, relayer gửi trùng hoặc gửi lên chuỗi sai, lộ khoá gas, xoay khoá không có cửa sổ chồng lấn, lỗi bị bật nhầm trên môi trường sạch, và API bị lạm dụng làm oracle. Chúng được xử lý bằng các control không bao giờ tắt (`SEC-L01`, `SEC-S01`), bằng hợp đồng Router tự xác minh, và bằng các guard kiến trúc trong CI.
+
+### 3.5 Quy tắc suy luận trung thực
+
+Năm quy tắc suy luận được áp dụng cho mọi phát biểu trong báo cáo này, và chúng quyết định cách các kết quả được diễn giải:
+
+1. **Lộ khoá receiver không đồng nghĩa lộ khoá ví.** Track D phá tính bí mật của kênh envelope; nó không cho phép ký đơn hàng hay chuyển tiền.
+2. **Malleability không chứng minh ký được thông điệp mới.** Một chữ ký high-s hợp lệ về mặt toán cho cùng một thông điệp; nó không phải một chữ ký mới. Trong ứng dụng, ở profile `G_weak_policy`, backend chấp nhận high-s nhưng **Router on-chain vẫn từ chối**, nên tác động thật là gây rối đơn hàng đó chứ không phải chi tiêu thay người dùng. Đây là điểm được ghi trung thực trong kịch bản demo.
+3. **Phát hiện rò rỉ không chứng minh khôi phục được khoá.** Track F báo cáo hai mức kết luận tách biệt: phát hiện leakage và khôi phục khoá.
+4. **Không khôi phục được trong ngân sách không chứng minh cài đặt an toàn.** Một kết quả null luôn đi kèm giới hạn cảm biến.
+5. **Khoá đã lộ phải xoay.** Vá bộ ký chỉ chặn rò rỉ tương lai; khoá đã bị lộ từ các chữ ký thiên lệch trong quá khứ vẫn bị lộ. Trường `old_key_still_exposed` trong thí nghiệm bản vá của Track E ghi lại đúng điều này.
+
+### 3.6 Những điểm còn mở của mô hình
+
+Mô hình đe doạ và kiến trúc có một số điểm còn mở, được ghi lại thay vì giấu đi:
+
+- **Forward secrecy**: receiver dùng khoá ECDH tĩnh, nên nếu `d` lộ thì mọi envelope đã chụp được đều giải được. Đề xuất khắc phục là ECDH tạm thời.
+- **Chứng chỉ self-signed** ở edge (chỉ phù hợp cho lab); CSP đã bỏ `'unsafe-inline'` khỏi `script-src` và thêm `frame-ancestors`, `base-uri`, `object-src`, nhưng `style-src` vẫn cần `'unsafe-inline'` cho style inline của framework giao diện.
+- **Giới hạn tốc độ trong bộ nhớ** của một tiến trình, nên không dùng được khi chạy nhiều bản sao api.
+- **MEV / front-running** nằm ngoài phạm vi; biện pháp duy nhất là `minAmountOut` và deadline.
+- **Đo thời gian mới thực hiện trên aarch64** (`host_suitable_for_cve_timing = false`); phép đo chuẩn ở mức ~300 ns trên host Linux x86_64 có ghim nhân và tắt turbo chưa thực hiện được ở đây, và báo cáo không suy ra con số nào cho nó.
+- **Bằng chứng cô lập mạng thuộc phiên 16/12** (đo trước khi bổ sung hardening container); phiên 18/12 đã dựng và chạy lại stack `ecclab-standard` với đủ hardening, nhưng các phép đo cô lập chi tiết (egress, DNS, tệp bí mật nhìn thấy được) chưa được lặp lại đầy đủ trên stack đã hardening.
+- **`relayer` phải nằm trên mạng `app`** để nối được cơ sở dữ liệu; đề xuất tách một mạng `db` riêng để thu hẹp phạm vi kết nối.
+
+Những điểm này không làm thay đổi kết luận của các track, nhưng chúng xác định phạm vi mà các kết luận đó có hiệu lực.
+
+### 3.7 X25519: bộ quy tắc kiểm tra đầu vào riêng
+
+Một điểm rất dễ bị làm sai khi nói về "kiểm tra điểm đầu vào" là áp cùng một bộ quy tắc cho mọi họ đường cong. Đề bài (Master spec IV-D) yêu cầu X25519 phải có **bộ quy tắc riêng, không áp nguyên kiểm tra phương trình Weierstrass**, và bản Revised nhắc lại rằng RFC 7748 cho phép chặn đầu ra toàn 0 bằng so sánh hằng số-thời-gian. Đồ án hiện thực điều đó trong `lab/common/x25519_rules.py` (Montgomery ladder theo RFC 7748 §5, `p = 2^255 − 19`, `a24 = 121665`, thuần Python, không phụ thuộc fpylll), với quyết định thiết kế ghi ở ADR 0013 và bảng đo trong `docs/experiments/x25519.md`.
+
+**Bộ quy tắc.** Mã hoá `u` là 32 byte little-endian và **mask bit cao nhất** của byte cuối; giá trị không chuẩn (`u ≥ p`) **phải được chấp nhận** và xử lý như đã rút gọn modulo `p`, không "validate theo trường". Scalar luôn được clamp (3 bit thấp bằng 0, bit 255 bằng 0, bit 254 bằng 1) trước khi nhân, với một đường xử lý duy nhất cho mọi scalar. Module **không** kiểm tra phương trình đường cong và **không** kiểm bậc điểm: bộ lý do của `validate_u` chỉ gồm `ok | wrong_length | low_order`, không có `off_curve` hay `invalid_subgroup`.
+
+**Hai lớp chặn độc lập.** Lớp (a) là blacklist bảy giá trị `u` bậc thấp đã biết (`0`, `1`, `325606250916557431795983626356110631294008115727848805560023387167927233504`, `39382357235489614581723060781553021112529911719440698176882885853963445705823`, `p − 1`, `p`, `p + 1`), so trên giá trị **đã mask**. Lớp (b) là kiểm tra đầu ra toàn 0 bằng so sánh hằng số-thời-gian (`hmac.compare_digest`). Lớp (b) là lớp quyết định, vì RFC 7748 §6.1 cho phép và §7 ghi nhận nhiều cài đặt không thực hiện nó; blacklist chỉ là lớp tối ưu. Mọi từ chối của phía strict ném cùng một `X25519Rejected` với cùng một thông báo, không kèm thuộc tính cho biết nguyên nhân; `validate_u` chỉ dành cho chẩn đoán nội bộ và test.
+
+**Kết quả đo.** Bảy giá trị `u` bậc thấp với 3 scalar clamp ngẫu nhiên cho **21/21** secret dài 32 byte và toàn 0 ở phía không kiểm tra (legacy), trong khi phía strict từ chối cả bảy. Ba đối chứng (`u = 2`, `u = p − 2`, `u = 9`) không cho secret toàn 0. Quét `u ∈ [0, 300)` cho toàn 0 đúng tại `{0, 1}`; quét **toàn bộ** mã hoá không chuẩn `p + d` với `d ∈ [0, 18]` cho toàn 0 đúng tại `d ∈ {0, 1}` (tức `p` và `p + 1`) — cả hai đều khớp blacklist. `u = 9` có bit cao bật cho `decode_u = 9` và secret **bằng** secret của `u = 9` (mask, không từ chối); `u = p + 9` cho `validate_u = ok` và secret bằng secret của `u = 9`; `u = 2^255` rơi về `decode_u = 0` nên thuộc nhóm bậc thấp; `u` sai độ dài (0, 31, 33 byte) cho `wrong_length`, phía strict `reject` còn phía legacy `error` — tức **không** phải một sự từ chối an toàn.
+
+**Đối chiếu với thư viện chuẩn.** Hai vector tường minh RFC 7748 §5.2, vector lặp sau 1 vòng và sau 1 000 vòng, và vector Diffie–Hellman §6.1 đều khớp; 20 cặp `(k, u)` ngẫu nhiên (seed 20261218) khớp **byte-for-byte** với `cryptography` X25519; với bảy `u` bậc thấp, `cryptography` 50.0.2 ném `ValueError("Error computing shared key.")`. Hai ghi chú trung thực đi kèm: test chỉ khẳng định bất biến bền vững theo phiên bản (với `u` bậc thấp, thư viện chuẩn không bao giờ trả về secret khác 0), còn hành vi `ValueError` là **đo được trên image lab hiện tại**, không phải cam kết API; và vector lặp 1 000 000 vòng của RFC 7748 **không** chạy (quá chậm với ladder thuần Python).
+
+**Bằng chứng không áp kiểm tra Weierstrass.** Năm giá trị `u` nằm trên **twist** (`u ∈ {2, 3, 5, 12, 14}`, tức không tồn tại `v` nào với `v² = u³ + 486662·u² + u`) cho `validate_u = ok`, phía strict `accept` và secret **khác 0** — một phép kiểm tra đường cong kiểu Weierstrass sẽ từ chối chúng. Một kiểm tra tĩnh trên cây cú pháp của module xác nhận nó không import `lab.common.ec`, `lab.common.curves`, `lab.common.invalid_curve`, `lab.common.secp256k1` và không dùng `is_on_curve`, `classify_point`, `point_order`, `small_order_points`.
+
+**Phạm vi và giới hạn.** Thí nghiệm này nằm ở mức **hành vi của API kiểm tra đầu vào**, không phải tấn công và không phục vụ khôi phục khoá; nó không sinh artifact nào trong `data/public-corpus` hay `packages/schemas/fixtures`, và toàn bộ bằng chứng nằm trong `lab/tests/test_x25519_rules.py` (24 test item: vector RFC, quét, đối chiếu `cryptography`, kiểm tra tĩnh) cùng bảng đo X03. Ladder tham chiếu **không** constant-time ở mức interpreter (số học bigint của CPython), nên không dùng để đo timing và không dùng cho production; thứ duy nhất thật sự hằng số-thời-gian là phép so sánh all-zero. Tính đầy đủ của blacklist ngoài miền đã quét là lập luận lý thuyết (điểm bậc chia hết cofactor), **không** phải bằng chứng đo. Phạm vi không phủ X448, Ed25519 verify (vẫn dùng pyca/cryptography trong Track G, với quy tắc canonical `S < L` riêng) và mọi đường cong Weierstrass (vẫn dùng `lab/common/invalid_curve.py`).
 
 ## Bốn track tấn công (D/E/F/G)
 
@@ -44,16 +300,16 @@ Track D (invalid-curve/subgroup), E (HNP biased nonce), F (timing), G (verifier 
 
 | track | tổng run | theo status |
 |---|---|---|
-| D | 15 | {'completed': 15} |
-| E | 9 | {'completed': 9} |
-| F | 9 | {'completed': 9} |
-| G | 9 | {'completed': 9} |
+| D | 28 | {'completed': 28} |
+| E | 15 | {'completed': 15} |
+| F | 15 | {'completed': 15} |
+| G | 15 | {'completed': 15} |
 
 
 ### Vòng lặp đề bài: tấn công → đổi parameter → tấn công lại
 
 
-Mỗi profile là **một file parameter** (`deploy/profiles/<profile>.yaml`). Tấn công giữ nguyên (solver, corpus, seed, ngân sách) ở cả hai lần; khác biệt chỉ đến từ parameter. `make cycle TRACK=D` chạy cả vòng và chấm: `fixed_verified` / `not_fixed` / `attack_never_worked`.
+Mỗi profile là **một file parameter** (`deploy/profiles/<profile>.yaml`). Tấn công giữ nguyên (solver, corpus, seed, ngân sách) ở cả hai lần; khác biệt chỉ đến từ parameter. `make cycle TRACK=D` chạy cả vòng và chấm: `fixed_verified` / `not_fixed` / `attack_never_worked` / `inconclusive`.
 
 
 | track | run cycle | verdict |
@@ -62,15 +318,23 @@ Mỗi profile là **một file parameter** (`deploy/profiles/<profile>.yaml`). T
 | D | D-20261216T084830Z-0ed3fe | fixed_verified |
 | D | D-20261216T120034Z-83eb8d | fixed_verified |
 | D | D-20261216T120421Z-f2a2e4 | fixed_verified |
+| D | D-20261218T101156Z-c868b7 | fixed_verified |
+| D | D-20261218T101604Z-5fbcd8 | fixed_verified |
 | E | E-20261216T084830Z-9396e4 | fixed_verified |
 | E | E-20261216T120034Z-262c37 | fixed_verified |
 | E | E-20261216T120421Z-1b735a | fixed_verified |
+| E | E-20261218T101158Z-026998 | fixed_verified |
+| E | E-20261218T101606Z-037b3e | fixed_verified |
 | F | F-20261216T085522Z-1df51c | fixed_verified |
 | F | F-20261216T120035Z-13810b | fixed_verified |
 | F | F-20261216T120422Z-32d092 | fixed_verified |
+| F | F-20261218T101200Z-213474 | fixed_verified |
+| F | F-20261218T101608Z-d38838 | fixed_verified |
 | G | G-20261216T084831Z-daf556 | fixed_verified |
 | G | G-20261216T120036Z-2923b3 | fixed_verified |
 | G | G-20261216T120423Z-8dc867 | fixed_verified |
+| G | G-20261218T101203Z-ae2f04 | fixed_verified |
+| G | G-20261218T101610Z-fcfcb5 | fixed_verified |
 
 
 ### So sánh với mốc công bố
@@ -80,16 +344,452 @@ Số ở cột 3 **trích từ đề bài** (`docs/spec/Topic_14_..._Revised.doc
 | mốc công bố | loại rò rỉ | số lượng đã công bố | trong đồ án này | có so sánh được không |
 |---|---|---|---|---|
 | PuTTY P-521 nonce bias (CVE-2024-31497) | ECDSA P-521, nonce bị bias khi ký | ~60 chữ ký có thể lộ khóa | D3: corpus chữ ký bias 9-bit trên P-521 (synthetic) + D7 dossier CVE-2024-31497 | Không đồng nhất: đồ án không tái hiện PuTTY; chỉ so sánh về **cỡ mẫu** của cơ chế bias nonce |
-| Minerva (CVE-2019-14318 và các advisory liên quan) | Timing ECDSA/EdDSA trên smartcard, dịch vụ ký dùng chung | ~500 / 1200 / 2100 chữ ký (tùy cài đặt) | Track F: đo timing local, effect size + CI; D6 có nhãn synthetic | Chỉ so sánh khi cùng leak model và cùng ngưỡng đo; số công bố không dùng làm mục tiêu đạt được |
+| Minerva (CVE-2019-14318 và các advisory liên quan) | Timing ECDSA/EdDSA trên smartcard, dịch vụ ký dùng chung | ~500 / 1200 / 2100 chữ ký (tùy cài đặt) | Track F: đo timing local, effect size + CI; D6 có trace synthetic và record OpenSSL detection-level (null) | Chỉ so sánh khi cùng leak model và cùng ngưỡng đo; số công bố không dùng làm mục tiêu đạt được |
 | TPM-FAIL | Timing trên TPM, tấn công từ mạng | ~40.000 vết → ~900 vết sau khi vá constant-time | Track F: so sánh leak trước/sau vá trên cùng runner | So sánh **chiều hướng** (số vết giảm sau vá), không so sánh số tuyệt đối |
 
-> _[Phần văn xuôi: tác giả hoàn thiện]_
+### 4.0 Cách đọc các bảng số ở đầu chương
+
+Chương này mô tả bốn track tấn công D/E/F/G. Trước khi đi vào chi tiết, cần đọc đúng ba bảng đã được sinh ở phần đầu chương.
+
+Bảng **tổng hợp run theo track** đếm số run có trong thư mục bằng chứng `runs/` trên host sinh báo cáo, kèm phân bố theo trạng thái. Bộ tổng hợp chỉ trích các trường trong danh sách cho phép của manifest (`run_id`, `track`, `profile`, `status`, `outcome`, `sample_count`, `controls`, `created_at`, `source_type`, `curve`, `build`, `attack_succeeded`) và **không** bao giờ đưa payload quan sát thô ra báo cáo, nên không khóa bí mật nào có thể lộ qua đường này. Các run có trạng thái thất bại hoặc hết thời gian cũng được liệt kê, không bị ẩn. Cần lưu ý rằng `runs/` bị `.gitignore`, nên bảng này phản ánh bằng chứng trên host sinh báo cáo chứ không phải nội dung repo.
+
+Bảng **vòng lặp đề bài** liệt kê các run `cycle` với verdict của chúng. Bảng này được bàn ở mục 4.5.
+
+Bảng **so sánh với mốc công bố** đặt các con số đã công bố (PuTTY, Minerva, TPM-FAIL) cạnh những gì đồ án có, và nói rõ trường hợp nào so sánh được, trường hợp nào không. Bảng này được bàn ở mục 4.6.
+
+### 4.1 Track D — invalid-curve và small-subgroup trên receiver ECDH
+
+#### 4.1.1 Mô hình oracle
+
+Track D được thiết kế quanh một oracle tương tác, theo ADR 0007. Receiver giữ một khoá tĩnh `d`; kẻ tấn công gửi một điểm `P` bất kỳ và một giá trị đoán `a`; receiver tính `S = d·P` và chỉ trả lời **một bit**: giá trị đoán có khớp với `S` hay không. Receiver không bao giờ trả về `d·P`, không trả về `d mod r`, và khoá không bao giờ rời khỏi tiến trình broker.
+
+Cấu trúc thực thi phản ánh đúng mô hình đó: broker dựng oracle từ thư mục ground truth, khởi chạy solver như một tiến trình con với môi trường đã bị tẩy (chỉ còn `PATH`, `PYTHONPATH`, `PYTHONHASHSEED`), và giao tiếp qua hai pipe kế thừa. Solver chỉ nhận được `{"accept": bool}`. Broker đếm số truy vấn, ép hạn mức truy vấn và hạn mức thời gian, đồng thời ghi transcript `(point, guess, accept)` vào `oracle_transcript.jsonl` — tệp này được loại khỏi digest chống can thiệp vì nó là log, không phải input.
+
+Một chi tiết tinh tế của mô hình: khoá được tính từ **toàn bộ điểm** `(x, y)`, nên với một điểm bậc `r`, đúng một giá trị `a ≡ d (mod r)` được chấp nhận, không có sự mơ hồ dấu `±`. Biến thể chỉ dùng toạ độ `x` được dựng riêng để tạo ra sự mơ hồ `±d`, nhằm kiểm tra rằng solver báo kết quả từng phần thay vì đoán bừa.
+
+#### 4.1.2 Cấu hình thí nghiệm
+
+Đường cong target là `y² = x³ + 2x + 54` trên `F_65519`, có bậc nguyên tố `65357` và hệ số `h = 1` — tức là một đường cong "hình dáng P-256" (bậc nguyên tố, cofactor 1) nhưng đủ nhỏ để đếm điểm và khôi phục đồng dư chạy trong một tiến trình. Điểm sinh là `(4, 34290)`.
+
+Hai đường cong "lỗi" cùng `p` và cùng `a` nhưng khác `b` được dùng làm nguồn điểm bậc nhỏ:
+
+- `b = 1` cho nhóm bậc `65268 = 2²·3²·7²·37`, cung cấp các số nguyên tố nhỏ `3, 7, 37`;
+- `b = 6` cho nhóm bậc `65296 = 2⁴·7·11·53`, cung cấp các số nguyên tố nhỏ `11, 53`.
+
+Tổng bậc của năm điểm bậc nhỏ là `3 + 7 + 11 + 37 + 53 = 111`, và đó chính xác là số truy vấn oracle mà một lần tấn công đầy đủ cần. Tích của chúng là `452991`, lớn hơn bậc `65357` của đường cong target, nên CRT ghim `d` duy nhất trong khoảng `[0, n)`. Đây là một ca "đủ dữ liệu"; solver được viết để xử lý cả ca không đủ: nó chỉ ghép CRT trên các số nguyên tố có **đúng một** residue được chấp nhận, báo `d = null` kèm các residue khi độ phủ không đủ hoặc khi một số nguyên tố mơ hồ, và **không bao giờ đoán** một residue mơ hồ.
+
+Corpus D4 (`data/public-corpus/D4/points.json`) gồm mười điểm: hai điểm hợp lệ (điểm sinh và một điểm khác trên đường cong target), điểm vô cực, một điểm ngoài miền toạ độ, một điểm off-curve (nằm trên đường cong khác nhưng bậc lớn), và năm điểm small-subgroup (ba điểm trên `b = 1` với bậc 3, 7, 37; hai điểm trên `b = 6` với bậc 11, 53). Mỗi điểm mang ba nhãn song song — kết quả của bộ kiểm tra tham chiếu (`validator_result`), kết quả ở mức giao thức (`protocol_result`) và hành vi của target lỗi (`vulnerable_behavior`) — cùng các trường mô tả (`expected`, `on_curve`, `subgroup_class`, `coordinate_range`, `curve_b`, `provenance`). Corpus **không** chứa cột hành vi của bản vá: việc bản vá từ chối đúng các điểm xấu mà vẫn chấp nhận điểm hợp lệ được kiểm bằng bộ test của oracle (`test_track_d_oracle.py`), không phải bằng một nhãn trong file dữ liệu. Nhờ cách tách này, một bản vá "từ chối quá tay" (chặn cả điểm hợp lệ) sẽ bị phát hiện bởi kiểm soát hồi quy chứ không bị che bởi dữ liệu.
+
+#### 4.1.3 Kết quả đo
+
+Cùng một input, cùng một ngân sách, cùng `111` truy vấn oracle:
+
+| Receiver | Truy vấn oracle | Residue khôi phục được | Kết quả (evaluator) |
+|---|---|---|---|
+| Bản lỗi (không kiểm tra điểm) | 111 | 5 trên 5 | **recovered** — evaluator xác nhận `d·G = Q` và fingerprint |
+| Bản vá (kiểm tra điểm nằm trên đường cong và nhóm con trước khi tính `d·P`) | 111 | 0 trên 5 | **not_recovered** — mọi điểm không hợp lệ bị từ chối, không residue nào rò |
+
+Evaluator là độc lập: nó đọc `Q` từ bản ghi của target trong thư mục ground truth, xác minh `d·G = Q`, và khớp fingerprint khoá. Lời khai của solver không bao giờ được tin một mình.
+
+Một điểm kiểm soát quan trọng khác là **kiểm soát hồi quy**: bản vá vẫn chấp nhận các điểm hợp lệ, tức là đường ECDH trung thực vẫn chạy. Nếu không có kiểm soát này, một bản vá "từ chối tất cả" sẽ trông giống như một bản vá thành công.
+
+#### 4.1.4 Tác động và giới hạn
+
+Tác động của Track D được ghi rõ trong kết quả thí nghiệm: `breaks = confidentiality_envelope`, `not = wallet_authorization`. Một khoá ECDH tĩnh của receiver bị khôi phục cho phép kẻ tấn công tính lại bí mật chung ECDH-ES và **giải mã các envelope JWE** gửi tới khoá đó — tức phá tính bí mật của kênh gửi đơn hàng. Nó **không** tiết lộ khoá ký của ví, nên không thể giả mạo một đơn hàng EIP-712 hay chuyển tiền; quyền uỷ quyền không bị ảnh hưởng. Sự tách bạch này không phải là một cách nói giảm nhẹ, mà là một phát biểu có kiểm chứng trong mã so sánh trước/sau.
+
+Giới hạn của Track D nằm ở hai phía. Thứ nhất, đường cong target của vòng lặp chính là toy; kết quả minh hoạ cơ chế, không tự ngoại suy sang P-256 hay SECT (ADR 0007 ghi rõ điều này). Thứ hai — và đây là hạng mục mà đánh giá độc lập nêu — phép ghép CRT phải được chạy trên một receiver **P-256 thật**. Ngày 18/12/2026 nhánh đó đã chạy (ADR 0014; `lab/track_d/p256_receiver.py`, `p256_points.py`, `solver/solve_d_p256.py`; đo tại `runs/track-d/20261218T094822Z/p256_crt.json`): 19 điểm bậc nguyên tố **thật** trên các đường cong invalid cùng trường `p` và cùng `a = -3`, 680 truy vấn oracle cho mỗi receiver, solver là subprocess chỉ nhận `{"accept": bool}`.
+
+| Receiver | Residue ghim | Mơ hồ | Bị từ chối | Modulus phủ | Bit phủ / 256 | `d` |
+|---|---:|---:|---:|---|---:|---|
+| `vulnerable_full_point` (so sánh cả điểm) | 19/19 | 0 | 0 | `20994620263333847806005330` | 84,118 | `null` |
+| `vulnerable_x_only` (đúng hình dạng backend) | 1/19 | 18 | 0 | `2` | 1,0 | `null` |
+| `fixed` (bản vá SEC-C01) | 0/19 | 0 | 19 | `1` | 0 | `null` |
+
+Cả ba run đều `status = completed`, `outcome = not_recovered`, `d = null`: tích 19 bậc nhỏ là `M ≈ 2^84,118` ≪ `n ≈ 2^256`, nên còn ≈ 2^171,882 ứng viên và khôi phục đầy đủ đòi hỏi modulus ≥ `n`. Ở bản x-only, 18 bậc lẻ cho đúng tập `{d mod r, −d mod r}` — solver **không đoán**; bản vá chặn hoàn toàn — 0 residue, 19/19 bậc bị từ chối **trước** phép nhân vô hướng (`scalar_ops = 0` trong `P256EcdhOracle.metrics()`, có test khoá lại) — nhưng vẫn nhận điểm hợp lệ trên P-256. Số đo đã được kiểm lại độc lập với khoá thật của từng run: mọi hit của bản full-point đúng bằng `d mod r`, và `d mod M` khớp giá trị CRT trong artifact. Đây **không** phải bằng chứng phá được P-256, và receiver là mô hình do repo tự viết (không phải thư viện sản phẩm hay `services/backend` chạy thật). Artifact `p256_crt.json` chứa `d mod M` mà kẻ tấn công thu được nên **không** đưa vào `evidence/`; nó nằm trong `runs/` (bị `.gitignore`), còn số liệu tổng hợp nằm ở đây và trong `docs/experiments/track-d.md` §D06. Cache điểm bậc nhỏ `lab/track_d/p256_small_order_points.json` được commit kèm vì dò lại mất 1927,3 s. Muốn phủ đủ 256 bit thì tích các bậc nhỏ phải ≥ `n`, tức cần thêm rất nhiều bậc nữa (mỗi bậc thêm là thêm truy vấn và thêm thời gian dò điểm); kết luận "cơ chế hoạt động" vì vậy không kéo theo kết luận "khai thác được trong thực tế".
+
+### 4.2 Track E — rò rỉ nonce ECDSA và bài toán Hidden Number Problem
+
+#### 4.2.1 Mô hình rò rỉ và cách diễn giải băm
+
+Năm mô hình rò rỉ được phân biệt trong taxonomy của track: `msb_zero` (các bit cao nhất của `k` bằng 0), `msb_known` (các bit cao bằng một giá trị đã biết), `lsb_known` (các bit thấp đã biết), `window` (biết cả hai đầu) và `linear` (`k₁ = A·k₀ + C` với `A, C` đã biết). Mô hình `msb_zero` được chọn đầu tiên vì nó tương ứng trực tiếp với lỗi của PuTTY; mô hình tái sử dụng nonce thuộc về baseline C (công thức đóng), không phải lattice.
+
+Hai quy ước cần được ghi lại vì chúng quyết định tính đúng của toàn bộ chuỗi tính toán: giá trị băm `z` là `SHA-256(msg)` cắt còn `bitlen(n)` bit cao nhất (đúng quy tắc leftmost-bits của ECDSA), và scalar được mã hoá big-endian modulo `n`.
+
+Sự tách biệt giữa các đường cong là một nguyên tắc thiết kế, không phải chi tiết kỹ thuật: ví của ứng dụng ký bằng **secp256k1**, còn lỗ hổng lịch sử của PuTTY là một tập dữ liệu **P-521** riêng biệt. Một khoá P-521 khôi phục được không bao giờ được dùng để ký một đơn hàng EVM. Mỗi tập dữ liệu được gắn đúng một mô hình rò rỉ, và chúng không dùng chung một phép nhúng.
+
+#### 4.2.2 Solver, evaluator và điều kiện "recovered"
+
+Solver xây dựng lattice theo Boneh–Venkatesan / Howgrave-Graham–Smart với **Kannan embedding**, nhân toạ độ với `n` để giữ nguyên số nguyên, số chiều `m + 2` cho `m` chữ ký, và rút gọn bằng **LLL** (fpylll 0.6.4). BKZ đã bị loại bỏ ở Track E+ (xem mục 4.2.4). Solver báo cáo số chiều lattice và số bit của biên.
+
+Evaluator của Track E là độc lập và khắt khe hơn mức "khớp khoá": nó xác minh `d·G = Q` với `Q` lấy từ ground truth, khớp fingerprint khoá, **và** ký một thông điệp holdout mới bằng khoá ứng viên rồi kiểm tra chữ ký đó xác minh được dưới `Q`. Nhờ vậy, một ứng viên chỉ khớp với các chữ ký dùng để huấn luyện sẽ không thể vượt qua.
+
+#### 4.2.3 Sweep E05: tỉ lệ thành công theo độ thiên lệch và số chữ ký
+
+Lưới tham số được **chốt trước** trong `run_e.GRID`, chạy trên 10 seed, và mọi trial — kể cả thất bại và cấu hình quá ít chữ ký — đều được giữ lại. Tỉ lệ thành công đi kèm khoảng tin cậy Wilson 95%. Kết quả:
+
+| Mô hình | Đường cong | Tham số (rò / N) | Tỉ lệ | CI 95% |
+|---|---|---|---|---|
+| `msb_zero` | toy32 | 8 bit cao bằng 0, 6 chữ ký | 1,00 | [0,72; 1,00] |
+| `msb_zero` | toy32 | 8 bit cao bằng 0, **4 chữ ký** (quá ít) | 0,00 | [0,00; 0,28] |
+| `msb_zero` | toy32 | 6 bit cao bằng 0, 8 chữ ký | 1,00 | [0,72; 1,00] |
+| `msb_known` | secp256k1 | **8 bit biết** (248 bit ẩn), 24 chữ ký | 0,00 | [0,00; 0,28] |
+| `msb_known` | secp256k1 | **8 bit biết** (248 bit ẩn), 40 chữ ký | 1,00 | [0,72; 1,00] |
+| `lsb_known` | secp256k1 | **8 bit biết** (248 bit ẩn), 24 chữ ký | 0,00 | [0,00; 0,28] |
+| `lsb_known` | secp256k1 | **8 bit biết** (248 bit ẩn), 40 chữ ký | 1,00 | [0,72; 1,00] |
+
+Ba điều cần được nói rõ khi đọc bảng này.
+
+Thứ nhất, "8 bit biết" nghĩa là 8 bit nonce **đã biết**, tức còn 248 trên 256 bit ẩn — không phải 248 bit biết. Với 24 chữ ký, tổng thông tin rò là 192 bit, nhỏ hơn 256 bit nên không đủ; với 40 chữ ký, tổng là 320 bit, vượt ngưỡng. Cấu hình 24 chữ ký được giữ lại như một **control âm** và thất bại đúng như mong đợi.
+
+Thứ hai, cấu hình toy32 với 4 chữ ký và 8 bit rò cũng là control âm: 4 chữ ký cho 32 bit rò trên một khoá 32 bit, dưới ngưỡng lý thuyết, nên không khôi phục được. Việc giữ lại cấu hình thất bại này là để tỉ lệ thành công không bị chọn lọc.
+
+Thứ ba, khoảng tin cậy Wilson với 10 seed rất rộng: `10/10` chỉ cho phép khẳng định tỉ lệ thật cao hơn 0,72, và `0/10` không cho phép khẳng định tỉ lệ thật thấp hơn 0,28. Bảng không nên được đọc như một phát biểu "100% thành công".
+
+Một thí nghiệm tiền đề (pilot) trên secp256k1 đã được thực hiện trước đó và được ghi rõ là **pilot, không phải kết quả E05**: với 8 bit thiên lệch, số chữ ký tối thiểu đạt ở `m = 40` (5/5 seed, 0,20 s); với 6 bit, ở `m = 56` (4/5 seed, 0,54 s); với 4 bit thiên lệch, chưa đạt được ngay cả ở `m = 88`. Control âm của pilot là 20 chữ ký × 8 bit (160 bit thông tin < 256), trả về `None` như mong đợi.
+
+#### 4.2.4 Track E+: recentering và các mô hình rò rỉ mở rộng
+
+Bước tiến quan trọng nhất của Track E+ là **recentering**. Thay vì ràng buộc `0 ≤ kᵢ < B`, ta dùng `kᵢ − B/2 ∈ [−B/2, B/2)`, tức dịch tâm khoảng về 0, thu nhỏ bán kính mục tiêu đi một nửa — tương đương thêm khoảng một bit bias. Trên thực nghiệm, điều này đủ để **LLL đơn thuần** giải được các ca biên: với P-521 và độ thiên lệch 9 bit, 75–80 chữ ký cho phép khôi phục khoá trong khoảng 2–6 giây, trong khi trước đó LLL không recenter thất bại và BKZ chạy hơn 16 phút vẫn không xong. Ngoài ra, fpylll BKZ còn gây lỗi phân đoạn bộ nhớ trên lattice có modulus lớn (256/521 bit), nên BKZ bị loại bỏ hẳn.
+
+Các mô hình `msb_known`, `lsb_known` và `window` được đưa về cùng một phép biến đổi cửa sổ và giải bằng một solver tổng quát `recover_hnp`. Riêng mô hình `linear` được tách ra và gắn nhãn rõ ràng là **đại số, không phải lattice**: chỉ cần hai chữ ký, `d = (A·a₀ + C − a₁)·(t₁ − A·t₀)⁻¹`. Mọi lời giải đều được xác minh `d·G = Q` trước khi trả về.
+
+Với trường hợp PuTTY trên P-521 (CVE-2024-31497), recentering đã nâng chất lượng bằng chứng: khoá P-521 **thật** trên đường cong thật nay được khôi phục (`p521_recovered = true`, 80 chữ ký, lattice số chiều 82, LLL, có recentering). Tuy nhiên trạng thái của hồ sơ vẫn là `partially_reproduced`, vì các chữ ký là synthetic — đồ án tự tạo độ thiên lệch, không dựng binary PuTTY. Đây là một quyết định trung thực được ghi ở ADR 0012: nâng chất lượng bằng chứng, không đổi trạng thái.
+
+Corpus D8 (`data/public-corpus/D8/`, nhãn `ctf-style`) hiện gồm chín instance. Bốn instance gốc do `lab/track_e/ctf_corpus.py` sinh: `msb_known` và `lsb_known` trên secp256k1 với 8 bit biết và 48 chữ ký, `window` với 14 chữ ký, và `linear` với 2 chữ ký. Năm instance còn lại do `lab/corpus/d8_low_entropy.py` sinh trong phiên 18/12/2026, cùng đường cong secp256k1 và cùng quy ước `h/r/s` dạng chuỗi thập phân:
+
+| Instance | Mô hình | Chữ ký | `nonce_bits` | Kỳ vọng |
+|---|---|---|---|---|
+| `prng_lcg_public` | nonce là **trạng thái 64 bit** của một LCG có tham số công khai (`A`, `C`, `2^64`) | 12 | 64 | thu hồi được |
+| `prng_mt19937` | nonce là **một từ 32 bit** của MT19937 | 8 | 32 | thu hồi được |
+| `truncated_nonce` | nonce bị cắt còn **32 bit thấp** | 8 | 32 | thu hồi được |
+| `prng_mt19937_full_width` | PRNG yếu (MT19937) nhưng đầu ra **đủ 256 bit** | 12 | 256 | **không** thu hồi |
+| `csprng_rfc6979` | nonce RFC 6979 (HMAC_DRBG) — bản cài đặt đúng | 12 | 256 | **không** thu hồi |
+
+Điểm đáng chú ý của bộ bổ sung này là **nguyên nhân gốc khác nhau nhưng mô hình HNP thì giống nhau**: cả ba instance dương đều quy về `0 ≤ kᵢ < 2^w`, tức `bitlen(n) − w` bit cao bằng 0, đúng bài toán mà `recover_msb_known` (LLL, có recentering) giải được — không có solver mới nào được viết. Ba instance dương được kiểm chứng bằng `d·G = Q` với lattice số chiều 14 (LCG 64 bit, `known_bits = 192`) và 10 (hai instance 32 bit, `known_bits = 224`).
+
+Hai **đối chứng âm** trả lời câu hỏi "PRNG yếu thôi thì có đủ không?": không. `prng_mt19937_full_width` dùng đúng bộ sinh yếu đó nhưng đầu ra đủ 256 bit, và `csprng_rfc6979` là bản cài đặt đúng; cả hai đều không thu hồi được khóa, kể cả khi solver được cho một bound sai (32 bit). Việc khôi phục **trạng thái** của MT19937 là một đường tấn công khác và **không** được tuyên bố ở đây.
+
+Mọi instance chỉ công bố khoá công khai `Q`, các chữ ký, tham số rò rỉ và mô tả công khai của bộ sinh; **không** chứa `d`, nonce hay seed sinh dữ liệu. Bộ test `lab/tests/test_corpus_d8.py` tái sinh ground truth trong bộ nhớ rồi khẳng định không giá trị nào trong file trùng với `d`, với bất kỳ nonce nào, hay với seed.
+
+#### 4.2.5 Bản vá, tác động và những gì chưa làm
+
+Khi bộ ký được thay bằng nonce tất định theo kiểu RFC 6979 (entropy đầy đủ) và kẻ tấn công vẫn giả định độ thiên lệch 8 bit, lattice được xây trên một biên sai và việc khôi phục **thất bại trong ngân sách** (`no_recovery_in_budget`). Kết quả này được ghi nhận như một **giới hạn ngân sách**, không phải như "khoá đã được cứu": việc vá nonce chỉ chặn rò rỉ tương lai, còn khoá đã bị lộ bởi các chữ ký thiên lệch trong quá khứ vẫn bị lộ (`old_key_still_exposed = True`).
+
+Tác động của Track E được chứng minh ở mức mật mã: một khoá secp256k1 **thật sự được khôi phục** qua lattice HNP được nạp vào `eth_account` và dùng để ký một đơn hàng EIP-712 holdout chuyển tiền tới một người nhận do kẻ tấn công chọn; bộ xác minh nghiêm ngặt của Router khôi phục đúng owner từ chữ ký, nên đơn hàng **sẽ được chấp nhận**. Điều này cho thấy rò rỉ nonce trên chính đường cong của ví là một sự xâm nhập toàn diện — khác hẳn Track D, vốn chỉ phá tính bí mật của envelope. Phần thực thi on-chain và thay đổi số dư phụ thuộc vào tích hợp ứng dụng web và được gắn nhãn `integration_incomplete`; chỉ khoá secp256k1 thật sự khôi phục được mới được dùng, không bao giờ dùng khoá P-521.
+
+Hai hạng mục từng được ghi là "chưa làm" ở Track E nay đều đã có số đo. **Sweep theo số chữ ký `N` đã chạy ngày 18/12/2026** trên P-521 với `zero_msb_bits = 9`, 10 seed cho mỗi `N ∈ {24, 32, 40, 48, 56, 60, 64, 68, 72, 76, 80}` (artifact `runs/track-e/20261218T091003Z/sweep_n.json`, bản đã biên tập nằm trong `evidence/`): tỉ lệ thu hồi khoá bằng 0/10 ở mọi `N ≤ 64` (CI Wilson 95 % `[0; 0,2775]`), 1/10 ở `N = 68` (`[0,0179; 0,4042]`), 7/10 ở `N = 72` (`[0,3968; 0,8922]`) và 10/10 ở `N = 76` cùng `N = 80` (`[0,7225; 1,0]`). Vùng chuyển tiếp vì vậy nằm giữa `N = 64` và `N = 76`: **cùng cỡ** với mốc ~60 chữ ký mà đề bài trích dẫn, nhưng **không đồng nhất** với nó — mốc công bố thuộc một bộ ký/độ thiên lệch khác, còn đây là P-521 với 9 bit cao bằng 0, nên chỉ so sánh được về cỡ độ. Hình `track-e-success-vs-n.png` do `lab/reporting/charts.py` sinh từ đúng `sweep_n.json` mới nhất (trước đây generator giữ caption mà không có hình).
+
+**Hồ sơ lattice theo mô hình rò rỉ** cũng đã đo ngày 18/12/2026 (`python -m lab.track_e.experiments.lattice_profile` → `runs/track-e/20261218T094523Z/lattice_profile.json`, bản đã biên tập trong `evidence/`). Mỗi dòng là **một lần giải thật** trên chữ ký synthetic do chính bộ ký của lab sinh; người giải chỉ nhận `(t, a, B)` suy ra từ chữ ký công khai và `Q`, và candidate chỉ được nhận sau khi tự xác minh `d·G = Q`. Thời gian là wall-clock của `recover_hnp` (dựng lattice + LLL + xác minh trên đường cong), đo trong image `ecclab/lab` trên host aarch64:
+
+| Đường cong | Mô hình rò rỉ | `m` | Bit rò | Chiều | Thời gian (s) | `δ` (LLL) | `δ` đo (vector ngắn nhất) | `‖hàng khoá‖` (bit) | `δ` hàng khoá | Kết quả |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| secp256k1 | `msb_zero` | 48 | 8 | 50 | 0,302 | 0,99 | 0,9524 | 505,1 | 0,9804 | thu hồi |
+| secp256k1 | `msb_known` | 48 | 8 | 50 | 0,306 | 0,99 | 0,9524 | 505,1 | 0,9799 | thu hồi |
+| secp256k1 | `lsb_known` | 48 | 8 | 50 | 0,308 | 0,99 | 0,9524 | 505,1 | 0,9804 | thu hồi |
+| secp256k1 | `window` (4+4) | 48 | 8 | 50 | 0,303 | 0,99 | 0,9524 | 505,0 | 0,9793 | thu hồi |
+| P-256 | `msb_zero` | 48 | 8 | 50 | 0,307 | 0,99 | 0,9524 | 505,1 | 0,9804 | thu hồi |
+| P-256 | `window` (4+4) | 48 | 8 | 50 | 0,311 | 0,99 | 0,9524 | 505,0 | 0,9793 | thu hồi |
+| P-521 | `msb_zero` | 80 | 9 | 82 | 4,851 | 0,99 | 0,9716 | 1034,5 | 0,9926 | thu hồi |
+| P-521 | `msb_known` | 80 | 9 | 82 | 4,728 | 0,99 | 0,9716 | 1034,3 | 0,9910 | thu hồi |
+| secp256k1 | `msb_zero` | 20 | 4 | 22 | 0,040 | 0,99 | 1,0003 | — | — | **không** thu hồi |
+
+Hai đại lượng `δ` trong bảng **không cùng nghĩa** và được ghi tách bạch. `δ` (LLL) là *tham số thuật toán*: hệ số Lovász mà `LLL.reduction` của fpylll dùng, đọc từ `LLL.DEFAULT_DELTA` chứ không gõ tay. `δ` đo là *hệ số Hermite gốc của cơ sở sau rút gọn*, tính theo định nghĩa `‖b‖ = δ^dim · det(L)^(1/dim)` với `det(L) = n^(2m+1)·beff²` (công thức này được kiểm bằng định thức tính đúng bằng phép khử Bareiss trên đường cong toy). Ở các ca thu hồi được, vector cơ sở ngắn nhất **không phải** vector khoá mà là vector cấu trúc `±n·beff·e_m` (sinh từ hệ số `d = n`, `e = 0`; có test khoá lại), nên `δ` đo mô tả *cấu trúc lattice* chứ không phải chất lượng LLL, và không so sánh được với con số ~1,02 quen thuộc của lattice ngẫu nhiên. Cột `‖hàng khoá‖` và `δ` hàng khoá mới cho biết vector khoá nằm thấp hơn `det(L)^(1/dim)` bao nhiêu. Dòng cuối là ca **thất bại có chủ đích** (20 chữ ký cho độ thiên lệch 4 bit): không có candidate nào được xác minh, các trường khoá để `null` chứ không điền 0, và `δ` đo được 1,0003 — bảng vì vậy không chỉ gồm các ca đẹp. Điều còn thiếu ở Track E là đối chiếu độc lập với một công cụ ngoài (ví dụ SageMath); các con số trên đều từ `fpylll` và bộ ký của lab.
+
+### 4.3 Track F — kênh phụ thời gian
+
+#### 4.3.1 Giới hạn host, nói trước
+
+Đề bài yêu cầu một host **Linux x86_64** có ghim nhân và tắt turbo để đo trung thực mức ~300 ns của CVE. Host dùng ở đây là **Linux aarch64** (`Linux 7.0.0-1013-oracle`), bộ đếm thô `clock_gettime(CLOCK_MONOTONIC)` — **không phải** RDTSC (`timer_backend_is_rdtsc = false`) — với độ phân giải **đo được 40,00 ns** (trung vị của các bước tăng nhỏ nhất quan sát được, đo trong C), không ghim nhân, không kiểm soát turbo. Lý do được ghi nguyên văn trong `probe.json` và `environment.json`: *"Linux/aarch64: not Linux x86_64; timer resolution ~40.00 ns, no core pinning/turbo control"* ⇒ `host_suitable_for_cve_timing = false`.
+
+Có hai đợt đo trong ngày 18/12/2026, và báo cáo phân biệt rõ vì chúng khác nhau về cả artifact lẫn mục đích. Đợt thứ nhất là **vòng lặp đề bài** (`make cycle TRACK=F`: `evidence/cycles/F-20261218T101608Z/` cùng hai run phía), đo 400 vết trên probe tổng hợp. Đợt thứ hai là lần đo bằng chứng đầy đủ (`lab.track_f.experiments.evidence_run`), mọi số đọc từ artifact `runs/track-f/20261218T091340Z/` (bản biên tập đi kèm repo: `evidence/track-f/20261218T091340Z/`) và được ghi lại trong `docs/experiments/track-f.md`; probe của pipeline lab biên dịch bằng `gcc (Debian 12.2.0-14+deb12u1) 12.2.0` trong container `ecclab/lab`, và một probe biên dịch bằng GCC 13.3.0 của chính host (chạy ngoài container) cho **cùng** backend và **cùng** độ phân giải 40,00 ns. Lượng tử hoá của bộ đếm lộ rõ trong dữ liệu: 400 vết, min 1960 ns, max 4000 ns, `gcd` 40 ns, và 400/400 giá trị là bội số của tick 40 ns (`fraction_multiples_of_tick = 1.0`, ghi dưới dạng **tỉ lệ đo được** chứ không giả định). Thư mục `runs/` bị `.gitignore`; phần commit là `evidence/` và tài liệu `track-f.md`.
+
+Adapter OpenSSL của phép đo mức phát hiện chạy trên aarch64 với bộ đếm phần cứng `cntvct_el0` ở 25 MHz (40 ns mỗi tick). Không host nào đạt yêu cầu x86_64.
+
+Vì vậy, đồ án làm ba việc tách biệt: (i) thiết lập **đầy đủ phương pháp** trên các control tổng hợp, (ii) chạy một **âm tính đối chứng trên số học P-256 thật** để chứng minh pipeline không mất nhạy, và (iii) báo cáo riêng một phép đo **mức phát hiện** trên cặp OpenSSL thật — với kết quả null. Đồ án **không** tuyên bố tái hiện trung thực một CVE hay khôi phục được khoá từ timing thật.
+
+#### 4.3.2 Probe tổng hợp và hai control
+
+Hai target tổng hợp được dựng trong `lab/track_f/probe/probe.c`: `vuln` (lượng công việc phụ thuộc vào bit bí mật thông qua một nhánh điều kiện) và `ct` (constant-time, cùng lượng công việc cho mọi bit). Probe đo thời gian bằng mã C, chỉ đo vùng target; ước lượng nhỏ nhất trên nhiều lần lặp bên trong được dùng để giảm nhiễu của bộ lập lịch, còn IO và ghi log nằm ngoài vùng đo. Đợt 18/12/2026 đo 400 vết mỗi target (`n = 200` mỗi lớp, `scale = 1000`, `trials = 50`, `seed = 1`).
+
+Bảng control (đợt 18/12/2026, `analysis.json` và `analysis_ct.json`):
+
+| Control | Median bit = 0 | Median bit = 1 | Chênh lệch | So với độ phân giải |
+|---|---|---|---|---|
+| Dương (`vuln`) | 1960 ns | 3960 ns | **2000 ns** | 50 lần độ phân giải 40 ns → phát hiện được |
+| Âm (`ct`) | 3960 ns | 3960 ns | **0 ns** | không tách |
+
+Tín hiệu dương ở cỡ micro-giây, vượt xa độ phân giải của bộ đếm, chứng minh phương pháp đủ nhạy cho câu hỏi đặt ra. Đây là một **tín hiệu hiệu chuẩn tổng hợp**, không phải tái hiện CVE.
+
+Vòng lặp trong `evidence/` (`evidence/track-f/20261218T101607Z/analysis.json`, cùng ngày) cho một con số hơi khác trên cùng target: median 2000 ns và 3960 ns, chênh 1960 ns (≈ 49 lần độ phân giải). Hai lần đo khác nhau một tick ở lớp bit = 0; báo cáo giữ cả hai và không chọn con số nào làm "số đúng".
+
+#### 4.3.3 Thu thập và phân tích
+
+Việc thu thập dùng thứ tự lớp **cân bằng, trộn tất định theo seed** (`order = interleaved`, `order_detail = "balanced classes shuffled deterministically from seed"`) để khử trôi chậm mà không tạo ra một mẫu luân phiên cố định, giữ lại **mọi** vết thô, và chốt quy tắc loại trừ (`ns ≤ 0`) trước khi chạy. Manifest ghi build, host, thời gian, nguồn và thứ tự đo.
+
+Phân tích quyết định phát hiện bằng **cỡ hiệu ứng và khoảng tin cậy trước, p-value sau**. Kết quả của đợt 18/12/2026 (`n = 200` mẫu mỗi lớp, `scale = 1000`):
+
+| Target | Cỡ hiệu ứng | CI của hiệu số median | Mann–Whitney p | Phát hiện |
+|---|---|---|---|---|
+| `vuln` | 2,0 | [2000; 2000] ns (loại 0) | 1,55·10⁻⁷⁷ | **có** |
+| `ct` | 0 | [0; 0] ns | 0,866 | **không** (giới hạn nhạy 40 ns) |
+
+Kết quả null ở target `ct` được báo cáo kèm giới hạn nhạy: đồ án **không** kết luận "không có rò rỉ" từ `p > 0,05`. Vòng lặp trong `evidence/` cho cùng kết luận với số hơi khác — `vuln`: cỡ hiệu ứng 1,96, CI [1960; 1960] ns, p ≈ 3,5·10⁻⁷⁸; `ct`: p ≈ 0,21 — và báo cáo giữ cả hai lần đo.
+
+**FP/FN trên tập holdout tách riêng.** Các chỉ số dưới đây **không phải in-sample**: `lab/track_f/holdout.py` chia theo thứ tự thu thập — nửa đầu là **train** (học ngưỡng), nửa sau là **holdout** (chấm điểm). Nhãn của nửa holdout không bao giờ được đưa cho bộ học ngưỡng (`holdout_labels_used_for_threshold = false`), và có test lật toàn bộ nhãn holdout để kiểm ngưỡng **không đổi** (`lab/tests/test_track_f_holdout.py`).
+
+| Target | Chế độ ngưỡng | Ngưỡng | n train / holdout | Lớp ở holdout | FP | FN | Accuracy (CI 95 %) | Đạt ngưỡng 0,9 |
+|---|---|---|---|---|---|---|---|---|
+| `vuln` | không nhãn (2 cụm, chiều cố định) | 2960 ns | 200 / 200 | 103 / 97 | **0,0** | **0,0** | **1,0** ([0,981; 1,0]) | có |
+| `vuln` | nhãn train (trung vị hai lớp) | 2960 ns | 200 / 200 | 103 / 97 | 0,0 | 0,0 | 1,0 | có |
+| `ct` | không nhãn | 3940 ns | 200 / 200 | 103 / 97 | 0,990 | 0,010 | **0,485** ([0,417; 0,554]) | không |
+| `ct` | nhãn train | 3960 ns | 200 / 200 | 103 / 97 | 0,990 | 0,010 | 0,485 | không |
+
+Nguồn: `holdout.json`, `analysis.json`, `analysis_ct.json` của đợt 18/12/2026; các tệp này nằm trong `evidence/track-f/20261218T091340Z/` (bản biên tập đi kèm repo) và `runs/track-f/20261218T091340Z/` (bản gốc trên host đo); số liệu được ghi lại trong `docs/experiments/track-f.md`.
+
+Bảng null của `ct` phải đọc đúng cách, nếu không sẽ bị hiểu ngược. Hai lớp của target hằng số-thời-gian có **cùng** median (3960 ns, CI [0; 0]) nên ngưỡng rơi vào đúng một cụm và bộ phân loại dự đoán bit 1 cho **198/200** vết của holdout (`tp = 96, fp = 102, tn = 1, fn = 1`) ⇒ FP ≈ 1, FN ≈ 0 và accuracy ≈ tỉ lệ lớp (0,485). Đó là **hành vi thoái hoá của một kênh không có tín hiệu**, không phải một cảnh báo giả: verdict phát hiện vẫn là `not_detected` và cổng HNP vẫn đóng. Ngược lại, ở `vuln` bộ phân loại đạt accuracy 1,0 với CI loại 0, nên ngưỡng 0,9 của cổng kiểm chứng được vượt qua. Các số in-sample trên nửa train (`0,0 / 0,0 / 1,0` ở `vuln`; `1,0 / 0,0097 / 0,51` ở `ct`) chỉ được giữ để đối chiếu, không phải kết quả báo cáo.
+
+#### 4.3.4 Nối timing vào HNP: cổng kiểm chứng
+
+Để chứng minh rằng kênh thời gian thật sự dẫn tới khôi phục khoá — chứ không chỉ là một tín hiệu thống kê — đồ án nối toàn bộ chuỗi trên dữ liệu tổng hợp: mỗi chữ ký ECDSA được sinh với bit cao nhất của nonce bằng một bit lớp bí mật, và probe rò rỉ chính bit đó.
+
+Bộ dịch (translator) hoạt động theo một cổng kiểm chứng nghiêm ngặt:
+
+1. Ngưỡng phân lớp được fit **không nhãn**, bằng phân cụm một chiều trên nửa đầu của các vết.
+2. Chiều của sự rò rỉ được cố định theo giả thuyết (chậm hơn ⇒ bit 1), không được suy từ nhãn.
+3. Dự đoán phải khớp với bit thật trên một tập holdout với độ chính xác tối thiểu 0,9 thì mới được coi là rò rỉ `nonce_msb`.
+4. Chỉ khi đó, các chữ ký được dự đoán có dải bit cao bằng 0 mới được đưa vào lattice HNP của Track E (`lab.track_e.recover_msb`), và khóa được khôi phục từ **chính các bit dự đoán từ timing** (`timing_threaded = true`).
+
+Trên artifact 18/12/2026, cổng cho hai kết quả đối lập đúng như thiết kế: `vuln` ⇒ `quantity = nonce_msb`, `validated = true`, `holdout_accuracy = 1,0`, ngưỡng 2960 ns, 200 train / 200 holdout; `ct` ⇒ `unverified`, `validated = false`, `holdout_accuracy = 0,485` ⇒ cổng đóng.
+
+Nếu rò rỉ không được xác minh, hoặc bị đảo chiều, cổng đóng lại và kết luận dừng ở `detection_only`. Các vết constant-time không dự đoán được sẽ trượt bước xác minh và ở lại trạng thái đóng. Toàn bộ chuỗi này là **tổng hợp**: tín hiệu thời gian là một nhánh điều kiện đã hiệu chuẩn, không phải kênh CVE thật.
+
+#### 4.3.5 Âm tính đối chứng trên số học P-256 thật
+
+Một kết quả null trên target tổng hợp `ct` luôn bị đặt câu hỏi: không thấy tín hiệu vì không có rò rỉ, hay vì pipeline mất nhạy? Đợt 18/12/2026 trả lời bằng một âm tính đối chứng trên **phép nhân vô hướng thật `k·G` trên P-256**, dùng chính pipeline đo đó.
+
+Thiết lập: đường cong lấy từ `lab/common/curves.py::load_d1()`, nonce do pipeline chọn nên **bit lớp chính là MSB nonce**; vùng đo chỉ gồm phép nhân vô hướng, còn phần ghép `r`, `s` và hashing nằm ngoài vùng đo. Backend là libcrypto **OpenSSL 3.0.22** của container (không phải bản build CVE 3.0.15/3.0.16), với hai implementation:
+
+- `ct` — `EC_POINT_mul` của OpenSSL, nhân vô hướng constant-time: implementation P-256 **đúng**.
+- `nct` — double-and-add cổ điển dựng từ `EC_POINT_dbl`/`EC_POINT_add`, rẽ nhánh theo bit nonce: implementation **không** constant-time, chỉ dùng làm tham chiếu để chứng minh cùng pipeline vẫn phát hiện được chênh timing thật trên số học P-256.
+
+Đo 200 vết mỗi ô (`n_per_class = 100`, `trials = 30`, `seed = 1`), cùng thứ tự lớp cân bằng trộn theo seed và cùng quy tắc loại trừ `ns ≤ 0`:
+
+| Phân phối nonce | Backend | median lớp 0 / lớp 1 | chênh | CI chênh median | p | detected | Holdout: acc (CI 95 %) / FP / FN | Cổng |
+|---|---|---|---|---|---|---|---|---|
+| bit lớp = đúng MSB nonce (`zero_msb_bits = 1`) | `ct` | 107 201 / 107 201 ns | 0 ns | [−39,0; 39,5] | 0,476 | không (giới hạn nhạy 78,5 ns) | 0,50 ([0,404; 0,596]) / 0,469 / 0,529 | `unverified` |
+| bit lớp = đúng MSB nonce | `nct` | 494 983,5 / 498 363 ns | 3 379,5 ns | [−239,5; 7 761,0] | 0,0134 | không (giới hạn nhạy 8 000,5 ns) | 0,55 ([0,452; 0,644]) / 0,510 / 0,392 | `unverified` |
+| lớp 0 = nonce có 128 bit đỉnh bằng 0 | `ct` | 107 200 / 107 201 ns | 1 ns | [0,0; 1,0] | 0,121 | không (giới hạn nhạy 40 ns) | 0,54 ([0,443; 0,634]) / 0,694 / 0,235 | `unverified` |
+| lớp 0 = nonce có 128 bit đỉnh bằng 0 | `nct` | 247 581,5 / 496 343,5 ns | 248 762 ns | [245 281,0; 252 922,5] | 2,56·10⁻³⁴ | **có** | 1,0 ([0,963; 1,0]) / 0,0 / 0,0 | `nonce_msb` (validated) |
+
+Nguồn: `p256_control.json` của đợt 18/12/2026 (artifact trong `runs/`, số liệu ghi lại trong `docs/experiments/track-f.md`).
+
+Ba kết luận đọc được từ bảng:
+
+1. Implementation P-256 đúng (constant-time) **không cho tín hiệu phân biệt** trên cùng pipeline, kể cả khi hai lớp nonce khác nhau tới 128 bit độ dài. Đây chính là âm tính đối chứng.
+2. Cùng pipeline đó **vẫn phát hiện** chênh timing thật trên số học P-256 khi implementation không constant-time (`nct`, 128 bit): chênh median 248 762 ns, CI loại 0, p = 2,56·10⁻³⁴, holdout accuracy 1,0, FP/FN = 0,0/0,0 ⇒ kết quả null ở các dòng `ct` **không** phải do pipeline mất nhạy.
+3. Ở mức một bit MSB, implementation naive **cũng** không bị phát hiện: chênh median 3 379,5 ns nhưng CI [−239,5; 7 761,0] chứa 0 và giới hạn nhạy là 8 000,5 ns, tức nhiễu do số bit bật của nonce lấn át chênh một bit. Đây là **kết quả null trung thực của pipeline ở cỡ mẫu này**, không phải bằng chứng rằng implementation naive "không rò".
+
+Kiểm tra tính đúng của backend đi kèm cùng artifact: 200/200 điểm `x(k·G)` khớp với `lab/common/ec.py::mul` (toạ độ affine, độc lập với libcrypto), hai backend cho cùng điểm trên mọi nonce, và 6/6 chữ ký ECDSA ghép từ `r` đo được xác minh hợp lệ. Nonce là bí mật của thí nghiệm nên không nằm trong artifact (chỉ có `nonces_sha256`); chúng nằm ở `runtime/truth/track-f-p256/`.
+
+Phạm vi cần nhắc lại: đây là âm tính đối chứng cho **pipeline**, không phải tái hiện CVE-2024-13176; bản build 3.0.15/3.0.16 được đo riêng ở mục sau, ở mức phát hiện, với kết quả null.
+
+#### 4.3.6 Corpus D6 và phép đo OpenSSL mức phát hiện
+
+Corpus D6 (`data/public-corpus/D6/`) gồm 100 000 vết — 25 000 vòng × 4 bản ghi (hai target × hai lớp bit) — đo bằng probe C với `clock_gettime(CLOCK_MONOTONIC)` và bộ đếm phần cứng `cntvct_el0`, nhưng **workload là một bản đứng thay tổng hợp cho phép nhân vô hướng** (`work_scale = 20000`, nhãn `synthetic`), không phải phép đo CVE; cờ `host_suitable_for_cve_timing` ghi `false`. Metadata ghi rõ host, phiên bản Python, trình biên dịch, bộ đếm, checksum của hai lớp, và một ghi chú quan trọng: bộ đếm ảo ARM tick theo tần số bộ đếm hệ thống, **không phải** chu kỳ nhân.
+
+Hai thay đổi của phiên tái sinh 18/12/2026 (ghi trong `docs/experiments/corpus.md`) đáng được nêu vì chúng ảnh hưởng tới cách đọc corpus:
+
+- **Timestamp thuộc bản ghi đo.** `timestamp_ns` do chính probe đọc `clock_gettime` **ngay trước** phép đo mà nó gắn nhãn (nằm ngoài vùng đo để không làm dài `wall_time_ns`), và là ns đơn điệu kể từ lúc boot — **không** phải epoch và không phải nhãn gán lúc ghi file như trước đây.
+- **Đo xen kẽ theo từng cặp.** Trước đây probe chạy hai lần tuần tự (toàn bộ `vuln`, rồi toàn bộ `ct`), nên nhiễu nền và trôi nhiệt dồn về một phía. Nay **một tiến trình** đo cả hai target: mỗi trial đo `vuln` và `ct` sát nhau, và target đo trước **đổi luân phiên theo trial** (trial chẵn: `vuln, ct`; trial lẻ: `ct, vuln`); trong một target, `bit0` rồi `bit1`. Bố cục được ghi trong `timing-metadata.json` (`order`, `interleave`).
+
+Số liệu của lần tái sinh này: median `wall_time_ns` là 40 ns cho `vuln_bit0` và 26 680–26 681 ns cho ba lớp còn lại; median theo bộ đếm là 1 cho `vuln_bit0` và 668 cho ba lớp còn lại; toàn bộ 100 000 vết nằm trong khoảng `measure_span_ns` ≈ 2,27 giây. So với corpus đã commit trước phiên này, median của các lớp dài thay đổi từ 33 360 ns thành ~26 680 ns, trong khi `vuln_bit0` vẫn là 40 ns và **checksum workload trùng hệt** (`vuln` `06c5b05f5289df20`, `ct` `0169ce27b3860a90`) — tức lượng công việc không đổi, chỉ thứ tự đo và timestamp đổi. Bản ghi phiên 18/12 **không** gán nguyên nhân cho chênh lệch thời gian đó (khác lần chạy; trước đây hai target chạy ở hai tiến trình riêng, nay chung một tiến trình), và báo cáo này cũng không.
+
+Phép đo trên bản dựng thật được ghi trong `data/public-corpus/D6/openssl-cve-2024-13176-timing.json`: OpenSSL 3.0.15 (bản lỗi) và 3.0.16 (bản vá), ký ECDSA trên P-521, 3000 chữ ký mỗi bản, bộ đếm `cntvct_el0`, không phải RDTSC. Kết quả là **null**: median 5 157 560 ns so với 5 152 320 ns, chênh 5 240 ns (khoảng 0,10%), khoảng p10–p90 chồng lấn, `detectable = false`. Cờ `key_extraction_attempted = false` và `key_recovered = false` được ghi tường minh. Vì vậy, đồ án không tuyên bố rằng CVE-2024-13176 quan sát được hay không quan sát được trên host này; nó chỉ tuyên bố rằng ở mức phát hiện, trên host này, không thấy khác biệt.
+
+Phép đo chuẩn ở mức ~300 ns trên host Linux x86_64 có ghim nhân và tắt turbo **chưa được thực hiện**: <!-- PENDING:track-f-x86-64-pinned -->.
+
+#### 4.3.7 Hai mức kết luận
+
+Bản constant-time được đo lại trên cùng host và cùng ngân sách, và báo cáo **hai mức độc lập** (`fixed_retest.json`, 18/12/2026):
+
+| Mức | Kết quả |
+|---|---|
+| Phát hiện rò rỉ | `not_detected` (cỡ hiệu ứng 0, CI [0; 0] ns, giới hạn nhạy 40 ns) |
+| Khôi phục khoá | `not_attempted` (cổng đóng, không có rò rỉ đã xác minh) |
+
+Bản ghi kèm hai ghi chú trung thực: *"p>0.05 does not prove the absence of leakage; bounded by timer resolution and trial count"* và nhãn *"synthetic constant-time build (not a real-CVE host measurement)"*.
+
+Việc tách hai mức này là bắt buộc: một báo cáo gộp "không phát hiện" và "không khôi phục được khoá" thành một kết luận duy nhất sẽ che mất sự khác biệt giữa "phương pháp chưa đủ nhạy" và "khoá còn an toàn".
+
+### 4.4 Track G — chính sách xác minh chữ ký và phát lại
+
+#### 4.4.1 Taxonomy và từ vựng verdict
+
+Taxonomy gốc của track (mục G01 của `docs/experiments/track-g.md`) xây trên một sơ đồ ký duy nhất — ECDSA trên secp256k1, đúng sơ đồ mà hợp đồng Router dùng — và được so sánh giữa các chính sách xác minh khác nhau. Corpus D5 hiện mở rộng thêm hai sơ đồ (Ed25519 và JWT ES256) nhưng giữ nguyên nguyên tắc: mọi fixture cố định **cùng byte thông điệp, cùng sơ đồ, cùng đường cong**, để sự khác biệt phản ánh chính sách chứ không phải sự nhầm lẫn giữa băm và văn bản thuần.
+
+Sáu lớp fixture gốc: `valid` (chữ ký chuẩn, low-s, trong miền), `malleable` (hợp lệ về mặt toán nhưng không chuẩn, ví dụ biến thể high-s), `range` (scalar ngoài miền, ví dụ `r = 0`, `s = 0` hoặc `s ≥ n`), `encoding` (serialization sai, ví dụ raw 65 byte ở nơi cần DER), `length` (độ dài byte bị cắt hoặc đệm), và `field` (một trường đã ký bị thay đổi sau khi ký). Ba lớp bổ sung cho hai sơ đồ mới: `non_canonical` (biểu diễn không chuẩn của Ed25519 hoặc JWS), `alg_confusion` (header `alg` không khớp với khoá) và `expired` (token hết hạn).
+
+Một adapter xác minh trả về **đúng một** trong bốn verdict: `accept` (hợp lệ theo chính sách này), `reject` (không hợp lệ theo chính sách này — một sự từ chối có chủ đích), `error` (adapter crash, hết thời gian hoặc không chạy được — **không bao giờ** được tính là một sự từ chối an toàn), và `n_a` (sơ đồ hoặc đường cong không được adapter hỗ trợ — không phải giả mạo, cũng không phải từ chối).
+
+Ma trận hỗ trợ giữa chính sách và sơ đồ: `strict_evm` (ép low-s, `0 < r, s < n`) và `lax_evm` (chấp nhận high-s) hỗ trợ secp256k1 ECDSA và trả `n_a` cho Ed25519; chính sách `ed25519` thì ngược lại. Hai chính sách bổ sung cho JWT ES256 là `jwt_es256_strict` và `jwt_es256_weak` (chấp nhận high-s).
+
+#### 4.4.2 Corpus D5 và ma trận vi phân
+
+Corpus D5 (`data/public-corpus/D5/verification.json`) hiện gồm 12 fixture trên ba sơ đồ (secp256k1, Ed25519, JWT ES256) và 28 dòng ma trận, sinh bởi sáu adapter (`strict`, `lax`, `ed25519_na`, `jwt_es256_strict`, `jwt_es256_weak`, `ed25519_strict`) trên năm thư viện: pyca/cryptography 50.0.2 (chạy trong tiến trình, dùng OpenSSL đi kèm), một verifier secp256k1 tham chiếu thuần Python, OpenSSL 3.0.22 (qua CLI, ở mức thư viện, không có chính sách), Bouncy Castle `bcprov-jdk18on` 1.78.1 (trong image `ecclab/bc`, verdict phát lại từ log đã commit khi không có Docker) và node-forge 1.3.3 (chỉ có verifier Ed25519; ECDSA là `n_a` trung thực vì phiên bản này không có verifier ECDSA, không phải vì lỗi).
+
+Mỗi dòng ma trận tách ba thứ: `expected` (kỳ vọng **theo chính sách của chính adapter đó**, với `expected_basis` cho biết cơ sở: chính sách strict, sơ đồ không hỗ trợ, chính sách lỏng từ chối malformed, chính sách lỏng chấp nhận high-s, chính sách yếu vẫn giữ các kiểm tra khác, v.v.), `expected_policy` (mục tiêu của chính sách strict sau khi vá) và `library_verdicts` (verdict **thô** của từng thư viện, không áp chính sách low-s/range/alg/exp). Trường `library_na_reasons` ghi lý do `N/A` của từng thư viện, và `error` không bao giờ bị gộp vào `reject`. Tất cả 28 dòng đều khớp (`match = true`). Bốn dòng mang `cve_tag` là CVE-2026-33895, tương ứng với hành vi chấp nhận scalar không chuẩn của node-forge.
+
+Cách đặt kỳ vọng theo từng adapter là một sửa đổi quan trọng: khi dùng chung một cột "kỳ vọng strict" cho mọi adapter, 8 trên 28 dòng trông như thất bại dù thực ra đúng thiết kế — ví dụ adapter `lax` chấp nhận high-s là **đúng** với chính sách của nó.
+
+#### 4.4.3 Bằng chứng on-chain: crypto hợp lệ khác business hợp lệ
+
+Bằng chứng về phát lại và uỷ quyền nằm ở bộ test `contracts/test/trackg/Replay.t.sol` (4 test, chạy bằng `forge test --match-path 'test/trackg/*'`). Bốn ca được ghi lại:
+
+| Ca | Trạng thái mật mã | Kết quả nghiệp vụ | Router revert | Reserves / nonce |
+|---|---|---|---|---|
+| Phát lại một đơn hàng đã tiêu (cùng chữ ký) | ECDSA hợp lệ | bị từ chối | `InvalidNonce` | không đổi |
+| Biến thể high-s của một đơn hàng mới | ECDSA hợp lệ (không chuẩn) | bị từ chối | `InvalidSignature` (strict low-s) | không đổi |
+| Đổi người nhận sau khi ký | ECDSA hợp lệ trên digest cũ | bị từ chối | `InvalidSignature` | không đổi |
+| Sai domain chainId | ECDSA hợp lệ, sai domain | bị từ chối | `InvalidSignature` | không đổi |
+
+Kết luận: việc chấp nhận về mặt mật mã (một chữ ký ECDSA hợp lệ về toán) khác với việc chấp nhận về mặt nghiệp vụ (một lệnh swap làm thay đổi trạng thái). Router kiểm tra nonce, domain và low-s nghiêm ngặt, nên cả phát lại lẫn malleability đều không tạo ra lệnh swap thứ hai. Tầng khử trùng lặp ở backend chặn việc gửi trùng trước khi tới chuỗi.
+
+#### 4.4.4 Chính sách đã vá và kiểm soát hồi quy
+
+Chạy corpus D5 qua chính sách lỏng (trước) và chính sách EVM nghiêm ngặt (sau):
+
+| Fixture | Lớp | Lỏng (trước) | Nghiêm ngặt (sau) |
+|---|---|---|---|
+| `G-valid-0` | valid | accept | accept |
+| `G-malleable-0` | malleable | **accept** | reject |
+| `G-range-0` | range | reject | reject |
+| `G-field-0` | field | reject | reject |
+| `G-encoding-0` | encoding | reject | reject |
+| `G-length-0` | length | reject | reject |
+
+Bản vá **đóng** khoảng trống high-s và **không gây hồi quy** (`regressions == []`): control hợp lệ vẫn được chấp nhận. Việc chống phát lại được xử lý riêng bằng nonce đơn hàng và `orderHash` trên chuỗi.
+
+Trong ứng dụng, ở profile `G_weak_policy`, backend chấp nhận high-s ở bước xác minh (trả về `202`), nhưng Router on-chain vẫn từ chối, nên relayer ghi trạng thái `rejected`; ở profile `fixed`, backend từ chối ngay với `422`. Tác động thật của lỗi này vì thế là **gây rối đơn hàng**, không phải chi tiêu thay người dùng — một điểm được ghi trung thực trong kịch bản demo.
+
+### 4.5 Vòng lặp đề bài: đọc bảng cycle
+
+Bảng "Vòng lặp đề bài" ở đầu chương liệt kê các run `cycle` và verdict của chúng. Mỗi profile là một file tham số; cuộc tấn công giữ nguyên (solver, corpus, seed, ngân sách) ở cả hai lần chạy, và khác biệt duy nhất đến từ file tham số. Mỗi lần chạy ghi `runs/cycles/<track>-<ts>/cycle.json` với bốn trường: `before` (profile, outcome, manifest, curve, build), `after` (tương tự với profile `fixed`), `attack_unchanged` và `parameter_changed` (đường dẫn file profile trước và sau).
+
+Verdict có bốn giá trị: `fixed_verified` (tấn công thành công ở bản lỗi và bị chặn sau khi đổi tham số), `not_fixed` (tấn công vẫn thành công sau khi đổi), `attack_never_worked` (tấn công không thành công ngay từ bản lỗi, nên không chứng minh được điều gì về bản vá) và `inconclusive` (một phía không chạy hoàn tất — ví dụ solver hết thời gian hoặc crash). Quy tắc `inconclusive` được thêm vào sau khi đánh giá độc lập phát hiện rằng kết quả `inconclusive` của solver trước đó bị gộp vào `blocked`/`not_recovered`, dẫn tới verdict `fixed_verified` ngay cả khi phía sau chưa chạy xong.
+
+Bằng chứng từ phiên 18/12/2026 (bốn vòng lặp chạy lại trên cây làm việc cuối cùng; bản biên tập trong `evidence/cycles/*/cycle.json`) cho thấy cả bốn track đều đạt `fixed_verified`: D chuyển từ `recovered` sang `blocked` với 111 truy vấn oracle; E từ `recovered` sang `blocked` với 10 chữ ký; F từ `detected` sang `not_detected` với 400 mẫu trên probe tổng hợp; G từ `accepted_invalid` sang `enforced` với 6 fixture. Manifest của mỗi lần chạy ghi đúng `curve` và `build` của thứ bị tấn công — ví dụ với F là `lab/track_f/probe/probe.c` cùng giá trị `timing.build` — chứ không dùng nhãn chung chung.
+
+Cần nhấn mạnh điều mà vòng lặp này **không** chứng minh. Nó chứng minh rằng thay đổi đúng một tham số cấu hình làm cùng một cuộc tấn công chuyển từ thành công sang thất bại, trên cùng một bộ solver, corpus, seed và ngân sách. Nó không chứng minh rằng bản vá an toàn trước mọi cuộc tấn công khác, cũng không chứng minh rằng hệ thống đã sẵn sàng cho sản xuất.
+
+### 4.6 Đối chiếu với mốc công bố
+
+Bảng "So sánh với mốc công bố" ở đầu chương đặt ba mốc đã công bố cạnh những gì đồ án này có. Cột số lượng đã công bố **trích từ đề bài** và chưa được kiểm chứng độc lập trong repo; báo cáo ghi rõ điều đó ngay trong phần đầu của bảng.
+
+Ba mốc đó là: PuTTY trên P-521 với độ thiên lệch nonce (CVE-2024-31497), được mô tả là khoảng ~60 chữ ký có thể lộ khoá; Minerva (CVE-2019-14318 và các advisory liên quan) với khoảng ~500 / 1200 / 2100 chữ ký tuỳ cài đặt; và TPM-FAIL với khoảng ~40.000 vết, giảm còn ~900 vết sau khi vá constant-time.
+
+Điều đồ án này **không** làm là đạt tới các con số đó. Với PuTTY, đồ án dùng đường cong P-521 thật và cơ chế thiên lệch 9 bit thật, nhưng chữ ký là synthetic và đồ án không tái hiện PuTTY; chỉ có **cỡ mẫu** của cơ chế là so sánh được — 80 chữ ký trong thí nghiệm của đồ án nằm cùng bậc độ lớn với ~60 chữ ký được công bố. Với Minerva, đồ án đo timing cục bộ với cỡ hiệu ứng và khoảng tin cậy, nhưng trên probe tổng hợp và trên một host không đủ chuẩn; số công bố không được dùng làm mục tiêu phải đạt. Với TPM-FAIL, đồ án chỉ so sánh được **chiều hướng** — sự khác biệt trước và sau khi vá trên cùng một runner — chứ không so sánh số vết tuyệt đối, vì leak model, thiết bị và ngưỡng đo đều khác.
+
+Nguyên tắc chung khi đọc bảng này là: hai con số chỉ so sánh được khi cùng leak model, cùng thiết bị hoặc cùng điều kiện đo, và cùng ngưỡng. Khi không thoả mãn, việc đặt chúng cạnh nhau chỉ có tác dụng định hướng.
+
+### 4.7 Tổng kết chương
+
+Bốn track tấn công của đồ án có một cấu trúc chung: mỗi track xác định một mô hình kẻ tấn công tường minh, dựng một target có lỗi và một target đã vá trên cùng một dây chuyền, đo bằng số liệu có khoảng tin cậy, giữ lại mọi thất bại, và để một evaluator độc lập xác minh bằng toán.
+
+Kết quả định lượng đạt được là: Track D khôi phục đầy đủ khoá tĩnh của receiver trên đường cong toy với 111 truy vấn oracle và bị chặn hoàn toàn bởi một bước kiểm tra điểm; Track E khôi phục khoá ECDSA từ nonce thiên lệch với tỉ lệ thành công 1,00 trên các cấu hình đủ dữ liệu và 0,00 trên các control âm, đồng thời khôi phục được khoá P-521 thật trên đường cong thật bằng LLL có recentering; Track F phát hiện rò rỉ trên probe tổng hợp với cỡ hiệu ứng 1,96 và khoảng tin cậy loại 0, không phát hiện trên bản constant-time, và ghi nhận một kết quả null ở mức phát hiện trên cặp OpenSSL thật; Track G đóng khoảng trống high-s mà không gây hồi quy, và chứng minh bằng bằng chứng on-chain rằng một chữ ký hợp lệ về toán không tạo ra thay đổi trạng thái thứ hai.
+
+Những gì chưa đạt được cũng rõ ràng như những gì đã đạt. Phép đo timing chuẩn trên host x86_64 có ghim nhân vẫn chưa được thực hiện (mục 4.3.6). Bảng hồ sơ lattice của Track E chưa có đối chiếu độc lập với một công cụ ngoài (ví dụ SageMath): mọi con số đến từ `fpylll` và bộ ký của lab. Nhánh CRT trên receiver P-256 thật đã chạy (mục 4.1.4) nhưng mới phủ 84,118 bit trên 256, nên `d` vẫn `null` và khôi phục đầy đủ đòi hỏi modulus ≥ `n`. Các hạng mục còn mở được đánh dấu bằng marker `<!-- PENDING:... -->` ngay tại chỗ chúng thuộc về, và được liệt kê đầy đủ ở phụ lục. Ngược lại, ba hạng mục từng được ghi là chưa làm nay đã có số đo: sweep theo số chữ ký `N` (mục 4.2.5), bảng thời gian/chiều/`δ` của lattice theo từng mô hình rò rỉ (mục 4.2.5) và CRT trên receiver P-256 thật (mục 4.1.4); đánh giá FP/FN trên tập holdout tách riêng của Track F có ở mục 4.3.3 và âm tính đối chứng trên số học P-256 thật ở mục 4.3.5.
 
 ## Baseline A/B/C
 
 Baseline A (ECDLP toy), B (weak curve Pohlig–Hellman), C (nonce reuse).
 
-> _[Phần văn xuôi: tác giả hoàn thiện]_
+### 5.1 Baseline A — ECDLP trên đường cong toy
+
+#### 5.1.1 Mục đích và cấu hình
+
+Baseline A không phải là một cuộc tấn công vào đường cong chuẩn; nó là **phép kiểm tra toàn bộ đường ống** target → solver → evaluator → manifest, đồng thời đo lại đường cong chi phí tổng quát `O(√n)`.
+
+Cấu hình: ba đường cong `toy16`, `toy20`, `toy24` lấy từ corpus D1 (đều có bậc nguyên tố và `h = 1`); hai solver là BSGS và Pollard rho (phân hoạch ba nhánh, phát hiện chu trình Floyd); 20 trial cho mỗi ô; khoá được sinh bằng bộ sinh số ngẫu nhiên mật mã trong target, còn seed công khai chỉ điều khiển solver; ngân sách 300 giây mỗi run. Host đo là Apple M1 chạy macOS với Python 3.12.16. Dữ liệu thô nằm ở `docs/experiments/data/baseline-a-20261202T032300Z.csv`; thư mục run tương ứng nằm dưới `runs/` và không được đưa lên Git.
+
+#### 5.1.2 Kết quả
+
+| Số bit của p | Solver | Khôi phục | Median số phép nhóm | Tỉ số so với cỡ trước |
+|---|---|---|---|---|
+| 16 | BSGS | 20/20 | 418,5 | — |
+| 20 | BSGS | 20/20 | 1208,5 | 2,89 |
+| 24 | BSGS | 20/20 | 4924,5 | 4,07 |
+| 16 | rho | 20/20 | 816 | — |
+| 20 | rho | 20/20 | 2688 | 3,29 |
+| 24 | rho | 20/20 | 12817,5 | 4,77 |
+
+Kết luận: mỗi khi `p` tăng 4 bit, số phép nhóm tăng khoảng 3–5 lần, phù hợp với hệ số `√16 = 4` của thuật toán tổng quát. Mọi ứng viên đều được evaluator xác minh độc lập bằng `d·G = Q` và fingerprint khoá.
+
+Ba giới hạn của baseline A cần được nêu rõ. Thứ nhất, kết quả **không ngoại suy** sang P-256, secp256k1 hay P-521, nơi ECDLP tổng quát cần khoảng `2^128` phép nhóm. Thứ hai, `toy16` có `n ≈ 2^15,8`, nên tỉ số 16→20 lệch khỏi 4; thời gian chạy solver (~0,08 s) bị chi phối bởi chi phí khởi động Python, vì vậy việc so sánh được làm bằng **số phép nhóm**, không bằng giây. Thứ ba, 20 trial mỗi ô chưa đủ để công bố khoảng tin cậy; một sweep chính thức cho báo cáo cần nhiều trial hơn.
+
+#### 5.1.3 Corpus D2: cột còn để trống và hai phép đo được bổ sung
+
+Corpus D2 (`data/public-corpus/D2/ecdlp-benchmarks.json`) lưu lại 120 dòng trial (6 ô × 20 trial) từ đúng lần chạy baseline A, kèm 6 dòng tổng hợp và metadata đo. Trong phiên 18/12/2026 (ghi trong `docs/experiments/corpus.md`), corpus này được bổ sung hai nhóm thông tin.
+
+**Cột vẫn `null`: `cpu_cycles`.** Lý do được ghi nguyên văn trong chính corpus: `perf_event_open(CPU_CYCLES)` bị từ chối với `errno 1 (EPERM: Operation not permitted)`, `kernel.perf_event_paranoid = 4`, và không có bộ đếm chu kỳ CPU trong container đo. Giá trị `null` có nghĩa là **chưa đo**, không phải bằng 0, và không được điền 0. Đây vẫn là một hạng mục còn mở của đồ án: <!-- PENDING:d2-cpu-cycles -->.
+
+**Ba cột được đo thật cho đúng 120 ô**, mỗi ô trong **một tiến trình Python riêng** (`lab/corpus/d2_benchmark.py --measure-cell`), vì `ru_maxrss` là mốc cao nhất của cả tiến trình nên không thể quy cho từng ô nếu chạy chung:
+
+- `cpu_seconds` — `resource.getrusage(RUSAGE_SELF)` (user + sys) quanh lời gọi solver, kèm `cpu_user_seconds` và `cpu_sys_seconds`;
+- `memory_bytes` — `ru_maxrss` (peak RSS) của tiến trình solver cô lập sau lời gọi solver, với `memory_baseline_bytes` là cùng mốc đó **ngay trước** lời gọi;
+- `timer_ticks` — `cntvct_el0` ở 25 MHz quanh lời gọi solver; metadata ghi rõ đây là bộ đếm thời gian tần số cố định, **không phải** chu kỳ CPU (`is_cpu_cycles = false`).
+
+| curve | thuật toán | median `operations` (lịch sử) | median `cpu_seconds` (đo 18/12) | median `timer_ticks` | `container_success_rate` |
+|---|---|---|---|---|---|
+| toy16 | BSGS | 418,5 | 0,000530 | 13 117 | 1,0 |
+| toy16 | rho | 816,0 | 0,001664 | 40 966 | 1,0 |
+| toy20 | BSGS | 1 208,5 | 0,001930 | 50 082 | 1,0 |
+| toy20 | rho | 2 688,0 | 0,004895 | 138 798,5 | 1,0 |
+| toy24 | BSGS | 4 924,5 | 0,008248 | 238 014,5 | 1,0 |
+| toy24 | rho | 12 817,5 | 0,030019 | 777 657 | 1,0 |
+
+Ba giới hạn của các cột mới cần được nói thẳng. Thứ nhất, `memory_bytes` nằm trong khoảng 26 247 168 – 26 722 304 byte và **bằng đúng `memory_baseline_bytes` ở cả 120 dòng** (chênh lệch lớn nhất bằng 0): trên các đường cong toy này, BSGS và rho không đẩy mốc RSS của tiến trình lên trên mức interpreter cộng phần import `lab`. Đây là phép đo trung thực của *peak RSS của tiến trình solver*, **không** phải của riêng phần cấp phát của thuật toán; muốn tách phần đó thì phải đo bằng `tracemalloc` trong một lượt chạy riêng, và việc này chưa làm. Thứ hai, `operations` và `wall_time_s` **không** bị đo lại — chúng là lần chạy baseline A đã commit trên Apple M1; `container_operations` là số phép toán nhóm của lần chạy lại trong container trên một khoá khác (`sha256("D2|curve|algorithm|trial")`), nên hai con số khác nhau là đúng. Thứ ba, `cpu_seconds`, `timer_ticks` và `memory_bytes` thay đổi giữa các lần chạy: chúng là phép đo, không phải vector tái lập bit-for-bit.
+
+Metadata cũng ghi rõ những điều dễ bị hiểu sai:
+
+- Bộ đếm dùng trong các dòng lịch sử là **đồng hồ thời gian thực đơn điệu của Python** (giây), không phải bộ đếm chu kỳ CPU.
+- Solver vét cạn (`lab/baselines/ecdlp/exhaustive.py`) **tồn tại** và được khai báo trong `solver_implementations`, nhưng **không** thuộc 120 dòng lịch sử; nó chỉ dùng cho kiểm thử hồi quy cực nhỏ.
+- Các đường cong chuẩn (P-256, secp256k1) **cố ý không được benchmark**: ECDLP tổng quát trên chúng cần khoảng `2^128` phép nhóm, và không tồn tại phiên bản "cỡ nhỏ" trung thực nào của một đường cong chuẩn — một dòng như vậy chỉ có thể là phép tính không thể chạy, hoặc một đường cong toy đội tên đường cong chuẩn.
+
+Một điểm trung thực khác: `operations` và `wall_time_s` đến từ Apple M1, còn `cpu_seconds`, `timer_ticks`, `memory_bytes` đến từ container Linux aarch64; các thí nghiệm Track F cũng đo trên host Linux aarch64 nhưng với probe và workload khác. Báo cáo không so sánh thời gian giữa các host khác nhau.
+
+### 5.2 Baseline B — Pohlig–Hellman trên đường cong bậc mịn
+
+Baseline B minh hoạ trường hợp đường cong có cấu trúc: bậc nhóm mịn cho phép phân rã ECDLP thành nhiều bài toán con nhỏ.
+
+Đường cong dùng là `y² = x³ + 2x + 6` trên `F_65519`, có bậc `65296 = 2⁴·7·11·53` và điểm sinh `(1, 3)`. Thuật toán Pohlig–Hellman đưa bài toán về một bài toán logarit rời rạc nhỏ trong mỗi nhân tử luỹ thừa nguyên tố (thông qua việc nhân điểm sinh với cofactor tương ứng), giải từng bài toán con bằng BSGS, rồi ghép các đồng dư bằng CRT. Kết quả được xác minh độc lập bằng `d·G = Q`.
+
+Điểm đáng chú ý của baseline B đối với đề tài là **control kiểm tra miền**: cùng một đường cong, một receiver đã vá thực hiện bước kiểm tra điểm trước khi nhân vô hướng và từ chối mọi điểm không hợp lệ. Baseline B vì vậy đóng vai trò cầu nối giữa toán học (Pohlig–Hellman) và lớp lỗi cài đặt (invalid-curve) của Track D: cùng một hiện tượng, nhìn từ hai phía.
+
+Cần phân biệt rõ con số trong bảng work factor và con số trong thí nghiệm. Hàng B của bảng `W_eff` dùng tham số đại diện có nhân tử nguyên tố lớn nhất là 257, trong khi đường cong thật của baseline B có nhân tử lớn nhất là 53. Bảng minh hoạ cách tính `W_curve`; thí nghiệm minh hoạ cơ chế trên một ca cụ thể.
+
+### 5.3 Baseline C — tái sử dụng nonce ECDSA
+
+Baseline C là trường hợp đơn giản nhất và cũng là trường hợp nguy hiểm nhất trong thực tế: hai chữ ký ECDSA dùng chung một nonce `k`.
+
+Từ `s₁ = k⁻¹(z₁ + r·d)` và `s₂ = k⁻¹(z₂ + r·d)` với cùng `r`, trừ vế theo vế ta được `k = (z₁ − z₂)·(s₁ − s₂)⁻¹ mod n`, và do đó `d = r⁻¹·(s₁·k − z₁) mod n`. Không có tìm kiếm, không có lattice, không có thống kê: đây là một công thức đóng, và `W_nonce = 0` trong mô hình work factor.
+
+Baseline C cũng kiểm tra trường hợp đối chứng: với hai chữ ký dùng nonce **khác nhau**, công thức không áp dụng được và không có kết quả nào được báo cáo. Điều này quan trọng vì nó định nghĩa chính xác điều kiện kích hoạt của lỗi: chỉ cần một lần trùng nonce là khoá coi như đã lộ.
+
+Trong taxonomy của Track E, mô hình tái sử dụng nonce được tách riêng khỏi bốn mô hình rò rỉ từng phần, vì nó thuộc về đại số chứ không thuộc về lattice.
+
+### 5.4 Ý nghĩa của các baseline đối với các track
+
+Ba baseline đóng bốn vai trò khác nhau trong cấu trúc của đồ án.
+
+**Kiểm chứng đường ống.** Baseline A là lần đầu tiên toàn bộ dây chuyền target → solver → evaluator → manifest chạy trọn vẹn, với khoá sinh bằng bộ sinh số ngẫu nhiên mật mã trong target, seed công khai chỉ điều khiển solver, và evaluator xác minh bằng toán. Nếu dây chuyền này sai, mọi kết quả về sau đều vô nghĩa.
+
+**Kiểm chứng lý thuyết.** Baseline A đo lại đường cong `O(√n)` và thấy hệ số tăng 3–5 lần cho mỗi 4 bit, đúng với `√16 = 4`. Đây là một kiểm tra rằng phép đếm phép nhóm phản ánh đúng thuật toán.
+
+**Đối chứng âm và đối chứng dương.** Baseline C cung cấp một ca "lỗi rõ ràng" (`W = 0`), còn baseline B cung cấp một ca "đường cong yếu" (`W_curve` nhỏ). Cả hai đều đối lập với các ca trên đường cong chuẩn, nơi `W_ECDLP` ở mức 128 bit.
+
+**Neo cho việc diễn giải.** Khi đọc kết quả của bốn track, ba baseline cho một thang đo trực quan: từ công thức đóng (C), tới phân rã nhóm con (B), tới tìm kiếm tổng quát (A), rồi tới các lớp lỗi cài đặt (D/E/F/G). Mỗi bước trên thang đo này ứng với một thành phần khác nhau trong mô hình `W_eff`.
+
+Điều các baseline **không** làm được cũng cần được nói rõ: chúng không cung cấp bằng chứng nào về độ an toàn của đường cong chuẩn, không cung cấp số đo nào về thời gian thực thi có ý nghĩa vật lý, và không thay thế được các thí nghiệm trên target thật. Chúng là điều kiện cần, không phải điều kiện đủ.
 
 ## 7 CVE historical
 
@@ -97,7 +797,8 @@ Baseline A (ECDLP toy), B (weak curve Pohlig–Hellman), C (nonce reuse).
 
 | trạng thái | số CVE |
 |---|---|
-| literature_only | 2 |
+| blocked | 1 |
+| literature_only | 1 |
 | partially_reproduced | 3 |
 | reproduced | 2 |
 
@@ -111,12 +812,134 @@ Tổng: 7 CVE.
 | CVE-2015-7940 | bouncycastle (bcprov-jdk15) | reproduced | 1.50: nhận điểm off-curve, ECDH ra secret 251 bit | 1.51: từ chối (Invalid point) |  |
 | CVE-2016-9121 | go-jose (gopkg.in/square/go-jose.v1) | partially_reproduced | 1.0.3: jose KHÔNG từ chối epk off-curve (stdlib_backstop) | 1.0.4: jose từ chối epk off-curve (not on declared curve) | 1.0.3 forward điểm → Go stdlib panic (không rò âm thầm) |
 | CVE-2024-31497 | PuTTY | partially_reproduced | P-521 nonce 9-bit bias (80 sig); HNP recentered khôi phục khóa P-521=True | 0.81: nonce không thiên lệch → HNP không khai thác được | class-level trên P-521 thật; không build PuTTY binary |
-| CVE-2024-13176 | OpenSSL | literature_only | n/a | n/a | không đo trên host này: cần Linux x86_64 pin core (ADR 0010) |
+| CVE-2024-13176 | OpenSSL | blocked | n/a | n/a | blocked: đã đo detection-level OpenSSL 3.0.15 vs 3.0.16 (D6, aarch64 cntvct_el0, 40 ns/tick) — không phát hiện khác biệt (detectable=false); host không đạt chuẩn ~300 ns (cần Linux x86_64 pin core, turbo off); chưa thử trích khóa |
 | CVE-2026-26007 | pyca/cryptography | partially_reproduced | receiver KHÔNG subgroup-check nhận điểm bậc nhỏ (class-level) | 46.0.5 / receiver có subgroup-check: từ chối điểm bậc nhỏ | class-level trên receiver Track D; không dựng witness SECT binary |
 | CVE-2026-33895 | node-forge | reproduced | 1.3.3: nhận cả chữ ký hợp lệ và biến thể S+L | 1.4.0: từ chối biến thể S+L |  |
 | CVE-2019-9155 | OpenPGP.js | literature_only | n/a | n/a | literature_only: chưa dựng build OpenPGP.js <=4.2.0 / 4.2.1 trong lab này |
 
-> _[Phần văn xuôi: tác giả hoàn thiện]_
+### 6.0 Đọc hai bảng ở đầu chương
+
+Chương này bàn về 7 hồ sơ CVE lịch sử. Hai bảng đã được sinh ở phần đầu chương cần được đọc theo cách sau.
+
+Bảng **trạng thái** đếm số hồ sơ theo từng trạng thái và lấy số liệu từ chính các dossier trên đĩa (`data/public-corpus/D7/*.json`), không từ hằng số nào trong mã. Bảng **so sánh vulnerable/fixed** dựng hai cột "vulnerable" và "fixed" từ trường `attempt.observed` và `attempt.control_fixed` của từng dossier; ở những hồ sơ không có quan sát trực tiếp, cột tương ứng ghi `n/a` và cột ghi chú nêu lý do trung thực.
+
+Bốn trạng thái hiện tại là: `reproduced` (2 hồ sơ), `partially_reproduced` (3), `literature_only` (1) và `blocked` (1). Không hồ sơ nào được gắn trạng thái `reproduced` mà không có quan sát hành vi lỗi thật trên thành phần thật.
+
+### 6.1 Phạm vi, provenance và quy tắc trạng thái
+
+#### 6.1.1 Sáu hay bảy CVE
+
+Đề xuất cao học (bản Master) liệt kê sáu CVE; bản Revised bổ sung CVE-2019-9155. Repo hiện có 7 dossier, và `docs/spec/README.md` ghi rõ quy tắc ưu tiên khi hai bản khác nhau: phạm vi cao học theo bản Master, còn schema corpus, metrics và checklist nghiệm thu theo bản Revised. Việc thêm một hồ sơ vào corpus không làm thay đổi phạm vi cao học; nó chỉ làm cho bảng provenance đầy đủ hơn.
+
+#### 6.1.2 Provenance từ advisory gốc
+
+Phiên bản bị ảnh hưởng và phiên bản đã vá của từng CVE được lấy từ advisory gốc (NVD, CERT, vendor), **không** lấy từ đề xuất. Một đính chính quan trọng đã được thực hiện: go-jose vá ở **1.0.4**, không phải 1.0.5 như đề xuất ghi — con số 1.0.5 là phiên bản đóng gói của Debian, không phải ranh giới vá của thư viện.
+
+Bảng provenance (rút gọn từ `docs/experiments/track-h.md`):
+
+| CVE | Thành phần | Bị ảnh hưởng | Đã vá | Lớp lỗi | Track |
+|---|---|---|---|---|---|
+| CVE-2015-7940 | Bouncy Castle `bcprov-jdk15` (Java) | ≤ 1.50 | 1.51 | ECDH invalid-curve → lộ khoá | D |
+| CVE-2016-9121 | go-jose v1 (Go) | < 1.0.4 | 1.0.4 | ECDH-ES không kiểm tra đường cong | D |
+| CVE-2024-31497 | PuTTY (C) | 0.68–0.80 | 0.81 | nonce P-521 thiên lệch 9 bit | E |
+| CVE-2024-13176 | OpenSSL (C) | < 3.0.16 / 3.1.8 / 3.2.4 / 3.3.3 | các bản trên | timing ECDSA ~300 ns | F |
+| CVE-2026-26007 | pyca/cryptography (Python) | < 46.0.5 | 46.0.5 | thiếu kiểm tra nhóm con cho SECT | D |
+| CVE-2026-33895 | node-forge (JS) | 0.7.4–1.3.3 | 1.4.0 | Ed25519 chấp nhận `S ≥ L` | G |
+| CVE-2019-9155 | OpenPGP.js (JS) | ≤ 4.2.0 | 4.2.1 (một số advisory ghi 4.3.0) | ECDH invalid-curve + phản hồi giải mã | D |
+
+#### 6.1.3 Trạng thái được suy ra, không được khẳng định
+
+Trạng thái của mỗi hồ sơ **không** do người viết tự đặt, mà được suy ra bởi một bộ quy tắc (status guard) trong `lab/cve/dossier.py`, theo ADR 0011:
+
+- `reproduced` — dựng được bản thật đúng hoặc tương đương thành phần, và quan sát được đúng hành vi lỗi end-to-end.
+- `partially_reproduced` — xác nhận được đường dẫn mã lỗi và ranh giới phiên bản vá, nhưng **không** khai thác trọn vẹn; hoặc tái lập ở mức **class-level synthetic** (không phải binary gốc).
+- `literature_only` — không đo, không dựng trên host này.
+- `blocked` — đã thử thật nhưng toolchain, mạng hoặc Docker thất bại, **hoặc** host không đủ điều kiện để kết luận (ví dụ đo mức phát hiện ra null, không quan sát được hành vi lỗi).
+
+Ba bất biến được kiểm bằng test: bằng chứng `class_synthetic` **không bao giờ** đạt `reproduced` (bị chặn ở `partially_reproduced`); một lần thử thất bại luôn cho `blocked`; và cờ `partial` của một bản dựng thật chặn ở `partially_reproduced`. Nhờ vậy, báo cáo không thể tự nâng trạng thái bằng cách viết lại văn bản.
+
+Một nguyên tắc vận hành khác: mã của bên thứ ba là dữ liệu không tin cậy. Việc dựng và chạy diễn ra trong container hoặc trong thư mục cô lập dưới `runtime/cve/` (bị gitignore), và không được `import` từ đó. Bộ test chuẩn không phụ thuộc mạng hay Docker; bằng chứng thật được sinh riêng qua lệnh tái lập có cờ `--live`.
+
+### 6.2 Nhóm `reproduced`
+
+#### 6.2.1 CVE-2015-7940 — Bouncy Castle
+
+Hồ sơ ghi bậc bằng chứng `real_build` trên phiên bản 1.50: receiver ECDH **chấp nhận** một điểm không nằm trên đường cong, và bí mật chung thu được có độ dài 251 bit. Bản 1.51 từ chối cùng điểm đó với thông báo "Invalid point". Vì cả hai phía đều được quan sát trên bản dựng thật của thành phần thật, hồ sơ đạt `reproduced`.
+
+Điểm cần chú ý khi diễn giải: độ dài 251 bit của bí mật chung là một **quan sát** về đầu ra ECDH trên điểm lỗi, không phải một phát biểu rằng khoá đã bị khôi phục. Hồ sơ tái lập hành vi lỗi (chấp nhận điểm off-curve), không tuyên bố đã trích xuất khoá của bất kỳ ai.
+
+#### 6.2.2 CVE-2026-33895 — node-forge
+
+Hồ sơ ghi bậc bằng chứng `real_build` trên node-forge 1.3.3: verifier Ed25519 chấp nhận **cả** chữ ký hợp lệ **và** biến thể `S + L` (scalar không chuẩn). Bản 1.4.0 từ chối biến thể `S + L` trong khi vẫn chấp nhận chữ ký hợp lệ. Đây là một quan sát end-to-end trên binary thật, nên hồ sơ đạt `reproduced`.
+
+Tác động được ghi đúng phạm vi: đây là **signature malleability**, tức cùng một thông điệp có nhiều chữ ký hợp lệ khác nhau, dẫn tới việc vượt chính sách khử trùng lặp và phát lại — **không** phải khôi phục khoá. CVE này cũng xuất hiện trong corpus D5 thông qua trường `cve_tag`, nơi bốn dòng ma trận gắn với nó.
+
+### 6.3 Nhóm `partially_reproduced`
+
+#### 6.3.1 CVE-2016-9121 — go-jose
+
+Đây là ca thú vị nhất về mặt trung thực. Ở phiên bản v1.0.3, thư viện go-jose **không từ chối** khoá công khai tạm thời (epk) không nằm trên đường cong đã khai báo — đúng như mô tả của advisory. Tuy nhiên, khi điểm lỗi được chuyển tiếp xuống thư viện chuẩn của Go, `crypto/elliptic` ném panic với thông báo "ScalarMult was called on an invalid point", nên **không có sự rò rỉ âm thầm**. Ở phiên bản v1.0.4, chính go-jose từ chối ở bước phân tích header với thông báo "X/Y are not on declared curve".
+
+Như vậy, đồ án xác nhận được cả hai điều: đường dẫn mã lỗi tồn tại ở lớp thư viện, và bản vá nằm ở đúng ranh giới phiên bản. Nhưng chuỗi khai thác không trọn vẹn vì thư viện chuẩn hiện đại đóng vai trò chốt chặn. Trạng thái `partially_reproduced` là kết luận đúng, và nó minh hoạ rằng một lỗi "thiếu kiểm tra" ở một lớp có thể bị vô hiệu hoá bởi một lớp khác — điều không làm cho lỗi biến mất, nhưng làm thay đổi tác động thực tế.
+
+#### 6.3.2 CVE-2024-31497 — PuTTY trên P-521
+
+Đây là hồ sơ có chất lượng bằng chứng được nâng lên trong quá trình làm đồ án. Ban đầu, việc khôi phục khoá P-521 bị giới hạn bởi chi phí tính toán (compute-bound). Sau khi áp dụng recentering, đồ án **khôi phục được khoá P-521 thật trên đường cong thật**: 80 chữ ký, lattice số chiều 82, rút gọn bằng LLL, có recentering.
+
+Tuy nhiên, trạng thái vẫn là `partially_reproduced`, và đây là một quyết định có chủ đích. Các chữ ký là **synthetic**: đồ án tự tạo độ thiên lệch 9 bit trên nonce, không dựng binary PuTTY. Bộ quy tắc trạng thái chặn bằng chứng `class_synthetic` ở `partially_reproduced`, và hồ sơ ghi rõ điều đó. Nói cách khác, đồ án đã nâng **chất lượng** bằng chứng (từ "chưa khôi phục được" thành "khôi phục được khoá thật trên đường cong thật") mà không nâng **trạng thái** — đúng theo tinh thần trung thực đã ghi ở ADR 0012.
+
+#### 6.3.3 CVE-2026-26007 — pyca/cryptography
+
+Lỗi là thiếu kiểm tra nhóm con bậc nguyên tố cho các đường cong nhị phân (SECT). Hồ sơ ghi hai phần tách biệt:
+
+- **Thăm dò thật** trên pyca/cryptography 45.0.0: lớp SECT tồn tại, đường cong được hỗ trợ, API có sẵn, nhưng điểm bậc nhỏ **không** được chấp nhận trên bản này (`small_order_point_accepted = false`).
+- **Minh hoạ lớp lỗi** trên receiver của Track D: một receiver không kiểm tra nhóm con chấp nhận điểm bậc 3, còn receiver có kiểm tra thì từ chối; điểm dùng là `(61610, 45872)` trên đường cong có bậc chính 65268.
+
+Vì chưa dựng được một witness off-subgroup thật trên binary pyca, hồ sơ ở `partially_reproduced` và phần hướng dẫn xác nhận cần build OpenSSL có hỗ trợ SECT cùng số học `GF(2^m)`: <!-- PENDING:cve-2026-26007-sect-witness -->. Đây là một ví dụ điển hình của việc tách "thăm dò trên bản thật" khỏi "minh hoạ lớp lỗi": cả hai đều có giá trị, nhưng chỉ một trong hai mới là bằng chứng về thành phần cụ thể.
+
+### 6.4 Hồ sơ `blocked` — CVE-2024-13176 (OpenSSL)
+
+Đây là hồ sơ duy nhất ở trạng thái `blocked`, và trạng thái đó phản ánh đúng những gì đã và chưa làm được.
+
+**Điều đã làm**: hai bản dựng thật OpenSSL 3.0.15 (bản lỗi) và 3.0.16 (bản vá) được dựng từ tarball ghim theo SHA-256 trong image `ecclab/openssl`, và được đo ở mức phát hiện: ký ECDSA trên P-521, 3000 chữ ký mỗi bản, bộ đếm phần cứng `cntvct_el0` ở 25 MHz (40 ns mỗi tick), không phải RDTSC. Kết quả: median 5 157 560 ns so với 5 152 320 ns, chênh 5 240 ns (khoảng 0,10%), khoảng p10–p90 chồng lấn, `detectable = false`. Record đầy đủ nằm ở `data/public-corpus/D6/openssl-cve-2024-13176-timing.json`.
+
+**Điều chưa làm**: chưa thử trích khoá (`key_extraction_attempted = false`, `key_recovered = false`), và phép đo chuẩn ở mức ~300 ns trên host Linux x86_64 có ghim nhân và tắt turbo chưa được thực hiện: <!-- PENDING:track-f-x86-64-pinned -->.
+
+**Vì sao là `blocked` chứ không phải `literature_only`**: hồ sơ này đã được đồng bộ với record D6 vào ngày 17/12/2026. Trước đó, dossier ghi `literature_only` trong khi D6 đã có record đo thật — một mâu thuẫn được đánh giá độc lập phát hiện. Trạng thái `blocked` phản ánh chính xác hơn: đồ án **đã thử thật**, nhưng host không đủ điều kiện để kết luận, và không quan sát được hành vi lỗi. Theo bộ quy tắc trạng thái, một lần thử không quan sát được hành vi lỗi không bao giờ được nâng lên `reproduced` hay `partially_reproduced`.
+
+Cần nhấn mạnh điều báo cáo **không** nói: kết quả null ở mức phát hiện không phải bằng chứng rằng CVE-2024-13176 không tồn tại hay không quan sát được. Nó chỉ nói rằng trên host aarch64 với bộ đếm 40 ns, ở mức phát hiện, hai bản dựng không phân biệt được.
+
+### 6.5 Hồ sơ `literature_only` — CVE-2019-9155 (OpenPGP.js)
+
+Hồ sơ này được ghi nhận từ bảng của bản Revised và các advisory công khai; **không** có bản dựng OpenPGP.js nào được dựng trong lab, cũng không có oracle nào được chạy. Lớp lỗi là ECDH invalid-curve kết hợp với phản hồi giải mã: thông điệp giả mạo cộng với phản hồi thành công/thất bại tạo thành một oracle thích ứng để khôi phục khoá ECDH.
+
+Có một điểm cần ghi lại về sự không chắc chắn của nguồn: một số advisory ghi phiên bản vá là 4.2.1, trong khi OSV gắn bản vá với 4.3.0. Hồ sơ ghi cả hai, thay vì chọn một cách âm thầm.
+
+Hạng mục còn mở tương ứng là dựng bản dựng OpenPGP.js và một oracle thật: <!-- PENDING:cve-2019-9155-build -->.
+
+### 6.6 Đối chiếu hai bảng và bài học
+
+Đối chiếu bảng trạng thái với bảng so sánh trước/sau vá, có thể rút ra bốn bài học.
+
+**Bài học 1 — "Thiếu một bước kiểm tra" là mẫu số chung của nhiều CVE.** Bốn trong bảy hồ sơ (Bouncy Castle, go-jose, pyca, OpenPGP.js) thuộc về cùng một lớp: bỏ kiểm tra điểm đầu vào hoặc bỏ kiểm tra nhóm con. Chính vì vậy, một control duy nhất (`SEC-C01`) phủ được nhiều CVE khác nhau, và bài học cho nhà phát triển là rất cụ thể: kiểm tra điểm trước khi nhân vô hướng, và kiểm tra nhóm con khi `h > 1` hoặc khi dùng đường cong nhị phân.
+
+**Bài học 2 — Ranh giới vá không phải lúc nào cũng trùng với phiên bản đóng gói.** Việc đính chính go-jose từ 1.0.5 sang 1.0.4 cho thấy tầm quan trọng của việc đọc advisory gốc thay vì sao chép từ đề xuất. Một kết luận "đã vá" dựa trên phiên bản sai sẽ dẫn tới việc kiểm thử nhầm bản.
+
+**Bài học 3 — Một lớp phòng thủ khác có thể che khuất tác động, nhưng không xoá lỗi.** Trường hợp go-jose cho thấy thư viện chuẩn hiện đại panic thay vì rò rỉ âm thầm. Điều này làm giảm tác động thực tế, nhưng lớp lỗi vẫn tồn tại ở thư viện ứng dụng, và một môi trường với thư viện chuẩn cũ hơn có thể không có chốt chặn đó.
+
+**Bài học 4 — "Đã thử và không thấy" khác với "không tồn tại".** Hồ sơ OpenSSL là ví dụ rõ nhất: có bản dựng thật, có phép đo thật, có record đã commit — và kết quả null. Báo cáo giữ nguyên trạng thái `blocked` thay vì hạ xuống `literature_only` (vì đã thử) hay nâng lên `partially_reproduced` (vì không quan sát được hành vi lỗi).
+
+### 6.7 Giới hạn của chương
+
+Ba giới hạn cần được nêu rõ.
+
+Thứ nhất, bằng chứng của chương này là **hỗn hợp** giữa bản dựng thật và mô phỏng mức lớp lỗi; mỗi hồ sơ ghi rõ loại bằng chứng của nó, và cột ghi chú trong bảng so sánh nêu rõ phần nào không phải binary gốc.
+
+Thứ hai, một số verdict dựa trên cache đã commit thay vì chạy lại: đánh giá độc lập ghi rõ rằng verdict của Bouncy Castle không được chạy lại trong phiên đó, mà chỉ kiểm cache đã commit.
+
+Thứ ba, nội dung dossier chưa được đối chiếu đầy đủ với advisory công khai bởi một bên thứ ba; đánh giá độc lập ghi nhận điều này trong danh sách "chưa kiểm chứng", đặc biệt là ranh giới phiên bản của CVE-2024-13176.
+
+Cuối cùng, toàn bộ chương này nằm trong phạm vi một phòng thí nghiệm môn học chạy cục bộ. Đồ án không nhắm vào hệ thống thật, không phát hành exploit cho sản phẩm thật, và mọi mô tả về hành vi lỗi đều nhằm mục đích giải thích cơ chế và kiểm chứng bản vá.
 
 ## Corpus & tái lập
 
@@ -131,13 +954,124 @@ Corpus D1–D8 (nhãn historical/synthetic/ctf-style), backup/restore, clean-reb
 | D5 | synthetic | 1 |
 | D6 | synthetic | 3 |
 | D7 | historical | 7 |
-| D8 | ctf-style | 4 |
+| D8 | ctf-style | 9 |
 
-> _[Phần văn xuôi: tác giả hoàn thiện]_
+### 7.1 Registry: nhãn, băm và phạm vi của corpus
+
+Bảng registry ở đầu chương đến từ `data/public-corpus/registry.json`, được tái sinh trong container ngày 18/12/2026 (`generated_at = 2026-12-18T09:12:06Z`) bằng `python -m lab.corpus.registry`. Registry có tám mục, phủ `D1–D8`, và **24 artifact**. Mỗi mục ghi `id`, `label`, `source_type`, `description` và danh sách artifact; mỗi artifact ghi `artifact_id`, `relative_path`, `sha256`, `size`, `media_type`. Nhờ đó, một người đọc có thể kiểm tra bất kỳ tệp nào trong corpus bằng `sha256sum` mà không cần tin lời báo cáo.
+
+Nhãn chỉ có ba giá trị và được kiểm bằng enum của schema: `synthetic` (D1–D6), `historical` (D7) và `ctf-style` (D8). Sự phân biệt này quan trọng hơn vẻ ngoài của nó. `historical` nghĩa là dữ liệu gắn với một lỗ hổng đã công bố và có provenance truy được tới advisory gốc; `synthetic` nghĩa là dữ liệu do chính repo sinh ra để minh hoạ một cơ chế; `ctf-style` nghĩa là bài toán có dạng thử thách, có ground truth bị giữ lại. Không có mục nào được gắn nhãn là dữ liệu thật của một sản phẩm thật.
+
+Có hai điểm lệch giữa bảng registry hiện tại và văn bản nghiệm thu cũ, và báo cáo ghi lại thay vì làm cho chúng khớp giả tạo. Thứ nhất, gate Q3 trong `docs/experiments/acceptance.md` được viết ngày 03/12/2026 khi registry mới phủ D1–D7 (test `test_registry_has_all_seven`); nay registry phủ D1–D8. Thứ hai, nhãn của D5 đã được sửa từ `ctf-style` thành `synthetic` trong phiên 17/12/2026, và D8 được thêm nhãn `ctf-style`. Cả hai thay đổi đều được ghi trong chính `acceptance.md`; không có nhãn nào bị sửa âm thầm.
+
+### 7.2 Từng corpus một
+
+**D1 — tham số đường cong (`curves.json`).** Mười hai đường cong: năm đường cong toy bậc nguyên tố (`toy16`, `toy20`, `toy24`, `toy28`, `toy32`), ba đường cong chuẩn (P-256, secp256k1, P-521) và bốn đường cong "unsafe" dùng để giảng dạy (bậc mịn, dị thường, kỳ dị, siêu đẳng). Mỗi bản ghi có `p`, `a`, `b`, `Gx`, `Gy`, `n`, `h` ở dạng chuỗi thập phân, cùng các cờ `discriminant_ok`, `generator_on_curve`, `n_prime`, `generic_security_bits`. Đây là nơi duy nhất trong corpus chứa tham số đường cong chuẩn, và nó chỉ chứa **tham số** — không có phép đo nào trên các đường cong chuẩn.
+
+**D2 — benchmark ECDLP (`ecdlp-benchmarks.json`).** 120 dòng trial (6 ô × 20 trial) của baseline A cộng 6 dòng tổng hợp, kèm metadata đo. Ba cột `cpu_seconds`, `memory_bytes`, `timer_ticks` được đo thật trong phiên 18/12/2026; `cpu_cycles` vẫn `null` kèm lý do `EPERM`. Chi tiết nằm ở mục 5.1.3.
+
+**D3 — chữ ký thiên lệch (`biased-signatures.json`).** Bốn tập: `D3-p521-msb9-80` (80 chữ ký P-521, 9 bit cao của nonce bằng 0, nhãn `synthetic` ở mức lớp lỗi PuTTY chứ không phải bản dựng PuTTY), `D3-toy32-msb8-40`, và hai đối chứng âm `D3-rfc6979-toy32-40` (nonce RFC 6979, không thiên lệch) cùng `D3-nonce-reuse-toy32-2` (dùng lại nonce). Mỗi tập ghi `key_id`, khoá công khai, `nonce_class`, `leaked_bits_class` và số lượng.
+
+**D4 — điểm invalid-curve (`points.json`).** Mười điểm trên đường cong toy `y² = x³ + 2x + 54` trên `F_65519` (bậc 65357): hai điểm hợp lệ, năm điểm thuộc nhóm con bậc nhỏ, điểm vô cực, một điểm ngoài miền toạ độ và một điểm nằm ngoài đường cong. Mỗi điểm có ba nhãn kết quả tách biệt (`validator_result`, `protocol_result`, `vulnerable_behavior`) — chi tiết ở mục 4.1.2.
+
+**D5 — ma trận xác minh (`verification.json`).** Mười hai fixture trên ba sơ đồ (secp256k1, Ed25519, JWT ES256), 28 dòng ma trận, sáu adapter, năm thư viện; mọi dòng đều `match = true`. Chi tiết ở mục 4.4.
+
+**D6 — vết thời gian (ba artifact).** `timing-traces.jsonl` (100 000 vết, 22 675 456 byte ≈ 21,6 MiB), `timing-metadata.json`, và `openssl-cve-2024-13176-timing.json` — bản ghi phép đo mức phát hiện trên hai bản dựng OpenSSL thật. Ba tệp này có ba vai trò khác nhau và không nên gộp làm một: tệp vết là dữ liệu tổng hợp, metadata mô tả cách đo, còn bản ghi OpenSSL là phép đo trên phần mềm thật với kết quả null.
+
+**D7 — hồ sơ CVE (bảy tệp).** Bảy dossier `CVE-*.json` cộng `summary.json`. Phân bố trạng thái là 2 `reproduced`, 3 `partially_reproduced`, 1 `literature_only`, 1 `blocked`; `summary.json` ghi `generated_from = committed`, nghĩa là bảng tổng hợp được sinh từ chính các dossier đã commit chứ không phải từ một con số gõ tay.
+
+**D8 — thử thách lattice và bộ sinh yếu (chín tệp).** Bốn tệp ctf-style do `lab/track_e/ctf_corpus.py` sinh (`msb_known` 48 chữ ký, `lsb_known` 48, `window` 14, `linear` 2) và năm tệp do `lab/corpus/d8_low_entropy.py` sinh trong phiên 18/12/2026: ba tệp dương (`prng_lcg_public` 12 chữ ký, `prng_mt19937` 8, `truncated_nonce` 8) và hai đối chứng âm (`prng_mt19937_full_width`, `csprng_rfc6979`, đều 12 chữ ký, `nonce_bits = 256`). Mỗi tệp chỉ chứa `public_key`, `signatures`, `nonce_bits`, mô tả công khai của bộ sinh, `expected_solver_outcome` và `ground_truth`; khoá `d`, các nonce và seed sinh dữ liệu **không** được ghi vào tệp. Chi tiết ở mục 4.2.4.
+
+### 7.3 Cách ly ground truth
+
+Corpus công khai chỉ là một nửa của bài toán tái lập; nửa còn lại là việc giữ ground truth ngoài tầm tay của solver. Cơ chế đang dùng được mô tả trong `docs/experiments/truth-isolation.md`:
+
+- Ground truth nằm ở `runtime/truth/<run_id>/`, là thư mục anh em của `runs/`; chỉ adapter ghi, chỉ evaluator đọc. Thư mục được `chmod 0700`, tệp `0600`.
+- Solver chạy như một tiến trình con với `cwd = runs/<run_id>/` và môi trường chỉ gồm `PATH`, `PYTHONPATH`, `PYTHONHASHSEED`; mọi biến khác — kể cả biến chứa đường dẫn tới truth — bị loại bỏ.
+- Runner băm các tệp truth ngay sau `prepare()` và các input công khai ngay trước khi chạy solver, giữ digest trong bộ nhớ. Nếu solver sửa hay xoá input công khai, hoặc sửa/thêm tệp truth, run bị đánh `failed` với `outcome = inconclusive` và `detail.reason = "inputs modified by solver"`.
+- Evaluator lấy khoá công khai `Q` và đường cong từ thư mục truth, **không** từ thư mục công khai, và luôn xác minh candidate bằng toán (`d·G = Q`), không tin báo cáo của solver.
+- Số liệu do solver tự khai chỉ được giữ trong một danh sách cho phép (`group_ops`, `steps`, `lattice_dim`, `bkz_block_size`, `candidates`), đặt dưới `metrics.solver`, và không được ghi đè số đo của runner hay adapter.
+
+Hai test canh hai bất biến quan trọng nhất: `test_truth_not_in_public` và `test_solver_env_scrubbed` trong `lab/tests/test_runner.py`.
+
+Giới hạn của cơ chế này phải nói thẳng. Đây **không** phải sandbox hệ điều hành: một solver cố ý gian lận vẫn đọc được tệp truth nếu biết đường dẫn tuyệt đối, vì nó chạy cùng user. Cách ly bằng container hoặc user riêng vẫn là hạng mục mở. Nghiêm trọng hơn ở phạm vi track: cơ chế tiến trình con + scrub môi trường + digest áp dụng cho các track chạy qua runner (A và D), còn các thí nghiệm Track E, F, G gọi solver và translator **trong cùng tiến trình** lab, nên không có ranh giới tiến trình giữa solver và ground truth. Bù lại, ground truth không được ghi vào artifact công khai và evaluator luôn kiểm tra bằng toán. Đây là giới hạn đã biết (mục L4 của `docs/report/independent-review.md`), không phải một cơ chế bảo mật.
+
+### 7.4 Tái sinh corpus và ý nghĩa của chữ "tái lập"
+
+Mỗi corpus có một lệnh tái sinh riêng, đều chạy trong container `ecclab/lab` (Linux aarch64, `Linux-7.0.0-1013-oracle-aarch64-with-glibc2.36`, Python 3.12.16, `gcc (Debian 12.2.0-14+deb12u1) 12.2.0`):
+
+| Corpus | Lệnh | Ghi chú |
+|---|---|---|
+| D2 | `python -m lab.corpus.d2_benchmark` | ~52 s cho 120 tiến trình con |
+| D6 | `python -m lab.corpus.d6_timing` | ~5 s |
+| D8 (phần mới) | `python -m lab.corpus.d8_low_entropy` | sinh 5 tệp low-entropy/PRNG |
+| Registry | `python -m lab.corpus.registry` | bắt buộc sau mỗi thay đổi corpus |
+
+`lab/tests/test_corpus_registry.py` dựng lại registry rồi so với bản đã commit, nên bước tái sinh registry là bắt buộc chứ không phải thói quen. Phiên 18/12/2026 đã chạy đúng bốn lệnh trên; bản ghi chi tiết nằm trong `docs/experiments/corpus.md`.
+
+Chữ "tái lập" ở đây cần được đọc đúng. Với các corpus **dữ liệu** (D1, D3, D4, D5, D7, D8), tái lập nghĩa là sinh lại được cùng cấu trúc, cùng nhãn, cùng ràng buộc, và — với các tệp đã commit — cùng băm SHA-256. Với các corpus **phép đo** (D2, D6), tái lập nghĩa là chạy lại được cùng quy trình đo trên cùng loại host, chứ **không** phải bit-for-bit. Bản ghi phiên 18/12 nêu rõ: `cpu_seconds`, `timer_ticks`, `memory_bytes` của D2 thay đổi giữa các lần chạy; và ở D6, median của ba lớp dài đã đổi từ 33 360 ns sang 26 680–26 681 ns trong khi checksum workload trùng hệt. Nguyên nhân của chênh lệch thời gian đó không được gán, và báo cáo này cũng không gán.
+
+Một hệ quả thực hành: bảng số trong báo cáo được sinh từ artifact đã commit, nên nếu corpus được tái sinh, báo cáo phải được sinh lại. Đó chính là lý do `python -m lab.reporting.thesis` là bước cuối của mọi phiên làm việc, và là lý do chương này liệt kê lệnh thay vì chỉ liệt kê kết quả.
+
+### 7.5 Sao lưu, khôi phục và clean-rebuild
+
+Bằng chứng và corpus cần một quy trình sao lưu có kiểm chứng, vì "có file backup" không đồng nghĩa với "khôi phục được".
+
+`scripts/ops/backup.sh` đóng gói `runs/` và `data/public-corpus/` thành một tarball `.tar.gz` bằng `uv run python -m lab.ops.backup`, đặt trong `runtime/backup/` với tên theo dấu thời gian UTC; nếu Postgres của lab đang chạy ở `127.0.0.1:55432` thì script kèm thêm một bản `pg_dump`, và nếu `pg_dump` thất bại thì script xoá bản SQL, giữ tarball và báo lỗi thay vì để lại một bản dump dở dang.
+
+`scripts/ops/restore.sh` gọi `lab.ops.backup.restore` vào một thư mục đích. Phần lõi `lab/ops/backup.py` làm ba việc: `digest_tree` tính SHA-256 cho mọi tệp dưới một gốc theo đường dẫn tương đối đã sắp xếp (bỏ qua symlink); `backup` thêm các đường dẫn vào tarball với tên tương đối so với gốc repo; `restore` duyệt từng thành viên và **bỏ qua** mọi thành viên có tên tuyệt đối hoặc chứa thành phần `..`, dùng thêm bộ lọc `data` của thư viện chuẩn để chặn liên kết thoát gốc, và tiếp tục sau khi bỏ qua một thành viên bị từ chối thay vì huỷ cả lần khôi phục. Nhờ vậy một kho lưu trữ bị can thiệp không thể ghi ra ngoài thư mục đích, và cũng không làm hỏng phần còn lại của bản khôi phục. Gate Q6 trong `docs/experiments/acceptance.md` ghi kết quả kiểm: SHA-256 của toàn cây sau khi khôi phục khớp trước khi sao lưu, kể cả tệp rỗng.
+
+`scripts/ops/clean-rebuild.sh` là bài tập tái dựng từ cây sạch: xoá `node_modules`, `runtime`, `.venv` (chỉ những thứ bị `.gitignore`), cài lại bằng `pnpm install --frozen-lockfile` và `uv sync`, rồi chạy `make test`. Script tuyên bố rõ nó phá huỷ **chỉ** các artifact sinh ra hoặc bị bỏ qua, không đụng tới tệp đã theo dõi, và nó được viết cho mục đích kiểm tra bàn giao chứ không phải để chạy hàng ngày.
+
+### 7.6 Hồ sơ triển khai và CI
+
+Hệ thống có sáu hồ sơ triển khai (`standard`, `fixed`, `D_missing_validation`, `E_nonce_bias`, `F_vulnerable_build`, `G_weak_policy`), mỗi hồ sơ là một tệp tham số trong `deploy/profiles/` nạp qua `SWAP_PROFILE`; không còn tệp `deploy/compose/profiles.yml`. Lỗi chỉ được bật qua hồ sơ do người vận hành chọn lúc dựng môi trường, và ứng dụng web không có nút bật hay tắt lỗi — có test canh đúng điều đó (`test_ops_config.py::test_dapp_has_no_fault_toggle`).
+
+CI (`docs/ops/ci.md`, `.github/workflows/ci.yml`) có bốn job và mỗi job có `timeout-minutes`:
+
+| Job | Kiểm cái gì |
+|---|---|
+| `containers` | Bản sao của `make test` nhưng bind-mount từng thư mục cần thiết thay vì cả repo |
+| `lab` | Toolchain trên host: `make db-up`, `make test-host`, `make test-backend`, `make test-chain`, rồi `pytest -m slow lab/tests tests/integration` |
+| `compose-smoke` | Dựng stack compose thật: `make lab-up PROFILE=standard` → healthcheck qua edge HTTPS → `make seed-demo` → `make smoke` → `make lab-switch PROFILE=fixed` → dọn dẹp |
+| `ops` | Kiểm tra tĩnh: parse compose cho sáu hồ sơ, chỉ `edge` publish cổng, mạng nội bộ, hardening từng service |
+
+Job `containers` cố ý **không** mount `runtime/`, `runs/`, `node_modules`, `.venv`, `deploy/certs`, `.env*`; hai thư mục đầu trong container là thư mục rỗng lấy từ `$RUNNER_TEMP`, nên container test vừa không thấy bí mật, vừa không ghi bằng chứng vào checkout. Job `lab` có một bước chặn skip: nếu log chứa `live lab chain unavailable` hoặc `deployments manifest missing` thì job fail — trước đó `tests/integration` luôn bị bỏ qua trong CI mà không ai biết.
+
+Ranh giới trung thực của CI cũng được ghi lại, và báo cáo này nhắc lại vì nó quyết định số nào trong báo cáo **không** đến từ CI: Track F không đo được timing OpenSSL thật (cần image `ecclab/openssl` và core đã ghim; runner GitHub là VM chia sẻ và không phải x86_64 lab); `make cycle`, `make run-track`, `make report`, `make dashboard` chưa có trong CI; `make test-backend-smoke` và `make test-dapp-e2e` chưa có; bốn hồ sơ lỗi chỉ được parse chứ không được dựng stack thật; CI không ghim image theo digest.
+
+### 7.7 Bằng chứng trong repo: `evidence/`
+
+Trước phiên 18/12/2026, bằng chứng chạy thật chỉ tồn tại trên host đo: `runs/` bị `.gitignore` (dòng 11) vì hai lý do — manifest và `cycle.json` ghi đường dẫn **tuyệt đối** của host, và run oracle đơn lẻ của Track D (`runs/D-*/`) chứa `candidate.json` với khoá riêng mà solver thu được. Nay repo có thêm `evidence/`: bản đã biên tập của `runs/`, chỉ gồm manifest và artifact công khai, đường dẫn tương đối, **không** có ground truth. `runs/` nguyên bản vẫn bị bỏ qua.
+
+Trạng thái git được ghi chính xác: `evidence/` đi kèm repo ở commit **sau** commit đã sinh ra nó, và `evidence/index.json` ghi `git_commit` của commit sinh bộ bằng chứng (không phải của commit chứa nó) — nhờ vậy người đọc biết bằng chứng khớp với mã nào. Bảng chi tiết từng tệp nằm ở mục 10.1 và được generator sinh trực tiếp từ `index.json`.
+
+`evidence/extract_evidence.py` (chỉ dùng thư viện chuẩn, dùng `jsonschema` nếu có để kiểm manifest theo schema) áp dụng sáu quy tắc và dừng ngay bằng `SystemExit` khi một quy tắc bị vi phạm — không bao giờ "sửa cho qua":
+
+1. Chọn vòng lặp (cycle) mới nhất theo tên của mỗi track D/E/F/G cộng đúng hai run phía của nó.
+2. Chỉ sao chép tệp JSON mà manifest của run đó liệt kê, trong danh sách cho phép `ALLOWED_ARTIFACTS` (`cycle.json`, `sweep.json`, `sweep_n.json`, `analysis.json`, `collection.json`, `comparison.json`, `before_after.json`), cộng chính `manifest.json`; không sao chép thư mục con, không sao chép `runs/D-*/`, không sao chép `truth/`.
+3. Viết lại đường dẫn: `artifacts[].relative_path` thành tương đối so với thư mục run; `before.manifest` / `after.manifest` trong `cycle.json` thành tương đối so với thư mục cycle và trỏ tới bản sao trong `evidence/`; **mọi** đường dẫn tuyệt đối còn lại trỏ vào repo trong payload (ví dụ `run_dir` mà `comparison.json` của Track D ghi cho run oracle) thành tương đối so với gốc repo, kèm **đường dẫn trường** đã sửa trong `rewritten`. Tệp không có gì để sửa được sao chép **nguyên byte**.
+4. Quét bản sao: không chuỗi nào là đường dẫn tuyệt đối, không khoá bí mật nào lọt qua.
+5. Ghi `evidence/index.json` với nguồn, SHA-256 gốc, SHA-256 bản sao, commit và thời điểm trích xuất.
+6. Với artifact **độc lập** — tệp không thuộc run nào nên không có `artifacts[]` để dựa vào (`sweep_n.json`, `lattice_profile.json`, và bộ bằng chứng Track F `TRACK_F_EVIDENCE_FILES`) — chỉ sao chép khi tên tệp nằm trong danh sách cho phép riêng; đường dẫn tuyệt đối trỏ vào repo được viết lại thành tương đối và **ghi đường dẫn trường** đã sửa vào `rewritten` (không ghi giá trị cũ, để chính index không chứa đường dẫn máy đo); tệp không có gì để sửa được sao chép **nguyên byte**.
+
+Sáu quy tắc đó cũng được viết thành `evidence/README.md`, để người đọc không phải suy ra từ mã. Index có **36 mục** (14 `artifact`, 12 `run-manifest`, 8 `track-f-evidence`, 1 `lattice-profile`, 1 `sweep`), tổng dung lượng **68 787 byte**; `extracted_at = 2026-12-18T10:16:25Z`, `git_commit = 61bb18ae…` (nguồn `env GIT_COMMIT`), `source_runs_git_commit = 61bb18ae…`, `schema_validated = true`. Chuỗi `selection` của index ghi: “cycle mới nhất theo tên của mỗi track D/E/F/G + hai run phía của nó + sweep N P-521 mới nhất + hồ sơ lattice Track E mới nhất + bằng chứng Track F của run không có manifest mới nhất”. Mỗi mục ghi `path`, `kind`, `source`, `source_sha256`, `source_size`, `sha256`, `size` và danh sách trường đã được viết lại; các mục manifest ghi thêm `run_id`, `track`, `profile`, `outcome`, `created_at`.
+
+Hai điều cần nói thẳng về phạm vi. Thứ nhất, `p256_crt.json` của nhánh P-256 (mục 4.1.4) **không** nằm trong `evidence/`: nó chứa `d mod M` mà kẻ tấn công thu được, nên chỉ số liệu tổng hợp được ghi trong báo cáo và `docs/experiments/track-d.md` §D06. Thứ hai, `source_runs_git_commit` là commit mà **runner** ghi lúc chạy (đọc từ `environment.json` của một run nguồn), nên nó có thể khác `git_commit` của index: index nói "bằng chứng này được trích xuất ở commit nào", còn `source_runs_git_commit` nói "run nguồn được sinh ở commit nào". Trong bộ bằng chứng hiện tại hai giá trị **trùng nhau**, vì cả bốn vòng lặp được chạy lại trên đúng cây làm việc sinh ra bộ bằng chứng. Điều đó đòi hỏi một sửa chữa nhỏ: `lab/common/environment.py` trước đây bỏ qua `$GIT_COMMIT` mà `make` đã truyền vào container, nên mọi run sinh trong container ghi `git_commit: "unknown"` vào `environment.json` trong khi manifest của chính run đó ghi commit thật; nay hàm đọc biến môi trường trước, rồi mới hỏi `git`, rồi mới `"unknown"` — có test khoá lại.
+
+### 7.8 Giới hạn của corpus
+
+Corpus này được dựng để trả lời các câu hỏi về **cơ chế**, và giới hạn của nó là giới hạn của chính các câu hỏi đó:
+
+- **Không có dữ liệu thật của sản phẩm thật.** D1–D6 và D8 là dữ liệu do repo sinh; chỉ D7 gắn với lỗ hổng đã công bố, và ngay cả ở D7, ba trong bảy hồ sơ chỉ tái lập ở mức lớp lỗi chứ không phải binary gốc.
+- **D6 không phải phép đo CVE.** Workload là bản đứng thay tổng hợp cho phép nhân vô hướng (`work_scale = 20000`), `host_suitable_for_cve_timing = false`; bản ghi OpenSSL thật là một phép đo mức phát hiện với kết quả null.
+- **D2 không có đường cong chuẩn.** ECDLP tổng quát trên P-256 hay secp256k1 cần khoảng `2^128` phép nhóm; một dòng "cỡ nhỏ" cho đường cong chuẩn chỉ có thể là phép tính không thể chạy hoặc một đường cong toy đội tên đường cong chuẩn.
+- **Hai đối chứng âm ở D8 không phủ mọi bộ sinh yếu.** Chúng cho thấy "PRNG yếu nhưng đầu ra đủ 256 bit" và "nonce RFC 6979" không thu hồi được khoá; chúng không phủ việc khôi phục **trạng thái** của MT19937, vốn là một đường tấn công khác và không được tuyên bố ở đây.
+- **Tái lập không đồng nghĩa với tái tạo bit-for-bit** đối với các corpus phép đo, như đã nêu ở mục 7.4.
 
 ## Đánh giá & thống kê
 
-Thống kê: success rate theo N/Q, CI 95%, p-value, đo trước/sau vá cùng ngân sách (xem các gate Q0–Q6). Tổng số run: 42.
+Thống kê: success rate theo N/Q, CI 95%, p-value, đo trước/sau vá cùng ngân sách (xem các gate Q1–Q6). Tổng số run: 73.
 
 ### Biểu đồ từ artifact
 
@@ -166,20 +1100,331 @@ Thống kê: success rate theo N/Q, CI 95%, p-value, đo trước/sau vá cùng 
 
 *Track D — chi phí truy vấn trước/sau vá*
 
+![Track E — success rate theo N (95% CI)](figures/track-e-success-vs-n.png)
+
+*Track E — success rate theo N (95% CI)*
+
 ![transaction-flow](figures/transaction-flow.png)
 
 *transaction-flow*
 
-> _[Phần văn xuôi: tác giả hoàn thiện]_
+### 8.1 Cách đọc các con số trong báo cáo
+
+Chương này không thêm thí nghiệm mới; nó đặt mọi con số của các chương trước vào một khung đọc thống nhất, và nói rõ chỗ nào khung đó **không** đủ để kết luận.
+
+Báo cáo dùng ba loại số, và người đọc cần biết mình đang đọc loại nào:
+
+- **Số đo** — đọc được từ artifact: median thời gian, số truy vấn oracle, số phép toán nhóm, tỉ lệ thành công, độ chính xác trên holdout. Đây là loại số duy nhất được dùng để kết luận.
+- **Số mô hình** — ước lượng từ tham số đại diện, ví dụ bảng `W_eff` ở chương 2. Bảng đó ghi rõ nó là *model estimate*, không phải số đo.
+- **Số trích dẫn từ đề bài** — các mốc công bố (PuTTY, Minerva, TPM-FAIL). Chúng chưa được kiểm chứng độc lập trong repo và không được dùng làm mục tiêu phải đạt.
+
+Bốn quy tắc thống kê được áp dụng xuyên suốt:
+
+1. **Lưới tham số chốt trước khi chạy.** Sweep của Track E dùng `run_e.GRID` cố định; việc tinh chỉnh và tập holdout được tách riêng.
+2. **Giữ mọi trial, kể cả thất bại.** Tỉ lệ thành công luôn đi kèm số trial và khoảng tin cậy Wilson 95%; các cấu hình quá ít dữ liệu (ví dụ 8-bit/4 chữ ký) được giữ lại với tỉ lệ 0,0 chứ không bị xoá.
+3. **Quyết định bằng cỡ hiệu ứng và khoảng tin cậy trước, p-value sau.** Mọi bảng phân tích đều ghi `ci_also_reported_not_only_p = true`.
+4. **Kết quả null luôn đi kèm giới hạn nhạy.** `p > 0,05` không được dịch thành "không có rò rỉ"; nó chỉ nói rằng ở cỡ mẫu và độ phân giải này, không phân biệt được.
+
+### 8.2 Tổng hợp run và bản bằng chứng trong `evidence/`
+
+Bảng tổng hợp run ở đầu chương 4 (track, tổng run, phân bố theo status) được sinh từ `runs/` của host đo, nơi mọi status — kể cả `failed` và `timed_out` — đều được liệt kê. Bản bằng chứng trong `evidence/` chỉ giữ phần chọn lọc: 12 manifest gồm bốn vòng lặp `cycle` và hai run phía của mỗi track. Vì vậy hai con số khác nhau là đúng và không mâu thuẫn: `runs/` là toàn bộ lịch sử trên host, `evidence/` là bản biên tập của bốn vòng lặp mới nhất.
+
+Bốn vòng lặp trong `evidence/cycles/*/cycle.json` cho cùng một verdict `fixed_verified`, và mỗi vòng ghi `attack_unchanged = true` cùng `parameter_changed` là đường dẫn tệp hồ sơ trước/sau:
+
+| Track | Trước (hồ sơ lỗi) | Sau (hồ sơ `fixed`) | Verdict |
+|---|---|---|---|
+| D | `D_missing_validation` → `recovered`, 111 truy vấn, 5/5 residue | `fixed` → `blocked`, 111 truy vấn, 0/5 residue, `ambiguous = {3, 7, 11, 37, 53}` | `fixed_verified` |
+| E | `E_nonce_bias` → `recovered`, 10/10 seed | `fixed` → `blocked`, 0/10 seed | `fixed_verified` |
+| F | `F_vulnerable_build` → `detected` | `fixed` → `not_detected` | `fixed_verified` |
+| G | `G_weak_policy` → `accepted_invalid` | `fixed` → `enforced` | `fixed_verified` |
+
+Điểm quan trọng của bảng này không phải là bốn chữ `fixed_verified`, mà là ở chỗ **tấn công giữ nguyên** ở cả hai lần: cùng solver, cùng corpus, cùng seed, cùng ngân sách; khác biệt duy nhất là tệp tham số. Đó mới là điều biến một vòng lặp thành bằng chứng nhân quả thay vì hai lần chạy độc lập.
+
+### 8.3 Thống kê theo từng track
+
+**Track D.** Vòng lặp trong `evidence/` cho 111 truy vấn oracle ở cả hai phía. Bản lỗi khôi phục 5/5 residue nhóm con (bậc 3, 7, 11, 37, 53; tích 452 991 > 65 357 nên ghép CRT trên modulus vượt bậc nhóm), bản vá khôi phục 0/5 và giữ nguyên tập `ambiguous` — tức bản vá không "che" kết quả, nó vẫn trả lời nhưng trả lời từ chối. Số truy vấn không đổi giữa hai lần chạy, nên chi phí của việc vá là bằng không về mặt truy vấn.
+
+**Track E.** Vòng lặp trong `evidence/` (`evidence/track-e/*/sweep.json`) dùng 10 seed, 6 chữ ký, 8 bit cao của nonce bằng 0, đường cong `toy32`: bản lỗi khôi phục 10/10 (`success_rate = 1,0`), bản vá 0/10. Cả hai tệp ghi `failures_kept = true` và `claims_rejected = 0`, nghĩa là không có lời khai nào của solver bị evaluator bác bỏ. Với 10/10, khoảng tin cậy Wilson 95% là [0,72; 1,0] — đủ để nói "cấu hình này luôn thành công trong 10 lần thử", nhưng **không** đủ để nói tỉ lệ thành công thật là 1,0. Các cấu hình rộng hơn của sweep (8-bit/4 chữ ký: 0,0 [0; 0,28]; 6-bit/8 chữ ký: 1,0; secp256k1 với 24 và 40 chữ ký) được trình bày ở mục 4.2 và đều giữ lại cả thất bại.
+
+**Track F.** Có hai đợt đo trong ngày 18/12/2026 và báo cáo giữ cả hai. Vòng lặp trong `evidence/` (`make cycle TRACK=F`, `evidence/track-f/*/analysis.json`): `vuln` median 2000 ns so với 3960 ns, chênh 1960 ns, CI [1960; 1960], p ≈ 3,5·10⁻⁷⁸, cỡ hiệu ứng 1,96, FP/FN = 0,0/0,0 ở ngưỡng 2980 ns (holdout 200/200, accuracy 1,0, CI [0,981; 1,0]); `ct` chênh 0 ns, p ≈ 0,21, `detected = false`, giới hạn nhạy 40 ns. Đợt đo bằng chứng (`lab.track_f.experiments.evidence_run`, `evidence/track-f/20261218T091340Z/`, xem `docs/experiments/track-f.md`): `vuln` median 1960 ns so với 3960 ns, chênh 2000 ns, CI [2000; 2000], p = 1,55·10⁻⁷⁷, cỡ hiệu ứng 2,0; `ct` chênh 0 ns, p = 0,866. Đợt sau bổ sung những thứ vòng lặp không có: **âm tính đối chứng trên số học P-256 thật** (mục 4.3.5), probe hiệu chuẩn timer (mục 4.3.1) và bảng holdout ở cả bốn ô (mục 4.3.3). Cả hai đợt đều trên host aarch64, không ghim nhân, `host_suitable_for_cve_timing = false`.
+
+Một chi tiết của bản vá trong vòng lặp của `evidence/` cần được đọc đúng: `analysis.json` của target `ct` ghi `false_positive_rate = 0,971` và `false_negative_rate = 0,010` tại ngưỡng 3960 ns (holdout accuracy 0,495, CI [0,426; 0,564]). Ngưỡng đó trùng với median của **cả hai** lớp, nên bộ phân loại dự đoán bit 1 cho gần như mọi vết; đây là hành vi thoái hoá của một kênh không có tín hiệu, không phải chỉ số chất lượng. Verdict phát hiện vẫn là `not_detected`. Đợt đo bằng chứng tách bạch điều này rõ hơn bằng cách báo cáo holdout accuracy kèm CI ([0,417; 0,554]) cho cả hai chế độ ngưỡng.
+
+**Track G.** Vòng lặp trong `evidence/` (`evidence/track-g/*/before_after.json`) dùng sáu fixture thuộc sáu lớp gốc: dưới chính sách `low_s=False, range=True` có đúng một fixture không chuẩn được chấp nhận (`accepted_invalid = ["G-malleable-0"]`), dưới chính sách `low_s=True, range=True` không còn fixture nào lọt, và `regressions = []` — tức bản vá không làm hỏng fixture hợp lệ. Ma trận D5 mở rộng (28 dòng, ba sơ đồ, năm thư viện) khớp ở mọi dòng (`match = true`); tám dòng có `expected` khác `expected_policy`, và đó chính là các dòng minh hoạ khoảng cách giữa chính sách hiện tại và chính sách sau khi vá.
+
+**Baseline A/B/C.** Baseline A dùng 20 trial mỗi ô, và tài liệu `docs/experiments/baseline-a.md` tự ghi rõ 20 trial **chưa đủ** để công bố khoảng tin cậy; báo cáo này giữ nguyên giới hạn đó thay vì tính CI trên 20 mẫu rồi gọi nó là kết luận. Baseline B và C là kiểm chứng toán học (Pohlig–Hellman trên bậc mịn 65 296 = 16·7·11·53; công thức đóng cho nonce dùng lại), nên ở đó vấn đề không phải thống kê mà là evaluator xác minh độc lập.
+
+### 8.4 Trạng thái nghiệm thu theo gate
+
+`docs/experiments/acceptance.md` gộp sáu gate Q1–Q6 (các tệp `Q*.md` riêng lẻ đã bị xoá, nội dung giữ nguyên). Trạng thái tại thời điểm viết:
+
+| Gate | Ngày | Trạng thái | Phần còn lại |
+|---|---|---|---|
+| Q1 — Chain | 02/12/2026 | **PASS** | Ngoài phạm vi: token fee-on-transfer/rebasing, huỷ order, nhiều pool |
+| Q2 — Backend + DApp | 02/12/2026 | **PASS** | UI10/UI11 (dashboard lab) thuộc M9 |
+| Q3 — Corpus & tái lập | 03/12/2026 | **PASS** (phần corpus/registry của M8) | Văn bản gate viết khi registry phủ D1–D7; nay phủ D1–D8 |
+| Q4 — Bốn track | 02–03/12/2026 | **CONDITIONAL** | Track D, E, G đạt; Track F đạt ở mức phương pháp, phần đo CVE thực trên x86_64 chưa hoàn thành |
+| Q5 — CVE historical | 03/12/2026 | **CONDITIONAL** | Đo timing ~300 ns trên x86_64; witness SECT cho pyca; build OpenPGP.js |
+| Q6 — Bàn giao | 03/12/2026 | **CONDITIONAL** | Code bàn giao đạt; văn xuôi, slide, video là phần của tác giả |
+
+Hai lưu ý về cách đọc bảng. Thứ nhất, số test trong từng gate là **ảnh chụp tại ngày của gate đó**, không phải tổng hiện tại. Thứ hai, Q4 ở trạng thái CONDITIONAL không phải vì thiếu bằng chứng cho D/E/G mà vì một hạng mục cụ thể — phép đo timing chuẩn trên host x86_64 — chưa thực hiện được; đợt 18/12/2026 đã thu hẹp khoảng trống đó bằng holdout và âm tính đối chứng P-256, nhưng không thay thế được nó.
+
+### 8.5 Kiểm chứng gần nhất
+
+**Phiên 18/12/2026 — số hiện hành** (host Linux aarch64 có Docker + Foundry + gcc; các lệnh `make test-*` chạy trong image `ecclab/*`). Toàn bộ bộ kiểm thử được chạy lại trên cây làm việc cuối cùng, sau khi tái sinh corpus và bộ bằng chứng:
+
+| Bộ | Lệnh | Kết quả |
+|---|---|---|
+| Python fast | `pytest -q lab/tests` | **541 passed / 1 skipped / 5 deselected** (151,50 s) |
+| Python slow | `pytest -q -m slow lab/tests tests/integration` | **6 passed / 2 skipped / 542 deselected** (206,19 s) |
+| forge | `make test-sol-c` (image) · `forge test` (native) | **49 passed** · **47 passed** |
+| TS | `make test-ts-c` | DApp **147 test / 29 tệp**, backend unit **89 test / 11 tệp**, `packages` **14 + 25 test**, typecheck đạt |
+| Backend live | `make test-backend` (anvil + Postgres) | **180 test / 25 tệp** |
+| Smoke | `make smoke` | `SMOKE OK` |
+| Vòng lặp đề bài | `make cycle TRACK=D\|E\|F\|G` | **4/4 `fixed_verified`** |
+
+Hai con số cần đọc đúng. Thứ nhất, `forge` báo 49 trong image `ecclab/foundry` (forge 1.5.1) và 47 với Foundry 1.11.0 native vì **cách đếm invariant**, không phải vì test bị bỏ: `forge test --list` cho cùng 49 test (46 unit + 3 invariant, 9 suite) ở cả hai nơi. Thứ hai, bộ slow còn 2 test `tests/integration/test_onchain_impact.py` bị skip vì cần lab chain sống — đó là skip do môi trường, không phải test đã xanh. Bộ test corpus (`test_corpus_registry.py`, `test_corpus_d1_d6.py`, `test_track_e_experiments.py`, `test_corpus_d8.py`) nằm trong 541 test fast ở trên; báo cáo này được sinh lại trong cùng container và hai tệp test canh nó (`lab/tests/test_thesis.py`, `lab/tests/test_no_dangling_refs.py`) được chạy sau khi sinh.
+
+**Phiên 17/12/2026 (host không có C compiler, không Docker/forge)** — *snapshot lịch sử, không còn là số hiện hành*: `pytest -q lab/tests -m "not slow"` cho 434 passed / 15 failed / 2 skipped / 5 deselected (15 test hỏng thuộc Track F vì thiếu trình biên dịch C); backend unit 86/86 (11 tệp); DApp 139/139 (28 tệp). Tài liệu cũ ghi `357/48/97/96` đã lỗi thời và không được dùng.
+
+Cần nói rõ ranh giới: các con số trên là **ảnh chụp theo phiên**, không phải bảo đảm. Chúng cho biết trạng thái tại thời điểm đo, và một thay đổi corpus hay một host khác sẽ cho con số khác.
+
+### 8.6 So sánh với mốc công bố: đọc thế nào cho đúng
+
+Bảng **so sánh với mốc công bố** nằm ở chương 4 (sinh từ `MILESTONES` trong generator). Ba quy tắc đọc bảng đó:
+
+1. **Cột số lượng đã công bố là số trích từ đề bài**, chưa được kiểm chứng độc lập trong repo. Không dùng chúng làm mục tiêu.
+2. **Chỉ so sánh khi cùng mô hình rò rỉ và cùng ngưỡng đo.** PuTTY là P-521 với 9 bit thiên lệch; sweep mới nhất của đồ án (mục 4.2.5) cũng là P-521 với 9 bit cao bằng 0, nhưng dùng bộ ký **tổng hợp** của lab chứ không phải bản dựng PuTTY, nên chỉ so sánh được về **cỡ độ** của ngưỡng; sweep cũ là `toy32` với 8 bit và 6 chữ ký, còn `D3-p521-msb9-80` là 80 chữ ký **tổng hợp** ở mức lớp lỗi. Vì vậy đồ án **không tái hiện PuTTY**; nó chỉ minh hoạ cùng một cơ chế.
+3. **Với timing, so chiều hướng chứ không so số tuyệt đối.** TPM-FAIL công bố ~40 000 vết trước vá và ~900 vết sau vá; Track F của đồ án so sánh rò rỉ trước/sau trên **cùng một runner**, với cỡ mẫu 200 mỗi lớp và bộ đếm thô 40 ns. Hai con số không cùng thang đo, và báo cáo không đặt chúng cạnh nhau như thể là một.
+
+### 8.7 Những gì thống kê chưa chứng minh được
+
+Danh sách này được giữ ở đây để người đọc không phải tự tìm:
+
+- **Sweep theo số chữ ký `N` đã có** (mục 4.2.5) nhưng nó **không** xác định được một ngưỡng `N` tới hạn: với 10 seed, CI Wilson 95 % của `N = 68` (`[0,0179; 0,4042]`) và `N = 72` (`[0,3968; 0,8922]`) còn chồng nhau, nên báo cáo chỉ nêu "vùng chuyển tiếp nằm giữa `N = 64` và `N = 76`" chứ không kết luận ngưỡng. Đường cong đo trên P-521 với 9 bit cao bằng 0, không phải trên bộ ký của mốc công bố.
+- **Bảng thời gian giải lattice, số chiều và `δ`** theo từng mô hình đã có (mục 4.2.5), nhưng **chưa có đối chiếu độc lập với công cụ ngoài** (ví dụ SageMath): mọi con số đến từ `fpylll` và bộ ký của lab. Ngoài ra `δ` đo được mô tả vector cấu trúc `±n·beff·e_m` chứ không phải chất lượng LLL, nên không so sánh được với con số ~1,02 của lattice ngẫu nhiên.
+- **Phép đo chuẩn ~300 ns trên x86_64 có ghim nhân** chưa thực hiện (mục 4.3.6 và mục 6); kết quả null ở OpenSSL là null **của phép đo mức phát hiện trên host aarch64**, không phải bằng chứng rằng CVE-2024-13176 không quan sát được.
+- **Ghép CRT trên receiver P-256 thật đã chạy** (mục 4.1.4) nhưng mới phủ 84,118 bit trên 256: `d = null` ở cả ba receiver, còn ≈ 2^171,882 ứng viên, và khôi phục đầy đủ đòi hỏi modulus ≥ `n`. Bản x-only chỉ ghim được 1/19 bậc vì 18 bậc lẻ cho tập `{d mod r, −d mod r}`.
+- **`cpu_cycles` của D2** vẫn `null` vì `perf_event_open` bị `EPERM` (mục 5.1.3).
+- **Witness off-subgroup thật trên binary pyca (SECT)** và **bản dựng OpenPGP.js** chưa có (chương 6).
+- **Baseline A với 20 trial mỗi ô** chưa đủ để công bố khoảng tin cậy, theo chính tài liệu của baseline đó.
+- **Cách ly solver của Track E/F/G** là trong cùng tiến trình (giới hạn L4, mục 7.3); evaluator vẫn xác minh bằng toán, nhưng đây không phải sandbox.
+
+Mỗi hạng mục có marker `<!-- PENDING:... -->` tại đúng chỗ nó thuộc về trong văn xuôi, và phụ lục liệt kê đầy đủ.
 
 ## Kết luận
 
-Đóng góp, giới hạn (host M1 cho timing thực; P-521 recovery compute-bound), hướng mở rộng.
+Đóng góp, giới hạn (host Linux aarch64 không đủ chuẩn ~300 ns cho CVE timing; P-521 recovery compute-bound; OpenSSL mới đo detection-level null trong D6, dossier `blocked`), hướng mở rộng.
 
-> _[Phần văn xuôi: tác giả hoàn thiện]_
+### 9.1 Đóng góp của đồ án
+
+Đồ án đặt ra một câu hỏi rất hẹp: một lỗi triển khai ECC có thể được **tái lập, đo, vá và kiểm chứng lại** trong một phòng thí nghiệm đóng, đến mức nào? Bảy đóng góp dưới đây là câu trả lời, và mỗi đóng góp đều gắn với một chương mà người đọc có thể tự kiểm tra.
+
+1. **Bốn track tấn công có vòng lặp đề bài đầy đủ (chương 4, chương 8).** Track D (invalid-curve / small-subgroup trên receiver ECDH), Track E (rò rỉ nonce ECDSA và HNP), Track F (kênh phụ thời gian) và Track G (chính sách xác minh chữ ký) đều chạy theo cùng một vòng lặp: tấn công trên hồ sơ lỗi → đổi **một** tệp tham số sang hồ sơ `fixed` → tấn công lại với solver, corpus, seed và ngân sách giữ nguyên. Cả bốn vòng lặp trong `evidence/` đều cho verdict `fixed_verified`, và `attack_unchanged = true` ở cả bốn. Giá trị của đóng góp này không nằm ở chữ `fixed_verified`, mà ở chỗ chỉ có một biến thay đổi giữa hai lần chạy.
+
+2. **Một corpus công khai có nhãn, có băm và tự kiểm chứng (chương 7).** Corpus `D1–D8` gồm 24 artifact, mỗi artifact ghi `sha256`, `size` và `media_type`; nhãn chỉ có ba giá trị (`synthetic`, `historical`, `ctf-style`) và được kiểm bằng enum của schema. Registry được tái sinh bằng lệnh và có test dựng lại rồi so với bản đã commit, nên "corpus bị lệch khỏi registry" là một lỗi build chứ không phải một rủi ro âm thầm.
+
+3. **Một bộ quy tắc trạng thái trung thực cho 7 hồ sơ CVE (chương 6).** Bảy hồ sơ D7 cho kết quả 2 `reproduced`, 3 `partially_reproduced`, 1 `literature_only`, 1 `blocked`. Trạng thái được **suy ra** từ trường dữ liệu của dossier, không phải gõ tay; và ba hồ sơ `partially_reproduced` nói thẳng rằng chúng tái lập **lớp lỗi**, không phải binary gốc. Đây là đóng góp về phương pháp: nó cho phép một báo cáo nói "tôi chưa làm được" mà vẫn hữu ích.
+
+4. **Một quy trình tách bằng chứng để commit (mục 7.7, phụ lục 10.1).** `evidence/extract_evidence.py` áp dụng sáu quy tắc, dừng ngay khi một quy tắc bị vi phạm, và tạo ra `evidence/` gồm **36 mục** (14 `artifact`, 12 `run-manifest`, 8 `track-f-evidence`, 1 `lattice-profile`, 1 `sweep`) không chứa ground truth, không chứa đường dẫn tuyệt đối và không chứa khoá bí mật. Trước đó, toàn bộ bằng chứng chạy thật chỉ tồn tại trên host đo.
+
+5. **Một phương pháp đo kênh phụ có kiểm chứng (mục 4.3).** Ba thành phần thường bị bỏ qua đã được thực hiện: (i) ngưỡng phân loại được học trên nửa đầu của lần đo và chấm điểm trên nửa sau, với nhãn holdout không bao giờ đưa cho bộ học ngưỡng; (ii) kết quả null trên target tổng hợp constant-time được bổ sung bằng một **âm tính đối chứng trên số học P-256 thật**, cho thấy cùng pipeline vẫn phát hiện được chênh thời gian thật khi implementation không constant-time; (iii) hai mức kết luận — phát hiện rò rỉ và khôi phục khoá — được tách riêng thay vì gộp làm một.
+
+6. **Một hệ thống sản phẩm để thử nghiệm, không chỉ một bộ script (chương 3, chương 7).** Sàn swap EVM cục bộ với Router EIP-712, backend và DApp, envelope JWE, năm vùng tin cậy, container hardening, sáu hồ sơ triển khai, sao lưu/khôi phục có kiểm chứng digest và bốn job CI. Các track tấn công nhắm vào chính hệ thống này, nên tác động của một lỗi được đo trên một sản phẩm có người dùng giả lập chứ không phải trên một hàm thư viện.
+
+7. **Một bộ quy tắc kiểm tra đầu vào X25519 tách riêng (mục 3.7).** ADR 0013 đặt các quy tắc kiểm tra cho X25519 — một họ phép toán khác hẳn ECDH trên đường cong Weierstrass — thay vì áp đặt cùng một bộ quy tắc cho mọi sơ đồ.
+
+### 9.2 Giới hạn của đồ án
+
+Danh sách này được viết để người đọc không phải tự tìm, và nó không được rút gọn theo từng chương:
+
+- **Host đo không đạt chuẩn của đề bài cho phép đo CVE.** Toàn bộ phép đo thời gian chạy trên Linux aarch64, bộ đếm `clock_gettime(CLOCK_MONOTONIC)` với độ phân giải đo được 40,00 ns, không ghim nhân, không kiểm soát turbo; `host_suitable_for_cve_timing = false`. Phép đo chuẩn ở mức ~300 ns trên host x86_64 có ghim nhân **chưa được thực hiện** và không có số liệu nào được suy ra cho nó.
+- **Đường cong toy minh hoạ cơ chế, không ngoại suy được.** Các thí nghiệm trên `toy16`–`toy32` và các đường cong giảng dạy không nói gì về mức an toàn của đường cong chuẩn. Báo cáo không tuyên bố P-256 hay bất kỳ đường cong chuẩn nào bị phá, và không tuyên bố khóa của sản phẩm nào bị lộ.
+- **Track D đã ghép CRT trên receiver P-256 thật nhưng chưa phủ đủ 256 bit.** Nhánh 18/12/2026 ghim 19/19 residue ở bản so sánh cả điểm (modulus ≈ 2^84,118) và 1/19 ở bản x-only; `d = null` ở cả ba receiver, còn ≈ 2^171,882 ứng viên, và khôi phục đầy đủ đòi hỏi tích các bậc nhỏ ≥ `n` (mục 4.1.4, ADR 0014). Receiver là mô hình do repo tự viết, không phải thư viện sản phẩm.
+- **Track E đã có sweep theo số chữ ký `N` và bảng hồ sơ lattice, nhưng chưa có đối chiếu công cụ ngoài.** Sweep cho vùng chuyển tiếp `N ∈ [64, 76]` trên P-521 với 9 bit cao bằng 0; CI của `N = 68` và `N = 72` còn chồng nhau nên không kết luận được ngưỡng. Mọi số trong bảng lattice đến từ `fpylll` và bộ ký của lab; `δ` đo được mô tả vector cấu trúc chứ không phải chất lượng LLL (mục 4.2.5).
+- **Corpus D2 thiếu cột `cpu_cycles`** vì `perf_event_open` bị từ chối (`EPERM`, `kernel.perf_event_paranoid = 4`).
+- **Ba trong bảy hồ sơ CVE chỉ tái lập ở mức lớp lỗi**, một hồ sơ chỉ dừng ở tài liệu và một hồ sơ bị chặn ở mức phát hiện.
+- **Cách ly solver của Track E, F, G là trong cùng tiến trình** (giới hạn L4); evaluator vẫn xác minh bằng toán và ground truth không lọt vào artifact công khai, nhưng đây không phải một sandbox hệ điều hành.
+- **Baseline A với 20 trial mỗi ô chưa đủ để công bố khoảng tin cậy**, theo chính tài liệu của baseline đó.
+- **Bằng chứng có hai bản.** `runs/` nguyên bản bị `.gitignore` và chỉ có trên host đo; `evidence/` là bản biên tập đi kèm repo, gồm bốn vòng lặp mới nhất, sweep `N`, hồ sơ lattice và tám tệp bằng chứng Track F (holdout FP/FN, âm tính đối chứng P-256). Hai thứ **không** vào `evidence/` vì chứa thông tin do tấn công thu được: `candidate.json` của Track D (khoá `d` trên đường cong toy) và `p256_crt.json` (`d mod M`); số liệu tổng hợp của chúng nằm trong mục 4.1.4 và `docs/experiments/track-d.md` §D06.
+- **CI không chạy `make cycle`, `make run-track`, `make report`, `make dashboard`**; bốn hồ sơ lỗi chỉ được parse chứ không được dựng stack thật; CI không ghim image theo digest.
+
+### 9.3 Bài học từ vòng lặp đề bài
+
+Vòng lặp "tấn công → đổi parameter → tấn công lại" để lại năm bài học có thể dùng lại:
+
+1. **Một biến duy nhất thay đổi thì kết luận mới là nhân quả.** Nếu đổi cả solver lẫn corpus giữa hai lần chạy, verdict `fixed_verified` chỉ là hai lần chạy độc lập. Giữ `attack_unchanged = true` là điều biến hai lần chạy thành bằng chứng.
+
+2. **Giữ thất bại.** Sweep của Track E giữ cả các cấu hình có tỉ lệ 0,0 (`failures_kept = true`); nếu xoá chúng, đường cong tỉ lệ thành công sẽ trông đẹp hơn thực tế và người đọc không biết ngưỡng nằm ở đâu.
+
+3. **Tách các mức kết luận.** "Không phát hiện" và "không khôi phục được khoá" là hai phát biểu khác nhau. Gộp chúng lại sẽ che mất sự khác biệt giữa "phương pháp chưa đủ nhạy" và "khoá còn an toàn".
+
+4. **Kết quả null cần hai thứ đi kèm**: giới hạn nhạy của phép đo, và một âm tính đối chứng chứng minh pipeline còn hoạt động. Trong đồ án này, target tổng hợp `ct` cho chênh 0 ns với giới hạn nhạy 40 ns, và âm tính đối chứng P-256 cho thấy cùng pipeline vẫn phát hiện được chênh 248 762 ns trên implementation không constant-time.
+
+5. **Con số phải truy được tới artifact, và thiếu con số thì ghi thiếu.** Quy ước `<!-- PENDING:... -->` của báo cáo này không phải thủ tục hình thức: nó là cách duy nhất để một bản thảo không biến một giả định thành một kết quả. Danh sách đầy đủ nằm ở phụ lục 10.2.
+
+Một bài học thực hành nhỏ hơn nhưng không kém phần quan trọng: **tái sinh corpus thì phải tái sinh báo cáo**. Bảng số trong báo cáo được sinh từ artifact đã commit, nên một lần chạy lại `lab.corpus.registry` mà không chạy lại `lab.reporting.thesis` sẽ để lại một báo cáo mô tả một corpus không còn tồn tại.
+
+### 9.4 Hướng mở rộng
+
+Các hướng mở rộng được sắp theo mức độ mở khoá nghiệm thu, không theo độ hấp dẫn:
+
+1. **Phép đo trên host Linux x86_64 có ghim nhân và tắt turbo.** Đây là hạng mục duy nhất còn chặn Q4 và Q5 ở mức "đạt". Nó đòi hỏi một host đo khác, không phải thêm mã.
+2. **Đối chiếu độc lập bảng hồ sơ lattice của Track E** bằng một công cụ ngoài (ví dụ SageMath), và mở rộng sweep `N` đủ seed để CI của `N = 68` và `N = 72` không còn chồng nhau.
+3. **Mở rộng tập bậc nhỏ trên P-256** cho tới khi tích các bậc ≥ `n`, để định lượng chi phí truy vấn của một lần khôi phục đầy đủ ở quy mô đường cong chuẩn (hiện mới phủ 84,118 bit).
+4. **Đo `cpu_cycles` cho D2** trên một host cho phép `perf_event_open` (hạ `kernel.perf_event_paranoid` hoặc cấp `CAP_PERFMON` cho container đo).
+5. **Sandbox thật cho solver**: container hoặc user riêng, để ranh giới giữa solver và ground truth không còn là quy ước trong cùng tiến trình.
+6. **Hai hạng mục CVE còn mở**: đo witness off-subgroup trên binary pyca (SECT) và dựng OpenPGP.js để đưa hồ sơ `literature_only` về trạng thái đo được.
+7. **Đưa `make cycle`, `make report` và `make dashboard` vào CI**, dựng stack thật cho cả bốn hồ sơ lỗi, và ghim image theo digest thay vì theo tag.
+8. **Mở rộng D8 với đường tấn công khôi phục trạng thái bộ sinh** (ví dụ MT19937), tách khỏi bài toán thiên lệch nonce hiện có.
+
+### 9.5 Lời kết
+
+Đồ án này không tuyên bố đã phá một đường cong chuẩn hay một sản phẩm thật. Nó tuyên bố một điều hẹp hơn và kiểm chứng được: trong một phòng thí nghiệm đóng, bốn lớp thất bại triển khai ECC — kiểm tra điểm, sinh nonce, thời gian thực thi và chính sách xác minh — có thể được tái lập, đo trước và sau khi vá trên cùng một ngân sách, và sự khác biệt trước/sau có thể được quy về **một** tệp tham số. Ở đó, những gì còn thiếu được ghi bằng marker thay vì được lấp bằng ước lượng; và những gì đã đo được đều dẫn tới một artifact mà người đọc có thể tự kiểm tra.
 
 ## Phụ lục: bằng chứng
 
-Chỉ mục bằng chứng: `runs/<run_id>/` (manifest+evidence), `data/public-corpus/D7/*.json`, `registry.json`, gate docs `docs/experiments/Q*.md`, ADR `docs/adr/`. Dashboard chỉ đọc: `lab.reporting.dashboard`.
+Chỉ mục bằng chứng: `evidence/` (bản biên tập trong repo của `runs/<run_id>/`, manifest + artifact công khai, không ground truth), `data/public-corpus/D7/*.json`, `registry.json`, gate docs `docs/experiments/acceptance.md` (và `track-*.md`), ADR `docs/adr/`. Dashboard chỉ đọc: `lab.reporting.dashboard`.
 
-> _[Phần văn xuôi: tác giả hoàn thiện]_
+### 10.1 Chỉ mục bằng chứng trong `evidence/`
+
+`evidence/` là bản biên tập của `runs/` (mục 7.7). Bảng dưới đây **không được gõ tay**: `lab/reporting/thesis.py` sinh nó trực tiếp từ `evidence/index.json` khi chạy `python -m lab.reporting.thesis`, nên nó không thể lệch khỏi index. Index có **36 mục** (14 `artifact`, 12 `run-manifest`, 8 `track-f-evidence`, 1 `lattice-profile`, 1 `sweep`), tổng dung lượng **68 787 byte**; `extracted_at = 2026-12-18T10:16:25Z`, `git_commit = 61bb18ae…` (nguồn `env GIT_COMMIT`), `source_runs_git_commit = 61bb18ae…`, `schema_validated = true`. Chuỗi `selection` của index ghi: “cycle mới nhất theo tên của mỗi track D/E/F/G + hai run phía của nó + sweep N P-521 mới nhất + hồ sơ lattice Track E mới nhất + bằng chứng Track F của run không có manifest mới nhất”. Người đọc có thể kiểm lại bằng `sha256sum` trên từng tệp; `evidence/index.json` ghi cả `source_sha256` (tệp gốc trong `runs/`) và `sha256` (bản sao đã biên tập).
+
+| # | đường dẫn trong `evidence/` | loại | kích thước (byte) | run / hồ sơ / kết quả |
+|---:|---|---|---:|---|
+| 1 | `cycles/D-20261218T101604Z/cycle.json` | artifact | 963 | — |
+| 2 | `cycles/D-20261218T101604Z/manifest.json` | run-manifest | 1176 | `D-20261218T101604Z-5fbcd8` — D / `cycle` / `fixed_verified` |
+| 3 | `cycles/E-20261218T101606Z/cycle.json` | artifact | 937 | — |
+| 4 | `cycles/E-20261218T101606Z/manifest.json` | run-manifest | 1170 | `E-20261218T101606Z-037b3e` — E / `cycle` / `fixed_verified` |
+| 5 | `cycles/F-20261218T101608Z/cycle.json` | artifact | 996 | — |
+| 6 | `cycles/F-20261218T101608Z/manifest.json` | run-manifest | 1244 | `F-20261218T101608Z-d38838` — F / `cycle` / `fixed_verified` |
+| 7 | `cycles/G-20261218T101610Z/cycle.json` | artifact | 1065 | — |
+| 8 | `cycles/G-20261218T101610Z/manifest.json` | run-manifest | 1230 | `G-20261218T101610Z-fcfcb5` — G / `cycle` / `fixed_verified` |
+| 9 | `track-d/20261218T101603Z/comparison.json` | artifact | 376 | — |
+| 10 | `track-d/20261218T101603Z/manifest.json` | run-manifest | 1634 | `D-20261218T101603Z-08e5c7` — D / `D_missing_validation` / `recovered` |
+| 11 | `track-d/20261218T101604Z/comparison.json` | artifact | 426 | — |
+| 12 | `track-d/20261218T101604Z/manifest.json` | run-manifest | 1560 | `D-20261218T101604Z-37e180` — D / `fixed` / `blocked` |
+| 13 | `track-e/20261218T091003Z/sweep_n.json` | sweep | 1631 | — |
+| 14 | `track-e/20261218T094523Z/lattice_profile.json` | lattice-profile | 5313 | — |
+| 15 | `track-e/20261218T101606Z-2/manifest.json` | run-manifest | 1547 | `E-20261218T101606Z-5d3512` — E / `fixed` / `blocked` |
+| 16 | `track-e/20261218T101606Z-2/sweep.json` | artifact | 1322 | — |
+| 17 | `track-e/20261218T101606Z/manifest.json` | run-manifest | 1599 | `E-20261218T101606Z-2d8599` — E / `E_nonce_bias` / `recovered` |
+| 18 | `track-e/20261218T101606Z/sweep.json` | artifact | 1313 | — |
+| 19 | `track-f/20261218T091340Z/analysis.json` | track-f-evidence | 1627 | — |
+| 20 | `track-f/20261218T091340Z/analysis_ct.json` | track-f-evidence | 1750 | — |
+| 21 | `track-f/20261218T091340Z/collection.json` | track-f-evidence | 450 | — |
+| 22 | `track-f/20261218T091340Z/collection_ct.json` | track-f-evidence | 448 | — |
+| 23 | `track-f/20261218T091340Z/fixed_retest.json` | track-f-evidence | 356 | — |
+| 24 | `track-f/20261218T091340Z/holdout.json` | track-f-evidence | 5155 | — |
+| 25 | `track-f/20261218T091340Z/p256_control.json` | track-f-evidence | 18690 | — |
+| 26 | `track-f/20261218T091340Z/probe.json` | track-f-evidence | 1517 | — |
+| 27 | `track-f/20261218T101607Z/analysis.json` | artifact | 1629 | — |
+| 28 | `track-f/20261218T101607Z/collection.json` | artifact | 450 | — |
+| 29 | `track-f/20261218T101607Z/manifest.json` | run-manifest | 1880 | `F-20261218T101607Z-2a8da9` — F / `F_vulnerable_build` / `detected` |
+| 30 | `track-f/20261218T101608Z/analysis.json` | artifact | 1763 | — |
+| 31 | `track-f/20261218T101608Z/collection.json` | artifact | 448 | — |
+| 32 | `track-f/20261218T101608Z/manifest.json` | run-manifest | 1819 | `F-20261218T101608Z-e0e8b8` — F / `fixed` / `not_detected` |
+| 33 | `track-g/20261218T101610Z-2/before_after.json` | artifact | 962 | — |
+| 34 | `track-g/20261218T101610Z-2/manifest.json` | run-manifest | 1616 | `G-20261218T101610Z-4f066f` — G / `fixed` / `enforced` |
+| 35 | `track-g/20261218T101610Z/before_after.json` | artifact | 1042 | — |
+| 36 | `track-g/20261218T101610Z/manifest.json` | run-manifest | 1683 | `G-20261218T101610Z-98950f` — G / `G_weak_policy` / `accepted_invalid` |
+
+Hai điều cần nói thêm về bảng này. Thứ nhất, cột "run / hồ sơ / kết quả" chỉ có ở các mục `run-manifest`; các mục còn lại (`artifact`, `sweep`, `lattice-profile`, `track-f-evidence`) là nội dung mà manifest trỏ tới, hoặc — với ba loại cuối — artifact độc lập không có manifest (quy tắc 6 ở mục 7.7). Thứ hai, mười hai manifest gồm bốn vòng lặp `cycle` và hai run phía của mỗi track D/E/F/G — đúng như quy tắc chọn lọc trong `extract_evidence.py`; các tệp còn lại đến từ sweep `N`, hồ sơ lattice và run bằng chứng Track F mới nhất.
+
+### 10.2 Danh sách marker `PENDING`
+
+Báo cáo dùng marker `<!-- PENDING:<khóa> -->` tại đúng chỗ một con số chưa tồn tại trong repo. Bảng dưới đây được **sinh tự động** từ chính văn xuôi khi chạy `python -m lab.reporting.thesis`, nên nó luôn khớp với nội dung báo cáo: khi một marker được thay bằng số thật, nó tự biến mất khỏi bảng này.
+
+| marker | chương | nội dung còn thiếu |
+|---|---|---|
+| `<!-- PENDING:cve-2019-9155-build -->` | 6 | Bản dựng OpenPGP.js và một oracle thật để đưa hồ sơ CVE-2019-9155 về trạng thái đo được (mục 6.5). |
+| `<!-- PENDING:cve-2026-26007-sect-witness -->` | 6 | Witness off-subgroup thật trên binary pyca/cryptography (SECT) cho CVE-2026-26007 (mục 6.3.3). |
+| `<!-- PENDING:d2-cpu-cycles -->` | 5 | Cột `cpu_cycles` của corpus D2 — `perf_event_open(CPU_CYCLES)` bị từ chối `EPERM` (mục 5.1.3). |
+| `<!-- PENDING:track-f-x86-64-pinned -->` | 4, 6 | Phép đo chuẩn ở mức ~300 ns trên host Linux x86_64 có ghim nhân và tắt turbo (mục 4.3.6 và mục 6.4). |
+
+Mỗi marker là một hạng mục mở có chủ ý, không phải một lỗi biên tập: con số tương ứng chưa được đo trong repo, nên báo cáo ghi thiếu thay vì ước lượng. Người điều phối có thể thay một marker bằng số đo thật và sinh lại báo cáo; không cần sửa phụ lục bằng tay.
+
+### 10.3 Lệnh tái sinh và kiểm chứng báo cáo
+
+Báo cáo được sinh bằng một lệnh duy nhất trong container lab:
+
+```bash
+sudo -n docker run --rm --init --user 1001:1001 -v "$PWD":/w -w /w \
+  ecclab/lab python -m lab.reporting.thesis
+```
+
+Generator đọc `docs/report/prose/*.md` theo tiền tố số của tên tệp (một tệp cho mỗi chương), thay các token dữ liệu trong văn xuôi — phạm vi corpus, số hồ sơ CVE, số hồ sơ theo từng trạng thái — bằng số đọc từ `data/public-corpus/registry.json` và `data/public-corpus/D7/`, dựng bảng ở mục 10.2 từ chính các marker còn lại trong văn xuôi, rồi **dừng lại với lỗi** nếu còn sót bất kỳ token nào chưa được thay. Nhờ vậy một con số trong báo cáo không bao giờ là hằng số gõ tay: nó đến từ artifact, và nếu artifact đổi thì báo cáo đổi theo. Các bảng số ở đầu mỗi chương (run summary, vòng lặp `cycle`, mốc công bố, work factor, trạng thái CVE, so sánh vulnerable/fixed, registry, hình) được sinh từ artifact và giữ nguyên; văn xuôi nằm **sau** chúng nên đọc như lời bình cho các bảng đó.
+
+Hai tệp test canh báo cáo:
+
+```bash
+sudo -n docker run --rm --init --user 1001:1001 -v "$PWD":/w -w /w \
+  ecclab/lab pytest -q -p no:cacheprovider \
+  lab/tests/test_thesis.py lab/tests/test_no_dangling_refs.py
+```
+
+`test_thesis.py` kiểm đủ mười tiêu đề chương, tiêu đề chương CVE được suy ra từ số dossier trên đĩa, bảng trạng thái có `reproduced | 2`, bảng mốc công bố kèm phạm vi trung thực, và báo cáo không chứa chuỗi khoá riêng. `test_no_dangling_refs.py` quét **mọi** tệp văn bản trong repo — kể cả văn xuôi và `report.md` — để chặn tham chiếu tới các đường dẫn đã xoá và chặn từ vựng hồ sơ cũ.
+
+Kết quả của lần chạy cuối cùng trong phiên viết báo cáo này (container `ecclab/lab`, sau khi `report.md` đã được sinh lại): **8 passed** — 5 test của `test_thesis.py` và 3 test của `test_no_dangling_refs.py`, không có test nào bị bỏ qua. Con số này là ảnh chụp của phiên, không phải bảo đảm: nó thay đổi khi văn xuôi, generator hoặc tệp test thay đổi.
+
+Nếu corpus được tái sinh (`python -m lab.corpus.d2_benchmark`, `python -m lab.corpus.d6_timing`, `python -m lab.corpus.d8_low_entropy`, `python -m lab.corpus.registry`), báo cáo phải được sinh lại theo lệnh trên, vì bảng registry và các số đếm được đọc từ artifact.
+
+### 10.4 Hạ tầng đã kiểm chứng
+
+Các phát biểu dưới đây là kết quả của phiên kiểm chứng trên host, không phải suy ra từ tệp cấu hình:
+
+- **Stack `ecclab-standard` gồm chín service**: `chain`, `deployer`, `api`, `relayer`, `indexer`, `lab-runner`, `dashboard`, `db`, `edge`; phiên kiểm chứng đã dựng stack thật và ghi nhận chín container của nó. `deployer` là job một lần (`restart: "no"`), nó thoát sau khi deploy và seed xong, nên một lần `docker ps` sau đó có thể chỉ còn tám container đang chạy cùng container `deployer` ở trạng thái đã thoát.
+- **Chỉ `edge` publish cổng**, mặc định trên loopback `127.0.0.1:8443`; các container gắn mạng nội bộ không có `PortBindings`.
+- **Năm vùng tin cậy**: `edge` (không nội bộ, tắt IP masquerade), `front`, `app`, `rpc`, `lab` (đều `internal: true`). `lab-runner` nằm trên `lab` + `rpc`, `db` trên `app`, `chain` trên `rpc`.
+- **Provenance của image**: `make lab-up` ghi digest nội dung của từng image lab vào `runtime/image-pins.env` và chuyển tiếp cho `lab-runner` để ghi vào manifest; `make verify-images` so digest đã ghi với image của container đang chạy và báo `DRIFT` nếu khác.
+- **Bảng kết quả trong DApp**: `make dashboard` ghi `apps/dapp/public/lab/lab-runs.json` (kèm `figures/`), thư mục này được mount chỉ đọc vào `edge` tại `/usr/share/nginx/html/lab`; nó là mount, không phải image, nên một vòng lặp mới hiện ra mà không cần dựng lại `ecclab/edge`.
+- **Môi trường đo và sinh corpus**: `Linux-7.0.0-1013-oracle-aarch64-with-glibc2.36`, Python 3.12.16, `gcc (Debian 12.2.0-14+deb12u1) 12.2.0`; bộ đếm thời gian `clock_gettime(CLOCK_MONOTONIC)` với độ phân giải đo được 40,00 ns.
+
+### 10.5 Ghi chú sử dụng có trách nhiệm
+
+Ghi chú đầy đủ nằm ở `docs/report/responsible-use.md`; dưới đây là bản tóm tắt theo đúng nội dung tệp đó.
+
+- **Phạm vi.** Mọi mã tấn công chỉ nhắm vào chain lab cục bộ (anvil, `chainId 31337`), token không có giá trị (`LBA`, `LBB`), khoá dev công khai của anvil và các target do repo tự dựng. Không có target ngoài lab, không có tài sản thật, không thu thập dữ liệu người dùng.
+- **Ranh giới an toàn.** Lỗi chỉ bật qua `deploy/profiles/<profile>.yaml` do người vận hành chọn lúc dựng môi trường; DApp không có nút đổi hồ sơ (test `test_dapp_has_no_fault_toggle`). Ground truth nằm ở `runtime/truth/` với quyền `0700`, chỉ evaluator đọc; solver nhận input đã lọc. Corpus ghi rõ nhãn `historical` / `synthetic` / `ctf-style`. Hồ sơ CVE chỉ được mô tả qua dossier D7 và adapter; không phát hành exploit cho sản phẩm thật.
+- **Không tuyên bố quá mức.** Track D chỉ phá tính bí mật của envelope, không lấy được khoá ví. Track F có hai mức nghiệm thu — phát hiện rò rỉ và khôi phục khoá — và không gộp. Các mốc công bố (PuTTY ~60, Minerva, TPM-FAIL) là trích dẫn từ đề bài, không phải kết quả đo của đồ án.
+- **Khi phát hiện lỗi thật ngoài phạm vi.** Dừng thử nghiệm, không công khai, ghi tối thiểu thông tin (phiên bản, điều kiện, tác động ước lượng, không kèm secret), báo người hướng dẫn và báo cáo riêng tư cho nhà bảo trì theo quy trình disclosure của họ trước khi đưa vào báo cáo.
+- **Khoá và dữ liệu.** Khoá dùng một lần cho demo và bị xoá sau nghiệm thu; không commit secret, image chứa secret hay volume chứa secret. Tệp secret trên host không phải HSM/KMS.
+
+### 10.6 Bảng thuật ngữ
+
+| Thuật ngữ | Nghĩa trong báo cáo này |
+|---|---|
+| ECDLP | Bài toán logarit rời rạc trên đường cong elliptic: cho `P` và `Q = k·P`, tìm `k`. |
+| ECDH | Trao đổi khoá Diffie–Hellman trên đường cong elliptic; trong repo, nó nằm trong envelope JWE. |
+| ECDSA | Sơ đồ chữ ký số trên đường cong elliptic; nonce `k` của mỗi chữ ký là bí mật sống còn. |
+| Ed25519 | Sơ đồ chữ ký trên đường cong Edwards, dùng nonce tất định; xuất hiện ở Track G và ma trận D5. |
+| X25519 | Họ phép toán trao đổi khoá trên đường cong Montgomery; có bộ quy tắc kiểm tra đầu vào riêng (mục 3.7). |
+| Nonce | Số dùng một lần cho mỗi chữ ký ECDSA; rò rỉ hay thiên lệch nonce là điều kiện của Track E. |
+| RFC 6979 | Cách sinh nonce tất định từ khoá và thông điệp; được dùng làm đối chứng âm trong D3 và D8. |
+| HNP | Hidden Number Problem: bài toán khôi phục số ẩn từ các giá trị gần đúng, cơ sở của Track E. |
+| Lattice | Lưới các tổ hợp nguyên của một cơ sở; rút gọn lưới cho nghiệm ngắn của HNP. |
+| LLL / BKZ | Hai thuật toán rút gọn lưới; đồ án dùng LLL (fpylll 0.6.4), BKZ bị loại ở Track E+. |
+| Kannan embedding | Kỹ thuật nhúng bài toán tìm vector ngắn vào lưới để rút gọn. |
+| CRT | Định lý phần dư Trung Hoa; dùng để ghép các residue thu được từ nhóm con bậc nhỏ (Track D). |
+| Pohlig–Hellman | Thuật toán giải ECDLP khi bậc nhóm mịn; nền tảng của Baseline B. |
+| Invalid-curve | Điểm nằm ngoài đường cong nhưng vẫn được chấp nhận, khiến phép nhân rơi vào nhóm bậc nhỏ. |
+| Small-subgroup | Nhóm con bậc nhỏ của đường cong; rò rỉ thông tin qua đó. |
+| Oracle | Giao diện trả lời có/không cho một truy vấn; Track D đếm số truy vấn oracle. |
+| Timing side-channel | Kênh phụ thời gian: thời gian thực thi phụ thuộc vào giá trị bí mật. |
+| Constant-time | Thực thi có thời gian không phụ thuộc vào giá trị bí mật. |
+| Holdout | Tập dữ liệu tách riêng, không dùng để học ngưỡng, chỉ dùng để chấm điểm. |
+| Cỡ hiệu ứng | Độ lớn của khác biệt giữa hai lớp, báo cáo trước p-value. |
+| Mann–Whitney U | Kiểm định không tham số so hai phân phối; dùng cho chênh lệch thời gian. |
+| Khoảng tin cậy Wilson | Khoảng tin cậy cho tỉ lệ, ổn định với mẫu nhỏ và tỉ lệ 0 hoặc 1. |
+| FP / FN | Tỉ lệ dương tính giả và âm tính giả của một bộ phân loại. |
+| Giới hạn nhạy | Chênh lệch nhỏ nhất mà phép đo có thể phân biệt được ở cấu hình đã cho. |
+| Ground truth | Dữ liệu đáp án (khoá, nonce) giữ ngoài tầm tay của solver. |
+| Manifest | Tệp `manifest.json` ghi metadata của một run: track, hồ sơ, kết quả, môi trường. |
+| Cycle | Vòng lặp đề bài: chạy tấn công trên hồ sơ lỗi, đổi tham số, chạy lại, chấm verdict. |
+| Profile | Tệp tham số triển khai trong `deploy/profiles/`; lỗi chỉ bật qua hồ sơ. |
+| `W_eff` | Work factor hiệu dụng: thành phần yếu nhất quyết định chi phí tấn công; là số mô hình. |
+| JWE | JSON Web Encryption; envelope mã hoá dùng ECDH trong sản phẩm. |
+| EIP-712 | Chuẩn ký dữ liệu có cấu trúc trên EVM; cơ sở của chống phát lại trong Router. |
+| Malleability | Tính dẻo của chữ ký: nhiều chữ ký hợp lệ cho cùng một thông điệp (ví dụ `s` và `n − s`). |
+| Low-s | Quy tắc chuẩn hoá `s` về nửa nhỏ của bậc đường cong; một control của Track G. |
+| CSPRNG | Bộ sinh số ngẫu nhiên mật mã; đối chứng âm trong D8. |

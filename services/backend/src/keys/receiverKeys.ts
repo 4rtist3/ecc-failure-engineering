@@ -66,11 +66,6 @@ export async function activeReceiverKey(db: Db, now: Date): Promise<{ kid: strin
   return row ? { kid: row.kid, jwk: row.public_material, validUntil: row.retire_after?.toISOString() ?? null } : null;
 }
 
-export async function publicKeyOf(db: Db, kid: string): Promise<JWK | null> {
-  const r = await db.query(`SELECT public_material FROM key_metadata WHERE kid = $1`, [kid]);
-  return r.rows[0]?.public_material ?? null;
-}
-
 /** True while `kid` may still decrypt: active, or retiring inside its overlap window. */
 async function usableKid(db: Db, kid: string, now: Date): Promise<boolean> {
   const r = await db.query(

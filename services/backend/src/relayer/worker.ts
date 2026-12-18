@@ -99,11 +99,13 @@ export async function runOnce(deps: WorkerDeps): Promise<"idle" | "submitted" | 
       return "rejected";
     }
     const gasNonce = await allocateGasNonce(deps);
-    ({ raw, hash } = await rpc.signTransaction(order, signature, gasNonce));
+    const signed = await rpc.signTransaction(order, signature, gasNonce);
+    raw = signed.raw;
+    hash = signed.hash;
     await db.query(
-      `INSERT INTO transaction_attempts (order_id, chain_id, genesis_hash, tx_hash, gas_nonce, sender, raw_tx)
-       VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-      [row.id, cfg.chainId, cfg.genesisHash.toLowerCase(), hash, gasNonce, rpc.sender.toLowerCase(), raw],
+      `INSERT INTO transaction_attempts (order_id, chain_id, genesis_hash, tx_hash, gas_nonce, sender, raw_tx, gas_price)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+      [row.id, cfg.chainId, cfg.genesisHash.toLowerCase(), hash, gasNonce, rpc.sender.toLowerCase(), raw, signed.gasPrice.toString()],
     );
     await db.query("UPDATE orders SET tx_hash = $2, updated_at = now() WHERE id = $1", [row.id, hash]);
     if (deps.crashAt === "after_persist") crash();

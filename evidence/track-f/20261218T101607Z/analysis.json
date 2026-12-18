@@ -1,0 +1,63 @@
+{
+  "median0_ns": 2000.0,
+  "median1_ns": 3960.0,
+  "median_diff_ns": 1960.0,
+  "effect_size": 1.96,
+  "ci_median_diff": [
+    1960.0,
+    1960.0
+  ],
+  "mann_whitney_p": 3.5008665824848915e-78,
+  "detected": true,
+  "fp_fn": {
+    "threshold_ns": 2980.0,
+    "false_positive_rate": 0.0,
+    "false_negative_rate": 0.0,
+    "accuracy": 1.0,
+    "n_train": 200,
+    "n_holdout": 200,
+    "split": "temporal (collection order): first half = train, second half = holdout",
+    "holdout_labels_used_for_threshold": false,
+    "threshold_mode": "labeled_train (train labels only)"
+  },
+  "holdout": {
+    "split": "temporal (collection order): first half = train, second half = holdout",
+    "threshold_mode": "unlabeled",
+    "holdout_labels_used_for_threshold": false,
+    "n_train": 200,
+    "n_holdout": 200,
+    "evaluated": true,
+    "threshold_ns": 2980.0,
+    "direction": "ns>=threshold => bit=1 (direction fixed a priori by the leak hypothesis)",
+    "train_class_counts": {
+      "0": 97,
+      "1": 103
+    },
+    "holdout_class_counts": {
+      "0": 103,
+      "1": 97
+    },
+    "tp": 97,
+    "fp": 0,
+    "tn": 103,
+    "fn": 0,
+    "false_positive_rate": 0.0,
+    "false_negative_rate": 0.0,
+    "accuracy": 1.0,
+    "accuracy_ci95": [
+      0.9811539940816791,
+      1.0
+    ],
+    "in_sample_train": {
+      "false_positive_rate": 0.0,
+      "false_negative_rate": 0.0,
+      "accuracy": 1.0,
+      "note": "train half, NOT the reported result; shown only for contrast"
+    },
+    "validation_threshold": 0.9,
+    "validated_at_threshold": true
+  },
+  "n0": 200,
+  "n1": 200,
+  "ci_also_reported_not_only_p": true
+}

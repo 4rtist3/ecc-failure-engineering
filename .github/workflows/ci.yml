@@ -1,7 +1,11 @@
 # CI cho Topic 14. Tách job để lỗi ở một lớp không che lớp khác:
-#   containers — `make images && make test`: pytest(+slow), forge, DApp vitest+typecheck, backend unit (bind-mount, no rebuild per change)
-#   lab        — host toolchain: `make test-host` rồi `make test-backend` trên anvil + Postgres thật (compose integration: task sau)
-#   ops   — kiểm tra tĩnh compose/Makefile/CI (không cần secret hay chain)
+#   containers    — bản sao của `make test` (pytest + slow, forge, DApp/backend vitest) nhưng bind-mount TỪNG thư mục
+#                   thay vì cả repo: container test không còn đọc được runtime/secrets, deploy/certs, .env (M8).
+#   lab           — host toolchain: `make test-host`, `make test-backend` trên anvil + Postgres thật, `make test-chain`,
+#                   và `pytest -m slow lab/tests tests/integration` — tests/integration KHÔNG còn bị skip trong CI.
+#   compose-smoke — dựng stack compose thật (`make lab-up`), healthcheck qua edge, `make seed-demo`, `make smoke`,
+#                   rồi dọn dẹp (`if: always()`).
+#   ops           — kiểm tra tĩnh compose/Makefile/CI (không cần secret hay chain).
 name: ci
 on:
   push:
@@ -16,29 +20,92 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # One containerised suite: pytest (+slow), forge, DApp vitest + typecheck, backend unit vitest.
-  # Images bake toolchain + locked deps; the checkout is bind-mounted at run time (no rebuild per change).
+  # Containerised suite. Images bake toolchain + locked deps; source is bind-mounted at run time (no rebuild per change).
   containers:
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
-        with: { submodules: recursive }
+        # persist-credentials: false — the checkout (incl. .git/config) is the docker build context of `make images`,
+        # so the token must not be left in .git/config. Submodules are still fetched by this action; `make sol-libs`
+        # below only fetches when they are missing.
+        with: { submodules: recursive, persist-credentials: false }
       - name: Build toolchain images (lab, foundry, backend, edge)
         run: make images
-      - name: make test (in containers)
+      # `make test` (Makefile: test-py-c + test-sol-c + test-ts-c) bind-mounts the WHOLE repo into the test container,
+      # so the container can read runtime/secrets, deploy/certs and .env. Here each suite gets only the paths it
+      # needs, read-only; `runtime/` and `runs/` are NOT mounted at all — they come from an empty writable scratch
+      # dir ($RUNNER_TEMP) so nothing secret is visible and no evidence leaks into the checkout.
+      # `make test` itself is unchanged and still works on a dev host (Makefile is not touched here).
+      - name: pytest (fast + slow) — mount hẹp
         run: |
-          set -o pipefail
-          make test 2>&1 | tee /tmp/make-test.log
-      - name: What failed (annotations + job summary — the raw log needs admin rights on a public repo)
+          set -euo pipefail
+          # Bản sao `make test` (test-py-c) với bind mount hẹp.
+          W="$RUNNER_TEMP/ecclab-w"; rm -rf "$W"; mkdir -p "$W"
+          M=(--mount "type=bind,src=$W,dst=/w")
+          # Không mount .git: lab/common/environment.py ghi git_commit="unknown" và không test nào đòi commit thật
+          # (đã chạy đủ bộ test với đúng mount list này). .git cũng không cần đưa vào container test.
+          for e in lab tests data docs scripts apps services packages ontology contracts .github deployments \
+                   deploy/compose deploy/profiles deploy/nginx; do
+            M+=(--mount "type=bind,src=$PWD/$e,dst=/w/$e,readonly")
+          done
+          for f in Makefile pyproject.toml uv.lock README.md .gitignore; do
+            M+=(--mount "type=bind,src=$PWD/$f,dst=/w/$f,readonly")
+          done
+          {
+            echo "### pytest -q lab/tests"
+            docker run --rm --init --user "$(id -u):$(id -g)" "${M[@]}" ecclab/lab pytest -q lab/tests
+            # tests/integration skips here by design (the lab image ships no anvil/forge); the `lab` job runs it for real.
+            echo "### pytest -q -m slow lab/tests tests/integration"
+            docker run --rm --init --user "$(id -u):$(id -g)" "${M[@]}" ecclab/lab pytest -q -m slow lab/tests tests/integration
+          } 2>&1 | tee /tmp/pytest.log
+      - name: What failed in pytest (annotations + job summary)
         if: failure()
-        run: python3 -m lab.ops.ci_failures /tmp/make-test.log
+        run: python3 -m lab.ops.ci_failures /tmp/pytest.log
+      - name: forge test — mount hẹp
+        run: |
+          set -euo pipefail
+          # Bản sao `make test` (test-sol-c: images-ensure sol-libs). contracts/ rw (forge writes out/, cache/,
+          # broadcast/); packages/crypto-vectors ro + deployments rw are exactly the two fs_permissions of
+          # contracts/foundry.toml. `make sol-libs` chỉ fetch submodule khi thiếu (container không fetch được).
+          make sol-libs
+          docker run --rm --init -e HOME=/home/forge \
+            --mount "type=bind,src=$PWD/contracts,dst=/w/contracts" \
+            --mount "type=bind,src=$PWD/packages/crypto-vectors,dst=/w/packages/crypto-vectors,readonly" \
+            --mount "type=bind,src=$PWD/deployments,dst=/w/deployments" \
+            -w /w/contracts ecclab/foundry forge test -q 2>&1 | tee /tmp/forge.log
+      - name: What failed in forge (annotations + job summary)
+        if: failure()
+        run: python3 -m lab.ops.ci_failures /tmp/forge.log
+      - name: TS (packages + DApp vitest/typecheck + backend unit) — mount hẹp
+        run: |
+          set -euo pipefail
+          # Bản sao `make test` (test-ts-c). /src is synced into the image's /app by deploy/docker/ts-tests.sh, so it
+          # needs the workspace manifests + sources and the two files its tests read (deploy/nginx/edge.conf, db/migrations).
+          docker run --rm --init \
+            --mount "type=bind,src=$PWD/package.json,dst=/src/package.json,readonly" \
+            --mount "type=bind,src=$PWD/pnpm-workspace.yaml,dst=/src/pnpm-workspace.yaml,readonly" \
+            --mount "type=bind,src=$PWD/pnpm-lock.yaml,dst=/src/pnpm-lock.yaml,readonly" \
+            --mount "type=bind,src=$PWD/tsconfig.base.json,dst=/src/tsconfig.base.json,readonly" \
+            --mount "type=bind,src=$PWD/packages,dst=/src/packages,readonly" \
+            --mount "type=bind,src=$PWD/apps,dst=/src/apps,readonly" \
+            --mount "type=bind,src=$PWD/services,dst=/src/services,readonly" \
+            --mount "type=bind,src=$PWD/db,dst=/src/db,readonly" \
+            --mount "type=bind,src=$PWD/deploy/docker,dst=/src/deploy/docker,readonly" \
+            --mount "type=bind,src=$PWD/deploy/nginx,dst=/src/deploy/nginx,readonly" \
+            --mount "type=bind,src=$PWD/deploy/profiles,dst=/src/deploy/profiles,readonly" \
+            ecclab/backend:test 2>&1 | tee /tmp/ts.log
+      - name: What failed in TS (annotations + job summary)
+        if: failure()
+        run: python3 -m lab.ops.ci_failures /tmp/ts.log
 
   lab:
     runs-on: ubuntu-latest
     needs: [containers]
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
-        with: { submodules: recursive }
+        with: { submodules: recursive, persist-credentials: false }
       - uses: astral-sh/setup-uv@v5
         with: { python-version: "3.12", enable-cache: false }
       - name: headers for cysignals / fpylll
@@ -90,11 +157,70 @@ jobs:
       - name: What failed in test-chain
         if: failure()
         run: python3 -m lab.ops.ci_failures /tmp/test-chain.log
+      # M8: slow research tests + tests/integration on the host, where anvil/forge/cast exist. The integration
+      # fixture self-bootstraps a chain (scripts/chain/reset.sh) when none is reachable.
+      - name: Slow + tests/integration (host toolchain)
+        run: |
+          set -o pipefail
+          uv run pytest -q -rs -m slow lab/tests tests/integration 2>&1 | tee /tmp/test-slow.log
+      - name: tests/integration phải CHẠY, không được skip
+        run: |
+          if grep -qE "live lab chain unavailable|deployments manifest missing" /tmp/test-slow.log; then
+            echo "::error::tests/integration bị SKIP (không có chain/manifest) — CI phải chạy nó thật"
+            grep -E "SKIPPED|live lab chain unavailable|deployments manifest missing" /tmp/test-slow.log | head -20
+            exit 1
+          fi
+      - name: What failed in test-slow
+        if: failure()
+        run: python3 -m lab.ops.ci_failures /tmp/test-slow.log
+
+  # The real compose stack on a clean runner. Needs Docker (present on ubuntu-latest) and a host foundry for
+  # `make seed-demo` / `make smoke` (scripts/chain/* run anvil + forge on the host); no repository secret is used —
+  # the edge cert is the lab-only self-signed one generated here, and the relayer key is anvil's PUBLIC dev key.
+  compose-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with: { submodules: recursive, persist-credentials: false }
+      - uses: foundry-rs/foundry-toolchain@v1
+      - name: Chuẩn bị — cert edge (lab-only, self-signed) + thư mục bind-mount
+        run: |
+          bash scripts/ops/gen-certs.sh
+          mkdir -p runs runtime
+      # chain/deployer (ecclab/foundry) and lab-runner/dashboard (ecclab/lab) have no `build:` section in
+      # deploy/compose/stack.yml, so compose would try to PULL them; api/relayer/indexer/edge are built by lab-up.
+      - name: make image-lab image-foundry
+        run: make image-lab image-foundry
+      - name: make lab-up PROFILE=standard
+        run: make lab-up PROFILE=standard
+      - name: "Edge healthcheck (HTTPS :8443, loopback, self-signed cert)"
+        run: curl -fsk https://127.0.0.1:8443/api/health/live
+      - name: "make seed-demo (host chain: deploy + seed)"
+        run: make seed-demo
+      - name: "make smoke (host chain: swap + replay + fresh-chain check)"
+        run: make smoke
+      - name: Chẩn đoán khi hỏng
+        if: failure()
+        run: |
+          docker ps -a || true
+          line=$(make --no-print-directory print-compose PROFILE=standard)
+          eval "$line ps" || true
+          eval "$line logs --tail=40" || true
+      - name: Dọn dẹp (luôn chạy)
+        if: always()
+        continue-on-error: true
+        run: |
+          make lab-down PROFILE=standard || true
+          make chain-down || true
+          docker ps -a
 
   ops:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+        with: { persist-credentials: false }
       - name: Compose parse cho 6 profile
         run: |
           for p in standard fixed D_missing_validation E_nonce_bias F_vulnerable_build G_weak_policy; do
@@ -119,7 +245,12 @@ jobs:
           svc = c["services"]
           on_edge = sorted(s for s, v in svc.items() if "edge" in (v.get("networks") or {}))
           assert on_edge == ["edge"], on_edge
-          assert sorted(svc["lab-runner"]["networks"]) == ["front", "lab", "rpc"], svc["lab-runner"]["networks"]
+          assert sorted(svc["lab-runner"]["networks"]) == ["lab", "rpc"], svc["lab-runner"]["networks"]
+          for s, v in svc.items():
+              assert v.get("read_only") is True, s
+              assert "no-new-privileges:true" in (v.get("security_opt") or []), s
+              assert "ALL" in (v.get("cap_drop") or []), s
+          assert svc["deployer"]["user"] != "0:0"
           ports = svc["edge"]["ports"]
           assert len(ports) == 1 and ports[0]["host_ip"] == "127.0.0.1" and str(ports[0]["target"]) == "8443", ports
           assert [s for s, v in svc.items() if v.get("ports")] == ["edge"]

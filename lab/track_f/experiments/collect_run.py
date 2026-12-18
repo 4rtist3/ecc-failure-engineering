@@ -1,10 +1,13 @@
-"""Track F F04: collect a frozen timing dataset with interleaved class order (reduces drift),
-keep every raw trace, and flag collection errors. The class bit sequence comes from the CSPRNG
-and is recorded in truth; exclusion rules are fixed before the run and stored in the manifest.
+"""Track F F04: collect a frozen timing dataset with a balanced, seeded-random class order
+(cancels slow drift without a fixed alternating pattern), keep every raw trace, and flag collection
+errors. The class bit sequence is a balanced shuffle derived deterministically from `seed` (not a
+CSPRNG; the seed is public reproducibility provenance) and is recorded in truth; exclusion rules are
+fixed before the run and stored in the manifest.
 """
 
 import hashlib
 import json
+import random
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -12,9 +15,14 @@ from lab.track_f.collector import collect
 from lab.track_f.environment import describe_timing_host
 
 
+def _balanced_bits(n_per_class: int, seed: int) -> str:
+    bits = ["0"] * n_per_class + ["1"] * n_per_class
+    random.Random(seed).shuffle(bits)
+    return "".join(bits)
+
+
 def collect_dataset(target: str, n_per_class: int, scale: int, seed: int, truth_dir: Path, trials: int = 50) -> dict:
-    # Interleaved order 010101… so slow drift affects both classes equally.
-    bits = "01" * n_per_class
+    bits = _balanced_bits(n_per_class, seed)
     rows = collect(target, scale=scale, trials=trials, bits=bits)
     for r in rows:
         r["error"] = r["ns"] <= 0  # fixed exclusion rule, decided before the run
@@ -31,6 +39,7 @@ def collect_dataset(target: str, n_per_class: int, scale: int, seed: int, truth_
         "time": datetime.now(UTC).isoformat(),
         "source": target,
         "order": "interleaved",
+        "order_detail": "balanced classes shuffled deterministically from seed",
         "trials": trials,
         "scale": scale,
         "exclusions": ["ns<=0"],

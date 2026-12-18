@@ -2,6 +2,7 @@
 
   uv run python -m lab.cli run --track A --curve toy16 --solver rho --seed 1 --budget 30
   uv run python -m lab.cli sweep-a --bits 16,20,24 --trials 20
+  # exhaustive solver is available for tiny toy curves: --solver exhaustive
 """
 
 import argparse
@@ -13,7 +14,8 @@ from pathlib import Path
 from lab.common.environment import REPO_ROOT
 from lab.common.runner import RunConfig, run_experiment
 
-SOLVERS = {"bsgs": "lab.baselines.ecdlp.solve_bsgs", "rho": "lab.baselines.ecdlp.solve_rho"}
+SOLVERS = {"bsgs": "lab.baselines.ecdlp.solve_bsgs", "rho": "lab.baselines.ecdlp.solve_rho",
+           "exhaustive": "lab.baselines.ecdlp.solve_exhaustive"}
 
 
 def _run_a(curve: str, solver: str, seed: int, budget: float, runs_root: Path, truth_root: Path):

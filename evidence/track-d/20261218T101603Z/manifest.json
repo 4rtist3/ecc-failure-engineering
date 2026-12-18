@@ -1,0 +1,59 @@
+{
+  "run_id": "D-20261218T101603Z-08e5c7",
+  "track": "D",
+  "profile": "D_missing_validation",
+  "source_type": "synthetic",
+  "curve": "toy-p256-shaped",
+  "build": "lab/track_d/target.py (receiver ECDH, small-subgroup oracle)",
+  "seed": 1,
+  "sample_count": 111,
+  "status": "completed",
+  "outcome": "recovered",
+  "created_at": "2026-12-18T10:16:03.701924+00:00",
+  "artifacts": [
+    {
+      "artifact_id": "track-d-comparison",
+      "relative_path": "comparison.json",
+      "sha256": "6f3df4d5f376f499b92f328645b797b843d498bd5ab70c7797e714833dba2e3c",
+      "size": 376,
+      "media_type": "application/json"
+    }
+  ],
+  "budget_seconds": 60.0,
+  "seed_policy": "solver_only",
+  "git_commit": "61bb18ae2eb324b88cd77fef04bc2dde47943ad8",
+  "controls": {
+    "disabled": [
+      "SEC-C01"
+    ]
+  },
+  "fault_params": {
+    "profile": "D_missing_validation",
+    "receiver": {
+      "validate_point": false
+    },
+    "signer": {
+      "nonce": "deterministic",
+      "zero_msb_bits": 0,
+      "curve": "toy32",
+      "samples": 6
+    },
+    "verifier": {
+      "enforce_low_s": true,
+      "check_range": true
+    },
+    "timing": {
+      "build": "fixed"
+    },
+    "disabled_controls": [
+      "SEC-C01"
+    ]
+  },
+  "attack_succeeded": true,
+  "images": {
+    "api": "sha256:3f36bedb6f570070f5282a817084732c3759586cde7cf4622344c9a39114138d",
+    "indexer": "sha256:3f36bedb6f570070f5282a817084732c3759586cde7cf4622344c9a39114138d",
+    "lab-runner": "sha256:7ac3a9f50028345eff2724d3b7f8684a24304e4739804412af13cd184c5db107",
+    "relayer": "sha256:3f36bedb6f570070f5282a817084732c3759586cde7cf4622344c9a39114138d"
+  }
+}

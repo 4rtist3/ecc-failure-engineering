@@ -1,0 +1,12 @@
+{
+  "leakage_detection": "not_detected",
+  "key_recovery": "not_attempted",
+  "sensitivity_limit_ns": 40.0,
+  "effect_size": 0.0,
+  "ci_median_diff": [
+    0.0,
+    0.0
+  ],
+  "note": "p>0.05 does not prove the absence of leakage; bounded by timer resolution and trial count",
+  "label": "synthetic constant-time build (not a real-CVE host measurement)"
+}

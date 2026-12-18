@@ -6,6 +6,7 @@ from math import isqrt
 from pathlib import Path
 
 from lab.baselines.ecdlp.bsgs import bsgs
+from lab.baselines.ecdlp.exhaustive import exhaustive
 from lab.baselines.ecdlp.rho import pollard_rho
 from lab.baselines.ecdlp.target import EcdlpToyTarget
 from lab.common.curves import TOY17, load_d1
@@ -20,6 +21,13 @@ def test_bsgs_toy17_all_keys():
     for d in range(1, 19):
         found, ops = bsgs(TOY17, TOY17.G, mul(TOY17, d, TOY17.G), TOY17.n)
         assert found == d and ops > 0
+
+
+def test_exhaustive_toy17_all_keys():
+    for d in range(1, 19):
+        found, ops = exhaustive(TOY17, TOY17.G, mul(TOY17, d, TOY17.G), TOY17.n)
+        assert found == d and ops == d
+    assert exhaustive(TOY17, TOY17.G, None, TOY17.n)[0] is None
 
 
 def test_rho_toy17():

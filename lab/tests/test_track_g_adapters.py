@@ -96,9 +96,15 @@ def test_d5_has_jwt_es256_cases():
     rows = {(r["fixture_id"], r["adapter"]): r for r in d5["matrix"] if r["scheme"] == "jwt-es256"}
     for f in jwt:
         assert rows[(f["id"], "jwt_es256_strict")]["actual"] == f["expected_policy"]
+        assert rows[(f["id"], "jwt_es256_strict")]["expected"] == f["expected_policy"]
     nc = _jwt("non_canonical")
     assert rows[(nc["id"], "jwt_es256_weak")]["actual"] == "accept"  # the SEC-V01-off differential
+    assert rows[(nc["id"], "jwt_es256_weak")]["expected"] == "accept" and rows[(nc["id"], "jwt_es256_weak")]["match"] is True
     assert rows[(nc["id"], "jwt_es256_strict")]["actual"] == "reject"
+    # other classes are rejected by the weak policy too, and that is the recorded expectation
+    for f in jwt:
+        if f["class"] != "non_canonical":
+            assert rows[(f["id"], "jwt_es256_weak")]["expected"] == f["expected_policy"]
 
 
 def _diff_paths(a, b, p=""):
@@ -135,17 +141,17 @@ def test_d5_rows_carry_library_version():
         assert not diffs, f"in the lab image the committed artifact must match exactly: {sorted(diffs)[:10]}"
 
 
-# ---- Task 15: four-library cross-library differential --------------------------------------------------
-FOUR = ["pyca", "secp256k1_ref", "openssl", "bouncycastle"]
+# ---- Task 15: five-library cross-library differential --------------------------------------------------
+FIVE = ["pyca", "secp256k1_ref", "openssl", "bouncycastle", "node_forge"]
 
 
-def test_differential_runs_four_libraries():
+def test_differential_runs_five_libraries():
     d5 = build_d5()
-    assert [l["name"] for l in d5["libraries"]] == FOUR
+    assert [l["name"] for l in d5["libraries"]] == FIVE
     for l in d5["libraries"]:
         assert l["version"] and l["how_run"]
     for r in d5["matrix"]:
-        assert list(r["library_verdicts"]) == FOUR, r  # all four columns on every row, none dropped
+        assert list(r["library_verdicts"]) == FIVE, r  # all five columns on every row, none dropped
         for lib, v in r["library_verdicts"].items():
             assert v in {"accept", "reject", "error", "N/A"}, (r["fixture_id"], lib, v)
             if v == "N/A":  # N/A is never silent
@@ -154,6 +160,11 @@ def test_differential_runs_four_libraries():
     # in-repo secp256k1 genuinely cannot verify Ed25519 / P-256 JWT: N/A, not a fake verdict
     assert by_fx["G-ed25519-valid-0"]["secp256k1_ref"] == "N/A"
     assert by_fx["G-jwt-valid-0"]["secp256k1_ref"] == "N/A"
+    # node-forge 1.3.3 has no ECDSA verifier: N/A on secp256k1/JWT, real verdicts on Ed25519
+    assert by_fx["G-valid-0"]["node_forge"] == "N/A"
+    assert by_fx["G-jwt-valid-0"]["node_forge"] == "N/A"
+    assert by_fx["G-ed25519-valid-0"]["node_forge"] == "accept"
+    assert by_fx["G-ed25519-noncanon-0"]["node_forge"] == "accept"  # vulnerable 1.3.3: a real differential finding
     # the other libraries actually ran (no blanket N/A, no error)
     for fx, v in by_fx.items():
         for lib in ("pyca", "openssl", "bouncycastle"):
@@ -161,7 +172,7 @@ def test_differential_runs_four_libraries():
     # canonical valid signatures are accepted by every library that supports them
     for fx in ("G-valid-0", "G-ed25519-valid-0", "G-jwt-valid-0"):
         assert {v for v in by_fx[fx].values() if v != "N/A"} == {"accept"}, fx
-    # non-canonical Ed25519 (S+L): all three Ed25519 libraries reject
+    # non-canonical Ed25519 (S+L): the strict libraries reject; node-forge 1.3.3 accepts (CVE-2026-33895 class)
     assert {by_fx["G-ed25519-noncanon-0"][l] for l in ("pyca", "openssl", "bouncycastle")} == {"reject"}
     # jwt high-s: raw ECDSA libraries accept it -- the reject lives in the verifier policy, not the library
     assert {by_fx["G-jwt-noncanon-0"][l] for l in ("pyca", "openssl", "bouncycastle")} == {"accept"}

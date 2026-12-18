@@ -63,9 +63,17 @@ def run_profile(profile: str, seeds: list[int], runs_root: Path | None = None) -
 
     par = load_profile(profile).signer
     c = load_d1()[par.curve]
+    if par.nonce == "deterministic":
+        from lab.track_e.experiments.fixed.run_fixed import deterministic_signatures
+
+        signer_impl = "rfc6979"
+        sign = lambda seed: deterministic_signatures(c, par.samples, seed)
+    else:
+        signer_impl = f"biased_{par.nonce}"
+        sign = lambda seed: biased_signatures(c, par.samples, par.zero_msb_bits, seed)
     rows = []
     for seed in seeds:
-        d, Q, sigs = biased_signatures(c, par.samples, par.zero_msb_bits, seed)
+        d, Q, sigs = sign(seed)
         # recover_msb returns (d | None, meta): the candidate is the FIRST element.
         cand, _meta = recover_msb(c, Q, sigs, zero_msb_bits=ATTACK_ZERO_MSB_BITS)
         claimed = cand is not None
@@ -75,7 +83,8 @@ def run_profile(profile: str, seeds: list[int], runs_root: Path | None = None) -
             verified = False
             _meta = {**(_meta or {}), "verification_error": f"{type(exc).__name__}: {exc}"}
         rows.append({"seed": seed, "solver_claimed": claimed, "verified": verified})
-    out = {"profile": profile, "signer": {"nonce": par.nonce, "zero_msb_bits": par.zero_msb_bits, "curve": par.curve, "samples": par.samples},
+    out = {"profile": profile, "signer": {"implementation": signer_impl, "nonce": par.nonce,
+                                           "zero_msb_bits": par.zero_msb_bits, "curve": par.curve, "samples": par.samples},
            "attack": {"zero_msb_bits_assumed": ATTACK_ZERO_MSB_BITS, "solver": "HNP + LLL (recover_msb)"},
            "seeds": seeds, "recovered": sum(r["verified"] for r in rows), "trials": len(rows),
            "success_rate": (sum(r["verified"] for r in rows) / len(rows)) if rows else 0.0, "rows": rows, "failures_kept": True,
@@ -84,6 +93,7 @@ def run_profile(profile: str, seeds: list[int], runs_root: Path | None = None) -
     if runs_root is not None:
         out_dir = new_run_dir(runs_root / "track-e")
         (out_dir / "sweep.json").write_text(json.dumps(out, indent=2) + "\n")
+        out["run_dir"] = str(out_dir)
     return out
 
 
@@ -145,7 +155,34 @@ def sweep_n_p521(seeds: list[int], runs_root: Path | None = None, ns: list[int] 
     return rows
 
 
-if __name__ == "__main__":
+def main(argv=None) -> int:
+    """CLI entry point. Default = the E05 grid sweep (unchanged); `--sweep-n` = the P-521 success-vs-N sweep.
+
+    `python -m lab.track_e.experiments.run_e --sweep-n --seeds 10 --ns 24,32,40,48,56,60,64,68,72,76,80`
+    writes runs/track-e/<stamp>/sweep_n.json — the artifact `lab.reporting.charts` turns into
+    track-e-success-vs-n.png. `--ns` is optional: without it the pre-committed P521_N_GRID is used.
+    """
+    import argparse
+
     from lab.common.environment import REPO_ROOT
 
-    print(json.dumps(sweep(list(range(1, 11)), REPO_ROOT / "runs"), indent=2))
+    ap = argparse.ArgumentParser(prog="python -m lab.track_e.experiments.run_e")
+    ap.add_argument("--sweep-n", action="store_true",
+                    help="P-521 success-vs-N sweep (writes sweep_n.json) instead of the E05 grid sweep")
+    ap.add_argument("--seeds", type=int, default=10, help="public seeds 1..SEEDS (default 10)")
+    ap.add_argument("--ns", default="", help="comma-separated N values for --sweep-n (default: P521_N_GRID)")
+    ap.add_argument("--runs-root", type=Path, default=REPO_ROOT / "runs",
+                    help="where evidence goes (default: <repo>/runs)")
+    args = ap.parse_args(argv)
+    seeds = list(range(1, args.seeds + 1))
+    if args.sweep_n:
+        ns = [int(x) for x in args.ns.split(",") if x.strip()] or None
+        rows = sweep_n_p521(seeds, args.runs_root, ns=ns)
+    else:
+        rows = sweep(seeds, args.runs_root)
+    print(json.dumps(rows, indent=2))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

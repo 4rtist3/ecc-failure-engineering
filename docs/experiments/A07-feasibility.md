@@ -32,7 +32,7 @@ Phiên bản lỗi/vá **chưa xác minh từ advisory gốc trong spike này** 
 | CVE-2015-7940 | Bouncy Castle (Java) | thiếu point validation ECDH | not_tried | Cần JDK cũ trong container |
 | CVE-2016-9121 | go-jose (JWE ECDH-ES) | bỏ curve check | not_tried | Máy chưa có Go → container |
 | CVE-2024-31497 | PuTTY P-521 | 0.68–0.80 lỗi, 0.81 vá | not_tried | Build từ source trong container Linux |
-| CVE-2024-13176 | OpenSSL ECDSA inversion | build trước/sau bản vá | not_tried | Cần đúng host Linux x86_64 (xem §2) |
+| CVE-2024-13176 | OpenSSL ECDSA inversion | build trước/sau bản vá | detection-level null (D6); dossier `blocked` | Spike ban đầu not_tried; sau đó đo detection-level trên aarch64 (null), cần đúng host Linux x86_64 cho ~300 ns |
 | CVE-2026-26007 | pyca/cryptography SECT | thiếu subgroup check | not_tried | Chọn bản qua pip/wheel sau khi xác minh advisory |
 | CVE-2026-33895 | node-forge Ed25519 | chấp nhận S ≥ L | not_tried | Chọn bản qua npm sau khi xác minh advisory |
 

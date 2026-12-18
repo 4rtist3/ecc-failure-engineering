@@ -24,15 +24,19 @@ cho mọi case ở đây, và fpylll BKZ segfault trên lattice modulus lớn (2
 
 ## E05 sweep (10 seed, Wilson 95%, giữ mọi trial)
 
-| Model | Curve | Tham số | Rate | CI 95% |
+| Model | Curve | Tham số (leak / N) | Rate | CI 95% |
 |---|---|---|---|---|
-| msb_zero | toy32 | 8-bit, 6 sig | 1.00 | [0.72, 1.0] |
-| msb_zero | toy32 | 8-bit, **4 sig** (quá ít) | 0.00 | [0.0, 0.28] |
-| msb_zero | toy32 | 6-bit, 8 sig | 1.00 | [0.72, 1.0] |
-| msb_known | secp256k1 | 248-bit known, 10 sig | 1.00 | [0.72, 1.0] |
-| lsb_known | secp256k1 | 248-bit known, 10 sig | 1.00 | [0.72, 1.0] |
+| msb_zero | toy32 | 8-bit zero, 6 sig | 1.00 | [0.72, 1.0] |
+| msb_zero | toy32 | 8-bit zero, **4 sig** (quá ít) | 0.00 | [0.0, 0.28] |
+| msb_zero | toy32 | 6-bit zero, 8 sig | 1.00 | [0.72, 1.0] |
+| msb_known | secp256k1 | **8-bit known** (248 bit ẩn), 24 sig | 0.00 | [0.0, 0.28] |
+| msb_known | secp256k1 | **8-bit known** (248 bit ẩn), 40 sig | 1.00 | [0.72, 1.0] |
+| lsb_known | secp256k1 | **8-bit known** (248 bit ẩn), 24 sig | 0.00 | [0.0, 0.28] |
+| lsb_known | secp256k1 | **8-bit known** (248 bit ẩn), 40 sig | 1.00 | [0.72, 1.0] |
 
-Config "quá ít chữ ký" giữ lại làm control âm (0% như mong đợi).
+Bảng trên khớp đúng `GRID` trong `lab/track_e/experiments/run_e.py` (đo seeds 1..10): `known_bits = 8` là số bit
+nonce **biết** (248/256 bit còn ẩn), không phải 248 bit biết; 24 chữ ký (192 bit rò < 256) là control âm, 40 chữ ký
+(320 bit rò > 256) mới đủ. Config "quá ít chữ ký" cũng giữ lại làm control âm (0% như mong đợi).
 
 ## PuTTY P-521 (CVE-2024-31497) — cập nhật bằng chứng
 
@@ -44,6 +48,7 @@ guard M8 chặn class-level ở partially. Đây là nâng **chất lượng b�
 
 `data/public-corpus/D8/` — 4 instance challenge (msb_known, lsb_known, window, linear): public key Q +
 chữ ký + tham số leak công khai, **không** chứa `d` hay nonce. Solver phải khôi phục d và được verify `dG==Q`.
+Bộ low-entropy/PRNG bổ sung (gợi ý củng cố, không bắt buộc bởi spec) **chưa có**; để mở.
 
 ## Chạy
 - `make test-eplus` (test-m9-style; test nặng P-521 đánh `slow`, mặc định bỏ qua).

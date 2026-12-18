@@ -1,4 +1,4 @@
-import { getAbiItem, type PublicClient } from "viem";
+import { BlockNotFoundError, getAbiItem, type PublicClient } from "viem";
 import { routerAbi } from "../chain.js";
 import type { AppConfig } from "../config.js";
 import type pg from "pg";
@@ -38,7 +38,16 @@ export async function indexOnce(deps: IndexDeps): Promise<IndexResult> {
   ).rows[0];
   let from = cfg.deployBlock;
   if (cp) {
-    const onchain = await client.getBlock({ blockNumber: BigInt(cp.b) }).catch(() => null);
+    let onchain;
+    try {
+      onchain = await client.getBlock({ blockNumber: BigInt(cp.b) });
+    } catch (err) {
+      // A missing checkpoint block (shorter reset chain) is a real reset; any other RPC error is
+      // transient — propagate it and keep checkpoints/orders untouched so the next pass retries.
+      const missing = err instanceof BlockNotFoundError || (err instanceof Error && err.name === "BlockNotFoundError");
+      if (!missing) throw err;
+      onchain = null;
+    }
     if (!onchain || onchain.hash.toLowerCase() !== cp.h.toLowerCase()) {
       await rollback(db, cfg.chainId, contract);
       rolledBack = true;
@@ -103,11 +112,16 @@ async function rollback(db: pg.Pool, chainId: number, contract: string) {
   try {
     await tx.query("BEGIN");
     await tx.query(
-      `UPDATE orders SET status = 'rejected', reason = 'chain_reset: chain history changed; resubmit if the order did not execute', updated_at = now()
+      `UPDATE orders SET status = 'rejected', reason = 'chain_reset: chain history changed; sign a new order if it did not execute', updated_at = now()
        WHERE chain_id = $1 AND status <> 'rejected'`,
       [chainId],
     );
-    await tx.query("UPDATE relay_jobs SET state = 'failed', last_error = 'chain_reset' WHERE state IN ('queued', 'leased')");
+    await tx.query(
+      `UPDATE relay_jobs rj SET state = 'failed', last_error = 'chain_reset', lease_owner = NULL, lease_expires_at = NULL
+       FROM orders o
+       WHERE rj.order_id = o.id AND o.chain_id = $1 AND rj.state IN ('queued', 'leased')`,
+      [chainId],
+    );
     await tx.query("UPDATE chain_events SET orphaned = true WHERE chain_id = $1 AND NOT orphaned", [chainId]);
     await tx.query("DELETE FROM indexer_checkpoints WHERE chain_id = $1 AND contract = $2", [chainId, contract]);
     await tx.query("COMMIT");

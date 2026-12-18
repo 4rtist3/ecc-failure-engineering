@@ -5,11 +5,12 @@ import { join } from "node:path";
 import { beforeEach, describe, expect, test } from "vitest";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import { buildApp } from "../../src/api/app.js";
-import { challengeMessage, MemoryChallengeStore } from "../../src/auth/challenge.js";
+import { challengeMessage } from "../../src/auth/challenge.js";
 import { issueToken, JWT_AUDIENCE, JWT_ISSUER } from "../../src/auth/token.js";
 import { STRICT, verifyJwt, type AuthDeps } from "../../src/auth/verify.js";
 import { jwtCanonicalSignature, loadFaults, PROFILES_DIR, SAFE_FAULTS } from "../../src/faults.js";
 import { loadOrCreateJwtKeyring, newJwtKeyring } from "../../src/keys/jwtKeys.js";
+import { MemoryChallengeStore } from "../helpers/memoryChallengeStore.js";
 
 const N = 0xffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551n;
 const b64 = (o: unknown) => Buffer.from(typeof o === "string" ? o : JSON.stringify(o)).toString("base64url");
@@ -76,6 +77,16 @@ describe("login", () => {
     const r = (await mkApp().inject({ method: "POST", url: "/auth/challenge", payload: { address: A.address } })).json();
     expect(r.nonce).toMatch(/^[0-9a-f]{32}$/);
     expect(r.exp - sec(now)).toBeLessThanOrEqual(300);
+  });
+
+  test("challenge_issue_keeps_unexpired_challenge_and_rotates_after_expiry", async () => {
+    const first = await store.issue(A.address, now);
+    const second = await store.issue(A.address, new Date(now.getTime() + 1000));
+    expect(second).toEqual(first); // an in-flight login is not overwritten by a new challenge request
+    const later = new Date((first.exp + 1) * 1000);
+    const third = await store.issue(A.address, later);
+    expect(third.nonce).not.toBe(first.nonce);
+    expect(third.exp).toBeGreaterThan(first.exp);
   });
 
   test("challenge_is_single_use", async () => {
@@ -159,6 +170,23 @@ describe("strict verifier", () => {
 
   test("rejects_embedded_jwk_header", async () => {
     await expect(verifyJwt(forge({ header: { jwk: { kty: "EC" } } }), ring, STRICT, now)).rejects.toThrow();
+  });
+
+  test("rejects_a_token_whose_typ_is_not_JWT", async () => {
+    // Same key, same claims, same signature — only the declared type differs (cross-token confusion).
+    await expect(verifyJwt(forge({ header: { typ: "at+jwt" } }), ring, STRICT, now)).rejects.toThrow(/typ/);
+    await expect(verifyJwt(forge({ header: { typ: "JOSE" } }), ring, STRICT, now)).rejects.toThrow(/typ/);
+    // `typ` absent entirely: JSON.stringify drops the undefined key, so the header really has no typ.
+    const noTyp = forge({ header: { typ: undefined } });
+    expect(JSON.parse(Buffer.from(noTyp.split(".")[0], "base64url").toString())).not.toHaveProperty("typ");
+    await expect(verifyJwt(noTyp, ring, STRICT, now)).rejects.toThrow(/typ/);
+    // …and the issued token (typ: JWT) still verifies.
+    await expect(verifyJwt(forge(), ring, STRICT, now)).resolves.toMatchObject({ kid: "jwt-test-1" });
+    // end to end through the API
+    const url = `/wallets/${A.address}/orders`;
+    for (const t of [forge({ header: { typ: "at+jwt" } }), noTyp]) {
+      expect((await mkApp().inject({ method: "GET", url, headers: { authorization: `Bearer ${t}` } })).statusCode).toBe(401);
+    }
   });
 
   test("rejects_non_canonical_high_s_signature", async () => {

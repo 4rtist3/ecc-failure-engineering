@@ -25,7 +25,11 @@ export interface RelayRpc {
   sender: Hex;
   getGenesisHash(): Promise<Hex>;
   simulate(order: SignedOrder, signature: Hex): Promise<{ ok: true } | { ok: false; reason: string }>;
-  signTransaction(order: SignedOrder, signature: Hex, gasNonce: number): Promise<{ raw: Hex; hash: Hex }>;
+  /**
+   * Sign the relay tx for `gasNonce`. `gasPrice` is optional: omit it to take the node's current
+   * price (first attempt); pass it to sign a replacement at a specific, higher fee.
+   */
+  signTransaction(order: SignedOrder, signature: Hex, gasNonce: number, gasPrice?: bigint): Promise<{ raw: Hex; hash: Hex; gasPrice: bigint }>;
   sendRawTransaction(raw: Hex): Promise<Hex>;
   getTransactionReceipt(hash: Hex): Promise<Receipt | null>;
   isKnownTransaction(hash: Hex): Promise<boolean>;
@@ -62,17 +66,17 @@ export function viemRelayRpc(cfg: AppConfig, account: PrivateKeyAccount): RelayR
         throw err; // RPC failure, not a revert: let the caller retry later
       }
     },
-    async signTransaction(order, signature, gasNonce) {
-      const gasPrice = await client.getGasPrice();
+    async signTransaction(order, signature, gasNonce, gasPrice) {
+      const price = gasPrice ?? (await client.getGasPrice());
       const raw = await wallet.signTransaction({
         to: cfg.router,
         data: encodeFunctionData({ abi: routerAbi, functionName: "executeSwap", args: [order, signature] }),
         nonce: gasNonce,
         gas: GAS_LIMIT,
-        gasPrice,
+        gasPrice: price,
         chain: labChain(cfg),
       });
-      return { raw, hash: keccak256(raw) };
+      return { raw, hash: keccak256(raw), gasPrice: price };
     },
     sendRawTransaction: (raw) => client.sendRawTransaction({ serializedTransaction: raw }),
     async getTransactionReceipt(hash) {

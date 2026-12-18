@@ -84,10 +84,34 @@ def test_d2_is_benchmark_corpus_not_golden_vectors():
         for k in ("curve_id", "algorithm", "n_bits", "trial", "operations", "cpu_cycles",
                   "wall_time_s", "memory_bytes", "recovered"):
             assert k in r
-        assert r["cpu_cycles"] is None and r["memory_bytes"] is None  # not measured, not zero
+        assert r["cpu_cycles"] is None and r["cpu_cycles_null_reason"]  # not measured, not zero
+        assert r["memory_bytes"] > 0 and r["cpu_seconds"] > 0  # measured for real in the container
     assert len(D2["trials"]) == 120
     assert len(D2["summary"]) == 6
     assert all(s["success_rate"] == 1.0 for s in D2["summary"])
+    m = D2["measurement"]
+    assert m["algorithms_in_source"] == ["bsgs", "rho"] and "exhaustive" in m["solver_implementations"]
+    assert "toy16/toy20/toy24" in m["source_scope"] and "not benchmarked" in m["source_scope"]
+
+
+def test_d2_container_measurement_is_real_and_labelled():
+    """cpu_cycles stays null with the concrete reason; cpu_seconds / memory_bytes are measured, not estimated."""
+    m = D2["measurement"]
+    assert m["cpu_cycles"] is None
+    assert "perf_event_open(CPU_CYCLES)" in m["cpu_cycles_null_reason"]
+    assert "getrusage" in m["cpu_seconds_source"] and "ru_maxrss" in m["memory_bytes_source"]
+    assert "isolated" in m["measurement_isolation"] or "fresh interpreter" in m["measurement_isolation"]
+    for r in D2["trials"]:
+        assert r["cpu_cycles_null_reason"] == m["cpu_cycles_null_reason"]
+        assert abs(r["cpu_seconds"] - (r["cpu_user_seconds"] + r["cpu_sys_seconds"])) < 1e-8
+        assert r["cpu_seconds"] > 0 and r["cpu_user_seconds"] >= 0 and r["cpu_sys_seconds"] >= 0
+        # ru_maxrss is a process high-water mark: it can only grow inside one isolated child
+        assert r["memory_bytes"] >= r["memory_baseline_bytes"] > 0
+        assert r["container_recovered"] is True
+        if m["timer_ticks_counter"]:
+            assert r["timer_counter"] == m["timer_ticks_counter"]["type"] and r["timer_ticks"] > 0
+    for s in D2["summary"]:
+        assert s["container_success_rate"] == 1.0 and s["median_cpu_seconds"] > 0
 
 
 def test_d2_slope_grows_with_n():
@@ -95,8 +119,12 @@ def test_d2_slope_grows_with_n():
     assert bsgs[16] < bsgs[20] < bsgs[24]
 
 
-def test_d3_has_two_sets_and_no_ground_truth():
-    assert {s["set_id"] for s in D3["sets"]} == {s[0] for s in SETS}
+def test_d3_has_biased_sets_negative_controls_and_no_ground_truth():
+    from lab.corpus.d3_signatures import NEGATIVE_CONTROLS
+
+    ids = {s["set_id"] for s in D3["sets"]}
+    assert {s[0] for s in SETS} <= ids
+    assert set(NEGATIVE_CONTROLS) <= ids
     text = json.dumps(D3)
     for forbidden in ('"d":', '"k":', '"private_key"', '"nonce":', '"seed"'):
         assert forbidden not in text
@@ -107,6 +135,18 @@ def test_d3_has_two_sets_and_no_ground_truth():
         assert point_on_curve(c.p, c.a, c.b, int(s["pubkey"]["x"]), int(s["pubkey"]["y"]))
         for sig in s["signatures"]:
             assert 0 < int(sig["r"]) < c.n and 0 < int(sig["s"]) < c.n
+        if s.get("control") == "negative_no_bias_rfc6979":
+            assert s["nonce_class"] == "rfc6979_deterministic" and not any(x["repeated_r"] for x in s["signatures"])
+        if s.get("control") == "negative_full_nonce_reuse":
+            assert len({x["r"] for x in s["signatures"]}) == 1 and s["signatures"][1]["repeated_r"] is True
+            # algebraic recovery from the public pair works and matches Q (no secret in artifact)
+            c_ = c
+            h1, r1, s1 = int(s["signatures"][0]["msg_hash"], 16), int(s["signatures"][0]["r"]), int(s["signatures"][0]["s"])
+            h2, r2, s2 = int(s["signatures"][1]["msg_hash"], 16), int(s["signatures"][1]["r"]), int(s["signatures"][1]["s"])
+            k = ((h1 - h2) * pow(s1 - s2, -1, c_.n)) % c_.n
+            d = ((s1 * k - h1) * pow(r1, -1, c_.n)) % c_.n
+            from lab.common.ec import mul
+            assert mul(c_, d, c_.G) == (int(s["pubkey"]["x"]), int(s["pubkey"]["y"]))
 
 
 def test_d3_public_artifact_has_no_key_seed():
@@ -122,8 +162,8 @@ def test_d3_public_artifact_has_no_key_seed():
     for k in keys(D3):
         assert "seed" not in k.lower() and "private" not in k.lower() and k not in ("d", "k", "nonce")
     for s in D3["sets"]:
-        seed = SETS_BY_ID[s["set_id"]]
-        if seed > 10**6:  # short seeds would match digits inside big integers by chance
+        seed = SETS_BY_ID.get(s["set_id"])
+        if seed and seed > 10**6:  # short seeds would match digits inside big integers by chance
             assert str(seed) not in json.dumps(s)
         assert "pubkey" in s and s["signatures"]  # the solver still has what it needs
     # evaluator-side check still possible: regenerating internally gives dG == Q
@@ -142,8 +182,9 @@ def test_d3_regenerates_identical_signatures_from_seed():
 
 def test_d4_point_validation_fields():
     for p in D4["points"]:
-        for k in ("curve_id", "subgroup_class", "validator_result", "protocol_result", "on_curve"):
+        for k in ("curve_id", "point_class", "subgroup_class", "validator_result", "protocol_result", "on_curve"):
             assert k in p
+        assert p["point_class"] == p["class"]
         assert p["validator_result"] == ("accept" if p["class"] == "valid" else "reject")
         assert p["vulnerable_behavior"] == ("accept" if p["class"] in {"valid", "off_curve", "subgroup"} else "reject")
 
@@ -156,8 +197,13 @@ def test_d5_matrix_and_ed25519():
     assert strict[("G-ed25519-valid-0", "ed25519_strict")] == "accept"
     assert strict[("G-ed25519-noncanon-0", "ed25519_strict")] == "reject"
     for r in D5["matrix"]:
-        if r["adapter"] in {"strict", "ed25519_strict"}:
-            assert r["actual"] == r["expected"]
+        assert "cve_tag" in r
+        # expected is per-adapter (lax/weak deliberately accept high-s; other-scheme adapters are n_a)
+        assert r["actual"] == r["expected"], r
+        assert r["match"] is True and r["expected_basis"]
+        if r["adapter"] in {"strict", "ed25519_strict", "jwt_es256_strict"}:
+            assert r["expected"] == r["expected_policy"]
+    assert all(r["match"] for r in D5["matrix"])
 
 
 def test_d6_has_100k_measured_traces_with_cycles_and_separation():
@@ -179,14 +225,31 @@ def test_d6_has_100k_measured_traces_with_cycles_and_separation():
     for r in D6:
         per_class[(r["target"], r["leakage_label"])] = per_class.get((r["target"], r["leakage_label"]), 0) + 1
     assert set(per_class.values()) == {DEFAULT_TRACES_PER_CLASS}
-    # layout: targets × trials × bits — bit0 and bit1 of one trial are adjacent (measured back to back)
-    for offset in (0, 2 * DEFAULT_TRACES_PER_CLASS):
-        block = D6[offset:offset + 2 * DEFAULT_TRACES_PER_CLASS]
-        assert {r["target"] for r in block} == {block[0]["target"]}
-        for trial in (0, 1, DEFAULT_TRACES_PER_CLASS // 2, DEFAULT_TRACES_PER_CLASS - 1):
-            a, b = block[2 * trial], block[2 * trial + 1]
-            assert (a["trial"], a["leakage_label"]) == (trial, 0)
-            assert (b["trial"], b["leakage_label"]) == (trial, 1)
+    # layout: 4 records per trial — the vuln and ct targets are measured back to back (pair interleave)
+    # and the target that goes first alternates per trial, so drift cannot bias one side
+    for trial in (0, 1, DEFAULT_TRACES_PER_CLASS // 2, DEFAULT_TRACES_PER_CLASS - 1):
+        block = D6[4 * trial:4 * trial + 4]
+        order = ("ct", "vuln") if trial % 2 else ("vuln", "ct")
+        assert [(r["target"], r["leakage_label"]) for r in block] == [(t, b) for t in order for b in (0, 1)]
+        assert {r["trial"] for r in block} == {trial}
+    assert all(r["trial"] == i // 4 for i, r in enumerate(D6))
+
+
+def test_d6_timestamps_come_from_the_measurement_and_pairs_are_interleaved():
+    """Review item L12: the stamp belongs to the measurement record, and the pair is a small slice of the run."""
+    meta = json.loads((ROOT / "data/public-corpus/D6/timing-metadata.json").read_text())
+    stamps = [r["timestamp_ns"] for r in D6]
+    assert stamps == sorted(stamps)  # measurement order on a monotonic clock
+    assert meta["measure_span_ns"] == stamps[-1] - stamps[0] > 0
+    assert "monotonic" in meta["timestamp_source"].lower()
+    interleave = meta["interleave"]
+    assert interleave["rounds"] == DEFAULT_TRACES_PER_CLASS and interleave["records_per_pair"] == 4
+    assert "alternating" in interleave["target_order"] and "interleave" in interleave["method"]
+    for trial in (0, 1, DEFAULT_TRACES_PER_CLASS // 2, DEFAULT_TRACES_PER_CLASS - 1):
+        block = D6[4 * trial:4 * trial + 4]
+        # both targets of one pair sit inside a tiny fraction of the whole run
+        assert block[-1]["timestamp_ns"] - block[0]["timestamp_ns"] < meta["measure_span_ns"] / 100
+        assert {r["target"] for r in block} == {"vuln", "ct"}
 
 
 def _d6_medians(key):
@@ -214,6 +277,16 @@ def test_d6_builder_python_fallback_has_no_cycles(tmp_path):
     assert len(rows) == 80 and meta["collector"] == "python-synthetic" and meta["cycles_counter"] == "none"
     assert {r["cpu_cycles"] for r in rows} == {None}
     assert meta["total_traces"] == 80
+    # same layout as the native collector: pairs interleaved, stamps taken at measurement time
+    assert [r["target"] for r in rows[:4]] == ["vuln", "vuln", "ct", "ct"]
+    assert [r["target"] for r in rows[4:8]] == ["ct", "ct", "vuln", "vuln"]
+    assert [r["timestamp_ns"] for r in rows] == sorted(r["timestamp_ns"] for r in rows)
+    assert meta["interleave"]["rounds"] == 20
+
+
+def test_d6_corpus_file_stays_within_its_size_budget():
+    size = (ROOT / "data/public-corpus/D6/timing-traces.jsonl").stat().st_size
+    assert 0 < size <= 25_000_000  # 100 000 traces must stay under the ~25 MB budget
 
 
 @pytest.mark.skipif(compiler() is None, reason="needs a C compiler for the native D6 probe")

@@ -28,6 +28,8 @@ def _run(profile: str, validate: bool, runs_root: Path, truth_root: Path, *, see
     ev = json.loads((res.run_dir / "evaluation.json").read_text())
     return {
         "run_id": res.run_id,
+        "run_dir": str(res.run_dir),
+        "status": res.status,
         "outcome": ev["outcome"],
         "oracle_queries": metrics["oracle_queries"],
         "residues_recovered": cand["metrics"]["candidates"],
@@ -51,7 +53,9 @@ def run_side(profile: str, runs_root: Path, truth_root: Path, *, seed: int, budg
     side["receiver"] = f"point-validation={'on' if validate else 'off'}"
     side["breaks"] = "confidentiality_envelope"
     side["not"] = "wallet_authorization"
-    (_out_dir(runs_root) / "comparison.json").write_text(json.dumps({profile: side}, indent=2) + "\n")
+    out_dir = _out_dir(runs_root)
+    (out_dir / "comparison.json").write_text(json.dumps({profile: side}, indent=2) + "\n")
+    side["run_dir"] = str(out_dir)
     return side
 
 

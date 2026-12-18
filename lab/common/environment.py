@@ -1,5 +1,6 @@
 """Describe the host a run executed on (written to environment.json)."""
 
+import os
 import platform
 import subprocess
 import sys
@@ -22,6 +23,17 @@ def _cpu_model() -> str:
 
 
 def _git_commit() -> str:
+    """`$GIT_COMMIT` nếu có, else `git rev-parse HEAD`, else `"unknown"` — never guessed.
+
+    Cùng chính sách với `lab.run_track.git_commit()` và `evidence/extract_evidence.py`: biến môi trường
+    thắng vì container `ecclab/lab` chỉ mount worktree (`.git` trỏ tới đường dẫn host mà `git` trong
+    container không giải được), và `make` đã export `GIT_COMMIT` với đúng fallback đó. Trước đây hàm này
+    bỏ qua biến môi trường nên mọi run sinh trong container ghi `git_commit: "unknown"` vào
+    `environment.json` trong khi manifest của cùng run lại ghi commit thật.
+    """
+    env = os.environ.get("GIT_COMMIT", "").strip()
+    if env:
+        return env
     try:
         out = subprocess.run(["git", "rev-parse", "HEAD"], cwd=REPO_ROOT, capture_output=True, text=True, timeout=5)
         return out.stdout.strip() or "unknown"

@@ -14,12 +14,13 @@ import { loadConfig, type AppConfig, type Profile } from "../src/config.js";
 import { ENVELOPE_TYP } from "../src/envelope/client.js";
 import { concatKdf } from "../src/envelope/decrypt.js";
 import { p256EcdhX } from "../src/envelope/p256.js";
-import { generateReceiverKey, publicKeyOf, resolveReceiverPrivateJwk } from "../src/keys/receiverKeys.js";
+import { generateReceiverKey, resolveReceiverPrivateJwk } from "../src/keys/receiverKeys.js";
 import { orderDomain, orderTypes } from "../src/orders/validate.js";
 import { viemRelayRpc } from "../src/relayer/rpc.js";
 import { runOnce } from "../src/relayer/worker.js";
 import { freshDb } from "./helpers/db.js";
 import { approveRouter, makeOrder, OWNER_PK, RELAYER_PK, seal } from "./helpers/orders.js";
+import { publicKeyOf } from "./helpers/receiverKeys.js";
 
 const b64 = (b: Uint8Array | string) => Buffer.from(b).toString("base64url");
 const bytes32 = (v: bigint) => Buffer.from(v.toString(16).padStart(64, "0"), "hex");

@@ -10,12 +10,15 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
+import subprocess
 from datetime import UTC, datetime
 from pathlib import Path
 
 from lab.common.environment import REPO_ROOT
 from lab.common.manifest import image_digests
 from lab.common.faults import PROFILES, load_profile
+from lab.common.schemas import validate
 
 ROOT = REPO_ROOT  # the one definition of "repo root" — never count parents[] here
 TRACKS = ("D", "E", "F", "G")
@@ -40,20 +43,31 @@ def _artifact(path: Path, root: Path) -> dict:
             "media_type": "application/json" if path.suffix == ".json" else "application/octet-stream"}
 
 
-def _latest_dir(runs_root: Path, track: str) -> Path:
-    base = runs_root / f"track-{track.lower()}"
-    # by mtime, then by name: two runs inside one filesystem timestamp tick get "-2", "-3"… suffixes,
-    # and the later one must win even when both carry the same mtime.
-    dirs = sorted((p for p in base.iterdir() if p.is_dir()), key=lambda p: (p.stat().st_mtime, p.name)) if base.exists() else []
-    if not dirs:
-        raise SystemExit(f"no evidence directory under {base}")
-    return dirs[-1]
+def git_commit() -> str:
+    """The commit this evidence belongs to: `$GIT_COMMIT`, else `git rev-parse HEAD`, else `"unknown"`.
+
+    Never guessed. `$GIT_COMMIT` wins because the lab container mounts only the worktree (its `.git`
+    points at a host path git cannot resolve there); `make` already exports it with the same fallback.
+    The value is not sanitised: anything that is not a 40-hex id or `"unknown"` fails schema validation
+    in `write_aggregate_manifest` instead of being silently rewritten.
+    """
+    env = os.environ.get("GIT_COMMIT", "").strip()
+    if env:
+        return env
+    try:
+        proc = subprocess.run(["git", "-C", str(ROOT), "rev-parse", "HEAD"],
+                              capture_output=True, text=True, timeout=10, check=False)
+    except (OSError, subprocess.SubprocessError):  # no git binary, no repo, timeout
+        return "unknown"
+    commit = proc.stdout.strip()
+    return commit if proc.returncode == 0 and commit else "unknown"
 
 
 def write_aggregate_manifest(run_dir: Path, root: Path, *, track: str, profile: str, status: str,
                              outcome: str, sample_count: int, seed: int = 1, controls: dict | None = None,
                              fault_params: dict | None = None, attack_succeeded: bool | None = None,
-                             curve: str, build: str) -> Path:
+                             curve: str, build: str, seed_policy: str = "solver_only",
+                             budget_seconds: float = 60.0) -> Path:
     """`curve` / `build` (required) say WHAT was actually attacked (see run_track): no caller can leave a generic
     placeholder behind."""
     ts = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
@@ -64,7 +78,9 @@ def write_aggregate_manifest(run_dir: Path, root: Path, *, track: str, profile: 
         "run_id": run_id, "track": track, "profile": profile, "source_type": "synthetic",
         "curve": curve, "build": build, "seed": seed, "sample_count": sample_count,
         "status": status, "outcome": outcome, "created_at": datetime.now(UTC).isoformat(),
-        "artifacts": artifacts, "budget_seconds": 60.0, "seed_policy": "solver_only",
+        "artifacts": artifacts, "budget_seconds": budget_seconds, "seed_policy": seed_policy,
+        # REQ-31: which commit this evidence belongs to (see git_commit() — never guessed)
+        "git_commit": git_commit(),
         # 7.8: khi profile lỗi tắt một control, ghi controlId vào run manifest
         "controls": {"disabled": list(fault_params["disabled_controls"])} if fault_params else controls,
         # What the target was built with (7.8) and whether the (unchanged) attack got through.
@@ -73,6 +89,9 @@ def write_aggregate_manifest(run_dir: Path, root: Path, *, track: str, profile: 
     }
     if images := image_digests():  # additive: provenance of the images the run executed against
         manifest["images"] = images
+    errors = validate("run-manifest", manifest)
+    if errors:
+        raise ValueError("run manifest violates schema: " + "; ".join(errors))
     out = run_dir / "manifest.json"
     out.write_text(json.dumps(manifest, indent=2) + "\n")
     return out
@@ -91,23 +110,35 @@ def run_track(track: str, profile: str, runs_root: Path, truth_root: Path) -> di
     par = load_profile(profile)
     controls = {}
     facts = {}  # what was ACTUALLY attacked (curve/build in the manifest), named per track — never a placeholder
+    status = "completed"
+    seed_policy = "solver_only"
+    budget_seconds = 60.0
     if track == "D":
         from lab.common.invalid_curve import TARGET
         from lab.track_d.experiments.run_d import run_side
-        res = run_side(profile, runs_root, truth_root, seed=1, budget=60.0, max_queries=100_000)
-        run_dir = _latest_dir(runs_root, "D")
-        recovered = res["outcome"] == "recovered"
+        res = run_side(profile, runs_root, truth_root, seed=1, budget=budget_seconds, max_queries=100_000)
+        run_dir = Path(res["run_dir"])
+        status = res.get("status", "completed")
         count = int(res["oracle_queries"])
-        label = ("bypassed" if par.receiver.validate_point else "recovered") if recovered \
-            else ("blocked" if par.receiver.validate_point else "not_recovered")
+        if status != "completed" or res["outcome"] == "inconclusive":
+            label = "inconclusive"
+            succeeded = None
+        else:
+            recovered = res["outcome"] == "recovered"
+            label = ("bypassed" if par.receiver.validate_point else "recovered") if recovered \
+                else ("blocked" if par.receiver.validate_point else "not_recovered")
+            succeeded = recovered
         facts = {"curve": TARGET.name, "build": "lab/track_d/target.py (receiver ECDH, small-subgroup oracle)"}
     elif track == "E":
         from lab.track_e.experiments.run_e import run_profile
         res = run_profile(profile, list(range(1, 11)), runs_root)
-        run_dir = _latest_dir(runs_root, "E")
+        run_dir = Path(res["run_dir"])
         recovered = res["recovered"] > 0
         count = res["trials"]
         label = "recovered" if recovered else ("not_recovered" if par.signer.nonce != "deterministic" else "blocked")
+        succeeded = recovered
+        # The lab signer uses the public seed for both the private scalar and the nonces.
+        seed_policy = "key_and_solver"
         facts = {"curve": f"lab curve {par.signer.curve} (lab/common/curves.py)", "build": "lab/track_e signer + HNP solver"}
     elif track == "F":
         from lab.track_f.analysis import analyze
@@ -129,6 +160,7 @@ def run_track(track: str, profile: str, runs_root: Path, truth_root: Path) -> di
         recovered = analysis["detected"]
         count = len(ds["traces"])
         label = "detected" if recovered else "not_detected"
+        succeeded = bool(recovered)
         # Honest label: the cycle times the SYNTHETIC probe (no EC arithmetic). The real OpenSSL 3.0.15/3.0.16
         # pair (CVE-2024-13176) is measured separately by lab/track_f/openssl_adapter.py (detection level, null here).
         facts = {"curve": "none (synthetic timing target, no EC arithmetic)",
@@ -136,19 +168,20 @@ def run_track(track: str, profile: str, runs_root: Path, truth_root: Path) -> di
     else:
         from lab.track_g.experiments.run_g import run_policy
         res = run_policy(profile, runs_root)
-        run_dir = _latest_dir(runs_root, "G")
+        run_dir = Path(res["run_dir"])
         recovered = bool(res["accepted_invalid"])
         count = len(res["rows"])
         label = "accepted_invalid" if recovered else ("regressed" if res["regressions"] else ("enforced" if par.verifier.enforce_low_s else "clean"))
+        succeeded = recovered or label == "regressed"
         facts = {"curve": "P-256 (JWT ES256) + secp256k1 (orders)",
                  "build": "lab/track_g verifier adapters (strict/lax, jwt_es256 strict/weak; policy from the profile)"}
     outcome = label
-    # The attack succeeded whenever it got past the target, whatever the label.
-    succeeded = recovered or label == "regressed"
-    mf = write_aggregate_manifest(run_dir, _repo_root(runs_root), track=track, profile=profile, status="completed",
+    mf = write_aggregate_manifest(run_dir, _repo_root(runs_root), track=track, profile=profile, status=status,
                                   outcome=outcome, sample_count=count, controls=controls or None,
-                                  fault_params=par.to_dict(), attack_succeeded=succeeded, **facts)
-    return {"track": track, "profile": profile, "outcome": outcome, "attack_succeeded": succeeded, "manifest": str(mf),
+                                  fault_params=par.to_dict(), attack_succeeded=succeeded, **facts,
+                                  seed_policy=seed_policy, budget_seconds=budget_seconds)
+    return {"track": track, "profile": profile, "status": status, "outcome": outcome,
+            "attack_succeeded": succeeded, "manifest": str(mf),
             "curve": facts["curve"], "build": facts["build"]}
 
 

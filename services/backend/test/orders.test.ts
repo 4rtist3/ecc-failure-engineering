@@ -6,9 +6,10 @@ import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import { buildApp } from "../src/api/app.js";
 import { makeClient } from "../src/chain.js";
 import { loadConfig, type AppConfig } from "../src/config.js";
-import { generateReceiverKey, publicKeyOf } from "../src/keys/receiverKeys.js";
+import { generateReceiverKey } from "../src/keys/receiverKeys.js";
 import { freshDb, type TestDb } from "./helpers/db.js";
 import { makeOrder, seal } from "./helpers/orders.js";
+import { publicKeyOf } from "./helpers/receiverKeys.js";
 
 let db: TestDb;
 let cfg: AppConfig;
@@ -86,6 +87,20 @@ describe("POST /orders", () => {
     expect(b.statusCode).toBe(202);
     expect(b.json()).toEqual({ orderHash: a.json().orderHash, status: "submitted" });
     expect(await count("relay_jobs")).toBe(1);
+  });
+
+  test("L5_resubmit_of_a_rejected_order_is_409_not_a_fake_202", async () => {
+    const o = await makeOrder(cfg, { nonce: "99" }); // Router nonce is 0 → rejected on the first pass
+    const a = await post(await seal(o.payload, jwk, kid));
+    expect(a.statusCode).toBe(202);
+    expect(a.json().status).toBe("rejected");
+    // the same signed order can never run again (idempotent by orderHash, only `validated` gets a job)
+    const b = await post(await seal(o.payload, jwk, kid));
+    expect(b.statusCode).toBe(409);
+    expect(b.json().code).toBe("ORDER_ALREADY_REJECTED");
+    expect(b.json().message).toMatch(/sign a new order/);
+    expect(await count("orders")).toBe(1);
+    expect(await count("relay_jobs")).toBe(0);
   });
 
   test("wrong_nonce_rejected", async () => {

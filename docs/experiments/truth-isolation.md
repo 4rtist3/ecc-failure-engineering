@@ -20,3 +20,12 @@ Review phát hiện evaluator đọc Q từ `observations.jsonl` (solver ghi đ�
 - Metrics do solver báo chỉ giữ các khóa trong allowlist (`group_ops, steps, lattice_dim, bkz_block_size, candidates`), số hữu hạn, đặt dưới `metrics.solver`; không ghi đè số đo của runner/adapter.
 
 Giới hạn còn lại: solver cùng user vẫn **đọc** được truth nếu biết đường dẫn (phát hiện được khi ghi, không chặn được khi đọc). Cách ly bằng container/user riêng để ở V03.
+
+## Cập nhật 17/12/2026 — phạm vi từng track
+
+Cơ chế subprocess + scrub env + digest trong `lab/common/runner.py` áp dụng cho các track chạy qua runner
+(A, D). Các experiment Track E/F/G (`lab/track_e`, `lab/track_f`, `lab/track_g`) gọi solver/translator **in-process**
+trong tiến trình lab, nên không có ranh giới tiến trình giữa solver và ground truth; đổi lại ground truth không
+được ghi vào artifact công khai và evaluator luôn kiểm tra bằng toán (`d·G = Q` hoặc `d` khớp khóa P-521 thật,
+kèm verify holdout). Đây là giới hạn đã biết (L4 trong `docs/report/independent-review.md`), không phải sandbox;
+container/user riêng cho từng solver vẫn để mở.

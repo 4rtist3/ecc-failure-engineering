@@ -107,15 +107,31 @@ def test_putty_class_caps_at_partially_reproduced():
     assert d["status"] == "partially_reproduced"
 
 
-def test_openssl_is_literature_only():
+def test_openssl_matches_committed_detection_record():
+    import json
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[2]
+    rec = json.loads((root / "data/public-corpus/D6/openssl-cve-2024-13176-timing.json").read_text())["record"]
+    out = openssl_timing.attempt()
+    # A real OpenSSL pair was timed at detection level (null result); the dossier must reflect that
+    # measurement instead of claiming "not measured", yet it must not claim the CVE was reproduced.
+    assert out["tier"] == "real_build" and out["ok"] is False
+    assert out["host_suitable_for_cve_timing"] is rec["host_suitable_for_cve_timing"]
+    assert out["measurement"]["record"] == "data/public-corpus/D6/openssl-cve-2024-13176-timing.json"
+    assert out["measurement"]["detectable"] is False
+    assert out["measurement"]["key_extraction_attempted"] is False
+    meta = _meta_for("CVE-2024-13176")
+    d = make_dossier(meta, attempt=out, evidence={"kind": "real_build", "notes": out["reason"]})
+    assert d["status"] == "blocked"
+
+
+def test_openssl_without_record_stays_literature_only(tmp_path):
     from lab.track_f.environment import describe_timing_host
 
-    out = openssl_timing.attempt()
+    out = openssl_timing.attempt(record_path=tmp_path / "missing.json")
     assert out["tier"] == "literature_only" and out["ok"] is False
-    # The host flag is REPORTED from this host (the author's arm64 machine, an x86_64 CI runner, ...), never
-    # assumed false: being "suitable" does not make this module measure anything.
     assert out["host_suitable_for_cve_timing"] is describe_timing_host()["host_suitable_for_cve_timing"]
-    assert out["host_suitable_for_cve_timing"] in (True, False)
     meta = _meta_for("CVE-2024-13176")
     d = make_dossier(meta, attempt=out, evidence={"kind": "none", "notes": out["reason"]})
     assert d["status"] == "literature_only"

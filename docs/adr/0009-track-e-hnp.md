@@ -13,3 +13,5 @@
 - **EV04:** khóa/nonce/seed sinh từ CSPRNG bí mật, chỉ ở truth; seed công khai trong `config.json` không dùng để sinh khóa (solver lattice tất định, cũng không dùng seed) nên không lộ khóa.
 
 **Consequences:** Curve toy (toy32) cho test nhanh; secp256k1 (slow). Kết quả toy minh họa cơ chế, không ngoại suy mức bảo mật thật. CI dùng Wilson tự cài (không thêm numpy/scipy). Sweep giữ mọi trial kể cả thất bại; grid chốt trước.
+
+**Cập nhật 17/12/2026:** leak model mở rộng (`msb_known`, `lsb_known`, `window`, `linear`), D8 và recentering LLL được ADR 0012 (`docs/adr/0012-track-e-plus-lattice.md`) bổ sung; các quyết định gốc của ADR này vẫn hiệu lực.
