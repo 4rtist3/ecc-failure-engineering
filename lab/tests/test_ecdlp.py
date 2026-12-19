@@ -19,8 +19,8 @@ REPO = Path(__file__).resolve().parents[2]
 
 
 def _secret_forms(d: int) -> tuple[str, ...]:
-    """Every textual form a private key could be published in."""
-    return str(d), hex(d), format(d, "x")
+    """Every textual form a private key could be published in (duplicates dropped, order kept)."""
+    return tuple(dict.fromkeys((str(d), hex(d), hex(d).upper(), format(d, "x"), format(d, "X"))))
 
 
 def _published_secret_hits(text: str, d: int) -> list[str]:
@@ -29,10 +29,16 @@ def _published_secret_hits(text: str, d: int) -> list[str]:
     Token-level on purpose. The key comes from the OS CSPRNG (`EcdlpToyTarget.prepare`, EV04) and toy20's
     order is only 583 417, so a raw substring test goes red on its own in roughly 1,8 % of the runs: the
     digits of a short key sitting inside an unrelated number, timestamp or digest (measured, see
-    `docs/report/verification/secret-scan-coincidence-2026-12-19.txt`). A leak publishes the key as a
-    value — `"d": 12345`, `private_key=12345`, `0x3039` — and that is exactly a standalone token.
+    `docs/report/verification/secret-scan-coincidence-2026-12-19.txt`). Splitting on every non-alphanumeric
+    character keeps every way a value can be published — `"d": 12345`, `private_key=12345`,
+    `leaked_key_12345`, `0x3039`, `0X3039` — and ignores digits that merely sit inside a longer token such
+    as a group-operation count or a digest. What is left is a key that happens to equal an ordinary
+    metadata value of the artifacts themselves (`budget_seconds: 60`, `n_bits: 20`, a single digit); the
+    measured rate is in the log above. A key glued to letters with no separator (`privkey12345`) stays a
+    single token and is therefore not detected — no writer in this repo emits that shape (every published
+    key is a JSON scalar or a `key=value` pair).
     """
-    tokens = set(re.findall(r"\w+", text))
+    tokens = set(re.findall(r"[A-Za-z0-9]+", text))
     return [form for form in _secret_forms(d) if form in tokens]
 
 
@@ -87,7 +93,10 @@ def test_secret_scan_flags_values_but_not_digits_inside_other_numbers():
     d = 12345
     assert _published_secret_hits('{"d": 12345, "note": "d=12345"}', d) == ["12345"]
     assert _published_secret_hits('{"k": "0x3039"}', d) == ["0x3039"]
+    assert _published_secret_hits('{"k": "0X3039"}', d) == ["0X3039"]
+    assert _published_secret_hits('{"note": "leaked_key_12345"}', d) == ["12345"]
     assert _published_secret_hits('{"group_ops": 9912345, "sha256": "ab12345cd"}', d) == []
+    assert _secret_forms(5) == ("5", "0x5", "0X5")  # decimal and bare hex coincide for single digits
 
 
 def test_cli_end_to_end(tmp_path):
