@@ -8,13 +8,13 @@ Cây đo: `0494c8c183c386192143ffbbb0e13144edcbb6e6` (commit tài liệu F2).
 `git status --porcelain` sạch ở cả đầu và cuối lần chạy. Commit G (`c4e7d80`) chỉ thêm **chính tệp log này**; ngoài
 tệp này ra, cây mà lần chạy này đo đúng bằng cây `0494c8c`.
 
-**Một tham chiếu treo trong cây đo, và nó là chính tệp log này.** Trong cây `0494c8c` có
-5 tệp đã commit trỏ tới `docs/report/verification/final-tree-guard-2026-12-19.txt` (9 lần), trong khi tệp ấy chỉ được
-thêm ở commit G. Ở thời điểm đo, `test_no_dangling_refs.py` chỉ kiểm các đường dẫn đã xoá và từ vựng profile cũ — nó
-**không** kiểm sự tồn tại của tệp được trỏ tới, nên không thể thấy lớp lỗi này; commit G giải quyết đúng tham chiếu
-đó, và từ `3a86616` guard có thêm phép kiểm tồn tại. Văn bản của tệp này được bổ sung ở commit tài liệu của đợt rà soát
-độc lập thứ năm để nêu con số tham chiếu treo; các mục 1-3 bên dưới là log của chính lần chạy G trên cây
-`0494c8c`.
+**Một tham chiếu treo trong cây đo, và nó là chính tệp log này.** Trong cây `0494c8c` có 5 tệp đã commit trỏ tới
+`docs/report/verification/final-tree-guard-2026-12-19.txt` (9 lần: 8 bằng đường dẫn đầy đủ, 1 bằng tên tệp trần trong
+`docs/report/independent-review.md`), trong khi tệp ấy chỉ được thêm ở commit G. Ở thời điểm đo,
+`test_no_dangling_refs.py` chỉ kiểm các đường dẫn đã xoá và từ vựng profile cũ — nó **không** kiểm sự tồn tại của tệp
+được trỏ tới, nên không thể thấy lớp lỗi này; commit G giải quyết đúng tham chiếu đó, và từ `3a86616` guard có thêm phép
+kiểm tồn tại. Văn bản của tệp này được bổ sung ở commit tài liệu của đợt rà soát độc lập thứ năm để nêu con số tham
+chiếu treo; các mục 1-3 bên dưới là log của chính lần chạy G trên cây `0494c8c`.
 
 Host: Linux aarch64, image `ecclab/lab`. Lệnh (chạy trong thư mục gốc của repo):
 

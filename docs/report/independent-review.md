@@ -86,7 +86,7 @@ không track nào gọi HTTP tới api — năng lực chưa dùng; trong stack,
 | D6 | Trung bình | `report.md:113`, `docs/experiments/track-f.md:104`, `docs/index.html:311` | "chưa đo trên host" trong khi D6 có record OpenSSL aarch64 (null result) | Đã sửa 17/12/2026: báo cáo/index/track-f ghi rõ record OpenSSL aarch64 null (D6), host ~300 ns còn thiếu; `docs/spec/README` ghi D6 là workload stand-in synthetic | ✓ |
 | D7 | Trung bình | `figures/track-d-queries.png` | Biểu đồ một cột (đọc một `comparison.json` một phía) | Đã sửa: gộp hai phía của cycle, vẽ truy vấn + số residue | ✓ |
 | D8 | Trung bình | `report.md`, `slides-outline.md`, `track-h.md` | "D1–D7" (đúng là D1–D8); D5 gán nhãn `ctf-style` (đúng là `synthetic`) | Đã sửa 17/12/2026: văn bản tay dùng D1–D8; `acceptance.md` sửa D5=`synthetic`, D8=`ctf-style`; D5 matrix thêm `cve_tag`. Bộ low-entropy/PRNG D8 (gợi ý tuỳ chọn) vẫn để mở, đã ghi rõ | ✓ |
-| D9 | Trung bình | Nhiều file (`README.md` report, `requirements-map.md`, `index.html`, `acceptance.md`) | Số test cũ và không thống nhất (357/362/419/429…) | Đã sửa 17/12/2026: thống nhất số đo 17/12 (Python 434 pass/15 fail do thiếu compiler/2 skip; backend unit 86/86; DApp 139/139) trong `docs/report/README.md`, `requirements-map.md`, `security-architecture.md`; số trong gate cũ giữ kèm ghi chú snapshot. **Đo lại 18/12/2026 trên host có đủ công cụ và thống nhất lại lần nữa** (Python fast 542 passed / 1 skipped; forge 47 native · 49 container; backend unit 89 + live 180; DApp 147) — xem §8.6. **Đo lại 19/12/2026 trên cây `dd88b8d`** (Python fast 644 passed / 1 skipped; forge 48 native · 53 container; backend unit 95 + live 191; DApp 195) — số hiện hành, xem §8.7 | ✓ |
+| D9 | Trung bình | Nhiều file (`README.md` report, `requirements-map.md`, `index.html`, `acceptance.md`) | Số test cũ và không thống nhất (357/362/419/429…) | Đã sửa 17/12/2026: thống nhất số đo 17/12 (Python 434 pass/15 fail do thiếu compiler/2 skip; backend unit 86/86; DApp 139/139) trong `docs/report/README.md`, `requirements-map.md`, `security-architecture.md`; số trong gate cũ giữ kèm ghi chú snapshot. **Đo lại 18/12/2026 trên host có đủ công cụ và thống nhất lại lần nữa** (Python fast 542 passed / 1 skipped; forge 47 native · 49 container; backend unit 89 + live 180; DApp 147) — xem §8.6. **Đo lại 19/12/2026 trên cây `3a86616`** (lần đo m7; cùng số với lần đo m6 trên `dd88b8d`: Python fast 644 passed / 1 skipped; forge 48 native · 53 container; backend unit 95 + live 191; DApp 195) — số hiện hành, xem §8.7 | ✓ |
 | D10 | Trung bình | `docs/experiments/track-e-plus.md:32-33` | "248-bit known, 10 sig → 1.00": tham số đảo, không tái lập được với grid hiện tại (N = 24/40) | Đã sửa 17/12/2026: bảng khớp `GRID` (8 bit known = 248 bit ẩn; 24 sig 0.00, 40 sig 1.00; CI seeds 1..10) | ✓ |
 | D11 | Trung bình | `docs/experiments/track-f.md:44-56` | Số M1 (4375/8791/4416 ns) không có artifact | Đã sửa 17/12/2026: `track-f.md` ghi rõ M1 không commit; `acceptance.md` thay 4416 ns bằng 1960 ns có artifact 16/12/2026 | ✓ |
 | D12 | Trung bình | `security-architecture.md` "Bằng chứng" | Script E2E JWT 15 kiểm tra và log phiên 16/12 không lưu trong repo | **Còn mở**: chưa có script/log trong repo; 17/12/2026 đã ghi rõ trong bảng bằng chứng đây là phiên 16/12 với script tạm không lưu | ✓ |
@@ -216,11 +216,12 @@ Các mục dưới đây đã được sửa và kiểm lại bằng test cục 
 > **Trạng thái commit.** Mục 8.1–8.6 mô tả phiên 18/12/2026 (khi đó còn là working tree của nhánh `revised-alignment`);
 > toàn bộ phần sửa của phiên đó **đã được commit** thành `2b6c806` trên nhánh `polish-2026-12-18` (nhánh
 > `revised-alignment` vẫn giữ `05d97b0`). Phiên 19/12/2026 đi theo chuỗi commit `2b6c806` → `d756ad1` → `5232844` →
-> `45eb7f4` → `792ce68` → `0753512` → `dd88b8d` → `0494c8c` → `c4e7d80` → `3a86616` (mô tả từng commit ở §8.7–§8.12),
-> nối tiếp bởi commit tài liệu đóng đợt rà soát độc lập thứ năm (hash của nó ghi ở mục 4 của
-> `docs/report/verification/final-tree-guard-2026-12-19.txt`, được thêm sau khi commit ấy đã tồn tại); bộ bằng chứng
-> được **trích xuất lại** trên `45eb7f4` mà không chạy lại run nào, tài liệu cập nhật theo bộ bằng chứng đó và toàn bộ
-> bộ kiểm thử được đo lại — số hiện hành ở §8.7, còn §8.6 là snapshot lịch sử.
+> `45eb7f4` → `792ce68` → `0753512` → `dd88b8d` → `0494c8c` → `c4e7d80` → `3a86616` → `68c10a6` (tài liệu đóng đợt rà
+> soát độc lập thứ năm) → `c0bf0b9` (mục 4 của `docs/report/verification/final-tree-guard-2026-12-19.txt`) → `0894981`
+> (mã của đợt rà soát độc lập thứ sáu, §8.13), nối tiếp bởi commit tài liệu đóng đợt ấy (hash của nó ghi ở mục 5 của tệp
+> log canh, được thêm sau khi commit ấy đã tồn tại); mô tả từng commit ở §8.7–§8.13. Bộ bằng chứng được **trích xuất
+> lại** trên `45eb7f4` mà không chạy lại run nào, tài liệu cập nhật theo bộ bằng chứng đó và toàn bộ bộ kiểm thử được đo
+> lại (lần đo m7) — số hiện hành ở §8.7, còn §8.6 là snapshot lịch sử.
 
 Phiên 18/12/2026 chạy trên host Linux **aarch64** có **Docker, Foundry 1.11.0 và gcc** — khác hẳn phiên 17/12
 (không Docker/forge/compiler). Những mục ở §7 ghi "chưa chạy được vì thiếu công cụ" đã được chạy thật ở đây;
@@ -439,14 +440,15 @@ soát độc lập thứ hai, §8.8) → `5232844` (trích xuất lại bộ b�
 `0753512` (commit bộ bằng chứng đã trích xuất cùng số liệu của lần đo m5) → `dd88b8d` (siết phép quét ấy sau đợt rà soát
 độc lập thứ tư, §8.11) → `0494c8c` (tài liệu và số liệu của lần đo m6) → `c4e7d80` (chỉ thêm tệp log
 `final-tree-guard-2026-12-19.txt`) → `3a86616` (bỏ hai dạng hex không tiền tố của phép quét khoá và siết guard tham
-chiếu sau đợt rà soát độc lập thứ năm, §8.12), nối tiếp bởi commit tài liệu đóng đợt ấy (hash của nó ghi ở mục 4 của
-`docs/report/verification/final-tree-guard-2026-12-19.txt`). Bộ bằng chứng được **trích xuất lại** trên `45eb7f4` mà
-không chạy lại run nào; toàn bộ bộ kiểm thử được đo lại (lần đo m7) trên **cây mã cuối cùng của phiên** `3a86616` —
-không tệp mã nào thay đổi sau đó; bộ bằng chứng trích xuất trên `45eb7f4` và tài liệu đã tái sinh — trên host Linux
-aarch64, Docker, Foundry 1.11.0 native, image `ecclab/foundry` với forge 1.5.1, gcc. Các lệnh `make test-*` chạy trong
-image `ecclab/*`; `forge test` native và `make test-backend` (anvil + Postgres thật) chạy trên host. Log thô của lần đo
-cuối: `docs/report/verification/final-measurement-2026-12-19.txt`; log của lần chạy lại bộ canh báo cáo + bộ fast trên
-cây đã commit: `docs/report/verification/final-tree-guard-2026-12-19.txt`.
+chiếu sau đợt rà soát độc lập thứ năm, §8.12) → `68c10a6` (tài liệu đóng đợt ấy) → `c0bf0b9` (mục 4 của tệp log canh) →
+`0894981` (mã của đợt rà soát độc lập thứ sáu, §8.13), nối tiếp bởi commit tài liệu đóng đợt ấy (hash của nó ghi ở mục 5
+của `docs/report/verification/final-tree-guard-2026-12-19.txt`). Bộ bằng chứng được **trích xuất lại** trên `45eb7f4` mà
+không chạy lại run nào; toàn bộ bộ kiểm thử được đo lại (lần đo m7) trên cây mã `3a86616` — bộ bằng chứng trích xuất
+trên `45eb7f4` và tài liệu đã tái sinh — trên host Linux aarch64, Docker, Foundry 1.11.0 native, image `ecclab/foundry`
+với forge 1.5.1, gcc. Commit mã duy nhất sau lần đo ấy là `0894981`, chỉ sửa `lab/tests/test_no_dangling_refs.py`. Các
+lệnh `make test-*` chạy trong image `ecclab/*`; `forge test` native và `make test-backend` (anvil + Postgres thật) chạy
+trên host. Log thô của lần đo cuối: `docs/report/verification/final-measurement-2026-12-19.txt`; log của lần chạy lại bộ
+canh báo cáo + bộ fast trên cây đã commit: `docs/report/verification/final-tree-guard-2026-12-19.txt`.
 
 | Bộ | Lệnh | Kết quả |
 |---|---|---|
@@ -731,12 +733,13 @@ kết luận của bản rà soát là nộp được sau khi sửa hai MAJOR. M
   `make cycle`.
 - **MAJOR — tệp log G nói "không tham chiếu treo" trên cây đã commit trong khi chính cây đo chứa tham chiếu treo.**
   Trong cây `0494c8c`, `docs/report/verification/final-tree-guard-2026-12-19.txt` được trỏ tới 9 lần trong 5 tệp đã
-  commit (`git grep` trên chính cây đo; bản rà soát đếm 8 lần trong 4 tệp vì bỏ sót một lần trong
-  `prose/08-danh-gia-thong-ke.md`), trong khi tệp ấy chỉ được thêm ở `c4e7d80`; guard `test_no_dangling_refs.py` lúc đó
-  không kiểm sự tồn tại của tệp được trỏ tới nên không thể thấy lớp lỗi này. Đã sửa: tệp log G nêu đúng con số đó, và từ
-  `3a86616` `test_no_dangling_doc_references` kiểm thêm rằng mọi `docs/report/verification/<tệp>` mà một tệp văn bản trỏ
-  tới phải có trên đĩa — đã thử bằng mutation: một tệp tạm trỏ tới một log không tồn tại làm đúng test ấy đỏ, xoá tệp
-  tạm thì cả bộ canh xanh lại (log thô của phép thử trên cây đã commit ở mục 4 của tệp log ấy).
+  commit — 8 lần bằng đường dẫn đầy đủ, 1 lần bằng tên tệp trần trong chính tệp này (`git grep` trên chính cây đo; bản
+  rà soát đếm 8 lần trong 4 tệp vì bỏ sót một lần trong `prose/08-danh-gia-thong-ke.md`), trong khi tệp ấy chỉ được thêm
+  ở `c4e7d80`; guard `test_no_dangling_refs.py` lúc đó không kiểm sự tồn tại của tệp được trỏ tới nên không thể thấy lớp
+  lỗi này. Đã sửa: tệp log G nêu đúng con số đó, và từ `3a86616` `test_no_dangling_doc_references` kiểm thêm rằng mọi
+  `docs/report/verification/<tệp>` mà một tệp văn bản trỏ tới phải có trên đĩa — đã thử bằng mutation: một tệp tạm trỏ
+  tới một log không tồn tại làm đúng test ấy đỏ, xoá tệp tạm thì cả bộ canh xanh lại (log thô của phép thử trên cây đã
+  commit ở mục 4 của tệp log ấy).
 - **MINOR — "hash của chúng ghi trong `final-tree-guard-2026-12-19.txt`" trong khi tệp log ở `c4e7d80` chỉ chứa một
   trong hai hash ấy** (`0494c8c…` và `dd88b8d`; hash thứ hai là `c4e7d80`, tức chính commit thêm tệp nên không thể nằm
   trong đó). Đã sửa: các đoạn mở đầu liệt kê hash của từng commit, bản dựng lại của tệp log ghi rõ commit G là
@@ -754,3 +757,39 @@ kết luận của bản rà soát là nộp được sau khi sửa hai MAJOR. M
 - **Đã kiểm lại và không sửa:** mọi con số của lần đo m6 đều khớp log thô; tệp log trùng hợp là bản dựng lại trung thực;
   hai writer corpus D3/D5 tái sinh trùng byte với tệp đã commit; độ dài báo cáo là số đo chứ không phải số nhớ; ba
   marker `PENDING` vẫn mở; phạm vi không đổi; `portfolio.md` và `figures/` không bị đụng tới; không có số nào bị bịa.
+
+### 8.13 Đợt rà soát độc lập thứ sáu (19/12/2026) — trên `c4e7d80..c0bf0b9`
+
+Sau commit `c0bf0b9`, một agent rà soát **chỉ đọc** chạy lại trên `git diff c4e7d80..c0bf0b9` (ba commit `3a86616`,
+`68c10a6`, `c0bf0b9`), đọc log thô của lần đo m7 và của lần chạy lại trên `68c10a6`, và tự chạy lại bộ fast trên cây
+`c0bf0b9` (cùng số lượng test với các lần đo đã commit). Kết quả: 0 BLOCKER / 0 MAJOR / 2 MINOR / 6 NIT; kết luận của
+bản rà soát là nộp được. Mọi phát hiện đều được kiểm lại trước khi sửa; phần sửa nằm ở `0894981` (mã) và ở commit tài
+liệu ngay sau đó, kèm lần chạy lại bộ canh + bộ fast trên cây đã commit (mục 5 của
+`docs/report/verification/final-tree-guard-2026-12-19.txt`).
+
+- **MINOR — hàng D9 của bảng §7 vẫn ghi cây `dd88b8d` là cây của số hiện hành** trong khi §8.7 (mà chính hàng ấy trỏ
+  tới) ghi `3a86616`. Số của hai lần đo giống nhau, chỉ có cách ghi là sai. Đã sửa thành `3a86616` (lần đo m7), kèm ghi
+  chú cùng số với lần đo m6 trên `dd88b8d`.
+- **MINOR — commit message của `3a86616` ghi đợt rà soát thứ năm có 2 NIT trong khi bản rà soát ấy chỉ có 1** (NIT duy
+  nhất là hai dòng văn lệch độ dài). Lịch sử git không sửa lại được — commit ấy đã được đo và log của nó ghi hash cây
+  `3a86616` — nên `68c10a6` và §8.12 ghi lại đúng con số, và mục này nhắc thêm để người đọc lịch sử thấy ngay.
+- **NIT — câu "Ngoại lệ duy nhất" ở §8.5 không đúng tuyệt đối**: hàng "Bộ bằng chứng" cũng không phải lần đo nào (nó
+  sinh từ `evidence/index.json` và tự ghi `git_commit`/`extracted_at`). Đã sửa câu ấy thành hai hàng.
+- **NIT — con số 9 lần tham chiếu treo đếm cả một lần bằng tên tệp trần** trong khi câu trích đường dẫn đầy đủ; đã ghi
+  rõ 8 + 1 ở tệp log canh và ở §8.12. Hệ quả của nó là một lỗ hổng thật: guard chỉ bắt dạng đường dẫn đầy đủ, nên dạng
+  tên trần vẫn lọt. Đã sửa ở `0894981`: mọi tên tệp dạng `<tên>-YYYY-MM-DD.(txt|log|json|md)` mà một tệp văn bản nhắc
+  tới phải tồn tại đâu đó trong cây (dạng glob `*-2026-12-19.txt` không phải tham chiếu), kèm ba ghim trên dòng tổng
+  hợp.
+- **NIT — các điểm mù của phép kiểm tồn tại chưa được ghi lại**: bốn tiền tố miễn trừ, các thư mục sinh/vendored trong
+  `SKIP_DIRS`, tệp trên 2 MB, tệp không giải mã được UTF-8. Đã ghi trong docstring của `_tracked_text_files()`.
+- **NIT — `final-measurement-2026-12-19.txt` nói "trích nguyên văn" trong khi khối 6 và 7 đã được gộp và gắn nhãn lại**;
+  mọi con số vẫn có trong log thô. Đã sửa câu dẫn; không dòng nào trong các khối trích thay đổi.
+- **NIT — hai bước 17 và 18 được mô tả là chạy "ngay sau bước 16"** trong khi `m7.sh` kết thúc lúc 09:36:22 và hai bước
+  ấy chạy riêng lúc 09:38:28 và 09:43:50 (mỗi log tự ghi hash cây và trạng thái sạch ở cả hai đầu). Đã sửa câu dẫn.
+- **NIT — `mutation-check-2026-12-19.txt` không được tệp nào trong cây trỏ tới**; đã thêm mô tả thư mục `verification/`
+  vào `docs/report/README.md`.
+- **Đã kiểm lại và không sửa:** hai MAJOR của đợt thứ năm vẫn đóng (hàng `make cycle` ghi đúng nguồn 03:31 trên
+  `2b6c806` ở cả bốn nơi; tệp log canh nêu đúng con số tham chiếu treo); 42 → 24 khoá đỏ phân rã đúng từng khoá; mọi con
+  số trong tài liệu truy được tới log thô hoặc artifact đã commit; độ dài báo cáo đo lại khớp; ba marker `PENDING` vẫn
+  mở; phạm vi không đổi; `portfolio.md` và `figures/` không bị đụng tới; số quy tắc của extractor vẫn là 8; ánh xạ log
+  D7 không đổi.

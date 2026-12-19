@@ -13,7 +13,13 @@ chỉ khác thời gian) được thay bằng lần đo này. Bộ canh báo cá
 tức sau commit chứa chính tệp log này; log của lần chạy ấy là
 `docs/report/verification/final-tree-guard-2026-12-19.txt`.
 
-Trình tự lệnh (một lần chạy liên tiếp; mỗi bước ghi một log thô riêng trên host đo):
+Ghi chú bổ sung (19/12/2026, sau đợt rà soát độc lập thứ sáu): các câu ở trên nói cây mã cuối cùng của phiên là
+`3a86616` và không tệp mã nào thay đổi sau đó mô tả trạng thái ngay sau lần đo m7. Sau đó còn một commit mã (`0894981`)
+chỉ sửa `lab/tests/test_no_dangling_refs.py`; bộ canh báo cáo + bộ fast được chạy lại trên cây đã commit cuối cùng —
+xem `docs/report/verification/final-tree-guard-2026-12-19.txt`.
+
+Trình tự lệnh (một lần chạy liên tiếp của `m7.sh`; mỗi bước ghi một log thô riêng trên host đo; hai bước 17 và 18 chạy
+riêng sau đó):
   1. `make test-py-c`                       (fast + slow)
   2. bộ test corpus theo `docs/experiments/corpus.md` §5, trong image `ecclab/lab`
   3. kiểm chứng tái sinh corpus D3/D5 bằng chính writer đã commit (`corpus-regen-check.py`, repo mount chỉ đọc)
@@ -34,10 +40,12 @@ Trình tự lệnh (một lần chạy liên tiếp; mỗi bước ghi một log
  18. kiểm tra khoá thật của 12 run (`real-key-audit.py 12`, repo mount chỉ đọc)
 
 Bốn bước 13-16 và bước 18 chỉ đo phép quét khoá trong `lab/tests/test_ecdlp.py`; log thô + script của chúng nằm ở
-`docs/report/verification/secret-scan-coincidence-2026-12-19.txt`, không lặp lại ở đây. Hai bước 17 và 18 chạy ngay sau
-bước 16 trên cùng cây (mỗi log tự ghi hash + trạng thái cây ở cả hai đầu).
+`docs/report/verification/secret-scan-coincidence-2026-12-19.txt`, không lặp lại ở đây. Hai bước 17 và 18 chạy riêng sau
+khi `m7.sh` kết thúc (09:36:22), lúc 09:38:28 và 09:43:50, trên cùng cây (mỗi log tự ghi hash + trạng thái cây ở cả hai
+đầu).
 
-Dưới đây là các dòng kết quả trích **nguyên văn** từ log thô.
+Dưới đây là các dòng kết quả trích từ log thô; khối 6 và 7 được gộp và gắn nhãn lại cho dễ đọc, còn mọi con số đều có
+trong log thô.
 
 --- 1a. `make test-py-c` · `pytest -q lab/tests` ---
 644 passed, 1 skipped, 5 deselected in 164.05s (0:02:44)
@@ -120,7 +128,7 @@ Ghi chú đọc số: forge 1.5.1 (image) đếm từng invariant thành một t
 --- 13-16 và 18. Phép đo phần dư của phép quét khoá bí mật ---
 Log thô + script: `docs/report/verification/secret-scan-coincidence-2026-12-19.txt` (cùng lần đo này, cùng cây).
 
---- 17. Trạng thái stack `ecclab-standard` (đo ngay sau bước 16, cùng cây) ---
+--- 17. Trạng thái stack `ecclab-standard` (đo riêng sau khi `m7.sh` kết thúc, cùng cây) ---
 === tree at start 09:38:28 ===
 3a86616467b6bb6d1d40b97ffbf6c336054387ca
 === docker ps -a --filter name=ecclab-standard (name|state|status|ports) ===
