@@ -4,7 +4,7 @@ Mục đích: `docs/report/prose/08-danh-gia-thong-ke.md` §8.5 nói D3/D5 "đư
 `spec_field_mapping`". Câu đó không kiểm chứng được chỉ bằng diff: một lần tái sinh tất định và một lần chèn tại chỗ cho
 cùng một dòng diff. Log này chạy lại hai writer trong image `ecclab/lab` và so **byte** với tệp đã commit.
 
-Cây mã: `dd88b8d`. Repo mount chỉ đọc; writer ghi ra thư mục tạm qua `--out`, không đụng tới `data/public-corpus/`.
+Cây mã: `3a86616`. Repo mount chỉ đọc; writer ghi ra thư mục tạm qua `--out`, không đụng tới `data/public-corpus/`.
 
 Lệnh:
 

@@ -213,14 +213,14 @@ Các mục dưới đây đã được sửa và kiểm lại bằng test cục 
 
 ## 8. Cập nhật xử lý (18/12/2026 → 19/12/2026)
 
-> **Trạng thái commit.** Mục 8.1–8.6 mô tả phiên 18/12/2026 (khi đó còn là working tree của nhánh
-> `revised-alignment`); toàn bộ phần sửa của phiên đó **đã được commit** thành `2b6c806` trên nhánh
-> `polish-2026-12-18` (nhánh `revised-alignment` vẫn giữ `05d97b0`). Phiên 19/12/2026 đi theo chuỗi commit `2b6c806` →
-> `d756ad1` → `5232844` → `45eb7f4` → `792ce68` → `dd88b8d` → `0753512` (mô tả từng commit ở §8.7–§8.11), nối tiếp bởi
-> commit tài liệu và commit log kiểm chứng đóng đợt (hash của chúng ghi trong
-> `docs/report/verification/final-tree-guard-2026-12-19.txt`); bộ bằng chứng được **trích xuất lại** trên `45eb7f4` mà
-> không chạy lại run nào, tài liệu cập nhật theo bộ bằng chứng đó và toàn bộ bộ kiểm thử được đo lại — số hiện hành ở
-> §8.7, còn §8.6 là snapshot lịch sử.
+> **Trạng thái commit.** Mục 8.1–8.6 mô tả phiên 18/12/2026 (khi đó còn là working tree của nhánh `revised-alignment`);
+> toàn bộ phần sửa của phiên đó **đã được commit** thành `2b6c806` trên nhánh `polish-2026-12-18` (nhánh
+> `revised-alignment` vẫn giữ `05d97b0`). Phiên 19/12/2026 đi theo chuỗi commit `2b6c806` → `d756ad1` → `5232844` →
+> `45eb7f4` → `792ce68` → `0753512` → `dd88b8d` → `0494c8c` → `c4e7d80` → `3a86616` (mô tả từng commit ở §8.7–§8.12),
+> nối tiếp bởi commit tài liệu đóng đợt rà soát độc lập thứ năm (hash của nó ghi ở mục 4 của
+> `docs/report/verification/final-tree-guard-2026-12-19.txt`, được thêm sau khi commit ấy đã tồn tại); bộ bằng chứng
+> được **trích xuất lại** trên `45eb7f4` mà không chạy lại run nào, tài liệu cập nhật theo bộ bằng chứng đó và toàn bộ
+> bộ kiểm thử được đo lại — số hiện hành ở §8.7, còn §8.6 là snapshot lịch sử.
 
 Phiên 18/12/2026 chạy trên host Linux **aarch64** có **Docker, Foundry 1.11.0 và gcc** — khác hẳn phiên 17/12
 (không Docker/forge/compiler). Những mục ở §7 ghi "chưa chạy được vì thiếu công cụ" đã được chạy thật ở đây;
@@ -434,39 +434,42 @@ các lệnh `make test-*` chạy trong image `ecclab/*`). Số ở §7 là snaps
 ### 8.7 Kiểm chứng cuối cùng (19/12/2026) — số hiện hành
 
 Phiên 19/12/2026 gồm chuỗi commit `2b6c806` (sinh lại bộ bằng chứng trên cây mã đó) → `d756ad1` (sửa 19 điểm của đợt rà
-soát độc lập thứ hai, §8.8) → `5232844` (trích xuất lại bộ bằng chứng trên `d756ad1` và cập nhật số liệu) → `45eb7f4` (sửa
-21 điểm của đợt rà soát độc lập thứ ba, §8.9) → `792ce68` (sửa một test quét khoá bí mật bị đỏ giả, §8.10) → `dd88b8d`
-(siết phép quét ấy sau đợt rà soát độc lập thứ tư, §8.11) → `0753512` (commit bộ bằng chứng đã trích xuất cùng số liệu của
-lần đo m5), nối tiếp bởi commit tài liệu và commit log kiểm chứng đóng đợt (hash của chúng ghi trong
-`docs/report/verification/final-tree-guard-2026-12-19.txt`). Bộ bằng chứng được **trích xuất lại** trên `45eb7f4` mà không
-chạy lại run nào; toàn bộ bộ kiểm thử được đo
-lại (lần đo m6) trên **cây mã cuối cùng của phiên** `dd88b8d` — không tệp mã nào thay đổi sau đó; bộ bằng chứng trích
-xuất trên `45eb7f4` và tài liệu đã tái sinh — trên host Linux aarch64, Docker, Foundry 1.11.0 native, image
-`ecclab/foundry` với forge 1.5.1, gcc. Các lệnh `make test-*` chạy trong image `ecclab/*`; `forge test` native và
-`make test-backend` (anvil + Postgres thật) chạy trên host. Log thô của lần đo cuối:
-`docs/report/verification/final-measurement-2026-12-19.txt`; log của lần chạy lại bộ canh báo cáo + bộ fast trên cây đã
-commit: `docs/report/verification/final-tree-guard-2026-12-19.txt`.
+soát độc lập thứ hai, §8.8) → `5232844` (trích xuất lại bộ bằng chứng trên `d756ad1` và cập nhật số liệu) → `45eb7f4`
+(sửa 21 điểm của đợt rà soát độc lập thứ ba, §8.9) → `792ce68` (sửa một test quét khoá bí mật bị đỏ giả, §8.10) →
+`0753512` (commit bộ bằng chứng đã trích xuất cùng số liệu của lần đo m5) → `dd88b8d` (siết phép quét ấy sau đợt rà soát
+độc lập thứ tư, §8.11) → `0494c8c` (tài liệu và số liệu của lần đo m6) → `c4e7d80` (chỉ thêm tệp log
+`final-tree-guard-2026-12-19.txt`) → `3a86616` (bỏ hai dạng hex không tiền tố của phép quét khoá và siết guard tham
+chiếu sau đợt rà soát độc lập thứ năm, §8.12), nối tiếp bởi commit tài liệu đóng đợt ấy (hash của nó ghi ở mục 4 của
+`docs/report/verification/final-tree-guard-2026-12-19.txt`). Bộ bằng chứng được **trích xuất lại** trên `45eb7f4` mà
+không chạy lại run nào; toàn bộ bộ kiểm thử được đo lại (lần đo m7) trên **cây mã cuối cùng của phiên** `3a86616` —
+không tệp mã nào thay đổi sau đó; bộ bằng chứng trích xuất trên `45eb7f4` và tài liệu đã tái sinh — trên host Linux
+aarch64, Docker, Foundry 1.11.0 native, image `ecclab/foundry` với forge 1.5.1, gcc. Các lệnh `make test-*` chạy trong
+image `ecclab/*`; `forge test` native và `make test-backend` (anvil + Postgres thật) chạy trên host. Log thô của lần đo
+cuối: `docs/report/verification/final-measurement-2026-12-19.txt`; log của lần chạy lại bộ canh báo cáo + bộ fast trên
+cây đã commit: `docs/report/verification/final-tree-guard-2026-12-19.txt`.
 
 | Bộ | Lệnh | Kết quả |
 |---|---|---|
-| Python fast | `make test-py-c` → `pytest -q lab/tests` | **644 passed / 1 skipped / 5 deselected** (164,18 s) — skip = đo OpenSSL cần image `ecclab/openssl` |
-| Python slow | `make test-py-c` → `pytest -q -m slow lab/tests tests/integration` | **6 passed / 2 skipped / 645 deselected** (244,71 s) — 2 skip = `tests/integration/lab-signer-swap/test_onchain_impact.py` (image `ecclab/lab` không có `anvil`/`forge`/`cast` để fixture `lab_chain` tự dựng chain) |
-| 2 test on-chain (chạy riêng) | cùng image `ecclab/lab`, mount thêm Foundry của host | **2 passed** (3,40 s) trên anvil do fixture tự dựng; lệnh + log thô ở `docs/report/verification/onchain-impact-2026-12-19.txt` |
+| Python fast | `make test-py-c` → `pytest -q lab/tests` | **644 passed / 1 skipped / 5 deselected** (164,05 s) — skip = đo OpenSSL cần image `ecclab/openssl` |
+| Python slow | `make test-py-c` → `pytest -q -m slow lab/tests tests/integration` | **6 passed / 2 skipped / 645 deselected** (247,53 s) — 2 skip = `tests/integration/lab-signer-swap/test_onchain_impact.py` (image `ecclab/lab` không có `anvil`/`forge`/`cast` để fixture `lab_chain` tự dựng chain) |
+| 2 test on-chain (chạy riêng) | cùng image `ecclab/lab`, mount thêm Foundry của host | **2 passed** (3,32 s) trên anvil do fixture tự dựng; lệnh + log thô ở `docs/report/verification/onchain-impact-2026-12-19.txt` |
 | forge | `make test-sol-c` (forge 1.5.1) · `forge test` (native 1.11.0) | **53 test pass** · **48 test pass** — cùng tập 53 test (47 `test_*` + 6 `invariant_*`, 9 suite) theo `forge test --list` |
 | TS | `make test-ts-c` | DApp **195 test / 32 tệp** + typecheck; backend unit (`vitest.nolive.config.ts`) **95 test / 11 tệp** + typecheck; `packages/crypto-vectors` **14 test** · `packages/schemas` **25 test** |
 | Backend live | `make test-backend` (anvil + Postgres thật) | **191 test / 25 tệp** (95 unit + 96 live) |
 | Smoke | `make smoke` | `SMOKE OK router=0x5FbDB2315678afecb367f032d93F642f64180aa3 pool=0xDc64a140Aa3E981100a9becA4E685f962f0cF6C9` |
-| Vòng lặp đề bài | `make cycle TRACK=D\|E\|F\|G` | **4/4 `fixed_verified`**, `attack_unchanged = true` (`runs/cycles/*-20261219T03*`, bản biên tập `evidence/cycles/*-20261219T03*`) |
+| Vòng lặp đề bài | `make cycle TRACK=D\|E\|F\|G` | **4/4 `fixed_verified`**, `attack_unchanged = true` — số của bốn run lúc 03:31 ngày 19/12 trên commit `2b6c806` (`runs/cycles/*-20261219T03*`, bản biên tập `evidence/cycles/*-20261219T03*`); **lần đo m7 không chạy lại `make cycle`** |
 | Bộ bằng chứng | `evidence/extract_evidence.py` | **46 mục** trong `evidence/index.json` (`git_commit = 45eb7f4` — lần trích xuất, `source_runs_git_commit = 2b6c806` — commit mà runner ghi lúc chạy, `extracted_at 2026-12-19T07:09:30Z`, `schema_validated = true`); ngoài 46 mục đó thư mục chỉ còn `README.md`, `extract_evidence.py`, `index.json`, `run-index.json` |
 | Stack sống | `make verify-images` (không dựng lại stack) | 9 container của `ecclab-standard` (8 đang chạy + `deployer` one-shot `Exited (0)`), `image provenance OK` cho api/relayer/indexer/lab-runner |
 
-- **Những gì phiên 19/12 không chạy lại** (ghi rõ để không suy ra số): bảy bản dựng CVE trong `evidence/cve/` vẫn là
-  của phiên 18/12 (mtime 22:25–22:26 UTC 18/12) và chỉ được `extract_evidence.py` đánh chỉ mục lại tại chỗ; D2
-  (`cpu_cycles` đo bằng `perf_event_open`) không sinh lại; stack `ecclab-standard` **không** dựng lại bằng
-  `make lab-up` (container đã chạy 17–19 giờ) — chỉ `make verify-images` và `make smoke` chạy lại.
-- **Bộ kiểm thử chỉ tăng so với 18/12**: Python fast 542 → 644, forge 47 (native) · 49 (image) → 48 (native) ·
-  53 (image), DApp 147 → 195, backend unit 89 → 95, backend live 180 → 191; `git diff --diff-filter=D
-  05d97b0..dd88b8d` trên các thư mục test không có tệp nào bị xoá. Các con số 18/12 vẫn nằm ở §8.6 để đối chiếu.
+- **Những gì phiên 19/12 không chạy lại** (ghi rõ để không suy ra số): bảy bản dựng CVE trong `evidence/cve/` vẫn là của
+  phiên 18/12 (mtime 22:25–22:26 UTC 18/12) và chỉ được `extract_evidence.py` đánh chỉ mục lại tại chỗ; D2 (`cpu_cycles`
+  đo bằng `perf_event_open`) không sinh lại; stack `ecclab-standard` **không** dựng lại bằng `make lab-up` (container đã
+  chạy 22–25 giờ) — chỉ `make verify-images` và `make smoke` chạy lại; **`make cycle` không chạy lại** — bốn run
+  `fixed_verified` là của lần chạy 03:31 ngày 19/12 trên commit `2b6c806` (manifest của chúng ghi
+  `git_commit = 2b6c806`), nên hàng "Vòng lặp đề bài" trong bảng trên không phải số của lần đo m7.
+- **Bộ kiểm thử chỉ tăng so với 18/12**: Python fast 542 → 644, forge 47 (native) · 49 (image) → 48 (native) · 53
+  (image), DApp 147 → 195, backend unit 89 → 95, backend live 180 → 191; `git diff --diff-filter=D 05d97b0..3a86616`
+  trên các thư mục test không có tệp nào bị xoá. Các con số 18/12 vẫn nằm ở §8.6 để đối chiếu.
 - **48 vs 53** là khác biệt cách đếm invariant (xem §8.5), không phải test bị bỏ; so với 18/12 (46 unit + 3 invariant)
   phiên này thêm 1 unit + 3 invariant.
 - **Hồ sơ lattice** (`evidence/track-e/20261219T034702Z/lattice_profile.json`): 9 dòng, mỗi dòng một lần giải thật;
@@ -641,14 +644,13 @@ không có residue nào và `d = null`. `source_runs_git_commit` vẫn là `2b6c
 `lab/tests/test_manifest.py` cùng `lab/tests/test_portfolio.py` xanh trên bộ mới. Bảng CRT ở §4.1.4 của báo cáo nay dựng lại được từ
 một bản clone sạch.
 
-### 8.10 Test quét khoá bí mật bị đỏ giả (19/12/2026) — `792ce68`, siết lại ở `dd88b8d`
-
+### 8.10 Test quét khoá bí mật bị đỏ giả (19/12/2026) — `792ce68`, siết lại ở `dd88b8d`, rút gọn ở `3a86616`
 Sau khi áp số liệu của §8.7, bộ fast được chạy lại để xác nhận số lượng test không đổi và **đỏ một test**:
-`lab/tests/test_ecdlp.py::test_no_secret_in_published_artifacts_20bit` hỏng ở dòng `assert d > 10**4`. Đây không phải
-rò rỉ khoá mà là **test đỏ giả**: khoá bí mật của run Track A lấy từ CSPRNG của OS (EV04) trên bậc toy20 = 583 417, nên
-khoảng 1,69 % số lần rút cho khoá ≤ 10 000 và chính ngưỡng kích thước ấy làm test đỏ; phép so khớp chuỗi con thô
-còn báo trúng giả khi chữ số của khoá nằm trong một số khác, dấu thời gian hoặc digest (0,13 % với khoá
-> 10 000). Tổng cộng ≈ 1,82 % mỗi lần chạy — đo bằng Monte Carlo trên 12 run thật, xem
+`lab/tests/test_ecdlp.py::test_no_secret_in_published_artifacts_20bit` hỏng ở dòng `assert d > 10**4`. Đây không phải rò
+rỉ khoá mà là **test đỏ giả**: khoá bí mật của run Track A lấy từ CSPRNG của OS (EV04) trên bậc toy20 = 583 417, nên
+khoảng 1,72 % số lần rút cho khoá ≤ 10 000 và chính ngưỡng kích thước ấy làm test đỏ; phép so khớp chuỗi con thô còn báo
+trúng giả khi chữ số của khoá nằm trong một số khác, dấu thời gian hoặc digest (0,13 % với khoá > 10 000). Tổng cộng ≈
+1,85 % mỗi lần chạy — đo bằng Monte Carlo trên 12 run thật, xem
 `docs/report/verification/secret-scan-coincidence-2026-12-19.txt`.
 
 - **Sửa (`792ce68`):** phép quét chuyển sang **so khớp theo token** (`_published_secret_hits`): chỉ coi là rò rỉ khi một
@@ -657,15 +659,25 @@ còn báo trúng giả khi chữ số của khoá nằm trong một số khác, 
   `test_secret_scan_flags_values_but_not_digits_inside_other_numbers` ghim ngữ nghĩa.
 - **Siết lại (`dd88b8d`, §8.11):** `_secret_forms` khử trùng lặp và thêm hai dạng `0X…` và hex hoa không tiền tố (tối đa
   năm dạng); token tách thêm trên dấu gạch dưới nên `leaked_key_12345` bị bắt; docstring nói đúng cơ chế dư còn lại.
-- **Đo lại trên `dd88b8d`:** xác suất đỏ giả còn ≈ 0,0063 % (thấp hơn ≈ 291× so với cách cũ); 40 vòng lặp
-  liên tiếp của hai test ngẫu nhiên không vòng nào đỏ (log tổng hợp trong tệp kiểm chứng); với khoá bị ép `d = 5`, cách
-  quét cũ báo trúng giả ở 3 trong năm artifact còn cách mới không báo gì.
-- **Phần dư:** khoá trùng với một giá trị metadata của chính artifact (`budget_seconds: 60`, `n_bits: 20`, một chữ số) —
-  không phải chữ số nằm trong số lớn; danh sách 24 giá trị của run đầu tiên và xác suất tương ứng nằm trong tệp
-  kiểm chứng.
-- **Hệ quả:** `dd88b8d` không thêm test mới — bộ fast vẫn là 644 test như lần đo trước — nhưng **toàn bộ bộ kiểm
-  thử được đo lại** trên cây đó (§8.7, log `docs/report/verification/final-measurement-2026-12-19.txt`); không tệp mã lab,
-  corpus, bằng chứng hay run nào thay đổi.
+- **Rút gọn (`3a86616`, §8.12):** hai dạng hex **không tiền tố** bị bỏ, chỉ còn **ba dạng** (thập phân, `0x…`, `0X…`):
+  một chuỗi hex không tiền tố toàn chữ số không phân biệt được với một con số thường, còn một chữ cái hex không phân
+  biệt được với một định danh, nên cả hai tự làm test đỏ (ví dụ khoá `d = 10` luôn trúng token `A` của `track = "A"`).
+  Docstring nói đúng phần dư, và test ghim thêm `_secret_forms(255) == ("255", "0xff", "0XFF")` cùng
+  `_published_secret_hits('{"track": "A"}', 10) == []`.
+- **Đo lại trên `3a86616`:** xác suất đỏ giả còn ≈ 0,0033 % (thấp hơn ≈ 555× so với cách cũ); 40 vòng lặp liên tiếp của
+  hai test ngẫu nhiên không vòng nào đỏ (log tổng hợp trong tệp kiểm chứng); với khoá bị ép `d = 5`, cách quét cũ báo
+  trúng giả ở 4 trong năm artifact còn cách mới không báo gì; kiểm tra khoá thật của 12 run cho **0/12** khoá bị phép
+  quét hiện hành báo trúng (mục 2 của tệp kiểm chứng). Trong phép đo Monte Carlo, cách quét **cũ** báo trúng 1 khoá thật
+  trong 12 run — đúng với tỉ lệ ≈ 0,2901 % không gian khoá mà nó báo đỏ mỗi run (xác suất có ít nhất một lần trúng trong
+  12 run ≈ 3,4 %), nên nhãn `(must be 0)` trong script đo là sai và tệp kiểm chứng ghi rõ điều đó.
+- **Phần dư:** khoá trùng với một giá trị metadata số của chính artifact (`budget_seconds: 60`, `n_bits: 20`, một chữ
+  số) — không phải chữ số nằm trong số lớn; danh sách 24 giá trị của run đầu tiên nằm trong tệp kiểm chứng. Trên một run
+  thật, phép liệt kê đầy đủ cho 24 khoá đỏ trên toàn bộ không gian khoá (0,0041 %), trùng khít với 24 token số nguyên
+  độc lập của artifact; với năm dạng của `dd88b8d` con số ấy là 42 khoá (0,0072 %), tức 18 khoá chỉ đỏ vì một dạng hex
+  không tiền tố.
+- **Hệ quả:** `dd88b8d` và `3a86616` không thêm test mới — bộ fast vẫn là 644 test như lần đo trước — nhưng **toàn bộ bộ
+  kiểm thử được đo lại** trên cây `3a86616` (§8.7, log `docs/report/verification/final-measurement-2026-12-19.txt`);
+  không tệp mã lab, corpus, bằng chứng hay run nào thay đổi.
 
 ### 8.11 Đợt rà soát độc lập thứ tư (19/12/2026) — trên `45eb7f4..0753512`
 
@@ -702,3 +714,43 @@ commit tài liệu ngay sau đó.
   `report.md` và `portfolio.md` trùng byte với bản dựng mới; bộ bằng chứng tự nhất quán (46 mục, sha256/size khớp đĩa,
   không secret, không đường dẫn tuyệt đối); `p256_crt_summary.json` tái sinh trùng byte từ extractor đã commit và không
   có `d` hay residue nào; số quy tắc trích xuất vẫn là 8; không marker `PENDING` nào bị đóng âm thầm.
+
+### 8.12 Đợt rà soát độc lập thứ năm (19/12/2026) — trên `0753512..c4e7d80`
+
+Sau commit `c4e7d80`, một agent rà soát **chỉ đọc** chạy lại trên `git diff 0753512..c4e7d80` (ba commit `dd88b8d`,
+`0494c8c`, `c4e7d80`) và đọc cả log thô của lần đo m6 trên host. Kết quả: 2 MAJOR / 3 MINOR / 1 NIT, không có BLOCKER;
+kết luận của bản rà soát là nộp được sau khi sửa hai MAJOR. Mọi phát hiện đều được kiểm lại trước khi sửa; phần sửa nằm
+ở `3a86616` (mã) và ở commit tài liệu ngay sau đó, kèm lần đo lại m7 (§8.7).
+
+- **MAJOR — hàng "Vòng lặp đề bài" được trình bày như số của lần đo m6 trong khi nó được đo 5 giờ trước trên cây khác.**
+  Bốn run `make cycle` là `evidence/cycles/{D,E,F,G}-20261219T0331{30,32,34,36}Z`, manifest của chúng ghi
+  `git_commit = 2b6c806`, và `m6.sh` không có bước `make cycle`; số thì đúng (4/4 `fixed_verified`,
+  `attack_unchanged = true`), chỉ có cách ghi là sai. Đã sửa bằng **ghi lại nguồn**, không chạy lại: hàng đó trong cả ba
+  bảng (§8.7, §8.5 của báo cáo, bảng bằng chứng của `security-architecture.md`) và trong khối "trạng thái hiện hành" của
+  `requirements-map.md` nay nói rõ số của bốn run 03:31 trên `2b6c806`, và danh sách "không chạy lại" có thêm
+  `make cycle`.
+- **MAJOR — tệp log G nói "không tham chiếu treo" trên cây đã commit trong khi chính cây đo chứa tham chiếu treo.**
+  Trong cây `0494c8c`, `docs/report/verification/final-tree-guard-2026-12-19.txt` được trỏ tới 9 lần trong 5 tệp đã
+  commit (`git grep` trên chính cây đo; bản rà soát đếm 8 lần trong 4 tệp vì bỏ sót một lần trong
+  `prose/08-danh-gia-thong-ke.md`), trong khi tệp ấy chỉ được thêm ở `c4e7d80`; guard `test_no_dangling_refs.py` lúc đó
+  không kiểm sự tồn tại của tệp được trỏ tới nên không thể thấy lớp lỗi này. Đã sửa: tệp log G nêu đúng con số đó, và từ
+  `3a86616` `test_no_dangling_doc_references` kiểm thêm rằng mọi `docs/report/verification/<tệp>` mà một tệp văn bản trỏ
+  tới phải có trên đĩa — đã thử bằng mutation: một tệp tạm trỏ tới một log không tồn tại làm đúng test ấy đỏ, xoá tệp
+  tạm thì cả bộ canh xanh lại (log thô của phép thử trên cây đã commit ở mục 4 của tệp log ấy).
+- **MINOR — "hash của chúng ghi trong `final-tree-guard-2026-12-19.txt`" trong khi tệp log ở `c4e7d80` chỉ chứa một
+  trong hai hash ấy** (`0494c8c…` và `dd88b8d`; hash thứ hai là `c4e7d80`, tức chính commit thêm tệp nên không thể nằm
+  trong đó). Đã sửa: các đoạn mở đầu liệt kê hash của từng commit, bản dựng lại của tệp log ghi rõ commit G là
+  `c4e7d80`, còn hash của commit tài liệu đóng đợt được ghi ở mục 4 của tệp log ấy.
+- **MINOR — dạng hex hoa không tiền tố làm khoá `d = 10` đỏ tất định** (token `A` luôn có trong artifact vì
+  `track = "A"` và `run_id` bắt đầu bằng `A-`), phần dư được mô tả không bao quát trường hợp đó, và không test nào ghim
+  dạng mới. Đã sửa ở `3a86616`: `_secret_forms` chỉ còn ba dạng (thập phân, `0x…`, `0X…`), docstring nói đúng phần dư,
+  và test ghim thêm `_secret_forms(255) == ("255", "0xff", "0XFF")` cùng
+  `_published_secret_hits('{"track": "A"}', 10) == []`; xác suất đỏ giả đo lại ở §8.10.
+- **MINOR — REQ-10 ghi "9 container đang chạy"** trong khi cùng tệp và §8.7 ghi 8 đang chạy + `deployer` one-shot. Đã
+  sửa thành "9 container (8 đang chạy + `deployer` one-shot `Exited (0)`)"; lần đo m7 ghi lại danh sách container thô
+  nên con số nay có log.
+- **NIT — hai dòng văn bị lệch độ dài** (`final-tree-guard-2026-12-19.txt:7` dài hơn hẳn các dòng khác, và
+  `independent-review.md:442` ngắt giữa mệnh đề). Đã xuống dòng lại.
+- **Đã kiểm lại và không sửa:** mọi con số của lần đo m6 đều khớp log thô; tệp log trùng hợp là bản dựng lại trung thực;
+  hai writer corpus D3/D5 tái sinh trùng byte với tệp đã commit; độ dài báo cáo là số đo chứ không phải số nhớ; ba
+  marker `PENDING` vẫn mở; phạm vi không đổi; `portfolio.md` và `figures/` không bị đụng tới; không có số nào bị bịa.

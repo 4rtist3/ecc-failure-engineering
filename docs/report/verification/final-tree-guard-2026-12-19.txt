@@ -4,8 +4,17 @@ Mục đích: sau khi `report.md` được tái sinh và **commit** cùng toàn 
 fast được chạy lại trên chính cây đã commit đó — để câu "báo cáo trùng byte với bản dựng mới" và "không tham chiếu
 treo" không chỉ dựa vào log của lần đo trước khi tái sinh.
 
-Cây đo: `0494c8c183c386192143ffbbb0e13144edcbb6e6` (commit tài liệu F2). `git status --porcelain` sạch ở cả đầu và cuối lần chạy. Commit G chỉ
-thêm **chính tệp log này**; ngoài tệp này ra, cây mà lần chạy này đo đúng bằng cây `HEAD`.
+Cây đo: `0494c8c183c386192143ffbbb0e13144edcbb6e6` (commit tài liệu F2).
+`git status --porcelain` sạch ở cả đầu và cuối lần chạy. Commit G (`c4e7d80`) chỉ thêm **chính tệp log này**; ngoài
+tệp này ra, cây mà lần chạy này đo đúng bằng cây `0494c8c`.
+
+**Một tham chiếu treo trong cây đo, và nó là chính tệp log này.** Trong cây `0494c8c` có
+5 tệp đã commit trỏ tới `docs/report/verification/final-tree-guard-2026-12-19.txt` (9 lần), trong khi tệp ấy chỉ được
+thêm ở commit G. Ở thời điểm đo, `test_no_dangling_refs.py` chỉ kiểm các đường dẫn đã xoá và từ vựng profile cũ — nó
+**không** kiểm sự tồn tại của tệp được trỏ tới, nên không thể thấy lớp lỗi này; commit G giải quyết đúng tham chiếu
+đó, và từ `3a86616` guard có thêm phép kiểm tồn tại. Văn bản của tệp này được bổ sung ở commit tài liệu của đợt rà soát
+độc lập thứ năm để nêu con số tham chiếu treo; các mục 1-3 bên dưới là log của chính lần chạy G trên cây
+`0494c8c`.
 
 Host: Linux aarch64, image `ecclab/lab`. Lệnh (chạy trong thư mục gốc của repo):
 
@@ -49,6 +58,6 @@ exit=0
   lượng thì không đổi.
 - `test_thesis.py` giữ `report.md` trùng byte với bản dựng mới từ `lab/reporting/thesis.py`; `test_portfolio.py` giữ
   `portfolio.md` trùng byte với bản dựng mới; `test_no_dangling_refs.py` quét mọi tệp văn bản trong repo (kể cả văn
-  xuôi và `report.md`); `test_manifest.py` kiểm bộ bằng chứng `evidence/` tự nhất quán; `test_ecdlp.py` chạy lại phép
-  quét khoá bí mật đã siết ở `dd88b8d`.
+  xuôi và `report.md`) để tìm đường dẫn đã xoá và từ vựng profile cũ; `test_manifest.py` kiểm bộ bằng chứng `evidence/`
+  tự nhất quán; `test_ecdlp.py` chạy lại phép quét khoá bí mật đã siết ở `dd88b8d`.
 - Không tệp mã, corpus, bằng chứng hay run nào thay đổi ở commit G.

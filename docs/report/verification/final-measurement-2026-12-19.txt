@@ -1,13 +1,16 @@
-Phiên 19/12/2026 — đo lại toàn bộ bộ kiểm thử trên cây mã cuối cùng của phiên (lần đo m6).
+Phiên 19/12/2026 — đo lại toàn bộ bộ kiểm thử trên cây mã cuối cùng của phiên (lần đo m7).
 
-Mã nguồn: `dd88b8d` (commit siết phép quét khoá sau đợt rà soát độc lập thứ tư — commit mã cuối cùng của phiên; không
-tệp mã nào thay đổi sau đó); bộ bằng chứng `evidence/` đã được trích xuất lại trên `45eb7f4` và tài liệu đã tái sinh
-trước lần đo này. Host: Linux aarch64, Docker, Foundry 1.11.0 native, image `ecclab/foundry` (forge 1.5.1), gcc 13.3.0. Stack `ecclab-standard` đang chạy sẵn (không dựng lại bằng `make lab-up`).
+Mã nguồn: `3a86616` (commit sửa phép quét khoá và siết guard tham chiếu sau đợt rà soát độc lập thứ năm — commit mã
+cuối cùng của phiên; không tệp mã nào thay đổi sau đó); bộ bằng chứng `evidence/` đã được trích xuất lại trên
+`45eb7f4` và tài liệu đã tái sinh trước lần đo này. Host: Linux aarch64, Docker, Foundry 1.11.0 native, image
+`ecclab/foundry` (forge 1.5.1), gcc 13.3.0. Stack `ecclab-standard` đang chạy sẵn (không dựng lại bằng `make lab-up`).
 
 Sau lần đo này chỉ có văn xuôi số liệu trong `docs/` (các con số trích từ chính các log dưới đây), các tệp log kiểm
-chứng và `report.md` tái sinh theo chúng thay đổi; không tệp mã, test, corpus hay bằng chứng nào thay đổi. Bộ canh
-báo cáo (`lab/tests/test_thesis.py`, `lab/tests/test_no_dangling_refs.py`) và bộ fast `pytest -q lab/tests` được chạy
-lại **sau khi** các tài liệu đó đã được commit; log của lần chạy ấy nằm ở
+chứng và `report.md` tái sinh theo chúng thay đổi; không tệp mã, test, corpus hay bằng chứng nào thay đổi. Lần đo
+m6 trên `dd88b8d` (cùng số lượng test — 644 passed / 1 skipped / 5 deselected —
+chỉ khác thời gian) được thay bằng lần đo này. Bộ canh báo cáo (`lab/tests/test_thesis.py`,
+`lab/tests/test_no_dangling_refs.py`) và bộ fast `pytest -q lab/tests` phải được chạy lại trên cây tài liệu đã commit —
+tức sau commit chứa chính tệp log này; log của lần chạy ấy là
 `docs/report/verification/final-tree-guard-2026-12-19.txt`.
 
 Trình tự lệnh (một lần chạy liên tiếp; mỗi bước ghi một log thô riêng trên host đo):
@@ -23,17 +26,27 @@ Trình tự lệnh (một lần chạy liên tiếp; mỗi bước ghi một log
  10. `make verify-images`
  11. hai test on-chain trong image `ecclab/lab` + toolchain Foundry của host
  12. `forge test` trong image `ecclab/foundry`, KHÔNG `-q` (chạy lại riêng để lấy dòng tổng kết của forge 1.5.1)
+ 13. Monte Carlo của phép quét khoá bí mật (`flake-mc.py 12 40000`, repo mount chỉ đọc)
+ 14. khoá bị ép `d = 5` (`forced-small-key.py`)
+ 15. 40 vòng lặp của hai test ngẫu nhiên + script tổng hợp
+ 16. liệt kê **đầy đủ** các khoá làm phép quét đỏ trên một run thật (`scan-collisions.py`)
+ 17. trạng thái stack `ecclab-standard` đang chạy (`docker ps -a`, `/api/health/ready` qua edge)
+ 18. kiểm tra khoá thật của 12 run (`real-key-audit.py 12`, repo mount chỉ đọc)
+
+Bốn bước 13-16 và bước 18 chỉ đo phép quét khoá trong `lab/tests/test_ecdlp.py`; log thô + script của chúng nằm ở
+`docs/report/verification/secret-scan-coincidence-2026-12-19.txt`, không lặp lại ở đây. Hai bước 17 và 18 chạy ngay sau
+bước 16 trên cùng cây (mỗi log tự ghi hash + trạng thái cây ở cả hai đầu).
 
 Dưới đây là các dòng kết quả trích **nguyên văn** từ log thô.
 
 --- 1a. `make test-py-c` · `pytest -q lab/tests` ---
-644 passed, 1 skipped, 5 deselected in 164.18s (0:02:44)
+644 passed, 1 skipped, 5 deselected in 164.05s (0:02:44)
 
 --- 1b. `make test-py-c` · `pytest -q -m slow lab/tests tests/integration` ---
-6 passed, 2 skipped, 645 deselected in 244.71s (0:04:04)
+6 passed, 2 skipped, 645 deselected in 247.53s (0:04:07)
 
 --- 2. Bộ test corpus (`test_corpus_registry.py`, `test_corpus_d1_d6.py`, `test_track_e_experiments.py`, `test_corpus_d8.py`) ---
-49 passed, 1 deselected in 21.46s
+49 passed, 1 deselected in 21.18s
 
 --- 3. Kiểm chứng tái sinh corpus D3/D5 ---
 {"module": "lab.corpus.d3_signatures", "committed": "data/public-corpus/D3/biased-signatures.json", "writer_exit": 0, "regenerated_sha256": "feac3954f24cf9847b7b75c15af6e2a99167df21782158d473e5c557993a7a30", "committed_sha256": "feac3954f24cf9847b7b75c15af6e2a99167df21782158d473e5c557993a7a30", "regenerated_bytes": 59956, "committed_bytes": 59956, "identical": true}
@@ -47,8 +60,8 @@ sudo docker run --rm --init --user 1001:1001 -e HOME=/home/forge -v "/home/ubunt
 exit=0   (không có dòng lỗi nào; xem bước 12 cho bản tổng kết)
 
 --- 5. `forge test` (native, Foundry 1.11.0) ---
-Suite result: ok. 1 passed; 0 failed; 0 skipped; finished in 39.80s (39.79s CPU time)
-Ran 9 test suites in 39.80s (39.88s CPU time): 48 tests passed, 0 failed, 0 skipped (48 total tests)
+Suite result: ok. 1 passed; 0 failed; 0 skipped; finished in 38.51s (38.50s CPU time)
+Ran 9 test suites in 38.51s (38.56s CPU time): 48 tests passed, 0 failed, 0 skipped (48 total tests)
 exit=0   (9 dòng `Suite result: ok.` trong log thô, không dòng nào failed/skipped)
 
 --- 6. `forge test --list` (native) ---
@@ -92,20 +105,49 @@ image provenance OK
 exit=0
 
 --- 11. Hai test on-chain (`ecclab/lab` + Foundry của host) ---
-============================== 2 passed in 3.40s ===============================
+============================== 2 passed in 3.32s ===============================
 Lệnh + log thô đầy đủ: `docs/report/verification/onchain-impact-2026-12-19.txt`.
 
 --- 12. `forge test` trong image `ecclab/foundry` (forge 1.5.1, không `-q`) ---
-Suite result: ok. 6 passed; 0 failed; 0 skipped; finished in 122.16s (394.18s CPU time)
-Ran 9 test suites in 122.16s (122.24s CPU time): 53 tests passed, 0 failed, 0 skipped (53 total tests)
+Suite result: ok. 6 passed; 0 failed; 0 skipped; finished in 116.38s (408.05s CPU time)
+Ran 9 test suites in 116.38s (116.49s CPU time): 53 tests passed, 0 failed, 0 skipped (53 total tests)
 exit=0
 
 Ghi chú đọc số: forge 1.5.1 (image) đếm từng invariant thành một test nên báo 53; Foundry 1.11.0
 (native) gộp cả chiến dịch invariant thành một test nên báo 48. Cùng một tập test (`forge test --list`
 ở bước 6 cho 47 `test_*` + 6 `invariant_*` = 53), chỉ khác cách đếm invariant.
 
---- Cây đo (trích từ `m6.log`) ---
+--- 13-16 và 18. Phép đo phần dư của phép quét khoá bí mật ---
+Log thô + script: `docs/report/verification/secret-scan-coincidence-2026-12-19.txt` (cùng lần đo này, cùng cây).
+
+--- 17. Trạng thái stack `ecclab-standard` (đo ngay sau bước 16, cùng cây) ---
+=== tree at start 09:38:28 ===
+3a86616467b6bb6d1d40b97ffbf6c336054387ca
+=== docker ps -a --filter name=ecclab-standard (name|state|status|ports) ===
+ecclab-standard-relayer-1|running|Up 22 hours|8080/tcp
+ecclab-standard-indexer-1|running|Up 22 hours|8080/tcp
+ecclab-standard-edge-1|running|Up 22 hours|80/tcp, 127.0.0.1:8443->8443/tcp
+ecclab-standard-api-1|running|Up 22 hours (healthy)|8080/tcp
+ecclab-standard-lab-runner-1|running|Up 22 hours|
+ecclab-standard-deployer-1|exited|Exited (0) 22 hours ago|
+ecclab-standard-db-1|running|Up 24 hours (healthy)|5432/tcp
+ecclab-standard-dashboard-1|running|Up 25 hours|
+ecclab-standard-chain-1|running|Up 25 hours (healthy)|
+=== container counts (all, running) ===
+9
+8
+=== edge /api/health/ready ===
+{"ready":true,"problems":[]}
+=== edge GET / status ===
+200
+=== tree at end 09:38:28 ===
+3a86616467b6bb6d1d40b97ffbf6c336054387ca
+
+Ghi chú đọc số: 9 container, 8 đang chạy, 1 không chạy (ecclab-standard-deployer-1); edge trả
+`{"ready":true,"problems":[]}` cho `/api/health/ready` và `200` cho `GET /`.
+
+--- Cây đo (trích từ `m7.log`) ---
 Đầu lần đo:
-dd88b8d48b9cd01b9c50942969085ea36b815d2c  (cây làm việc sạch)
+3a86616467b6bb6d1d40b97ffbf6c336054387ca  (cây làm việc sạch)
 Cuối lần đo:
-dd88b8d48b9cd01b9c50942969085ea36b815d2c  (cây làm việc sạch)
+3a86616467b6bb6d1d40b97ffbf6c336054387ca  (cây làm việc sạch)
