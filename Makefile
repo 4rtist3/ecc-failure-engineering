@@ -1,4 +1,4 @@
-.PHONY: images image-lab image-foundry image-backend image-edge image-openssl images-ensure track-f-openssl sol-libs test test-py-c test-sol-c test-ts-c test-host doctor test-ts test-py test-sol test-slow test-m4 test-m5 test-m6 test-dapp test-m7 test-m8 test-m9 test-eplus test-dapp-e2e test-all chain-down chain-reset test-chain db-up db-down test-backend test-backend-smoke chain-up seed-secrets compose-env print-compose lab-config lab-up lab-down lab-logs verify-images seed-demo smoke lab-switch cycle run-track report reset-demo dashboard
+.PHONY: images image-lab image-foundry image-backend image-edge image-openssl images-ensure track-f-openssl sol-libs test test-py-c test-sol-c test-ts-c test-host doctor test-ts test-py test-sol test-slow test-m4 test-m5 test-m6 test-dapp test-m7 test-m8 test-m9 test-eplus test-dapp-e2e test-all chain-down chain-reset test-chain db-up db-down test-backend test-backend-smoke chain-up seed-secrets compose-env print-compose lab-config lab-up lab-down lab-logs verify-images seed-demo smoke lab-switch cycle run-track report reset-demo dashboard corpus-d2-perf
 
 doctor:
 	@bash scripts/doctor/doctor.sh
@@ -39,6 +39,13 @@ image-openssl:
 track-f-openssl: image-openssl
 	$(DOCKER) run --rm --init --user $(UIDGID) -e PYTHONPATH=/w -v "$(CURDIR)":/w -w /w ecclab/openssl \
 	    python -m lab.track_f.openssl_record --iters $(OPENSSL_ITERS)
+
+# D2 `cpu_cycles` (perf_event_open(PERF_COUNT_HW_CPU_CYCLES)) needs CAP_PERFMON, and Docker only makes that
+# capability effective for root inside the container: the measurement runs as `--user 0:0 --cap-add PERFMON`
+# (an unprivileged user gets EACCES even with the capability). Without it the column stays null with the
+# verbatim EPERM reason — the benchmark never estimates it.
+corpus-d2-perf: images-ensure
+	$(DOCKER) run --rm --user 0:0 --cap-add PERFMON -v "$(CURDIR)":/w -w /w ecclab/lab python -m lab.corpus.d2_benchmark
 
 # Build only what is missing (cached layers make a rebuild cheap, but never rebuild per code change).
 images-ensure:

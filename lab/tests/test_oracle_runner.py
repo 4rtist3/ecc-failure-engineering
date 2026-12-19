@@ -6,7 +6,7 @@ import time
 
 import pytest
 
-from lab.common.oracle_runner import _read_line, run_oracle_experiment
+from lab.common.oracle_runner import CLOSED, _read_line, run_oracle_experiment
 from lab.common.runner import RunConfig
 from lab.evaluator.key_recovery import evaluate_key_recovery
 from lab.tests.fakes.d_probe_target import DProbeTarget
@@ -124,11 +124,41 @@ def test_read_line_hands_back_a_partial_line_once_at_eof():
         os.close(w)
         w = -1
         assert _read_line(r, buf, deadline) == b'{"partial": true}'
-        assert _read_line(r, buf, deadline) == b""  # EOF: the broker stops instead of looping
+        assert _read_line(r, buf, deadline) is CLOSED  # end of channel: the broker stops instead of looping
     finally:
         os.close(r)
         if w >= 0:
             os.close(w)
+
+
+def test_read_line_keeps_an_empty_line_distinct_from_the_end_of_the_channel():
+    """A blank line is something the solver SENT. Read as EOF it ended the session quietly, so a solver that
+    then exited 0 with a candidate file was evaluated as a complete run."""
+    r, w = _pipe_with(b"\n")
+    try:
+        buf, deadline = bytearray(), time.monotonic() + 5
+        assert _read_line(r, buf, deadline) == b""  # an empty line, not the end of the channel
+        os.close(w)
+        w = -1
+        assert _read_line(r, buf, deadline) is CLOSED
+    finally:
+        os.close(r)
+        if w >= 0:
+            os.close(w)
+
+
+def test_read_line_spends_the_budget_even_when_a_line_is_already_buffered():
+    """Lines that arrived in one read must not be served past the deadline: the enforced budget is the
+    recorded `budget_seconds`, not "budget + whatever was already in the buffer"."""
+    r, w = _pipe_with(b"")
+    try:
+        buf = bytearray(b'{"a": 1}\n{"b": 2}\n')  # what one os.read() left in the broker's buffer
+        assert _read_line(r, buf, time.monotonic() - 1) is None
+        assert bytes(buf) == b'{"a": 1}\n{"b": 2}\n'  # nothing was consumed
+        assert _read_line(r, buf, time.monotonic() + 5) == b'{"a": 1}'  # inside the budget it is served
+    finally:
+        os.close(r)
+        os.close(w)
 
 
 def test_read_line_returns_none_when_the_budget_is_spent():

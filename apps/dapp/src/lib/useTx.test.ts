@@ -73,6 +73,23 @@ describe("useTx (M08: only a receipt that says success may be called done)", () 
     expect(h.waitForTransactionReceipt).not.toHaveBeenCalled();
   });
 
+  it("any other write error is 'unknown', never 'none': the transaction may already have reached the node", async () => {
+    h.writeContractAsync.mockRejectedValue(new Error("fetch failed"));
+    const { result } = renderHook(() => useTx());
+    const r = await result.current.run(PARAMS);
+    expect(r).toMatchObject({ ok: false, hash: null, receipt: "unknown" });
+    expect(message(r)).toMatch(/chưa rõ/i);
+    expect(h.waitForTransactionReceipt).not.toHaveBeenCalled();
+  });
+
+  it("a refusal is recognised by its error name too (viem's UserRejectedRequestError)", async () => {
+    const e = new Error("request cancelled");
+    e.name = "UserRejectedRequestError";
+    h.writeContractAsync.mockRejectedValue(e);
+    const { result } = renderHook(() => useTx());
+    expect(await result.current.run(PARAMS)).toMatchObject({ ok: false, hash: null, receipt: "none" });
+  });
+
   it("deadline is the chain's block timestamp + 10 minutes, or the wall clock without an RPC", async () => {
     h.getBlock.mockResolvedValue({ timestamp: 1_700_000_000n });
     const { result, rerender } = renderHook(() => useTx());

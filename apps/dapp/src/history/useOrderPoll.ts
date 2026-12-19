@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { fetchOrder } from "../lib/history.js";
-import { pollOrder } from "../lib/lifecycle.js";
+import { STATUS_VIEW, pollOrder } from "../lib/lifecycle.js";
 
 export interface OrderPoll {
   status: string;
@@ -8,6 +8,8 @@ export interface OrderPoll {
   reason: string | null;
   /** The last poll failed (backend unreachable). Polling continues with backoff. */
   offline: boolean;
+  /** Auto-polling reached its horizon while the order could still change: the status shown is the last known one. */
+  stalled: boolean;
   refresh: () => Promise<void>;
 }
 
@@ -17,12 +19,13 @@ export interface OrderPoll {
 export function useOrderPoll(
   orderHash: string | undefined,
   baseUrl: string,
-  opts: { baseMs?: number; maxMs?: number; initialStatus?: string } = {},
+  opts: { baseMs?: number; maxMs?: number; maxAttempts?: number; initialStatus?: string } = {},
 ): OrderPoll {
   const [status, setStatus] = useState(opts.initialStatus ?? "received");
   const [txHash, setTxHash] = useState<string | null>(null);
   const [reason, setReason] = useState<string | null>(null);
   const [offline, setOffline] = useState(false);
+  const [stalled, setStalled] = useState(false);
   /** Bumped on every hash change. An answer that arrives for an older generation is dropped: the status shown
    *  must always belong to the order currently being watched, never to the previous one. */
   const generation = useRef(0);
@@ -48,14 +51,15 @@ export function useOrderPoll(
 
   useEffect(() => {
     const mine = ++generation.current;
-    if (!orderHash) return;
-    let live = true;
     const seed = opts.initialStatus ?? "received";
-    // A new hash must never inherit the previous order's status, tx or offline flag.
+    // A new hash — or NO hash at all — must never inherit the previous order's status, tx, offline or stalled flag.
     setStatus(seed);
     setTxHash(null);
     setReason(null);
     setOffline(false);
+    setStalled(false);
+    if (!orderHash) return;
+    let live = true;
     let latest = seed;
     void (async () => {
       const fetchStatus = async (hash: string) => {
@@ -68,15 +72,20 @@ export function useOrderPoll(
         for await (const _ of pollOrder(fetchStatus, orderHash, { ...opts, sleep })) {
           if (!live) break;
         }
+        // The generator returns only on a terminal status or at its horizon: a last status that can still
+        // change means the order never settled, so say so instead of polling this tab for the rest of its life.
+        if (live && !STATUS_VIEW[latest]?.terminal) setStalled(true);
       } catch {
         if (live) setOffline(true);
       }
     })();
     return () => { live = false; };
-  }, [orderHash, read]); // eslint-disable-line react-hooks/exhaustive-deps -- opts are fixed per mount
+  }, [orderHash, read]); // eslint-disable-line react-hooks/exhaustive-deps -- opts is a NEW object on every render: depending on it would restart the poll each render. Its values are read once per hash, and the poller re-reads the backend immediately anyway.
 
   const refresh = useCallback(async () => {
-    if (orderHash) await read(orderHash, generation.current);
+    if (!orderHash) return;
+    const s = await read(orderHash, generation.current);
+    if (s !== null && STATUS_VIEW[s]?.terminal) setStalled(false); // settled by hand: nothing left to watch
   }, [orderHash, read]);
-  return { status, txHash, reason, offline, refresh };
+  return { status, txHash, reason, offline, stalled, refresh };
 }

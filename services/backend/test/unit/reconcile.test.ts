@@ -60,3 +60,31 @@ describe("reconcile re-visits stuck received orders", () => {
     expect(db.log.some((l: any) => /UPDATE orders SET updated_at = now\(\)/.test(l.sql))).toBe(true);
   });
 });
+
+describe("reconcile writes attempts only when the order really moves", () => {
+  test("a receipt for an order that is no longer settleable leaves every attempt untouched", async () => {
+    const TX = "0x" + "7".repeat(64);
+    const log: string[] = [];
+    const db: any = {
+      async query(sql: string) {
+        log.push(sql);
+        if (/FROM orders o JOIN LATERAL/.test(sql)) {
+          return {
+            rowCount: 1,
+            rows: [{
+              id: 1, payload: payload(5), attemptId: 9, txHash: TX, raw: "0x02", gasNonce: 3,
+              genesis: GENESIS.toLowerCase(), rebroadcasts: 0, gasPrice: "1", olderHashes: [],
+            }],
+          };
+        }
+        return { rows: [], rowCount: 0 }; // the transition matches nothing: the order is already terminal
+      },
+    };
+    const withReceipt: any = { ...rpc, getTransactionReceipt: async () => ({ status: "success", amountOut: 1n }) };
+    expect(await reconcile({ db, rpc: withReceipt, cfg })).toBe(0);
+    // Marking an attempt `dropped` releases its gas nonce in the unique index: that must never happen for an
+    // order that did not move.
+    expect(log.some((sql) => /UPDATE transaction_attempts/.test(sql))).toBe(false);
+    expect(log.filter((sql) => sql === "BEGIN" || sql === "COMMIT")).toEqual(["BEGIN", "COMMIT"]);
+  });
+});

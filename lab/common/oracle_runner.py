@@ -44,18 +44,31 @@ def _spawn_solver(cfg: RunConfig, run_dir: Path, req_w: int, resp_r: int, out, e
     return subprocess.Popen(cmd, cwd=run_dir, env=env, pass_fds=[req_w, resp_r], stdout=out, stderr=err)
 
 
-def _read_line(fd: int, buf: bytearray, deadline: float) -> bytes | None:
-    """Next newline-terminated line from `fd`, or None when the budget runs out.
+class _Closed:
+    """Sentinel: the solver closed the request channel (it is done, or it crashed)."""
+
+
+CLOSED = _Closed()
+
+
+def _read_line(fd: int, buf: bytearray, deadline: float) -> bytes | None | _Closed:
+    """Next newline-terminated line from `fd`, `None` when the budget runs out, `CLOSED` at end of channel.
 
     The reads are raw (`os.read`) and buffered here, never through a `BufferedReader`: `select` reports
     readiness of the FILE DESCRIPTOR, not of a buffered reader, so mixing the two lost lines that were
     already in the buffer (a healthy solver was killed as `timed_out`) and let a partial line bypass the
-    budget. The deadline is checked before every read, and `select` is only asked when this buffer holds
-    no complete line.
+    budget. The deadline is checked before EVERY line, a buffered one included, so the budget the manifest
+    records is the budget that was enforced.
+
+    An empty line (`b""`) is something the solver SENT and stays distinguishable from `CLOSED`: treating
+    the two as one ended the session quietly, and a solver that then exited 0 with a candidate file was
+    evaluated as a complete run.
     """
     while True:
         nl = buf.find(b"\n")
         if nl != -1:
+            if time.monotonic() >= deadline:
+                return None
             line = bytes(buf[:nl])
             del buf[: nl + 1]
             return line
@@ -66,6 +79,8 @@ def _read_line(fd: int, buf: bytearray, deadline: float) -> bytes | None:
             return None
         chunk = os.read(fd, 65536)
         if not chunk:  # the solver closed the channel: hand back what is left, like readline() would
+            if not buf:
+                return CLOSED
             line, buf[:] = bytes(buf), b""
             return line
         buf += chunk  # keep every byte: the next line may already be in this chunk
@@ -86,9 +101,9 @@ def _broker(proc, req_r: int, resp_w: int, oracle, run_dir: Path, *, budget: flo
                 proc.kill()
                 status = "timed_out"
                 break
-            if line == b"":  # solver closed the channel (done or crashed)
+            if line is CLOSED:  # the solver closed the channel (done or crashed)
                 break
-            msg = json.loads(line)
+            msg = json.loads(line)  # an empty line is a protocol error, never a clean end of session
             if queries >= max_queries:
                 wf.write(json.dumps({"accept": False, "error": "budget"}) + "\n")
                 wf.flush()

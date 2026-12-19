@@ -226,6 +226,9 @@ def build_d2(csv_path: Path = CSV_PATH, d1_path: Path = D1_PATH, measure: bool =
         # with no tick counter (the cntvct helper is aarch64-only), so the median must skip those rows
         # instead of calling statistics.median on None.
         ticks = [x["timer_ticks"] for x in measured if x.get("timer_ticks") is not None]
+        # Same selection as the other measured medians: a row that was not measured carries no cycle count
+        # at all, so a median over every row of the group would read a missing column as a number.
+        cycles = [x["cpu_cycles"] for x in measured if x.get("cpu_cycles") is not None]
         summary.append({
             "curve_id": curve_id,
             "algorithm": algorithm,
@@ -237,7 +240,7 @@ def build_d2(csv_path: Path = CSV_PATH, d1_path: Path = D1_PATH, measure: bool =
             "median_wall_time_s": round(statistics.median(x["wall_time_s"] for x in rs), 6),
             "median_operations_per_sqrt_n": round(statistics.median(x["operations_per_sqrt_n"] for x in rs), 4),
             "median_timer_ticks": statistics.median(ticks) if ticks else None,
-            "median_cpu_cycles": (statistics.median(x["cpu_cycles"] for x in rs) if cycles_measured else None),
+            "median_cpu_cycles": statistics.median(cycles) if cycles else None,
             "median_cpu_seconds": round(statistics.median(x["cpu_seconds"] for x in rs), 9) if measured else None,
             "median_memory_bytes": statistics.median(x["memory_bytes"] for x in rs) if measured else None,
             "container_success_rate": (round(sum(1 for x in measured if x["container_recovered"]) / len(measured), 4)

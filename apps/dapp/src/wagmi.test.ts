@@ -137,4 +137,16 @@ describe("lab wallet nonce policy (SEC-N01) — read from /config, never from th
       await expect(labSignerPolicy("http://lab.invalid")).rejects.toThrow(/zero_msb_bits/);
     }
   });
+
+  it("a refusal is not cached: once the backend declares something usable, the next read sees it", async () => {
+    const signer = { nonce: "msb_zero", zero_msb_bits: 0 };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({ ok: true, json: async () => ({ faults: { signer } }) }) as unknown as Response),
+    );
+    await expect(labSignerPolicy("http://lab.invalid")).rejects.toThrow(/zero_msb_bits/);
+    signer.zero_msb_bits = 8; // the deployment was fixed while the tab stayed open
+    expect(await labSignerPolicy("http://lab.invalid")).toEqual({ nonce: "msb_zero", zero_msb_bits: 8 });
+    expect(fetch).toHaveBeenCalledTimes(2);
+  });
 });

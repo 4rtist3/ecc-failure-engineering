@@ -8,6 +8,8 @@ export interface HistoryPanelProps {
   reason?: string | null;
   /** true while the backend cannot be reached; the status shown is the last known one. */
   offline?: boolean;
+  /** true once auto-polling reached its horizon; the status shown is the last known one — refresh to read again. */
+  stalled?: boolean;
   steps?: { approve?: string; sign?: string; submit?: string; receipt?: string };
   onRefresh: (hash: string) => void;
 }
@@ -15,7 +17,7 @@ export interface HistoryPanelProps {
 const done = (detail?: string): "done" | "todo" => (detail && detail !== "—" ? "done" : "todo");
 
 /** U05/UI05/UI06: approve/sign/submit/receipt steps, order status (202≠success), refresh by hash. */
-export function HistoryPanel({ orderHash, status, txHash, reason, offline, steps, onRefresh }: HistoryPanelProps) {
+export function HistoryPanel({ orderHash, status, txHash, reason, offline, stalled, steps, onRefresh }: HistoryPanelProps) {
   const view = STATUS_VIEW[status];
   return (
     <section className="card" aria-label="history">
@@ -31,6 +33,7 @@ export function HistoryPanel({ orderHash, status, txHash, reason, offline, steps
       {txHash && <p className="mono wrap">Tx: <span data-testid="tx-hash">{txHash}</span> <span className="muted">({shortHex(txHash)})</span></p>}
       {reason && <p className="muted" data-testid="order-reason">Lý do: {reason}</p>}
       {offline && <p className="alert" role="alert" data-testid="poll-offline">Mất kết nối backend — đang thử lại, giữ trạng thái đã biết.</p>}
+      {stalled && <p className="alert" role="alert" data-testid="poll-stalled">Lệnh vẫn chưa ngã ngũ sau thời gian theo dõi tự động — bấm "Làm mới trạng thái" để đọc lại.</p>}
       {isSuccess(status) && <p className="ok" data-testid="swap-success">Swap đã được xác nhận trên chain.</p>}
       <button type="button" className="btn" onClick={() => onRefresh(orderHash)}>Làm mới trạng thái</button>
     </section>

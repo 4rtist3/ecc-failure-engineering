@@ -34,6 +34,22 @@ time.sleep(120)
 # Same, but it exits at once: the reap path must stay idempotent when the child is already gone.
 EXITING_SOLVER = LEAKY_SOLVER.replace("time.sleep(120)\n", "")
 
+# Sends a BLANK line — a protocol violation, not a clean end — then exits 0 with a candidate file, which is
+# what makes the difference visible: treated as EOF, the session ends quietly and the run is evaluated as
+# complete; treated as a request line, the broker fails loudly and no verdict is written.
+BLANK_LINE_SOLVER = '''\
+import argparse, json, os
+from pathlib import Path
+
+ap = argparse.ArgumentParser()
+ap.add_argument("--input", required=True)
+ap.add_argument("--out", required=True)
+args = ap.parse_args()
+Path(args.input, "solver.pid").write_text(str(os.getpid()))
+os.write(int(os.environ["LAB_ORACLE_REQ_FD"]), b"\\n")
+Path(args.out).write_text(json.dumps({"d": "1"}))
+'''
+
 
 def _cfg(module: str) -> RunConfig:
     return RunConfig("D", "D_missing_validation", "synthetic", "toy-p256-shaped", 1, 1, 30.0, module)
@@ -111,5 +127,17 @@ def test_broker_error_leaks_no_pipe_fd(tmp_path, monkeypatch):
     try:
         assert res.status == "failed"
         assert _open_pipes() == before
+    finally:
+        _kill_if_alive(pid)
+
+
+def test_a_blank_line_is_a_protocol_error_not_a_clean_end(tmp_path, monkeypatch):
+    """A blank line used to be indistinguishable from EOF: the broker ended the session quietly and this
+    solver (exit 0, candidate file written) was then evaluated as a complete run."""
+    res, pid = _run_with_fake_solver(tmp_path, monkeypatch, BLANK_LINE_SOLVER)
+    try:
+        assert res.status == "failed"
+        assert res.outcome == "inconclusive"  # nothing was evaluated
+        assert "[oracle_runner]" in (res.run_dir / "stderr.log").read_text()
     finally:
         _kill_if_alive(pid)

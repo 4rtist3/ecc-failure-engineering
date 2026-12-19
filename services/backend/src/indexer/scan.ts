@@ -63,8 +63,10 @@ export async function indexOnce(deps: IndexDeps): Promise<IndexResult> {
   const toBlock = await client.getBlock({ blockNumber: to });
   const logs = await client.getLogs({ address: cfg.router, event: swapExecuted, fromBlock: from, toBlock: to });
   // A reorg between the two reads would pair the logs of one branch with the checkpoint hash of another,
-  // and the next pass would then accept that checkpoint as canonical. Read the end block again: if it
-  // moved, write nothing — the next pass re-reads the same range on the chain as it is by then.
+  // and the next pass would then accept that checkpoint as canonical. Read the end block again: if its hash
+  // changed, write nothing — the next pass re-reads the same range on the chain as it is by then. Block hashes
+  // chain, so an unchanged end-block hash means the whole [from, to] range is still the branch that was read:
+  // a reorg that replaced a block inside the range would have changed every hash after it, this one included.
   const toBlockAfter = await client.getBlock({ blockNumber: to });
   if (toBlockAfter.hash !== toBlock.hash) return { fromBlock: from, toBlock: to, events: 0, rolledBack };
 

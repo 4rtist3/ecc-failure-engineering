@@ -12,7 +12,8 @@ type State =
   | { kind: "idle" }
   | { kind: "pending" }
   | { kind: "done"; hash: Hash }
-  /** Broadcast, but no receipt could be read: the drip may or may not have happened — never say "done". */
+  /** No receipt could be read — or the write failed without proving nothing was sent: the drip may or may not
+   *  have happened, so never say "done". */
   | { kind: "unknown"; message: string }
   | { kind: "error"; message: string };
 

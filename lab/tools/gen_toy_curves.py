@@ -115,9 +115,10 @@ def find_prime_order_curve(bits: int, rng: random.Random) -> dict:
             continue
         n = multiples[0]
         generator = "bsgs-hasse"
-        if p < 2**20 and count_points(p, a, b) != n:
-            raise RuntimeError("brute-force #E disagrees with the Hasse search — generator bug")
-            generator = "bsgs-hasse+brute"
+        if p < 2**20:
+            if count_points(p, a, b) != n:
+                raise RuntimeError("brute-force #E disagrees with the Hasse search — generator bug")
+            generator = "bsgs-hasse+brute"  # the brute-force count agreed: the label says the order was cross-checked
         return {"name": f"toy{bits}", "source": "generated", "generator": generator,
                 "p": p, "a": a, "b": b, "Gx": x, "Gy": y, "n": n, "h": 1}
 

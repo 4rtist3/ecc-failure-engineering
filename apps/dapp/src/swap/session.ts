@@ -63,6 +63,16 @@ const EMPTY: SwapSession = {
 const sessions = new Map<string, SwapSession>();
 const listeners = new Map<string, Set<() => void>>();
 
+/** Hard cap on remembered sessions: one tab must not accumulate one per wallet it ever saw. */
+export const MAX_SESSIONS = 8;
+
+/**
+ * Generation numbers are unique for the lifetime of the tab and never reused (0 means "no session"): work that
+ * captured one can never match a session created later — not even after the oldest session was forgotten.
+ */
+let lastGeneration = 0;
+const nextGeneration = () => ++lastGeneration;
+
 /** One session per (owner, chain, router): a different wallet or chain never sees another session's order. */
 export function sessionKey(owner: Hex, chainId: number, router: Hex): string {
   return `${owner.toLowerCase()}:${chainId}:${router.toLowerCase()}`;
@@ -72,18 +82,30 @@ export function readSession(key: string): SwapSession {
   return sessions.get(key) ?? EMPTY;
 }
 
+/** Store a session as the most recently used one, forgetting the oldest sessions nobody is watching. */
+function store(key: string, session: SwapSession): void {
+  sessions.delete(key); // re-insert: a Map iterates in insertion order, so the first key is the least recently used
+  sessions.set(key, session);
+  for (const other of sessions.keys()) {
+    if (sessions.size <= MAX_SESSIONS) break;
+    // A mounted view keeps its session: only an unwatched one may be forgotten, and only because a new key
+    // pushed the map past the cap. The cap can therefore be exceeded by the number of mounted sessions.
+    if (other !== key && !listeners.has(other)) sessions.delete(other);
+  }
+}
+
 function notify(key: string): void {
   for (const l of listeners.get(key) ?? []) l();
 }
 
 export function patchSession(key: string, patch: Partial<SwapSession>): void {
-  sessions.set(key, { ...readSession(key), ...patch });
+  store(key, { ...(sessions.get(key) ?? { ...EMPTY, generation: nextGeneration() }), ...patch });
   notify(key);
 }
 
 /** Cancels the session: everything is cleared AND the generation moves, so in-flight work cannot write back. */
 export function resetSession(key: string): void {
-  sessions.set(key, { ...EMPTY, generation: readSession(key).generation + 1 });
+  store(key, { ...EMPTY, generation: nextGeneration() });
   notify(key);
 }
 

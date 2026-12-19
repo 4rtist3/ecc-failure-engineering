@@ -79,6 +79,25 @@ def _repo_relative(p: str, root: Path) -> str:
     return p
 
 
+def _vulnerable_log(logs: list[str], version: str | None) -> str:
+    """The raw log of the VULNERABLE build among `logs`.
+
+    Every reproduction names its raw log after the version it ran (`bcprov-1.50.stdout.json`) and records
+    the version it measured as vulnerable. Taking the first log in sorted order was an accident of the
+    pinned version numbers: a bump that sorts the other way would attach the FIXED build's stdout as the
+    vulnerable evidence. Select by name, and refuse to guess when that is ambiguous.
+    """
+    if not logs:
+        raise ValueError("no raw log to choose the vulnerable build from")
+    if len(logs) == 1 and not version:
+        return logs[0]  # one build was run and the attempt does not name it: nothing to confuse it with
+    needle = (version or "").lstrip("v")
+    hits = [p for p in logs if needle and needle in Path(p).name]
+    if len(hits) != 1:
+        raise ValueError(f"cannot tell which raw log is the vulnerable build {version!r} among {logs}")
+    return hits[0]
+
+
 def _with_logs(attempt: dict, root: Path) -> dict:
     """Make `raw_logs` repo-relative and point `evidence.relative_path` at the vulnerable-side log.
 
@@ -89,7 +108,7 @@ def _with_logs(attempt: dict, root: Path) -> dict:
     if not logs:
         return attempt
     attempt["raw_logs"] = logs
-    attempt["evidence_path"] = logs[0]
+    attempt["evidence_path"] = _vulnerable_log(logs, attempt.get("version"))
     return attempt
 
 

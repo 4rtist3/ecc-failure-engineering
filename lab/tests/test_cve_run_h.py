@@ -3,6 +3,8 @@
 import json
 from pathlib import Path
 
+import pytest
+
 from lab.cve.run_h import build_dossiers, summarize_status
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -112,3 +114,38 @@ def test_no_artifact_means_no_relative_path():
     assert ev["kind"] == "class_synthetic" and "relative_path" not in ev
     ev = _evidence_for("CVE-2015-7940", {"tier": "real_build", "ok": True, "evidence_path": "evidence/cve/x.json"})
     assert ev["relative_path"] == "evidence/cve/x.json"
+
+
+def test_vulnerable_log_is_selected_by_version_not_by_sort_order():
+    """`logs[0]` was the vulnerable build only because the pinned version numbers happen to sort that way."""
+    from lab.cve.run_h import _vulnerable_log
+
+    logs = ["evidence/cve/x/node-forge-1.3.3.stdout.json", "evidence/cve/x/node-forge-1.4.0.stdout.json"]
+    assert _vulnerable_log(logs, "1.3.3") == logs[0]
+    assert _vulnerable_log(sorted(logs, reverse=True), "1.3.3") == logs[0]  # arrival order must not matter
+    assert _vulnerable_log(logs, "1.4.0") == logs[1]  # a version bump that sorts the other way
+    # go-jose records its version with a leading `v` and names the file without it
+    assert _vulnerable_log(["a/go-jose-1.0.3.stdout.json", "a/go-jose-1.0.4.stdout.json"], "v1.0.3") == \
+        "a/go-jose-1.0.3.stdout.json"
+    with pytest.raises(ValueError, match="vulnerable build"):
+        _vulnerable_log(logs, "9.9.9")  # nothing matches: never guess
+    with pytest.raises(ValueError, match="vulnerable build"):
+        _vulnerable_log(logs + ["evidence/cve/x/node-forge-1.3.3-retry.stdout.json"], "1.3.3")  # ambiguous
+
+
+def test_committed_dossiers_point_at_the_vulnerable_build():
+    """The committed dossiers were written by the old `logs[0]` rule; the version-based selection must
+    reproduce them exactly, so this is a regression guard and not a silent change of evidence."""
+    from lab.cve.run_h import _vulnerable_log
+
+    checked = 0
+    for p in sorted((ROOT / "data" / "public-corpus" / "D7").glob("CVE-*.json")):
+        dossier = json.loads(p.read_text())
+        attempt = dossier.get("attempt", {})
+        logs, version = attempt.get("raw_logs"), attempt.get("version")
+        if not logs:
+            continue
+        assert _vulnerable_log(logs, version) == attempt["evidence_path"], p.name
+        assert dossier["evidence"]["relative_path"] == attempt["evidence_path"], p.name
+        checked += 1
+    assert checked == 4, "the four real-build dossiers carry raw logs"

@@ -137,3 +137,14 @@ def test_pending_notes_have_no_dead_entries():
         live.update(re.findall(r"<!--\s*PENDING:([a-z0-9][a-z0-9-]*)\s*-->", text))
     assert live, "expected the three known open items to still be marked"
     assert set(_PENDING_NOTES) == live, f"thừa: {set(_PENDING_NOTES) - live}; thiếu: {live - set(_PENDING_NOTES)}"
+
+
+def test_evidence_rule_count_is_pinned():
+    """The report prints how many rules `evidence/extract_evidence.py` lists in its own docstring.
+
+    That number is published in the thesis, so a docstring edit must not change it silently: this test
+    fails first, and whoever adds a rule updates the extractor — and the rules it really enforces — on purpose.
+    """
+    from lab.reporting.thesis import _evidence_rules
+
+    assert _evidence_rules(ROOT) == "8"

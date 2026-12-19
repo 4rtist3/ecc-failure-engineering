@@ -154,6 +154,8 @@ export function SwapFlow({ owner, config, sessionKey: key, poll, onAccepted, onQ
       const rk = await fetchReceiverKey(BACKEND_URL);
       const jwe = await encryptOrder(toPayload(sg.order, sg.signature), rk.jwk, rk.kid);
       if (!isCurrent(key, generation)) return;
+      const problem = walletProblem(); // M06/M07: the replay belongs to this wallet's session, like every other POST
+      if (problem) { patch({ replay: { state: "error", note: problem } }); return; }
       const v = replayVerdict(await submitOrder(BACKEND_URL, jwe), sg.digest);
       if (!isCurrent(key, generation)) return;
       patch({ replay: v });
@@ -231,7 +233,9 @@ export function SwapFlow({ owner, config, sessionKey: key, poll, onAccepted, onQ
     s.approveHash !== null || s.signState === "signed" || s.orderHash ? "done" : needApprove ? "active" : review ? "done" : "todo",
     s.signState === "signed" ? "done" : s.signState === "rejected" ? "error" : s.orderHash ? "done" : review && !needApprove ? "active" : "todo",
     s.orderHash ? "done" : s.phase === "error" ? "error" : s.signState === "signed" ? "active" : "todo",
-    poll.status === "confirmed" ? "done" : s.orderHash ? "active" : "todo",
+    // The receipt step belongs to the order of THIS session: without an order hash the poller has nothing to
+    // report, whatever status it may still hold from the previous one.
+    s.orderHash && poll.status === "confirmed" ? "done" : s.orderHash ? "active" : "todo",
   ];
   const steps = {
     approve: s.approveHash ?? (s.allowance !== null && review && s.allowance >= review.amountIn ? "đủ allowance" : "—"),
@@ -283,7 +287,7 @@ export function SwapFlow({ owner, config, sessionKey: key, poll, onAccepted, onQ
                      onReplay={s.canReplay && s.orderHash ? () => void replaySigned() : undefined} replay={s.replay} />
       )}
       {s.orderHash && (
-        <HistoryPanel orderHash={s.orderHash} status={poll.status} txHash={poll.txHash} offline={poll.offline} reason={poll.reason}
+        <HistoryPanel orderHash={s.orderHash} status={poll.status} txHash={poll.txHash} offline={poll.offline} stalled={poll.stalled} reason={poll.reason}
                       steps={steps} onRefresh={() => void poll.refresh()} />
       )}
     </div>

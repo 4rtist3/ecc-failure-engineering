@@ -39,6 +39,37 @@ describe("useOrderPoll (UI05/UI06)", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  it("a session that has no order hash never inherits the previous order's status", async () => {
+    const fetchMock = vi.fn(async () => res("confirmed", T));
+    vi.stubGlobal("fetch", fetchMock);
+    const { result, rerender } = renderHook(({ hash }: { hash?: string }) => useOrderPoll(hash, "http://api", { baseMs: 5, maxMs: 10 }), {
+      initialProps: { hash: H } as { hash?: string },
+    });
+    await waitFor(() => expect(result.current.status).toBe("confirmed"));
+    rerender({ hash: undefined }); // "Lệnh mới" / a wallet change: the session has no order at all
+    expect(result.current.status).toBe("received");
+    expect(result.current.txHash).toBeNull();
+    expect(result.current.offline).toBe(false);
+  });
+
+  it("stops at the horizon and says so; a manual refresh clears the flag only when the order is settled", async () => {
+    const fetchMock = vi.fn(async () => res("pending_unknown"));
+    vi.stubGlobal("fetch", fetchMock);
+    const { result } = renderHook(() => useOrderPoll(H, "http://api", { baseMs: 1, maxMs: 2, maxAttempts: 4 }));
+    await waitFor(() => expect(result.current.stalled).toBe(true), { timeout: 3000 });
+    expect(fetchMock).toHaveBeenCalledTimes(4); // the horizon, not "until the tab closes"
+    expect(result.current.status).toBe("pending_unknown");
+
+    fetchMock.mockImplementation(async () => res("pending_unknown"));
+    await act(async () => { await result.current.refresh(); });
+    expect(result.current.stalled).toBe(true); // still unsettled: the flag stays
+
+    fetchMock.mockImplementation(async () => res("confirmed"));
+    await act(async () => { await result.current.refresh(); });
+    expect(result.current.status).toBe("confirmed");
+    expect(result.current.stalled).toBe(false);
+  });
+
   it("manual refresh re-reads the same hash (never a new order)", async () => {
     const fetchMock = vi.fn(async (_url: string) => res("received"));
     vi.stubGlobal("fetch", fetchMock);

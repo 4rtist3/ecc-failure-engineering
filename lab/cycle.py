@@ -74,11 +74,14 @@ def run_cycle(track: str, runs_root: Path, truth_root: Path) -> dict:
 def _attack_identity(before: dict, after: dict) -> tuple[int | None, str, float | None]:
     """`(seed, seed_policy, budget_seconds)` of the two sides, read from THEIR manifests.
 
-    Raises when the sides disagree: a cycle whose attack parameters differ cannot support a
-    before/after verdict, so it must not be written as one.
+    Raises `ValueError` when a side does not record the attack identity, and when the sides disagree: a cycle
+    whose attack parameters differ cannot support a before/after verdict, so it must not be written as one.
     """
     def identity(side: dict) -> tuple:
         m = json.loads(Path(side["manifest"]).read_text())
+        missing = [k for k in ("seed", "seed_policy", "budget_seconds") if k not in m]
+        if missing:
+            raise ValueError(f"cycle side {side['manifest']} does not record the attack identity: {', '.join(missing)}")
         return m["seed"], m["seed_policy"], m["budget_seconds"]
 
     b, a = identity(before), identity(after)

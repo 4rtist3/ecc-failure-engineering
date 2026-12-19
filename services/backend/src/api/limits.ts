@@ -15,6 +15,10 @@ export const MAX_TRACKED_IPS = 10_000;
  *
  * The bucket map is bounded: a new window is only ever inserted after expired windows and then the
  * oldest windows have been evicted, so the map never holds more than `maxTrackedIps` entries.
+ *
+ * Trade-off of that bound: an evicted IP starts again with a full window, so under heavy IP churn the limit
+ * degrades to "per tracked IP". It bounds memory, not the total number of requests — with 10 000 buckets and a
+ * lab-sized client population no live client is ever evicted.
  */
 export function rateLimitOrders(app: FastifyInstance, limit: RateLimit, maxTrackedIps: number = MAX_TRACKED_IPS) {
   const hits = new Map<string, { start: number; count: number }>();

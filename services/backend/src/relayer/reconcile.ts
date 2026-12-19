@@ -121,7 +121,9 @@ export async function reconcile(deps: { db: Db; rpc: RelayRpc; cfg: AppConfig; c
  * in ONE transaction, so a crash can never leave a terminal order whose attempt is still `broadcast`
  * or whose amountOut is missing (the next pass no longer selects a terminal order).
  * Every other attempt of the order shares the mined attempt's gas nonce and can never land, so it
- * becomes `dropped` (which is also what releases the nonce in the unique index). True when the order moved.
+ * becomes `dropped` (which is also what releases the nonce in the unique index). True when the order moved;
+ * when it did not (it is no longer settleable) NOTHING is written — an attempt must not be marked `dropped`,
+ * which would release a gas nonce that may still be in flight.
  */
 async function settleAttempt(
   deps: Deps,
@@ -132,19 +134,18 @@ async function settleAttempt(
 ): Promise<boolean> {
   const moved = await withTransaction(deps.db, async (tx) => {
     const ok = await transition(tx, id, ["submitted", "pending_unknown"], to, to === "reverted" ? "transaction reverted on chain" : undefined);
-    if (ok) {
-      // The hash that mined is the order's tx (an attempt this one replaced may be the one that landed).
-      await tx.query("UPDATE orders SET tx_hash = $2, amount_out = COALESCE($3, amount_out) WHERE id = $1", [
-        id,
-        txHash,
-        amountOut === undefined ? null : amountOut.toString(),
-      ]);
-    }
+    if (!ok) return false;
+    // The hash that mined is the order's tx (an attempt this one replaced may be the one that landed).
+    await tx.query("UPDATE orders SET tx_hash = $2, amount_out = COALESCE($3, amount_out) WHERE id = $1", [
+      id,
+      txHash,
+      amountOut === undefined ? null : amountOut.toString(),
+    ]);
     await tx.query(
       "UPDATE transaction_attempts SET status = CASE WHEN tx_hash = $2 THEN 'mined' ELSE 'dropped' END WHERE order_id = $1 AND status <> 'mined'",
       [id, txHash],
     );
-    return ok;
+    return true;
   });
   if (moved) deps.telemetry?.record({ event: "tx_settled", tx_hash: txHash, status: to, test_result: to });
   return moved;

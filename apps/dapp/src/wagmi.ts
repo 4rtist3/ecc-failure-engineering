@@ -23,6 +23,18 @@ export const ANVIL_DEV_ACCOUNT = "0x70997970C51812dc3A010C7d01b50e0d17dc79C8" as
 let policy: SignerFault | null = null;
 let inflight: Promise<SignerFault> | null = null;
 
+async function readSignerPolicy(baseUrl: string): Promise<SignerFault> {
+  let conf: { faults?: unknown } | null = null;
+  try {
+    const r = await fetch(`${baseUrl}/config`);
+    conf = r.ok ? ((await r.json()) as { faults?: unknown }) : null;
+  } catch {
+    // unreachable backend: keep conf null → the safe default
+  }
+  policy = signerPolicyOf(conf?.faults);
+  return policy;
+}
+
 /**
  * Nonce policy of the deployed lab wallet, read once from the backend's /config
  * (`faults.signer`, i.e. deploy/profiles/<profile>.yaml). An unreachable or old backend means
@@ -34,17 +46,14 @@ let inflight: Promise<SignerFault> | null = null;
  */
 export function labSignerPolicy(baseUrl: string = BACKEND_URL): Promise<SignerFault> {
   if (policy) return Promise.resolve(policy);
-  inflight ??= (async () => {
-    let conf: { faults?: unknown } | null = null;
-    try {
-      const r = await fetch(`${baseUrl}/config`);
-      conf = r.ok ? ((await r.json()) as { faults?: unknown }) : null;
-    } catch {
-      // unreachable backend: keep conf null → the safe default
-    }
-    policy = signerPolicyOf(conf?.faults);
-    return policy;
-  })();
+  if (!inflight) {
+    // A refusal must not be cached: the next call has to read the backend again, so a declaration that was
+    // unusable once does not stay an error for the rest of the tab's life.
+    inflight = readSignerPolicy(baseUrl).catch((e) => {
+      inflight = null;
+      throw e;
+    });
+  }
   return inflight;
 }
 /** Test hook: forget the cached policy. */

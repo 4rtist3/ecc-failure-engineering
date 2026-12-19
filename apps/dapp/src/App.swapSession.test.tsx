@@ -141,6 +141,9 @@ function renderApp() {
 }
 const nav = (name: RegExp) => within(screen.getByRole("navigation", { name: "chế độ xem" })).getByRole("button", { name });
 const signButton = () => within(screen.getByLabelText("review")).getByRole("button", { name: /ký lệnh/i });
+/** The four stepper states (approve / sign / submit / receipt) exactly as the UI renders them. */
+const stepperStates = () =>
+  within(screen.getByLabelText("tiến trình lệnh")).getAllByRole("listitem").map((li) => li.getAttribute("data-state"));
 /** Every place that shows the order hash (submit panel, history panel) must show the digest of OUR order. */
 const expectOnlyOurDigest = () => {
   const shown = screen.queryAllByTestId("order-hash");
@@ -225,6 +228,7 @@ describe("App swap session (M05/M06: one signed order per session, whatever the 
     expect(screen.getByLabelText("amount")).toHaveValue("1"); // the reviewed draft, not an empty form
     expect(signCalls).toHaveLength(1);
     expect(orderPosts).toBe(1);
+    expect(stepperStates()[3]).toBe("done"); // the confirmed receipt of THIS order
 
     // The replay probe re-sends the SAME signed order; the backend keys it by hash, so no second order exists.
     fireEvent.click(screen.getByTestId("replay-button"));
@@ -241,6 +245,8 @@ describe("App swap session (M05/M06: one signed order per session, whatever the 
     expect(screen.queryByLabelText("review")).toBeNull();
     expect(screen.getByLabelText("amount")).toBeEnabled();
     expect(screen.getByLabelText("amount")).toHaveValue("");
+    // …and the receipt step must not claim the previous order's confirmation for a session that has no order.
+    await waitFor(() => expect(stepperStates()[3]).toBe("todo"));
   });
 
   it("M06: a signature that arrives after 'Hủy' is dropped — nothing stored, nothing encrypted, nothing sent", async () => {

@@ -342,3 +342,21 @@ def test_cycle_refuses_sides_that_disagree_on_the_attack_identity(tmp_path, monk
     with pytest.raises(ValueError, match="attack identity"):
         lab.cycle.run_cycle("D", tmp_path / "runs", tmp_path / "t")
     assert not (tmp_path / "runs" / "cycles").exists(), "a refused cycle must not leave a verdict directory"
+
+
+def test_cycle_refuses_a_side_that_does_not_record_the_attack_identity(tmp_path, monkeypatch):
+    """A side manifest without seed / seed policy / budget cannot support a before/after verdict, and the
+    refusal is the documented `ValueError` — not a `KeyError` from inside the reader."""
+    import lab.cycle
+
+    thin = _fake_side(tmp_path, "before")
+    manifest = json.loads(Path(thin).read_text())
+    del manifest["budget_seconds"]
+    Path(thin).write_text(json.dumps(manifest))
+    runs = iter([{"attack_succeeded": True, "outcome": "recovered", "manifest": thin, "curve": "c", "build": "b"},
+                 {"attack_succeeded": False, "outcome": "blocked", "manifest": _fake_side(tmp_path, "after"),
+                  "curve": "c", "build": "b"}])
+    monkeypatch.setattr("lab.run_track.run_track", lambda *a, **k: next(runs))
+    with pytest.raises(ValueError, match="budget_seconds"):
+        lab.cycle.run_cycle("D", tmp_path / "runs", tmp_path / "t")
+    assert not (tmp_path / "runs" / "cycles").exists(), "a refused cycle must not leave a verdict directory"

@@ -32,10 +32,17 @@ export function statusTone(status: string): StatusView["tone"] {
 export interface PollOpts {
   baseMs?: number;
   maxMs?: number;
+  /** Hard horizon: after this many reads of a status that can still change, the poller stops. */
+  maxAttempts?: number;
   sleep: (ms: number) => Promise<void>;
 }
 
-/** Reads the order until a status that can no longer change. Never re-sends anything: it only GETs by hash. */
+/** Horizon of one polling session: about 26 minutes at the default backoff (500 ms doubling up to 8 s). */
+export const MAX_POLL_ATTEMPTS = 200;
+
+/** Reads the order until a status that can no longer change, or until `maxAttempts` reads were made.
+ *  Never re-sends anything: it only GETs by hash. An order that never settles (`pending_unknown` while the
+ *  relayer is down) must not keep a tab polling for hours: the caller then says "still unknown — refresh". */
 export async function* pollOrder(
   fetchOrder: (hash: string) => Promise<string>,
   hash: string,
@@ -43,11 +50,12 @@ export async function* pollOrder(
 ): AsyncGenerator<string> {
   const base = opts.baseMs ?? 500;
   const max = opts.maxMs ?? 8000;
+  const maxAttempts = opts.maxAttempts ?? MAX_POLL_ATTEMPTS;
   let delay = base;
-  while (true) {
+  for (let attempt = 1; ; attempt++) {
     const status = await fetchOrder(hash);
     yield status;
-    if (STATUS_VIEW[status]?.terminal) return;
+    if (STATUS_VIEW[status]?.terminal || attempt >= maxAttempts) return;
     await opts.sleep(delay);
     delay = Math.min(delay * 2, max);
   }

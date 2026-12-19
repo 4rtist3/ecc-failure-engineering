@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { ORDER_STATUSES, STATUS_VIEW, isSuccess, pollOrder } from "./lifecycle.js";
+import { MAX_POLL_ATTEMPTS, ORDER_STATUSES, STATUS_VIEW, isSuccess, pollOrder } from "./lifecycle.js";
 
 describe("isSuccess", () => {
   it("202-style and in-flight statuses are not success", () => {
@@ -45,5 +45,21 @@ describe("pollOrder", () => {
       expect(out).toEqual([terminal]);
       expect(fetchOrder).toHaveBeenCalledTimes(1);
     }
+  });
+
+  it("stops at its horizon instead of polling a never-settling order for the life of the tab", async () => {
+    const fetchOrder = vi.fn(async () => "pending_unknown");
+    const out: string[] = [];
+    for await (const s of pollOrder(fetchOrder, "0xh", { baseMs: 1, maxMs: 2, maxAttempts: 3, sleep: async () => {} })) out.push(s);
+    expect(out).toEqual(["pending_unknown", "pending_unknown", "pending_unknown"]);
+    expect(fetchOrder).toHaveBeenCalledTimes(3);
+  });
+
+  it("the default horizon is MAX_POLL_ATTEMPTS reads (about 26 minutes at the default backoff)", async () => {
+    const fetchOrder = vi.fn(async () => "submitted");
+    let sleeps = 0;
+    for await (const _ of pollOrder(fetchOrder, "0xh", { sleep: async () => { sleeps++; } })) { /* drain */ }
+    expect(fetchOrder).toHaveBeenCalledTimes(MAX_POLL_ATTEMPTS);
+    expect(sleeps).toBe(MAX_POLL_ATTEMPTS - 1); // no sleep after the last read
   });
 });
