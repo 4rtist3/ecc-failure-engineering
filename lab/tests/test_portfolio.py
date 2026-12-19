@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 
 from lab.reporting.portfolio import (
+    build_document,
     build_report,
     cve_summary,
     scan_runs,
@@ -52,7 +53,12 @@ def test_cve_summary_matches_real_d7():
     assert s.get("reproduced", 0) == 2
 
 
-def test_build_report_sections_and_no_secret(tmp_path):
+def test_build_report_sections_no_secret_and_committed_portfolio_is_current(tmp_path):
+    """`build_report` keeps its sections and withholds payloads — and the committed file is what it produces.
+
+    The second half mirrors `test_thesis.py::test_committed_report_is_exactly_what_the_generator_produces`:
+    without it, `docs/report/portfolio.md` could drift from `evidence/run-index.json` with nothing to notice.
+    """
     runs = tmp_path / "runs"
     _mk_run(runs, "A-1", "A", "completed", "recovered",
             extra_file=("observations.jsonl", '{"leak":"SECRET_PRIVATE_KEY_123"}\n'))
@@ -62,6 +68,8 @@ def test_build_report_sections_and_no_secret(tmp_path):
     assert "## Runs" in text and "## CVE" in text and "## Corpus" in text
     assert "timed_out" in text  # failed/timed_out runs are shown (UI10)
     assert "SECRET_PRIVATE_KEY_123" not in text  # aggregator never surfaces raw observation payloads
+    committed = (ROOT / "docs" / "report" / "portfolio.md").read_text()
+    assert committed == build_document(ROOT), "docs/report/portfolio.md lệch với bản dựng lại từ run-index"
 
 
 def test_run_index_round_trips_the_same_rows_as_a_live_scan(tmp_path):

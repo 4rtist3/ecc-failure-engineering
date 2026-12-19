@@ -218,8 +218,9 @@ Các mục dưới đây đã được sửa và kiểm lại bằng test cục 
 > `revised-alignment` vẫn giữ `05d97b0`). Phiên 19/12/2026 đi theo chuỗi commit `2b6c806` → `d756ad1` → `5232844` →
 > `45eb7f4` → `792ce68` → `0753512` → `dd88b8d` → `0494c8c` → `c4e7d80` → `3a86616` → `68c10a6` (tài liệu đóng đợt rà
 > soát độc lập thứ năm) → `c0bf0b9` (mục 4 của `docs/report/verification/final-tree-guard-2026-12-19.txt`) → `0894981`
-> (mã của đợt rà soát độc lập thứ sáu, §8.13), nối tiếp bởi commit tài liệu đóng đợt ấy (hash của nó ghi ở mục 5 của tệp
-> log canh, được thêm sau khi commit ấy đã tồn tại); mô tả từng commit ở §8.7–§8.13. Bộ bằng chứng được **trích xuất
+> (mã của đợt rà soát độc lập thứ sáu, §8.13) → `725e2b1` (tài liệu đóng đợt thứ sáu) → `617f636` (mục 5 của tệp log
+> canh) → `c4700ee` (một câu ở §8.13) → commit đóng đợt rà soát độc lập thứ bảy (§8.14; hash của nó ghi ở mục 6 của tệp
+> log canh, được thêm sau khi commit ấy đã tồn tại); mô tả từng commit ở §8.7–§8.14. Bộ bằng chứng được **trích xuất
 > lại** trên `45eb7f4` mà không chạy lại run nào, tài liệu cập nhật theo bộ bằng chứng đó và toàn bộ bộ kiểm thử được đo
 > lại (lần đo m7) — số hiện hành ở §8.7, còn §8.6 là snapshot lịch sử.
 
@@ -778,10 +779,12 @@ liệu ngay sau đó, kèm lần chạy lại bộ canh + bộ fast trên cây �
 - **NIT — con số 9 lần tham chiếu treo đếm cả một lần bằng tên tệp trần** trong khi câu trích đường dẫn đầy đủ; đã ghi
   rõ 8 + 1 ở tệp log canh và ở §8.12. Hệ quả của nó là một lỗ hổng thật: guard chỉ bắt dạng đường dẫn đầy đủ, nên dạng
   tên trần vẫn lọt. Đã sửa ở `0894981`: mọi tên tệp dạng `<tên>-YYYY-MM-DD.(txt|log|json|md)` mà một tệp văn bản nhắc
-  tới phải tồn tại đâu đó trong cây (dạng glob `*-2026-12-19.txt` không phải tham chiếu), kèm ba ghim trong chính
-  test ấy.
+  tới phải tồn tại đâu đó trong cây (dạng glob `*-2026-12-19.txt` không phải tham chiếu), kèm ba ghim trong chính test
+  `test_no_dangling_doc_references`.
 - **NIT — các điểm mù của phép kiểm tồn tại chưa được ghi lại**: bốn tiền tố miễn trừ, các thư mục sinh/vendored trong
-  `SKIP_DIRS`, tệp trên 2 MB, tệp không giải mã được UTF-8. Đã ghi trong docstring của `_tracked_text_files()`.
+  `SKIP_DIRS`, tệp trên 2 MB, tệp không giải mã được UTF-8. Đã ghi trong docstring của `_tracked_text_files()`; danh
+  sách đầy đủ sau lần sửa của đợt thứ bảy (kể cả `pnpm-lock.yaml`, các thư mục cắt theo đường dẫn và các dạng tên mà
+  regex cố ý không bắt) nằm ở §8.14.
 - **NIT — `final-measurement-2026-12-19.txt` nói "trích nguyên văn" trong khi khối 6 và 7 đã được gộp và gắn nhãn lại**;
   mọi con số vẫn có trong log thô. Đã sửa câu dẫn; không dòng nào trong các khối trích thay đổi.
 - **NIT — hai bước 17 và 18 được mô tả là chạy "ngay sau bước 16"** trong khi `m7.sh` kết thúc lúc 09:36:22 và hai bước
@@ -793,3 +796,94 @@ liệu ngay sau đó, kèm lần chạy lại bộ canh + bộ fast trên cây �
   số trong tài liệu truy được tới log thô hoặc artifact đã commit; độ dài báo cáo đo lại khớp; ba marker `PENDING` vẫn
   mở; phạm vi không đổi; `portfolio.md` và `figures/` không bị đụng tới; số quy tắc của extractor vẫn là 8; ánh xạ log
   D7 không đổi.
+
+### 8.14 Đợt rà soát độc lập thứ bảy (19/12/2026) — trên `c0bf0b9..c4700ee`
+
+Sau commit `c4700ee`, hai agent rà soát **chỉ đọc** chạy độc lập: 7-A trên `git diff c0bf0b9..c4700ee` (bốn commit
+`0894981`, `725e2b1`, `617f636`, `c4700ee`) và 7-B trên toàn bộ cây mã lẫn tài liệu. Kết quả: 7-A **0 BLOCKER / 0 MAJOR
+/ 5 MINOR / 4 NIT**, 7-B **0 BLOCKER / 0 MAJOR / 5 MINOR / 8 NIT**; cả hai đều kết luận là nộp được (7-B kèm điều kiện
+sửa năm MINOR, và năm MINOR ấy đã được sửa ở đợt này), và mọi phát hiện đều được kiểm lại trước khi sửa. 7-A chạy bộ
+fast đúng một lần trong chính repo (chỉ đọc, `git status` sạch trước và sau); 7-B không chạy pytest trong repo mà chỉ
+chạy trong bản sao riêng (tái sinh báo cáo, bộ canh báo cáo, ba tệp test và một phép thử điểm mù). Log của cả hai lần
+chạy ấy **không** được commit, nên mục này không trích số đo nào từ chúng; bằng chứng đo của đợt này nằm ở mục 6 của
+`docs/report/verification/final-tree-guard-2026-12-19.txt`.
+
+- **MINOR (7-A1, 7-B4) — commit message của `c4700ee` nêu một test không tồn tại.** Nó ghi các ghim nằm trong
+  `test_dated_artifact_regex_is_pinned`, trong khi test thật là `test_no_dangling_doc_references`. Lịch sử git không sửa
+  lại được — commit ấy đã tồn tại và đã được đo — nên §8.13 nay nêu đúng tên test, còn lỗi ấy được ghi lại ở đây.
+
+- **MINOR (7-A2, 7-B3) — “bộ canh + bộ fast được chạy lại trên cây đã commit cuối cùng” không còn trỏ tới HEAD, và lần
+  chạy mà `c4700ee` nhắc tới không có log.** Đã chạy lại bộ canh và bộ fast trên chính cây `c4700ee` (cây sạch ở cả hai
+  đầu) và ghi ở mục 6 của tệp log canh, cùng với lần chạy trên `617f636` vốn chưa được ghi; bảy câu trong tài liệu (năm
+  tệp nguồn và bản `report.md` sinh lại) nay nêu thẳng cây `c4700ee` và mục 6 thay vì cụm “cây đã commit cuối cùng”.
+
+- **MINOR (7-A3, 7-B NIT-5) — `SKIP_DIRS` che 63 tệp đã track** (31 tệp nguồn DApp viết tay dưới `apps/dapp/src/lib/`,
+  27 tệp corpus `data/public-corpus/`, 1 tệp `docs/experiments/data/`, 2 tệp `contracts/lib/`, 1 tệp `scripts/lib`, 1
+  tệp `runs/.gitkeep`) và khiến `_existing_names()` báo một tệp có thật là “không tồn tại”. Đã sửa: hai lần duyệt dùng
+  **cùng một bộ lọc**, cắt theo đường dẫn (`contracts/lib/`, `runs/`) chứ không theo tên thư mục, nên `data/`,
+  `apps/dapp/src/lib/`, `scripts/lib` và `docs/experiments/data` được đọc lại; ba tệp dưới `contracts/lib/` và `runs/`
+  vẫn bị cắt có chủ đích, nên câu “quét mọi tệp văn bản trong repo” ở mục 5.3 của tệp log canh chỉ đúng từ lần sửa này
+  trở đi — danh sách điểm mù ở dưới mới là chính xác.
+
+- **MINOR (7-A4) — các ghim chỉ bảo vệ regex, không bảo vệ đường thực thi.** Thay thân `_missing_dated_artifacts()` bằng
+  `return []` thì cả bộ canh vẫn xanh. Đã thêm ghim cho chính đường thực thi (đầu vào tổng hợp, không đọc đĩa), cho dạng
+  tên có lookahead `.bak`, cho lời gọi không tham số (monkeypatch cả hai lần duyệt) và một ghim nối một tên có thật với
+  `_existing_names()`; hai phép thử mutation (tắt hẳn quy tắc, bỏ lookahead) đều đỏ — ghi ở mục 6 của tệp log canh.
+
+- **MINOR (7-A5) — không test nào giữ `portfolio.md` trùng byte với bản dựng mới**, dù mục 3 và mục 5.3 của tệp log canh
+  viết vậy. Đã thêm `build_document()` (chỉ dựng văn bản, không sinh lại hình) vào `lab/reporting/portfolio.py` và một
+  assert trong `test_build_report_sections_no_secret_and_committed_portfolio_is_current`; hai câu ở mục 3 và 5.3 của tệp
+  log canh mô tả trạng thái **trước** lần sửa này, còn từ commit này trở đi câu ấy mới đúng.
+
+- **MINOR (7-B1) — câu “mỗi dossier `real_build` trỏ tới stdout thô trong `evidence/cve/<cve>/`” sai với
+  `CVE-2024-13176`.** Dossier ấy (`status = blocked`) trỏ tới `data/public-corpus/D6/openssl-cve-2024-13176-timing.json`
+  — bản ghi phép đo mức phát hiện, không phải stdout thô. Đã sửa §7.2 thành “ba trong bốn dossier” kèm ngoại lệ.
+
+- **MINOR (7-B2) — bảng hồ sơ lattice là markdown gõ tay** trong khi câu dẫn nói nó lấy từ artifact. Đã thêm token
+  `LATTICE_PROFILE_TABLE` vào `lab/reporting/thesis.py` (hàm `_lattice_profile_table`, đọc
+  `evidence/track-e/20261219T034702Z/lattice_profile.json`) và bỏ bảng gõ tay; bảng sinh ra trùng từng byte với bảng cũ
+  (11 cột, 9 dòng), và 7-B đã đối chiếu lại từng ô của bảng cũ với artifact (khớp hết).
+
+- **MINOR (7-B5) — §2.3 nói “bốn nhóm nhãn” rồi liệt kê ba** (5 toy + 3 chuẩn + 4 teaching = 12 đường cong). Đã sửa
+  thành “ba nhóm nhãn”.
+
+- **NIT (7-B1) — X25519 “24 test item”.** Tệp có 24 hàm `def test_` nhưng pytest collect **25** item
+  (`test_rfc7748_section_5_2_vectors` tham số hoá theo `RFC_5_2`; đã chạy `25 tests collected`). Đã ghi “24 hàm test, 25
+  item khi collect” ở `docs/experiments/x25519.md` và §3.7.
+
+- **NIT (7-B2) — số từ trong đầu đề `report.md` không nhóm nghìn.** Token `REPORT_WORDS` nay in dạng nhóm nghìn
+  (`_group_int`) và bộ đếm lặp tới điểm bất động, vì số nhóm là hai token nên tổng số từ tự tăng một;
+  `test_reported_word_count_is_the_real_word_count` đọc được cả hai dạng.
+
+- **NIT (7-B3) — bảng `W_eff` trỏ tới `runs/`** trong khi §1.7 nói mọi con số đọc được từ `evidence/`. Đã đổi thành
+  `evidence/` và `data/public-corpus/`.
+
+- **NIT (7-B4) — “bậc chính 65268”.** `65268 = 2²·3²·7²·37` là **bậc nhóm** của đường cong `b' = 1`, không phải bậc
+  nguyên tố, và điểm `(61610, 45872)` có bậc 3 (7-B tự đếm lại `#E(b=1)` và bậc của điểm). Đã sửa §6.3.
+
+- **NIT (7-B6) — “con số cũ không còn xuất hiện trong repo”.** `1927,3 s` vẫn còn ở chính tệp log ấy và ở §8.9, nơi nó
+  được ghi lại như phát hiện. Đã sửa thành “không còn được khẳng định ở đâu”.
+
+- **NIT (7-B7) — “bảng sweep” mơ hồ.** Đã ghi rõ “lưới E05 (mục 4.2.3, `evidence/track-e/20261219T033612Z/sweep.json`)”,
+  vì sweep N mới nhất cho kết quả ngược ở `N = 40`.
+
+- **NIT (7-B8) — `tier = class_synthetic` thiếu đường dẫn.** Khoá này nằm ở `attempt.tier` (cùng giá trị ở
+  `evidence.kind`). Đã sửa §7.8.
+
+**Điểm mù của `test_no_dangling_refs.py` sau lần sửa này.** Những gì guard **không** đọc: bốn tiền tố miễn trừ
+(`docs/superpowers/`, `.superpowers/`, `lab/tests/`, `services/backend/test/`), mọi đường dẫn chứa `pnpm-lock`, các thư
+mục trong `NON_REPO_DIRS` và `GENERATED_DIRS` (`.git`, `node_modules`, `runtime`, `.venv`, `__pycache__`, `out`,
+`cache`, `dist`, `build`, `broadcast`, `.pytest_cache`, `.ruff_cache`), hai đường dẫn sinh `contracts/lib/` và `runs/`,
+tệp trên 2 MB và tệp không giải mã được UTF-8. Guard đọc **tệp trên đĩa**, không phải `git ls-files`: tệp chưa track
+cũng được quét và được tính là “tồn tại”. Dạng tên có ngày mà regex **cố ý không bắt**: ngày trần (`2026-12-19.txt`),
+gạch dưới thay cho gạch ngang trước ngày (`run_2026-12-19.txt`), năm không bắt đầu bằng `20` (`zz-1999-12-19.txt`),
+tháng hoặc ngày chỉ một chữ số (`zz-2026-1-9.txt`), ngày không đứng ngay trước phần mở rộng
+(`2026-12-19-final-tree-guard.txt`), glob không có ký tự tên trước ngày (`*-2026-12-19.txt`), phần mở rộng khác hoặc bị
+nối thêm (`.csv`, `.jsonl`, `.png`, `.yaml`, `.gz`, `.bak`, `.txtx`, `.txt-1`) và phần mở rộng viết hoa (`.TXT`); ngược
+lại regex **bắt** cả ngày không hợp lệ (tháng 13, ngày 45), đường dẫn URL kết thúc bằng một tên như vậy, và tên bị theo
+sau bởi một chữ cái sau dấu phân cách. Thông báo lỗi nay ghi kèm số dòng.
+
+- **Đã kiểm lại và không sửa:** số quy tắc của extractor vẫn là 8; ánh xạ log D7 không đổi; ba marker `PENDING` vẫn mở;
+  `docs/report/portfolio.md` và `docs/report/figures/` không bị đụng tới; không con số nào bị bịa: mọi con số trong mục
+  này hoặc đọc được từ artifact và tệp test đã commit, hoặc là số lượng phát hiện của chính hai bản rà soát (hai báo cáo
+  ấy không commit; mục này chỉ tóm tắt).

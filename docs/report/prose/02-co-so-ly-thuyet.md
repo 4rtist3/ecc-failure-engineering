@@ -30,7 +30,7 @@ Các đường cong chuẩn dùng trong đồ án (P-256, secp256k1, P-521) đ�
 
 ### 2.3 Corpus đường cong D1
 
-Corpus D1 (`data/public-corpus/D1/curves.json`) chứa mười hai đường cong, chia thành bốn nhóm nhãn:
+Corpus D1 (`data/public-corpus/D1/curves.json`) chứa mười hai đường cong, chia thành ba nhóm nhãn:
 
 - Năm đường cong **toy** (`toy16`, `toy20`, `toy24`, `toy28`, `toy32`) sinh bằng công cụ nội bộ, đều có bậc nguyên tố và `h = 1`, với mức an toàn tổng quát lần lượt là 8, 10, 12, 14 và 16 bit. Chúng được dùng cho các baseline và cho các thí nghiệm cần chạy trong ngân sách thời gian ngắn.
 - Ba đường cong **chuẩn** (`P-256`, `secp256k1`, `P-521`) lấy tham số từ SEC 2 / FIPS 186-5, mức an toàn tổng quát 128 bit, 128 bit và 260,5 bit. Chúng xuất hiện trong corpus để các thí nghiệm có thể đối chiếu tham số, **không** phải để giải ECDLP trên chúng.
@@ -69,7 +69,7 @@ Từ công thức ký, hai hệ quả trực tiếp rất quan trọng cho đồ
 
 Bài toán Hidden Number Problem (HNP), theo cách phát biểu của Boneh–Venkatesan và Howgrave-Graham–Smart, là: cho số nguyên tố `n`, biết các giá trị `tᵢ` và `aᵢ` sao cho `kᵢ = (tᵢ·d + aᵢ) mod n` và `|kᵢ − B/2| ≤ B/2` với `B` nhỏ hơn nhiều so với `n`, hãy tìm `d`. Từ ECDSA, với `rᵢ`, `sᵢ`, `zᵢ` công khai, ta có `kᵢ ≡ (zᵢ + rᵢ·d)·sᵢ⁻¹ (mod n)`, tức `kᵢ ≡ tᵢ·d + aᵢ (mod n)` với `tᵢ = rᵢ·sᵢ⁻¹` và `aᵢ = zᵢ·sᵢ⁻¹`. Ràng buộc "bit cao của `kᵢ` bằng 0" trở thành `0 ≤ kᵢ < 2^(bitlen(n)−b)`, tức là `kᵢ` nhỏ hơn `n` một nhân tử `2^b`.
 
-Cách giải được dùng trong đồ án là xây dựng một lattice từ các bất phương trình này, dùng **Kannan embedding** để đưa bài toán tìm vector ngắn về bài toán tìm vector gần nhất, nhân toạ độ với `n` để giữ mọi thứ nguyên, và rút gọn bằng **LLL**. Với `m` chữ ký, số chiều của lattice là `m + 2`. Điều kiện thành công về trực giác là tổng số bit rò rỉ `m·b` phải vượt quá `bitlen(n)`: ví dụ với `b = 8` trên secp256k1 (`bitlen(n) = 256`), cần khoảng `256/8 = 32` chữ ký trở lên; bảng sweep của đồ án cho thấy 24 chữ ký (192 bit rò) thất bại và 40 chữ ký (320 bit rò) thành công, đúng như dự đoán.
+Cách giải được dùng trong đồ án là xây dựng một lattice từ các bất phương trình này, dùng **Kannan embedding** để đưa bài toán tìm vector ngắn về bài toán tìm vector gần nhất, nhân toạ độ với `n` để giữ mọi thứ nguyên, và rút gọn bằng **LLL**. Với `m` chữ ký, số chiều của lattice là `m + 2`. Điều kiện thành công về trực giác là tổng số bit rò rỉ `m·b` phải vượt quá `bitlen(n)`: ví dụ với `b = 8` trên secp256k1 (`bitlen(n) = 256`), cần khoảng `256/8 = 32` chữ ký trở lên; lưới E05 của đồ án (mục 4.2.3, `evidence/track-e/20261219T033612Z/sweep.json`) cho thấy 24 chữ ký (192 bit rò) thất bại và 40 chữ ký (320 bit rò) thành công, đúng như dự đoán.
 
 Một cải tiến quan trọng được áp dụng ở Track E+ là **recentering**: thay vì ràng buộc `0 ≤ kᵢ < B`, ta viết `kᵢ − B/2 ∈ [−B/2, B/2)`, tức dịch tâm của khoảng về 0. Điều này thu nhỏ bán kính mục tiêu đi một nửa, tương đương với việc có thêm khoảng một bit bias, và trong thực nghiệm nó đủ để LLL đơn thuần giải được các ca biên mà trước đó phải dùng BKZ (và BKZ còn crash trên modulus 256/521 bit). Quyết định bỏ BKZ và lấy recentering làm mặc định được ghi ở ADR 0012.
 

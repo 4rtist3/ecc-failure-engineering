@@ -6,9 +6,9 @@ each chapter is read from `docs/report/prose/NN-*.md` (one file per chapter, sor
 numeric prefix) and appended where the author-prose marker used to sit. Prose may use the
 tokens `{{CORPUS_RANGE}}`, `{{REGISTRY_GENERATED_AT}}`, `{{REGISTRY_ARTIFACTS}}`, `{{N_CVE}}`,
 `{{N_REPRODUCED}}`, `{{N_PARTIAL}}`, `{{N_LITERATURE}}`, `{{N_BLOCKED}}`, `{{PENDING_TABLE}}`,
-`{{TRACK_D_Q_SWEEP}}`, `{{P256_CRT_TABLE}}`, `{{GUARD_TESTS}}`, `{{EVIDENCE_RULES}}` and the evidence
-tokens `{{EVIDENCE_TABLE}}`, `{{EVIDENCE_SUMMARY}}`, `{{EVIDENCE_COUNTS}}`; every one of them is resolved
-from the data on disk, and an unresolved `{{` aborts the build. Numbers come only from real artifacts —
+`{{TRACK_D_Q_SWEEP}}`, `{{P256_CRT_TABLE}}`, `{{LATTICE_PROFILE_TABLE}}`, `{{GUARD_TESTS}}`, `{{EVIDENCE_RULES}}`
+and the evidence tokens `{{EVIDENCE_TABLE}}`, `{{EVIDENCE_SUMMARY}}`, `{{EVIDENCE_COUNTS}}`; every one of them is
+resolved from the data on disk, and an unresolved `{{` aborts the build. Numbers come only from real artifacts —
 nothing is fabricated, and no private key is surfaced.
 """
 
@@ -137,7 +137,7 @@ def _evidence_index(root: Path) -> dict | None:
 
 
 def _group_int(n: int) -> str:
-    """12345 -> `12 345` (thin-space grouping used in the Vietnamese prose)."""
+    """12345 -> `12 345` (plain-space thousands grouping used in the Vietnamese prose)."""
     return f"{n:,}".replace(",", " ")
 
 
@@ -224,6 +224,53 @@ def _num(x: object) -> str:
     if text.endswith("."):
         text += "0"
     return text.replace(".", ",")
+
+
+def _fixed(x: object, ndigits: int) -> str:
+    """Vietnamese decimal comma at a fixed precision (`0.31` -> `0,3100` at four digits)."""
+    return f"{float(x):.{ndigits}f}".replace(".", ",")
+
+
+def _lattice_model(row: dict) -> str:
+    """`msb_zero`, or `window` (4+4) when the artifact's own `leak_params` split the window."""
+    params = row.get("leak_params") or {}
+    model = f"`{row['model']}`"
+    if isinstance(params, dict) and "high_bits" in params and "low_bits" in params:
+        model += f" ({params['high_bits']}+{params['low_bits']})"
+    return model
+
+
+def _lattice_profile_table(root: Path) -> str:
+    """Bảng hồ sơ lattice của Track E (§4.2), sinh từ artifact đã biên tập trong `evidence/`.
+
+    Chỉ đọc `evidence/`: `runs/` bị `.gitignore`, nên bảng phải dựng lại được từ một bản clone sạch — và cột mô
+    hình rò rỉ lấy `leak_params` của chính artifact thay vì chú thích gõ tay.
+    """
+    root = Path(root)
+    required = {"curve", "model", "leak_params", "n_signatures", "leaked_bits", "lattice_dim", "seconds",
+                "lll_delta", "root_hermite_factor", "key_row_log2_norm", "key_row_root_hermite", "recovered"}
+    for path in sorted(root.glob("evidence/track-e/*/lattice_profile.json"), reverse=True):
+        try:
+            data = json.loads(path.read_text())
+        except (OSError, ValueError):
+            continue
+        rows = data.get("rows") if isinstance(data, dict) else None
+        if not (isinstance(rows, list) and rows
+                and all(isinstance(r, dict) and required <= set(r) for r in rows)):
+            continue
+        table = ["| Đường cong | Mô hình rò rỉ | `m` | Bit rò | Chiều | Thời gian (s) | `δ` (LLL) | "
+                 "`δ` đo (vector ngắn nhất) | `‖hàng khoá‖` (bit) | `δ` hàng khoá | Kết quả |",
+                 "|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---|"]
+        for r in rows:
+            norm = "—" if r["key_row_log2_norm"] is None else _fixed(r["key_row_log2_norm"], 1)
+            hermite = "—" if r["key_row_root_hermite"] is None else _fixed(r["key_row_root_hermite"], 4)
+            verdict = "thu hồi" if r["recovered"] else "**không** thu hồi"
+            table.append(f"| {r['curve']} | {_lattice_model(r)} | {r['n_signatures']} | {r['leaked_bits']} | "
+                         f"{r['lattice_dim']} | {_fixed(r['seconds'], 4)} | {_fixed(r['lll_delta'], 2)} | "
+                         f"{_fixed(r['root_hermite_factor'], 4)} | {norm} | {hermite} | {verdict} |")
+        return "\n".join(table)
+    return ("_(chưa có `evidence/track-e/*/lattice_profile.json` — chạy "
+            "`python -m lab.track_e.experiments.lattice_profile` rồi `python evidence/extract_evidence.py`)_")
 
 
 def _q_transition_note(rows: list[dict]) -> str:
@@ -451,7 +498,8 @@ def build_thesis(root: Path) -> str:
 
     out.append("\n### Effective Work Factor (W_eff)\n\n")
     out.append("`W_eff = min{W_ECDLP, W_curve, W_nonce, W_oracle, W_side-channel, W_fault, W_verifier}`. "
-               "Bảng dưới là **model estimate** từ tham số đại diện, không phải số đo; số đo nằm ở `runs/`.\n\n")
+               "Bảng dưới là **model estimate** từ tham số đại diện, không phải số đo; số đo nằm ở `evidence/` "
+               "và `data/public-corpus/`.\n\n")
     out.append(_work_factor_table())
 
     out.append(f"\n## {CHAPTERS[2]}\n\nPhân loại thất bại triển khai: invalid-curve, small-subgroup, biased-nonce, "
@@ -524,6 +572,7 @@ def build_thesis(root: Path) -> str:
         "{{PENDING_TABLE}}": _pending_table(prose),
         "{{TRACK_D_Q_SWEEP}}": _track_d_q_sweep(root),
         "{{P256_CRT_TABLE}}": _p256_crt_table(root),
+        "{{LATTICE_PROFILE_TABLE}}": _lattice_profile_table(root),
         "{{GUARD_TESTS}}": _guard_tests(root),
         "{{EVIDENCE_RULES}}": _evidence_rules(root),
         "{{EVIDENCE_TABLE}}": _evidence_table(root),
@@ -533,11 +582,18 @@ def build_thesis(root: Path) -> str:
     }
     for token, value in tokens.items():
         md = md.replace(token, value)
-    # Two-pass, self-consistent word count: the placeholder is exactly one whitespace-delimited token and
-    # so is the number that replaces it, therefore `len(md.split())` measured BEFORE the substitution is
-    # the word count of the final document (`wc -w`).
+    # Self-consistent word count: the placeholder stands for the grouped number, which is one whitespace-
+    # delimited token below 1 000 words and two above it, so the count is iterated to its fixed point instead
+    # of assumed — the header states what `wc -w` would really print.
     words = len(md.split())
-    md = md.replace("{{REPORT_WORDS}}", str(words))
+    for _ in range(4):
+        final = md.replace("{{REPORT_WORDS}}", _group_int(words))
+        if len(final.split()) == words:
+            break
+        words = len(final.split())
+    else:
+        raise ValueError("word count did not converge")
+    md = final
     if "{{" in md:
         left = sorted({m.group(0) for m in re.finditer(r"\{\{[^}\n]*\}\}?", md)})
         raise ValueError("unresolved token(s) in report: " + ", ".join(left))

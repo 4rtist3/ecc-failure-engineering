@@ -160,17 +160,27 @@ def committed_runs(root: Path) -> list[dict]:
     return rows
 
 
-def write_report(root: Path, out: Path | None = None) -> Path:
-    out = out or root / "docs" / "report" / "portfolio.md"
-    out.parent.mkdir(parents=True, exist_ok=True)
-    from lab.reporting.charts import write_charts
-    write_charts(root)
+def build_document(root: Path) -> str:
+    """The exact text `write_report` writes, without the chart side effect.
+
+    A test can therefore compare it with the committed `portfolio.md` — the same guarantee `test_thesis.py`
+    gives `report.md` — without regenerating `docs/report/figures/`.
+    """
+    root = Path(root)
     text = build_report(committed_runs(root), root / "data" / "public-corpus" / "D7",
                         root / "data" / "public-corpus" / "registry.json")
     figs = _figures_markdown(root / "docs" / "report" / "figures")
     if figs:
         text += "\n## Biểu đồ\n" + figs + "\n"
-    out.write_text(text)
+    return text
+
+
+def write_report(root: Path, out: Path | None = None) -> Path:
+    out = out or root / "docs" / "report" / "portfolio.md"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    from lab.reporting.charts import write_charts
+    write_charts(root)
+    out.write_text(build_document(root))
     return out
 
 

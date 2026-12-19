@@ -15,8 +15,8 @@ tức sau commit chứa chính tệp log này; log của lần chạy ấy là
 
 Ghi chú bổ sung (19/12/2026, sau đợt rà soát độc lập thứ sáu): các câu ở trên nói cây mã cuối cùng của phiên là
 `3a86616` và không tệp mã nào thay đổi sau đó mô tả trạng thái ngay sau lần đo m7. Sau đó còn một commit mã (`0894981`)
-chỉ sửa `lab/tests/test_no_dangling_refs.py`; bộ canh báo cáo + bộ fast được chạy lại trên cây đã commit cuối cùng —
-xem `docs/report/verification/final-tree-guard-2026-12-19.txt`.
+chỉ sửa `lab/tests/test_no_dangling_refs.py`; bộ canh báo cáo + bộ fast được chạy lại trên cây `c4700ee` và trên cây
+đóng đợt này — xem mục 6 của `docs/report/verification/final-tree-guard-2026-12-19.txt`.
 
 Trình tự lệnh (một lần chạy liên tiếp của `m7.sh`; mỗi bước ghi một log thô riêng trên host đo; hai bước 17 và 18 chạy
 riêng sau đó):

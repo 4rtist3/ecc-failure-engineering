@@ -45,5 +45,6 @@ Ghi chú: `lab/track_d/p256_points.py::write_cache(path, *, orders, seed=2026121
 payload — nên bản dò lại khớp từng byte với bản đã commit. Module **không** được chạy trực tiếp trong lần đo này
 (`__main__` ghi vào `CACHE_PATH` đang được theo dõi); lời gọi `write_cache` truyền đường dẫn tạm trong container.
 
-Hệ quả cho tài liệu: ba nơi từng ghi "1927,3 s" nay ghi 1831,6 s kèm đường dẫn tới log này; con số cũ không còn xuất
-hiện trong repo.
+Hệ quả cho tài liệu: ba nơi từng ghi "1927,3 s" nay ghi 1831,6 s kèm đường dẫn tới log này; con số cũ không còn được
+khẳng định ở đâu — nó chỉ còn xuất hiện ở chính tệp log này (câu dẫn ở đầu tệp) và ở §8.9 của
+`docs/report/independent-review.md`, nơi nó được ghi lại như phát hiện.

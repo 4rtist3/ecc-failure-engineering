@@ -138,9 +138,9 @@ def test_report_is_reproducible_from_a_clean_clone(tmp_path):
 def test_reported_word_count_is_the_real_word_count():
     """The header states the length of the document it is part of — measured, not remembered."""
     md = build_thesis(ROOT)
-    stated = re.search(r"Báo cáo dài \*\*(\d+) từ\*\*", md)
+    stated = re.search(r"Báo cáo dài \*\*([\d ]+) từ\*\*", md)
     assert stated, "header phải ghi số từ của chính báo cáo"
-    assert int(stated.group(1)) == len(md.split())
+    assert int(stated.group(1).replace(" ", "")) == len(md.split())
 
 
 def test_pending_notes_have_no_dead_entries():
