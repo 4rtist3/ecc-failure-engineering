@@ -778,8 +778,8 @@ liệu ngay sau đó, kèm lần chạy lại bộ canh + bộ fast trên cây �
 - **NIT — con số 9 lần tham chiếu treo đếm cả một lần bằng tên tệp trần** trong khi câu trích đường dẫn đầy đủ; đã ghi
   rõ 8 + 1 ở tệp log canh và ở §8.12. Hệ quả của nó là một lỗ hổng thật: guard chỉ bắt dạng đường dẫn đầy đủ, nên dạng
   tên trần vẫn lọt. Đã sửa ở `0894981`: mọi tên tệp dạng `<tên>-YYYY-MM-DD.(txt|log|json|md)` mà một tệp văn bản nhắc
-  tới phải tồn tại đâu đó trong cây (dạng glob `*-2026-12-19.txt` không phải tham chiếu), kèm ba ghim trên dòng tổng
-  hợp.
+  tới phải tồn tại đâu đó trong cây (dạng glob `*-2026-12-19.txt` không phải tham chiếu), kèm ba ghim trong chính
+  test ấy.
 - **NIT — các điểm mù của phép kiểm tồn tại chưa được ghi lại**: bốn tiền tố miễn trừ, các thư mục sinh/vendored trong
   `SKIP_DIRS`, tệp trên 2 MB, tệp không giải mã được UTF-8. Đã ghi trong docstring của `_tracked_text_files()`.
 - **NIT — `final-measurement-2026-12-19.txt` nói "trích nguyên văn" trong khi khối 6 và 7 đã được gộp và gắn nhãn lại**;
