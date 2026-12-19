@@ -23,8 +23,8 @@ các marker `PENDING` còn lại chỉ đánh dấu những con số **chưa đo
 > `lab-runner`; `make verify-images` đối chiếu digest đó với container **đang chạy** (ảnh build lại sau lần `lab-up`
 > gần nhất sẽ báo `DRIFT` thay vì âm thầm ghi manifest cho một image khác).
 
-**Độ dài báo cáo (đo 19/12/2026):** `report.md` có **37 721 từ** (phần đầu đề 116 từ; thân chính chương 1–9:
-34 439 từ; phụ lục chương 10: 3 166 từ), 314 dòng bảng và 9 hình. Số trang **phụ thuộc định dạng nộp**, nên báo cáo
+**Độ dài báo cáo (đo 19/12/2026):** `report.md` có **37 779 từ** (phần đầu đề 116 từ; thân chính chương 1–9:
+34 480 từ; phụ lục chương 10: 3 183 từ), 314 dòng bảng và 9 hình. Số trang **phụ thuộc định dạng nộp**, nên báo cáo
 không tự nhận một con số trang: ở định dạng kỹ thuật dày đặc (A4, 11pt, giãn dòng đơn, lề 2 cm, ≈ 650 từ/trang) báo
 cáo dài **≈ 58 trang**, tức vẫn nằm trong dải 40–60 trang của đề bài; ở định dạng luận văn 13pt/giãn dòng 1,5
 (≈ 330 từ/trang) thì dài **≈ 114 trang** — khi đó phải cắt bớt hoặc tách bảng bằng chứng ra phụ lục riêng. Cách đếm:
@@ -44,11 +44,11 @@ bằng `|` cho số dòng bảng (kể cả dòng tiêu đề và dòng phân c�
   mục này là REQ-31; trong `docs/requirements/requirements-map.md` yêu cầu về raw log/bằng chứng là REQ-30, còn REQ-31
   là mục tiêu gốc của vòng lặp.
 - Kiểm chứng gần nhất (**19/12/2026**, host Linux/aarch64 có Docker + Foundry + gcc; số hiện hành, đo trên cây làm
-  việc cuối cùng của phiên — mã nguồn `792ce68`, bộ bằng chứng `evidence/` đã trích xuất lại trên `45eb7f4` và tài
+  việc cuối cùng của phiên — mã nguồn `dd88b8d`, bộ bằng chứng `evidence/` đã trích xuất lại trên `45eb7f4` và tài
   liệu đã tái sinh; log thô ở
   `docs/report/verification/final-measurement-2026-12-19.txt`):
-  Python `make test-py-c` → fast **644 passed / 1 skipped / 5 deselected** (164,15 s; skip = đo OpenSSL cần image
-  `ecclab/openssl`) và slow **6 passed / 2 skipped / 645 deselected** (240,26 s; 2 skip =
+  Python `make test-py-c` → fast **644 passed / 1 skipped / 5 deselected** (164,18 s; skip = đo OpenSSL cần image
+  `ecclab/openssl`) và slow **6 passed / 2 skipped / 645 deselected** (244,71 s; 2 skip =
   `tests/integration/lab-signer-swap/test_onchain_impact.py` vì image `ecclab/lab` không có `anvil`/`forge`/`cast` —
   chạy riêng trong cùng image với toolchain Foundry của host thì **2 passed**, lệnh + log thô ở
   `docs/report/verification/onchain-impact-2026-12-19.txt`); forge `make test-sol-c` **53 test pass** (image, forge 1.5.1,
@@ -56,7 +56,7 @@ bằng `|` cho số dòng bảng (kể cả dòng tiêu đề và dòng phân c�
   — cùng một tập 53 test (47 `test_*` + 6 `invariant_*`, 9 suite) theo `forge test --list`, chỉ khác cách đếm invariant;
   `make test-ts-c` → DApp **195 test / 32 tệp** + typecheck, backend unit (`vitest.nolive.config.ts`) **95 test / 11 tệp**
   + typecheck, `packages/crypto-vectors` **14 test** · `packages/schemas` **25 test**; `make test-backend`
-  (anvil + Postgres thật) **191 test / 25 tệp**; `make smoke` → `SMOKE OK`; `make cycle TRACK=D|E|F|G` → 4/4
+  (anvil + Postgres thật) **191 test / 25 tệp** (95 unit + 96 live); `make smoke` → `SMOKE OK`; `make cycle TRACK=D|E|F|G` → 4/4
   `fixed_verified`; `make verify-images` trên stack `ecclab-standard` đang chạy → `image provenance OK`.
   Bằng chứng `runs/` (manifest, `cycle.json`, log phiên) chỉ nằm trên host đo và bị `.gitignore`; bản biên tập đã commit
   là `evidence/` (**46 mục** trong `evidence/index.json`), còn repo chứa artifact công khai (corpus, dossier,

@@ -1,0 +1,93 @@
+# Kiểm chứng tái sinh corpus D3/D5 bằng chính writer đã commit (19/12/2026)
+
+Mục đích: `docs/report/prose/08-danh-gia-thong-ke.md` §8.5 nói D3/D5 "được sinh lại bằng chính writer đã commit để thêm
+`spec_field_mapping`". Câu đó không kiểm chứng được chỉ bằng diff: một lần tái sinh tất định và một lần chèn tại chỗ cho
+cùng một dòng diff. Log này chạy lại hai writer trong image `ecclab/lab` và so **byte** với tệp đã commit.
+
+Cây mã: `dd88b8d`. Repo mount chỉ đọc; writer ghi ra thư mục tạm qua `--out`, không đụng tới `data/public-corpus/`.
+
+Lệnh:
+
+```bash
+sudo -n docker run --rm --init --user 1001:1001 -v "$PWD":/w:ro -w /w \
+  -v /tmp/opencode:/tmp/opencode:ro ecclab/lab python /tmp/opencode/corpus-regen-check.py
+```
+
+```python
+#!/usr/bin/env python3
+"""Check that the committed D3/D5 corpus files are byte-identical to what the committed writers produce.
+
+Runs `python -m lab.corpus.d3_signatures --out <tmp>` and `python -m lab.corpus.d5_verification --out <tmp>`
+inside the lab image and compares sha256 + size with the committed files. The repo is only read: the
+writers write to the temp path passed with `--out`. D2 is deliberately NOT regenerated (its rows carry
+measured `cpu_cycles`/`cpu_seconds`/`memory_bytes`).
+"""
+
+import difflib
+import hashlib
+import json
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+REPO = Path("/w")
+TARGETS = {
+    "lab.corpus.d3_signatures": "data/public-corpus/D3/biased-signatures.json",
+    "lab.corpus.d5_verification": "data/public-corpus/D5/verification.json",
+}
+
+
+def sha(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+tmp = Path(tempfile.mkdtemp(prefix="corpus-regen-"))
+all_identical = True
+for module, rel in TARGETS.items():
+    out = tmp / rel.replace("/", "_")
+    proc = subprocess.run([sys.executable, "-m", module, "--out", str(out)], cwd=REPO, capture_output=True, text=True)
+    committed = REPO / rel
+    row = {"module": module, "committed": rel, "writer_exit": proc.returncode}
+    if proc.returncode != 0:
+        row["stderr_tail"] = proc.stderr.strip().splitlines()[-5:]
+        all_identical = False
+    else:
+        identical = out.read_bytes() == committed.read_bytes()
+        row.update({
+            "regenerated_sha256": sha(out),
+            "committed_sha256": sha(committed),
+            "regenerated_bytes": out.stat().st_size,
+            "committed_bytes": committed.stat().st_size,
+            "identical": identical,
+        })
+        if not identical:
+            all_identical = False
+            diff = list(difflib.unified_diff(
+                committed.read_text().splitlines(), out.read_text().splitlines(),
+                fromfile="committed", tofile="regenerated", lineterm="", n=1))
+            row["diff_head"] = diff[:40]
+            row["diff_lines"] = len(diff)
+    print(json.dumps(row, ensure_ascii=False))
+
+print("ALL IDENTICAL" if all_identical else "DIFFERENT")
+```
+
+Kết quả (stdout, nguyên văn):
+
+```
+{"module": "lab.corpus.d3_signatures", "committed": "data/public-corpus/D3/biased-signatures.json", "writer_exit": 0, "regenerated_sha256": "feac3954f24cf9847b7b75c15af6e2a99167df21782158d473e5c557993a7a30", "committed_sha256": "feac3954f24cf9847b7b75c15af6e2a99167df21782158d473e5c557993a7a30", "regenerated_bytes": 59956, "committed_bytes": 59956, "identical": true}
+{"module": "lab.corpus.d5_verification", "committed": "data/public-corpus/D5/verification.json", "writer_exit": 0, "regenerated_sha256": "8c468429f945200cc252ba07635515052534ef3e9436077fbcbc6e7586dc75dc", "committed_sha256": "8c468429f945200cc252ba07635515052534ef3e9436077fbcbc6e7586dc75dc", "regenerated_bytes": 32921, "committed_bytes": 32921, "identical": true}
+ALL IDENTICAL
+```
+
+Kết luận:
+
+- `data/public-corpus/D3/biased-signatures.json` và `data/public-corpus/D5/verification.json` **trùng byte** với bản tái
+  sinh bởi `python -m lab.corpus.d3_signatures` / `python -m lab.corpus.d5_verification` (cùng `sha256`, cùng số byte), nên
+  câu "D3/D5 được sinh lại bằng chính writer đã commit" là đúng và tái lập được.
+- **D2 không được tái sinh** và cũng không được kiểm ở đây: các dòng D2 mang `cpu_cycles` / `cpu_seconds` / `memory_bytes`
+  đo bằng `perf_event_open`, nên tái sinh sẽ ra `null`; D2 chỉ được chèn `spec_field_mapping` tại chỗ (mục 8.9).
+- `data/public-corpus/registry.json` cũng đổi trong cùng commit (`generated_at` + `sha256`/`size` của D2/D3/D5) vì nó được
+  sinh lại sau mọi thay đổi corpus; nó không nằm trong phép kiểm này (registry được `test_corpus_registry.py` dựng lại và so
+  với bản đã commit).

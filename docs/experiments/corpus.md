@@ -175,9 +175,10 @@ pytest -q -p no:cacheprovider lab/tests/test_corpus_registry.py lab/tests/test_c
        lab/tests/test_track_e_experiments.py lab/tests/test_corpus_d8.py
 ```
 
-Không chạy lại các test ngoài phạm vi corpus; các tài liệu dùng chung
-(`docs/spec/README.md`, `docs/report/*`, `docs/experiments/acceptance.md`) **không** được sửa trong phiên này,
-nên những câu nói về D2/D6 trong đó có thể đã cũ (ví dụ "`cpu_cycles`/`memory_bytes` vẫn `null` ở cả 121 dòng").
+Không chạy lại các test ngoài phạm vi corpus. Trong **phiên tái sinh corpus** (`45eb7f4`) các tài liệu dùng chung
+(`docs/spec/README.md`, `docs/report/*`, `docs/experiments/acceptance.md`) không được sửa, nên những câu nói về D2/D6
+trong đó có thể đã cũ **ở thời điểm đó**; các commit sau đó đã cập nhật lại chúng, và ví dụ cũ "`cpu_cycles`/
+`memory_bytes` vẫn `null` ở cả 121 dòng" không còn đúng (cả 120 dòng `trials` của D2 đều có giá trị đo).
 
 ---
 

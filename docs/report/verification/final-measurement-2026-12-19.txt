@@ -1,49 +1,57 @@
-Phiên 19/12/2026 — đo lại toàn bộ bộ kiểm thử trên cây mã cuối cùng của phiên.
+Phiên 19/12/2026 — đo lại toàn bộ bộ kiểm thử trên cây mã cuối cùng của phiên (lần đo m6).
 
-Mã nguồn: `792ce68` (commit sửa test quét khoá sau đợt rà soát độc lập thứ ba; không tệp mã nào thay đổi so với
-commit đó); bộ bằng chứng `evidence/` đã được trích xuất lại trên `45eb7f4` và tài liệu đã tái sinh trước lần đo
-này. Host: Linux aarch64, Docker, Foundry 1.11.0 native, image `ecclab/foundry` (forge 1.5.1), gcc 13.3.0. Stack `ecclab-standard` đang chạy sẵn (không dựng lại bằng `make lab-up`).
+Mã nguồn: `dd88b8d` (commit siết phép quét khoá sau đợt rà soát độc lập thứ tư — commit mã cuối cùng của phiên; không
+tệp mã nào thay đổi sau đó); bộ bằng chứng `evidence/` đã được trích xuất lại trên `45eb7f4` và tài liệu đã tái sinh
+trước lần đo này. Host: Linux aarch64, Docker, Foundry 1.11.0 native, image `ecclab/foundry` (forge 1.5.1), gcc 13.3.0. Stack `ecclab-standard` đang chạy sẵn (không dựng lại bằng `make lab-up`).
 
-Sau lần đo này chỉ có văn xuôi số liệu trong `docs/` (các con số trích từ chính các log dưới đây), hai tệp log kiểm
-chứng này và `report.md`/`portfolio.md` tái sinh theo chúng thay đổi; không tệp mã, test, corpus hay bằng chứng nào
-thay đổi. Bộ canh báo cáo (`lab/tests/test_thesis.py`, `lab/tests/test_no_dangling_refs.py`) và bộ fast
-`pytest -q lab/tests` được chạy lại sau đó trên cây cuối cùng và cho cùng số lượng test.
+Sau lần đo này chỉ có văn xuôi số liệu trong `docs/` (các con số trích từ chính các log dưới đây), các tệp log kiểm
+chứng và `report.md` tái sinh theo chúng thay đổi; không tệp mã, test, corpus hay bằng chứng nào thay đổi. Bộ canh
+báo cáo (`lab/tests/test_thesis.py`, `lab/tests/test_no_dangling_refs.py`) và bộ fast `pytest -q lab/tests` được chạy
+lại **sau khi** các tài liệu đó đã được commit; log của lần chạy ấy nằm ở
+`docs/report/verification/final-tree-guard-2026-12-19.txt`.
 
 Trình tự lệnh (một lần chạy liên tiếp; mỗi bước ghi một log thô riêng trên host đo):
   1. `make test-py-c`                       (fast + slow)
   2. bộ test corpus theo `docs/experiments/corpus.md` §5, trong image `ecclab/lab`
-  3. `make test-sol-c`                      (image `ecclab/foundry`, `forge test -q`)
-  4. `forge test`                           (native, chạy trong `contracts/`)
-  5. `forge test --list`                    (native)
-  6. `make test-ts-c`
-  7. `make test-backend`                    (anvil + Postgres thật của stack)
-  8. `make smoke`
-  9. `make verify-images`
- 10. hai test on-chain trong image `ecclab/lab` + toolchain Foundry của host
- 11. `forge test` trong image `ecclab/foundry`, KHÔNG `-q` (chạy lại riêng để lấy dòng tổng kết của forge 1.5.1)
+  3. kiểm chứng tái sinh corpus D3/D5 bằng chính writer đã commit (`corpus-regen-check.py`, repo mount chỉ đọc)
+  4. `make test-sol-c`                      (image `ecclab/foundry`, `forge test -q`)
+  5. `forge test`                           (native, chạy trong `contracts/`)
+  6. `forge test --list`                    (native)
+  7. `make test-ts-c`
+  8. `make test-backend`                    (anvil + Postgres thật của stack)
+  9. `make smoke`
+ 10. `make verify-images`
+ 11. hai test on-chain trong image `ecclab/lab` + toolchain Foundry của host
+ 12. `forge test` trong image `ecclab/foundry`, KHÔNG `-q` (chạy lại riêng để lấy dòng tổng kết của forge 1.5.1)
 
 Dưới đây là các dòng kết quả trích **nguyên văn** từ log thô.
 
 --- 1a. `make test-py-c` · `pytest -q lab/tests` ---
-644 passed, 1 skipped, 5 deselected in 164.15s (0:02:44)
+644 passed, 1 skipped, 5 deselected in 164.18s (0:02:44)
 
 --- 1b. `make test-py-c` · `pytest -q -m slow lab/tests tests/integration` ---
-6 passed, 2 skipped, 645 deselected in 240.26s (0:04:00)
+6 passed, 2 skipped, 645 deselected in 244.71s (0:04:04)
 
 --- 2. Bộ test corpus (`test_corpus_registry.py`, `test_corpus_d1_d6.py`, `test_track_e_experiments.py`, `test_corpus_d8.py`) ---
-49 passed, 1 deselected in 21.31s
+49 passed, 1 deselected in 21.46s
 
---- 3. `make test-sol-c` (image `ecclab/foundry`, forge 1.5.1, `-q`) ---
+--- 3. Kiểm chứng tái sinh corpus D3/D5 ---
+{"module": "lab.corpus.d3_signatures", "committed": "data/public-corpus/D3/biased-signatures.json", "writer_exit": 0, "regenerated_sha256": "feac3954f24cf9847b7b75c15af6e2a99167df21782158d473e5c557993a7a30", "committed_sha256": "feac3954f24cf9847b7b75c15af6e2a99167df21782158d473e5c557993a7a30", "regenerated_bytes": 59956, "committed_bytes": 59956, "identical": true}
+{"module": "lab.corpus.d5_verification", "committed": "data/public-corpus/D5/verification.json", "writer_exit": 0, "regenerated_sha256": "8c468429f945200cc252ba07635515052534ef3e9436077fbcbc6e7586dc75dc", "committed_sha256": "8c468429f945200cc252ba07635515052534ef3e9436077fbcbc6e7586dc75dc", "regenerated_bytes": 32921, "committed_bytes": 32921, "identical": true}
+ALL IDENTICAL
+exit=0   (bản đầy đủ + script: `docs/report/verification/corpus-regeneration-2026-12-19.txt`)
+
+--- 4. `make test-sol-c` (image `ecclab/foundry`, forge 1.5.1, `-q`) ---
 sudo docker run --rm --init --user 1001:1001 -e HOME=/home/forge -v "/home/ubuntu/learning/ecc-ra":/w -w /w/contracts ecclab/foundry forge test -q
 
-exit=0   (không có dòng lỗi nào; xem bước 11 cho bản tổng kết)
+exit=0   (không có dòng lỗi nào; xem bước 12 cho bản tổng kết)
 
---- 4. `forge test` (native, Foundry 1.11.0) ---
-Suite result: ok. 1 passed; 0 failed; 0 skipped; finished in 38.77s (38.75s CPU time)
-Ran 9 test suites in 38.77s (38.82s CPU time): 48 tests passed, 0 failed, 0 skipped (48 total tests)
+--- 5. `forge test` (native, Foundry 1.11.0) ---
+Suite result: ok. 1 passed; 0 failed; 0 skipped; finished in 39.80s (39.79s CPU time)
+Ran 9 test suites in 39.80s (39.88s CPU time): 48 tests passed, 0 failed, 0 skipped (48 total tests)
 exit=0   (9 dòng `Suite result: ok.` trong log thô, không dòng nào failed/skipped)
 
---- 5. `forge test --list` (native) ---
+--- 6. `forge test --list` (native) ---
 47 hàm `test_*` + 6 hàm `invariant_*` = 53 test trong 9 file suite:
 test/SwapOrderVectors.t.sol
 test/invariants/PoolInvariant.t.sol
@@ -55,7 +63,7 @@ test/security/Reentrancy.t.sol
 test/token/LabToken.t.sol
 test/trackg/Replay.t.sol
 
---- 6. `make test-ts-c` ---
+--- 7. `make test-ts-c` ---
 packages/schemas: Test Files  2 passed (2) · Tests  25 passed (25)
 packages/crypto-vectors: Test Files  2 passed (2) · Tests  14 passed (14)
 DApp vitest: Test Files  32 passed (32) · Tests  195 passed (195)
@@ -66,16 +74,16 @@ $ tsc --noEmit
 backend unit vitest: Test Files  11 passed (11) · Tests  95 passed (95)
 exit=0
 
---- 7. `make test-backend` (anvil + Postgres) ---
+--- 8. `make test-backend` (anvil + Postgres) ---
 Test Files  25 passed (25)
 Tests  191 passed (191)
 exit=0
 
---- 8. `make smoke` ---
+--- 9. `make smoke` ---
 SMOKE OK router=0x5FbDB2315678afecb367f032d93F642f64180aa3 pool=0xDc64a140Aa3E981100a9becA4E685f962f0cF6C9
 exit=0
 
---- 9. `make verify-images` ---
+--- 10. `make verify-images` ---
 api: OK sha256:7b7ac5a03044d0633f9164bcb67a33c0cc580f75d021d0b0fc0208a518ee4f98
 relayer: OK sha256:7b7ac5a03044d0633f9164bcb67a33c0cc580f75d021d0b0fc0208a518ee4f98
 indexer: OK sha256:7b7ac5a03044d0633f9164bcb67a33c0cc580f75d021d0b0fc0208a518ee4f98
@@ -83,15 +91,21 @@ lab-runner: OK sha256:7ac3a9f50028345eff2724d3b7f8684a24304e4739804412af13cd184c
 image provenance OK
 exit=0
 
---- 10. Hai test on-chain (`ecclab/lab` + Foundry của host) ---
-============================== 2 passed in 3.34s ===============================
+--- 11. Hai test on-chain (`ecclab/lab` + Foundry của host) ---
+============================== 2 passed in 3.40s ===============================
 Lệnh + log thô đầy đủ: `docs/report/verification/onchain-impact-2026-12-19.txt`.
 
---- 11. `forge test` trong image `ecclab/foundry` (forge 1.5.1, không `-q`) ---
-Suite result: ok. 6 passed; 0 failed; 0 skipped; finished in 122.63s (394.51s CPU time)
-Ran 9 test suites in 122.63s (122.74s CPU time): 53 tests passed, 0 failed, 0 skipped (53 total tests)
+--- 12. `forge test` trong image `ecclab/foundry` (forge 1.5.1, không `-q`) ---
+Suite result: ok. 6 passed; 0 failed; 0 skipped; finished in 122.16s (394.18s CPU time)
+Ran 9 test suites in 122.16s (122.24s CPU time): 53 tests passed, 0 failed, 0 skipped (53 total tests)
 exit=0
 
 Ghi chú đọc số: forge 1.5.1 (image) đếm từng invariant thành một test nên báo 53; Foundry 1.11.0
 (native) gộp cả chiến dịch invariant thành một test nên báo 48. Cùng một tập test (`forge test --list`
-ở bước 5 cho 47 `test_*` + 6 `invariant_*` = 53), chỉ khác cách đếm invariant.
+ở bước 6 cho 47 `test_*` + 6 `invariant_*` = 53), chỉ khác cách đếm invariant.
+
+--- Cây đo (trích từ `m6.log`) ---
+Đầu lần đo:
+dd88b8d48b9cd01b9c50942969085ea36b815d2c  (cây làm việc sạch)
+Cuối lần đo:
+dd88b8d48b9cd01b9c50942969085ea36b815d2c  (cây làm việc sạch)

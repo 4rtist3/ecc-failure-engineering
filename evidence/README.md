@@ -247,6 +247,9 @@ trả về `[]`, không đường dẫn tuyệt đối, không khoá bí mật, 
 - **Vì sao không chạy lại run sau `792ce68`** (commit sửa test quét khoá bí mật, xem `git show 792ce68`): commit này chỉ đổi
   `lab/tests/test_ecdlp.py` và thêm một log kiểm chứng — không đụng tới `lab/`, corpus hay bằng chứng — nên không run
   nào cần chạy lại và `source_runs_git_commit` vẫn là `2b6c806…`.
+- **Vì sao không chạy lại run sau `dd88b8d`** (commit siết phép quét khoá bí mật, xem `git show dd88b8d`): commit này cũng chỉ đổi
+  `lab/tests/test_ecdlp.py` (khử trùng lặp dạng khoá, thêm dạng `0X…`/hex hoa, tách token trên dấu gạch dưới, sửa docstring) — không
+  đụng tới `lab/`, corpus hay bằng chứng — nên không run nào cần chạy lại và `source_runs_git_commit` vẫn là `2b6c806…`.
 - **Bộ bằng chứng 18/12 đã cũ hơn cây mã** (mã sinh run đổi sau lần chạy đó:
   `lab/track_d/experiments/run_d.py` (thêm `Q_GRID`, `--sweep-q`, `--truth-root`, `--scratch-root`),
   `lab/track_d/experiments/run_d_p256.py` (`main()` nhận `--runs-root`/`--truth-root`),

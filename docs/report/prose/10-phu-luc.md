@@ -37,7 +37,7 @@ sudo -n docker run --rm --init --user 1001:1001 -v "$PWD":/w -w /w \
 
 `test_thesis.py` kiểm đủ mười tiêu đề chương, tiêu đề chương CVE được suy ra từ số dossier trên đĩa, bảng trạng thái có `reproduced | 2`, bảng mốc công bố kèm phạm vi trung thực, và báo cáo không chứa chuỗi khoá riêng. `test_no_dangling_refs.py` quét **mọi** tệp văn bản trong repo — kể cả văn xuôi và `report.md` — để chặn tham chiếu tới các đường dẫn đã xoá và chặn từ vựng hồ sơ cũ.
 
-Hai tệp đó hiện có {{GUARD_TESTS}}; con số này do generator đếm từ chính hai tệp test trên đĩa (`def test_`) chứ không gõ tay, nên nó không thể lệch khỏi tệp test. Kết quả của lần chạy cuối cùng trong phiên (container `ecclab/lab`, sau khi `report.md` đã được sinh lại) được ghi trong `docs/report/verification/final-measurement-2026-12-19.txt`, không có test nào bị bỏ qua.
+Hai tệp đó hiện có {{GUARD_TESTS}}; con số này do generator đếm từ chính hai tệp test trên đĩa (`def test_`) chứ không gõ tay, nên nó không thể lệch khỏi tệp test. Kết quả của lần chạy cuối cùng trong phiên — container `ecclab/lab`, **sau khi `report.md` đã được sinh lại và commit** — được ghi trong `docs/report/verification/final-tree-guard-2026-12-19.txt` (tệp đó ghi cả lần chạy lại của bộ fast trên cùng cây); không có test nào bị bỏ qua.
 
 Nếu corpus được tái sinh (`python -m lab.corpus.d2_benchmark`, `python -m lab.corpus.d6_timing`, `python -m lab.corpus.d8_low_entropy`, `python -m lab.corpus.registry`), báo cáo phải được sinh lại theo lệnh trên, vì bảng registry và các số đếm được đọc từ artifact.
 
