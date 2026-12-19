@@ -1,5 +1,5 @@
 """Task 17 guard — no tracked file may point at a path that was deleted, revive the old `vulnerable` profile,
-or name a verification log that does not exist.
+or name a verification log / a date-stamped artifact that does not exist.
 
 Deleted on purpose: docs/plans/ (superseded by docs/superpowers/plans), lab/spikes (promoted to lab/track_e/hnp.py),
 the binary security-architecture.docx/.pdf (regenerate with scripts/docs/export_security_doc.py), the
@@ -41,6 +41,13 @@ OLD_PROFILE = [
 # A path under docs/report/verification/ named by any text file must exist: the 18/12 review wave found the
 # report pointing at a log that had never been committed, and nothing else caught it.
 VERIFICATION_REF = re.compile(r"docs/report/verification/([A-Za-z0-9._-]+\.(?:txt|log|json|md))")
+# The same defect in its bare-filename shape: a date-stamped artifact name written without its directory
+# (`final-tree-guard-2026-12-19.txt`) must exist somewhere in the tree. Only that shape is checked — a generic
+# name such as `metrics.json` is a schema field, and the raw host-side logs (`m7.log`) live outside the repo
+# on purpose; a glob (`*-2026-12-19.txt`) has no name character before the date, so it is not a reference.
+DATED_ARTIFACT = re.compile(
+    r"([A-Za-z0-9][A-Za-z0-9._-]*-20\d{2}-\d{2}-\d{2}\.(?:txt|log|json|md))(?![A-Za-z0-9._-])"
+)
 
 
 SKIP_DIRS = {".git", "node_modules", "runs", "runtime", ".venv", "lib", "__pycache__", "data", "out", "cache",
@@ -48,7 +55,11 @@ SKIP_DIRS = {".git", "node_modules", "runs", "runtime", ".venv", "lib", "__pycac
 
 
 def _tracked_text_files():
-    """Walk the tree (git may not be usable inside the container); generated/vendored dirs are skipped."""
+    """Walk the tree (git may not be usable inside the container); generated/vendored dirs are skipped.
+
+    Blind spots, on purpose (they are listed in §8.13 of docs/report/independent-review.md): the four
+    EXEMPT_PREFIXES, the SKIP_DIRS above, files over 2 MB and anything that is not UTF-8 text.
+    """
     for dirpath, dirs, files in os.walk(REPO_ROOT):
         dirs[:] = [d for d in dirs if d not in SKIP_DIRS]
         for name in files:
@@ -82,11 +93,40 @@ def _missing_verification_refs():
     return sorted(missing)
 
 
+def _existing_names():
+    """Basenames of every file the guard's walk can see — what "exists in the tree" means here."""
+    names = set()
+    for dirpath, dirs, files in os.walk(REPO_ROOT):
+        dirs[:] = [d for d in dirs if d not in SKIP_DIRS]
+        names.update(files)
+    return names
+
+
+def _missing_dated_names(text, known):
+    """Date-stamped artifact names in `text` that exist nowhere in the tree."""
+    return sorted({name for name in DATED_ARTIFACT.findall(text) if name not in known})
+
+
+def _missing_dated_artifacts():
+    """Every date-stamped artifact name a text file mentions must exist somewhere in the tree."""
+    known = _existing_names()
+    missing = set()
+    for rel, text in _tracked_text_files():
+        missing.update(f"{rel}: {name}" for name in _missing_dated_names(text, known))
+    return sorted(missing)
+
+
 def test_no_dangling_doc_references():
     hits = _hits(DELETED_PATHS)
     assert not hits, "references to deleted paths:\n" + "\n".join(hits)
     missing = _missing_verification_refs()
     assert not missing, "references to verification logs that do not exist:\n" + "\n".join(missing)
+    dated = _missing_dated_artifacts()
+    assert not dated, "date-stamped artifacts named but absent from the tree:\n" + "\n".join(dated)
+    # The bare-filename shape is the one VERIFICATION_REF cannot see, so pin it on synthetic lines.
+    assert DATED_ARTIFACT.findall("xem `zz-2026-12-19.txt`") == ["zz-2026-12-19.txt"]
+    assert DATED_ARTIFACT.findall("xem `docs/report/verification/*-2026-12-19.txt`") == []
+    assert _missing_dated_names("xem `final-measurement-2026-12-19.txt`", _existing_names()) == []
 
 
 def test_no_old_vulnerable_profile_vocabulary():
