@@ -268,3 +268,297 @@ Log thô sau khi xoá tệp thử:
 44 passed in 3.19s
 exit=0
 ```
+
+## 6. Lần chạy lại sau đợt rà soát độc lập thứ bảy (cây `de9473e`)
+
+Đợt rà soát độc lập thứ bảy (hai agent, §8.14 của `docs/report/independent-review.md`) kết luận rằng câu “bộ canh + bộ
+fast được chạy lại trên cây đã commit cuối cùng” không còn trỏ tới HEAD, và rằng lần chạy mà commit `c4700ee` nhắc tới
+không có log nào trong repo. Mục này ghi đủ ba lần chạy còn thiếu — trên `617f636`, trên `c4700ee` và trên cây đóng đợt
+này `de9473e` — kèm ba phép thử mutation của chính guard đã sửa.
+
+Lệnh: đúng như mục 1 và mục 2 (cùng image `ecclab/lab`, cùng tham số). Mỗi lần chạy ghi hash cây và `git status
+--porcelain` ở cả hai đầu; commit kế sau chỉ bổ sung **chính mục này** vào tệp log này.
+
+### 6.1 Lần chạy trên `617f636`
+
+Lần chạy này chưa được ghi ở đâu trong repo: nó đo cây `617f636`, commit chỉ thêm mục 5 vào chính tệp log này. Cây đo:
+`617f636a20afacd7f8772d1d9f8d1c9b43a41f4f`.
+
+Nhật ký lần chạy:
+
+```
+=== tree at start 11:18:14 ===
+617f636a20afacd7f8772d1d9f8d1c9b43a41f4f
+=== guard start 11:18:14 ===
+=== fast start 11:18:18 ===
+=== tree at end 11:21:04 ===
+617f636a20afacd7f8772d1d9f8d1c9b43a41f4f
+=== ALL DONE 11:21:04 ===
+```
+
+Bộ canh báo cáo (5 tệp test):
+
+```
+............................................                             [100%]
+44 passed in 3.02s
+exit=0
+```
+
+Bộ fast đầy đủ:
+
+```
+........................................................................ [ 11%]
+........................................................................ [ 22%]
+........................................................................ [ 33%]
+........................................................................ [ 44%]
+........................................................................ [ 55%]
+........................................................................ [ 66%]
+........................................................................ [ 78%]
+.............................................s.......................... [ 89%]
+.....................................................................    [100%]
+644 passed, 1 skipped, 5 deselected in 164.20s (0:02:44)
+exit=0
+```
+
+### 6.2 Lần chạy trên `c4700ee`
+
+Lần chạy mà commit `c4700ee` nhắc tới nhưng không có log; nó đo đúng cây `c4700ee` mà hai bản rà soát đọc. Cây đo:
+`c4700ee07735be90996fc5f727cfa8cab485f17a`.
+
+Nhật ký lần chạy:
+
+```
+=== tree at start 11:52:49 ===
+c4700ee07735be90996fc5f727cfa8cab485f17a
+=== guard start 11:52:49 ===
+=== fast start 11:52:54 ===
+=== tree at end 11:55:40 ===
+c4700ee07735be90996fc5f727cfa8cab485f17a
+=== ALL DONE 11:55:40 ===
+```
+
+Bộ canh báo cáo (5 tệp test):
+
+```
+............................................                             [100%]
+44 passed in 3.11s
+exit=0
+```
+
+Bộ fast đầy đủ:
+
+```
+........................................................................ [ 11%]
+........................................................................ [ 22%]
+........................................................................ [ 33%]
+........................................................................ [ 44%]
+........................................................................ [ 55%]
+........................................................................ [ 66%]
+........................................................................ [ 78%]
+.............................................s.......................... [ 89%]
+.....................................................................    [100%]
+644 passed, 1 skipped, 5 deselected in 164.55s (0:02:44)
+exit=0
+```
+
+### 6.3 Lần chạy trên `de9473e`
+
+Lần chạy trên cây đóng đợt này; nó đo `de9473e`, tức HEAD trừ đi chính mục 6 này. Cây đo:
+`de9473ecfb98193cef555c3d74cf209f4d879e70`.
+
+Nhật ký lần chạy:
+
+```
+=== tree at start 12:30:33 ===
+de9473ecfb98193cef555c3d74cf209f4d879e70
+6979ecec2dcd3707829fe14b7417c2495315eb6620aa5e6eb7e1964e550b7cab  lab/tests/test_no_dangling_refs.py
+=== guard start 12:30:34 ===
+=== fast start 12:30:38 ===
+=== tree at end 12:33:23 ===
+de9473ecfb98193cef555c3d74cf209f4d879e70
+=== probe file start 12:33:23 ===
+=== mutation return [] start 12:33:33 ===
+=== mutation lookahead start 12:33:43 ===
+=== tree after mutation 12:33:52 ===
+de9473ecfb98193cef555c3d74cf209f4d879e70
+6979ecec2dcd3707829fe14b7417c2495315eb6620aa5e6eb7e1964e550b7cab  lab/tests/test_no_dangling_refs.py
+=== ALL DONE 12:33:52 ===
+```
+
+Bộ canh báo cáo (5 tệp test):
+
+```
+............................................                             [100%]
+44 passed in 3.42s
+exit=0
+```
+
+Bộ fast đầy đủ:
+
+```
+........................................................................ [ 11%]
+........................................................................ [ 22%]
+........................................................................ [ 33%]
+........................................................................ [ 44%]
+........................................................................ [ 55%]
+........................................................................ [ 66%]
+........................................................................ [ 78%]
+.............................................s.......................... [ 89%]
+.....................................................................    [100%]
+644 passed, 1 skipped, 5 deselected in 162.89s (0:02:42)
+exit=0
+```
+
+### 6.4 Đối chiếu
+
+- Bộ fast cho **cùng số lượng test** ở cả ba lần chạy và với lần đo m7 trên cây mã `3a86616` (`644 passed / 1 skipped /
+  5 deselected`): thời gian khác nhau vài giây, số lượng thì không đổi.
+
+- Bộ canh báo cáo cho cùng `44` test ở cả ba lần chạy; đợt này không thêm hay bớt hàm test nào — các ghim mới nằm trong
+  những test sẵn có.
+
+- Từ cây `de9473e` trở đi `test_portfolio.py` giữ `portfolio.md` trùng byte với bản dựng mới từ `build_document()` —
+  điều mà mục 3 và mục 5.3 của tệp log này đã viết trước khi có test ấy; `test_thesis.py` tiếp tục giữ `report.md` trùng
+  byte với bản dựng mới (`report.md` đã tái sinh ở commit đóng đợt).
+
+- `test_no_dangling_refs.py` ở cây này quét cả `data/`, `apps/dapp/src/lib/`, `scripts/lib` và `docs/experiments/data/`;
+  ba tệp dưới `contracts/lib/` và `runs/` vẫn bị cắt có chủ đích (danh sách điểm mù đầy đủ ở §8.14 của
+  `docs/report/independent-review.md`).
+
+### 6.5 Ba phép thử mutation của guard đã sửa
+
+Ba phép thử chạy trên chính cây `de9473e`, ngay sau khối “tree at end” của lần chạy ở mục 6.3 (nên không làm bẩn cây mà
+lần chạy ấy đo). Phép thử 1 dùng một tệp tạm không theo dõi; phép thử 2 và 3 sửa tạm
+`lab/tests/test_no_dangling_refs.py` rồi khôi phục tệp sau mỗi lần.
+
+Hai phép thử 2 và 3 chính là hai mutation mà bản rà soát 7-A đã chạy và thấy **xanh** trước đợt này (E7, E8): sau lần
+sửa, cả hai đều đỏ, đúng một test đỏ và đúng `test_no_dangling_doc_references`.
+
+Tên thật của tệp thiếu và tên dùng trong các ghim **không** được viết ra ở đây: chính tệp log này nằm trong phạm vi quét
+của guard, nên viết chúng ra sẽ tự tạo một tham chiếu treo dạng tên trần trong cây đã commit — đúng lớp lỗi mà phép kiểm
+sinh ra để bắt. Phần ngày tháng của hai tên ấy được che bằng `XX` (`zz-probe-2026-XX-XX.txt`, `zz-2026-XX-XX.txt`).
+
+Phép thử 1 — tệp tạm không theo dõi `docs/report/zz-mutation-probe.txt` chứa đúng một dòng nhắc tới một tệp dạng ngày
+tháng không tồn tại:
+
+```
+.............F..............................                             [100%]
+=================================== FAILURES ===================================
+_______________________ test_no_dangling_doc_references ________________________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0xedc60d090860>
+
+    def test_no_dangling_doc_references(monkeypatch):
+        hits = _hits(DELETED_PATHS)
+        assert not hits, "references to deleted paths:\n" + "\n".join(hits)
+        missing = _missing_verification_refs()
+        assert not missing, "references to verification logs that do not exist:\n" + "\n".join(missing)
+        dated = _missing_dated_artifacts()
+>       assert not dated, "date-stamped artifacts named but absent from the tree:\n" + "\n".join(dated)
+E       AssertionError: date-stamped artifacts named but absent from the tree:
+E         docs/report/zz-mutation-probe.txt:1: zz-probe-2026-XX-XX.txt
+E       assert not ['docs/report/zz-mutation-probe.txt:1: zz-probe-2026-XX-XX.txt']
+
+lab/tests/test_no_dangling_refs.py:168: AssertionError
+=========================== short test summary info ============================
+FAILED lab/tests/test_no_dangling_refs.py::test_no_dangling_doc_references - ...
+1 failed, 43 passed in 3.56s
+exit=1
+```
+
+Sau khi xoá tệp tạm:
+
+```
+............................................                             [100%]
+44 passed in 3.41s
+exit=0
+```
+
+Phép thử 2 — thân `_missing_dated_artifacts()` thay bằng `return []` (đúng mutation E7 của 7-A, trước lần sửa này vẫn
+xanh):
+
+```
+.............F..............................                             [100%]
+=================================== FAILURES ===================================
+_______________________ test_no_dangling_doc_references ________________________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0xe943c3bb6540>
+
+    def test_no_dangling_doc_references(monkeypatch):
+        hits = _hits(DELETED_PATHS)
+        assert not hits, "references to deleted paths:\n" + "\n".join(hits)
+        missing = _missing_verification_refs()
+        assert not missing, "references to verification logs that do not exist:\n" + "\n".join(missing)
+        dated = _missing_dated_artifacts()
+        assert not dated, "date-stamped artifacts named but absent from the tree:\n" + "\n".join(dated)
+        # The bare-filename shape is the one VERIFICATION_REF cannot see, so pin it on synthetic lines …
+        assert DATED_ARTIFACT.findall("xem `zz-2026-XX-XX.txt`") == ["zz-2026-XX-XX.txt"]
+        assert DATED_ARTIFACT.findall("xem `docs/report/verification/*-2026-12-19.txt`") == []
+        assert DATED_ARTIFACT.findall("xem `zz-2026-XX-XX.txt.bak`") == []  # the lookahead, not just the shape
+        # … and pin the rule itself: a regex that still matches says nothing about a function that stopped
+        # reporting, which is how the seventh review wave silenced it (a `return []` left the suite green).
+        probe = [("probe.md", "xem `zz-2026-XX-XX.txt`")]
+>       assert _missing_dated_artifacts(probe, set()) == ["probe.md:1: zz-2026-XX-XX.txt"]
+E       AssertionError: assert [] == ['probe.md:1:...26-12-19.txt']
+E         
+E         Right contains one more item: 'probe.md:1: zz-2026-XX-XX.txt'
+E         Use -v to get more diff
+
+lab/tests/test_no_dangling_refs.py:164: AssertionError
+=========================== short test summary info ============================
+FAILED lab/tests/test_no_dangling_refs.py::test_no_dangling_doc_references - ...
+1 failed, 43 passed in 3.18s
+exit=1
+```
+
+Sau khi khôi phục tệp:
+
+```
+............................................                             [100%]
+44 passed in 3.52s
+exit=0
+```
+
+Phép thử 3 — bỏ lookahead `(?![A-Za-z0-9._-])` khỏi `DATED_ARTIFACT` (mutation E8 của 7-A, trước lần sửa này vẫn xanh):
+
+```
+.............F..............................                             [100%]
+=================================== FAILURES ===================================
+_______________________ test_no_dangling_doc_references ________________________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0xeadd73d208c0>
+
+    def test_no_dangling_doc_references(monkeypatch):
+        hits = _hits(DELETED_PATHS)
+        assert not hits, "references to deleted paths:\n" + "\n".join(hits)
+        missing = _missing_verification_refs()
+        assert not missing, "references to verification logs that do not exist:\n" + "\n".join(missing)
+        dated = _missing_dated_artifacts()
+        assert not dated, "date-stamped artifacts named but absent from the tree:\n" + "\n".join(dated)
+        # The bare-filename shape is the one VERIFICATION_REF cannot see, so pin it on synthetic lines …
+        assert DATED_ARTIFACT.findall("xem `zz-2026-XX-XX.txt`") == ["zz-2026-XX-XX.txt"]
+        assert DATED_ARTIFACT.findall("xem `docs/report/verification/*-2026-12-19.txt`") == []
+>       assert DATED_ARTIFACT.findall("xem `zz-2026-XX-XX.txt.bak`") == []  # the lookahead, not just the shape
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       AssertionError: assert ['zz-2026-XX-XX.txt'] == []
+E         
+E         Left contains one more item: 'zz-2026-XX-XX.txt'
+E         Use -v to get more diff
+
+lab/tests/test_no_dangling_refs.py:172: AssertionError
+=========================== short test summary info ============================
+FAILED lab/tests/test_no_dangling_refs.py::test_no_dangling_doc_references - ...
+1 failed, 43 passed in 3.54s
+exit=1
+```
+
+Sau khi khôi phục tệp:
+
+```
+............................................                             [100%]
+44 passed in 3.47s
+exit=0
+```
+
+Khối “tree after mutation” ở mục 6.3 cho thấy cây trở lại đúng `de9473e` với `git status --porcelain` sạch; sha256 của
+`lab/tests/test_no_dangling_refs.py` trước và sau bằng nhau và bằng blob đã commit (`6979ecec2dcd3707…`).
