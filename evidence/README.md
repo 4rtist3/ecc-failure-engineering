@@ -24,13 +24,14 @@ file đã commit kèm sha256, nguồn và những gì đã được viết lại
 | `track-f/20261219T034715Z/` | `runs/track-f/20261219T034715Z/` | 8 file: holdout FP/FN, đối chứng P-256, probe | 19/12/2026 |
 | `track-d/20261219T033546Z/` | `runs/track-d/20261219T033546Z/` | `sweep_q.json` (sweep Q Track D × 10 seed) | 19/12/2026 |
 | `track-e/20261219T033612Z/` | `runs/track-e/20261219T033612Z/` | `sweep.json` (lưới E05 Track E, 7 cấu hình × 10 seed) | 19/12/2026 |
+| `track-d/20261219T033549Z/` | `runs/track-d/20261219T033549Z/` | `p256_crt_summary.json` (bản tóm tắt đã biên tập của `p256_crt.json`, không residue) | 19/12/2026 |
 | `cve/CVE-2015-7940/`, `cve/CVE-2016-9121/`, `cve/CVE-2026-26007/`, `cve/CVE-2026-33895/` | — (không sao chép từ `runs/`) | 7 file `*.stdout.json`: stdout thô của bản dựng thật (CVE reproduction) | 18/12/2026 |
 
 Cả bốn vòng lặp 19/12 đều có verdict `fixed_verified` (tấn công thành công ở bản lỗi, bị chặn ở bản vá) và
 `attack_unchanged = true`.
 Quy tắc chọn (khớp chuỗi `selection` của `index.json`): **cycle mới nhất theo tên của mỗi track** + đúng hai
-run phía của nó; ngoài ra là sweep N P-521, sweep Q Track D, lưới E05 Track E, hồ sơ lattice và bộ bằng chứng
-Track F mới nhất, cùng stdout thô của các CVE reproduction.
+run phía của nó; ngoài ra là sweep N P-521, sweep Q Track D, lưới E05 Track E, hồ sơ lattice, bộ bằng chứng
+Track F mới nhất và bản tóm tắt đã biên tập của lần chạy CRT P-256 mới nhất, cùng stdout thô của các CVE reproduction.
 
 ## 2. Commit
 
@@ -52,14 +53,14 @@ Track F mới nhất, cùng stdout thô của các CVE reproduction.
   `git_commit` được khai báo trong `rewritten`.
 - Trong bộ hiện tại hai giá trị **khác nhau** và cả hai đều đọc được từ `index.json`:
   `source_runs_git_commit = 2b6c806f2f6e7e8b99de9fafbd7b27209c3af20d` (commit mà **runner** thấy lúc chạy) và
-  `git_commit = d756ad16b4a1d32c5c4088769f6ccf8a7a7732d3` (commit của **lần trích xuất** này). Bộ bằng chứng đã
-  được **trích xuất lại** trên cây `d756ad1` — commit sửa lỗi sau đợt rà soát độc lập — nhưng **không run nào được
-  chạy lại**: `d756ad1` không đổi hành vi của bất kỳ run đã ghi nào (xem §8).
+  `git_commit = 45eb7f42a047babd09204f9ffdc8594ff835c393` (commit của **lần trích xuất** này). Bộ bằng chứng đã
+  được **trích xuất lại** trên cây `45eb7f4` — commit sửa lỗi sau đợt rà soát độc lập thứ ba — nhưng **không run nào được
+  chạy lại**: `45eb7f4` không đổi hành vi của bất kỳ run đã ghi nào (xem §8).
 - Nói rõ để không bị hiểu sai: `git_commit` của index là commit **mà bộ bằng chứng gắn vào**, do người chạy
   truyền qua `GIT_COMMIT` (container không giải được `.git` của worktree nên không tự kiểm chứng được) — nó
   không phải bằng chứng máy đo đã tự xác minh một checkout sạch. Commit `2b6c806` mà runner ghi được tạo lúc
   03:31:22 ngày 19/12, **trước** run đầu tiên (03:31:30), và không file mã nguồn nào bị sửa cho tới khi bốn vòng
-  lặp cùng các artifact độc lập đã xong; commit `d756ad1` mà lần trích xuất này gắn đến **sau** đó.
+  lặp cùng các artifact độc lập đã xong; commit `45eb7f4` mà lần trích xuất này gắn đến **sau** đó.
 
 ## 3. Vì sao không commit `runs/` nguyên bản
 
@@ -82,6 +83,8 @@ Track F mới nhất, cùng stdout thô của các CVE reproduction.
   (trỏ tới chính bản sao trong `evidence/`).
 - `sha256` / `size` của artifact: tính lại sau khi viết lại. `git_commit` của manifest **không** bị sửa (bản sao
   giữ nguyên commit mà run nguồn ghi lúc chạy — xem mục 2).
+- `p256_crt.json` → `p256_crt_summary.json`: đây không phải bản sao mà là **phép chiếu theo danh sách trường cho
+  phép** (xem §5.5) — mọi trường ngoài danh sách, kể cả residue `d mod M`, đều bị bỏ.
 - **Mọi** đường dẫn tuyệt đối trỏ vào repo trong payload (không chỉ `cycle.json`): ví dụ `run_dir` mà
   `comparison.json` của Track D ghi cho run oracle (đường dẫn tuyệt đối → `runs/D-…`), hay `probe_binary` /
   `timer.calibrated_by` của artifact Track F độc lập (→ `runtime/track_f/probe`,
@@ -160,6 +163,15 @@ bản dựng thật trong lúc tái hiện CVE; `source` của chúng trong `ind
 | CVE-2026-26007 | `pyca-cryptography-45.0.0.stdout.json` |
 | CVE-2026-33895 | `node-forge-1.3.3.stdout.json`, `node-forge-1.4.0.stdout.json` |
 
+### 5.5 Bản tóm tắt CRT P-256 (`track-d/20261219T033549Z/p256_crt_summary.json`)
+
+`runs/track-d/20261219T033549Z/p256_crt.json` giữ `d mod M` mà kẻ tấn công thu được ở từng bậc, nên nó **không**
+được sao chép vào `evidence/`. Script ghi một bản tóm tắt đã biên tập lấy theo **danh sách trường cho phép**
+(`P256_CRT_RECEIVER_FIELDS` cho từng receiver, `P256_CRT_SCOPE_FIELDS` cho `honest_scope`): số truy vấn oracle, số
+residue ghim được, các bậc mơ hồ và bị từ chối, số bit modulus phủ, `d = null`, `outcome`, cùng 19 bậc tấn công và
+chuỗi `redaction` ghi rõ nguồn. Bản tóm tắt không chứa residue nào và vẫn đi qua `scan()` như mọi file khác. Bảng
+CRT ở mục 4.1.4 của báo cáo được sinh từ chính file này, nên một bản clone sạch tái dựng được bảng đó.
+
 ## 6. Cách tái lập
 
 ```bash
@@ -210,8 +222,8 @@ trả về `[]`, không đường dẫn tuyệt đối, không khoá bí mật, 
   `cve/*.stdout.json` được sinh lúc 22:25 ngày 18/12 bằng mã `raw_log_dir` nay đã nằm trong `2b6c806`; các CVE
   reproduction **không** được chạy lại trong phiên 19/12.
 - `git_commit` của index (commit **trích xuất**) và `source_runs_git_commit` (commit mà **runner** ghi lúc chạy)
-  **khác nhau** trong bộ hiện tại: `d756ad1…` và `2b6c806…`. Bộ bằng chứng được trích xuất lại lúc 05:09 UTC ngày
-  19/12 trên cây `d756ad1` mà **không chạy lại run nào** — khác với bộ 18/12 trước đó, nơi bốn vòng lặp được sinh
+  **khác nhau** trong bộ hiện tại: `45eb7f4…` và `2b6c806…`. Bộ bằng chứng được trích xuất lại lúc 07:09 UTC ngày
+  19/12 trên cây `45eb7f4` mà **không chạy lại run nào** — khác với bộ 18/12 trước đó, nơi bốn vòng lặp được sinh
   lúc 10:16 khi công việc trong ngày còn chưa commit nên runner ghi commit cha.
 - **Vì sao không chạy lại run sau `d756ad1`** (commit sửa 19 điểm của đợt rà soát độc lập, xem `git show d756ad1`):
   mọi thay đổi chạm tới mã sinh run đều không thể ảnh hưởng tới một run đã ghi. `lab/common/oracle_runner.py`
@@ -224,6 +236,17 @@ trả về `[]`, không đường dẫn tuyệt đối, không khoá bí mật, 
   commit (6 nhóm, 120 dòng, 0 sai lệch); `lab/cve/run_h.py` chọn đúng log thô của bản lỗi như D7 đã commit (có
   test ghim); và `lab/cycle.py::_attack_identity` chỉ chạy khi một vòng lặp được thực thi. Nếu sau này một run
   mới được sinh trên `d756ad1` trở đi, `source_runs_git_commit` sẽ đổi theo và hai giá trị lại trùng nhau.
+- **Vì sao không chạy lại run sau `45eb7f4`** (commit sửa 21 điểm của đợt rà soát độc lập thứ ba, xem `git show 45eb7f4`):
+  lập luận vẫn như trên. `lab/common/oracle_runner.py` chỉ ghi thêm bộ đếm trong `finally` (một run hỏng vẫn ghi
+  số truy vấn đã phục vụ) và neo deadline vào `t0`; `lab/corpus/d2_benchmark.py` tách `summarize_groups` và chỉ
+  lấy median trên các dòng **đã đo** (giữ nguyên mọi median của D2 đã commit — có test ghim); `lab/tools/gen_toy_curves.py`
+  tách `build_toy_curves(bits, seed)` (tái sinh đúng bằng D1 đã commit — có test ghim từng byte); `lab/cycle.py`
+  chỉ sửa docstring; `lab/track_e/experiments/run_e.py` mở rộng `P521_N_GRID` về đúng 11 giá trị mà sweep đã commit
+  chạy. Không thay đổi nào trong số đó có thể ảnh hưởng tới một run đã ghi, nên `source_runs_git_commit` vẫn là
+  `2b6c806…`.
+- **Vì sao không chạy lại run sau `792ce68`** (commit sửa test quét khoá bí mật, xem `git show 792ce68`): commit này chỉ đổi
+  `lab/tests/test_ecdlp.py` và thêm một log kiểm chứng — không đụng tới `lab/`, corpus hay bằng chứng — nên không run
+  nào cần chạy lại và `source_runs_git_commit` vẫn là `2b6c806…`.
 - **Bộ bằng chứng 18/12 đã cũ hơn cây mã** (mã sinh run đổi sau lần chạy đó:
   `lab/track_d/experiments/run_d.py` (thêm `Q_GRID`, `--sweep-q`, `--truth-root`, `--scratch-root`),
   `lab/track_d/experiments/run_d_p256.py` (`main()` nhận `--runs-root`/`--truth-root`),

@@ -82,6 +82,8 @@ phép thử là ≈ O(1)/p, không phải 1/r² (đo: 0 hit / 2000 phép thử v
 | `vulnerable_x_only` (đúng hình dạng backend) | 680 | 1 / 19 | 18 | 0 | 2 | 1.0 | `null` |
 | `fixed` (SEC-C01 bật) | 680 | 0 / 19 | 0 | 19 | 1 | 0 | `null` |
 
+Bản tóm tắt đã biên tập của artifact này (số đếm, `d = null`, không residue) được commit ở `evidence/track-d/20261219T033549Z/p256_crt_summary.json`, và bảng ở mục 4.1.4 của báo cáo được sinh từ chính file đó; artifact nguyên bản giữ `d mod M` nên vẫn chỉ nằm trong `runs/` (bị `.gitignore`).
+
 Cả ba run đều `status = completed`, `outcome = not_recovered` (evaluator độc lập đọc `Q` từ `truth/`).
 Bản vá chặn hoàn toàn: 680 truy vấn, 0 residue, và không phép nhân vô hướng nào chạy cho điểm invalid
 (`scalar_ops = 0`), trong khi đường đi ECDH trung thực vẫn chạy.
@@ -104,7 +106,7 @@ bản vá chặn hoàn toàn.
 
 **Tái lập.** `sudo -n docker run --rm --init --user 1001:1001 -v "$PWD":/w -w /w ecclab/lab python -m
 lab.track_d.experiments.run_d_p256` (ghi `runs/track-d/<ts>/p256_crt.json`); kiểm thử:
-`… ecclab/lab pytest -q -p no:cacheprovider lab/tests/test_track_d_p256.py` (18 test).
+`… ecclab/lab pytest -q -p no:cacheprovider lab/tests/test_track_d_p256.py` (20 test).
 
 ## D07 — Sweep Q: tỉ lệ thành công theo ngân sách truy vấn (REQ-25)
 

@@ -1,5 +1,5 @@
-Phiên 19/12/2026 — chạy lại thật hai test on-chain vốn bị skip trong `make test-py-c`, trên cây làm việc cuối
-cùng của phiên (mã nguồn `d756ad1`; bộ bằng chứng `evidence/` đã trích xuất lại trên cây đó và tài liệu đã tái
+Phiên 19/12/2026 — chạy lại thật hai test on-chain vốn bị skip trong `make test-py-c`, trên cây mã cuối
+cùng của phiên (mã nguồn `792ce68`; bộ bằng chứng `evidence/` đã trích xuất lại trên `45eb7f4` và tài liệu đã tái
 sinh). Log dưới đây là của lần đo cuối cùng; bản tổng hợp của cả phiên nằm ở
 `docs/report/verification/final-measurement-2026-12-19.txt`.
 
@@ -40,4 +40,4 @@ collecting ... collected 2 items
 tests/integration/lab-signer-swap/test_onchain_impact.py::test_recovered_key_signs_order_balance_changes PASSED [ 50%]
 tests/integration/lab-signer-swap/test_onchain_impact.py::test_rotated_key_revokes_old_allowance PASSED [100%]
 
-============================== 2 passed in 3.32s ===============================
+============================== 2 passed in 3.34s ===============================

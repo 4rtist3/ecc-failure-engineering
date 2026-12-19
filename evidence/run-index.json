@@ -1,7 +1,7 @@
 {
   "schema": "ecc-ra/run-index/1",
   "source": "runs/**/manifest.json — chỉ trường được phép (không payload quan sát)",
-  "git_commit": "d756ad16b4a1d32c5c4088769f6ccf8a7a7732d3",
+  "git_commit": "45eb7f42a047babd09204f9ffdc8594ff835c393",
   "count": 90,
   "runs": [
     {

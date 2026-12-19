@@ -273,7 +273,7 @@ repo (CI dùng mount hẹp read-only — `docs/ops/ci.md`).
 
 ### Bằng chứng (đo lại 19/12/2026 — số hiện hành)
 
-Đo trên cây làm việc cuối cùng của phiên — mã nguồn `d756ad1` (commit sửa lỗi sau đợt rà soát độc lập; không tệp mã nào thay đổi sau đó), bộ bằng chứng `evidence/`
+Đo trên cây làm việc cuối cùng của phiên — mã nguồn `792ce68` (commit sửa test quét khoá sau đợt rà soát độc lập thứ ba; không tệp mã nào thay đổi sau đó), bộ bằng chứng `evidence/` đã trích xuất trên `45eb7f4`
 và tài liệu đã tái sinh (máy aarch64, Docker, Foundry
 1.11.0 native, image `ecclab/foundry` với forge 1.5.1, gcc). Container = đúng các lệnh `make test-*` chạy trong image
 `ecclab/*`; host = `forge test` native và `make test-backend` (anvil + Postgres thật của stack đang chạy). Log thô của
@@ -281,15 +281,15 @@ lần đo cuối: `docs/report/verification/final-measurement-2026-12-19.txt`.
 
 | Bộ kiểm thử | Lệnh | Kết quả |
 |---|---|---|
-| Python fast | `make test-py-c` → `pytest -q lab/tests` | **636 passed / 1 skipped / 5 deselected** (160,60 s) — skip = đo OpenSSL cần image `ecclab/openssl` |
-| Python slow | `make test-py-c` → `pytest -q -m slow lab/tests tests/integration` | **6 passed / 2 skipped / 637 deselected** (211,32 s) — 2 skip = `tests/integration/lab-signer-swap/test_onchain_impact.py`: image `ecclab/lab` không có `anvil`/`forge`/`cast` để fixture `lab_chain` tự dựng chain |
-| 2 test on-chain (chạy riêng) | cùng image `ecclab/lab`, mount thêm Foundry của host | **2 passed** (3,32 s) trên anvil do fixture tự dựng (không phải chain của stack); lệnh + log thô ở `docs/report/verification/onchain-impact-2026-12-19.txt` |
+| Python fast | `make test-py-c` → `pytest -q lab/tests` | **644 passed / 1 skipped / 5 deselected** (164,15 s) — skip = đo OpenSSL cần image `ecclab/openssl` |
+| Python slow | `make test-py-c` → `pytest -q -m slow lab/tests tests/integration` | **6 passed / 2 skipped / 645 deselected** (240,26 s) — 2 skip = `tests/integration/lab-signer-swap/test_onchain_impact.py`: image `ecclab/lab` không có `anvil`/`forge`/`cast` để fixture `lab_chain` tự dựng chain |
+| 2 test on-chain (chạy riêng) | cùng image `ecclab/lab`, mount thêm Foundry của host | **2 passed** (3,34 s) trên anvil do fixture tự dựng (không phải chain của stack); lệnh + log thô ở `docs/report/verification/onchain-impact-2026-12-19.txt` |
 | `forge test` (Router/Pool/Token/Order, 9 suite) | `make test-sol-c` (forge 1.5.1) · `forge test` (native 1.11.0) | **53 test pass** · **48 test pass** |
-| TS trong container | `make test-ts-c` | DApp **193 test / 32 tệp** + typecheck; backend unit `vitest.nolive.config.ts` **94 test / 11 tệp** + typecheck; `packages/crypto-vectors` **14 test / 2 tệp** · `packages/schemas` **25 test / 2 tệp** |
-| Backend live | `make test-backend` (anvil + Postgres) | **190 test / 25 tệp** |
+| TS trong container | `make test-ts-c` | DApp **195 test / 32 tệp** + typecheck; backend unit `vitest.nolive.config.ts` **95 test / 11 tệp** + typecheck; `packages/crypto-vectors` **14 test / 2 tệp** · `packages/schemas` **25 test / 2 tệp** |
+| Backend live | `make test-backend` (anvil + Postgres) | **191 test / 25 tệp** |
 | Smoke on-chain | `make smoke` | `SMOKE OK router=0x5FbDB2315678afecb367f032d93F642f64180aa3 pool=0xDc64a140Aa3E981100a9becA4E685f962f0cF6C9` |
 | Vòng lặp đề bài | `make cycle TRACK=D\|E\|F\|G` | **4/4 `fixed_verified`**, `attack_unchanged = true` (bản biên tập trong `evidence/cycles/*-20261219T03*`) |
-| Bộ bằng chứng | `evidence/extract_evidence.py` | **45 artifact** trong `evidence/index.json`; `git_commit = d756ad1` (lần trích xuất), `source_runs_git_commit = 2b6c806` (commit mà runner ghi lúc chạy; không run nào chạy lại sau đó), `schema_validated = true` |
+| Bộ bằng chứng | `evidence/extract_evidence.py` | **46 mục** trong `evidence/index.json`; `git_commit = 45eb7f4` (lần trích xuất), `source_runs_git_commit = 2b6c806` (commit mà runner ghi lúc chạy; không run nào chạy lại sau đó), `schema_validated = true` |
 | Stack sống | `make verify-images` trên stack `ecclab-standard` (không dựng lại) | 9 container (8 đang chạy + `deployer` one-shot `Exited (0)`), chỉ `edge` publish `127.0.0.1:8443`, `/api/health/ready` → `{"ready":true,"problems":[]}`, `image provenance OK` |
 
 **Vì sao forge báo 53 ở nơi này và 48 ở nơi khác.** Vẫn là khác biệt **cách đếm**, không phải test bị bỏ: image
