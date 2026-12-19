@@ -1001,3 +1001,131 @@ bằng chứng đo của đợt này nằm ở mục 7 của `docs/report/verifi
   chiếu); bảy phản hồi thô của NVD không commit (nằm ngoài repo, tệp log ghi sha256 của từng phản hồi); hai bản rà soát
   8-A và 8-B chạy trong bản sao riêng và log của chúng không commit; CI `compose-smoke` vẫn chưa bao giờ chạy trên
   runner GitHub thật; phép đo Track F x86_64 ghim lõi vẫn không làm được trên host aarch64.
+
+
+### 8.16 Đợt rà soát độc lập thứ chín (19/12/2026) — trên `be2f052` và các sửa đổi của đợt chín
+
+Sau commit `be2f052` (commit chỉ thêm mục 7 vào tệp log canh), hai agent rà soát **chỉ đọc** chạy độc lập: 9-A trên
+phần đóng đợt tám (`03afaeb` cộng `be2f052`) và trên chính tệp guard, 9-B trên `git diff c4700ee..be2f052` cộng một
+lượt quét toàn cây đối chiếu với hai tệp `.docx` của đề bài do chính 9-B trích xuất. Kết quả: 9-A **0 BLOCKER / 1
+MAJOR / 4 MINOR / 5 NIT**, 9-B **0 BLOCKER / 2 MAJOR / 3 MINOR / 1 NIT**. Kết luận: 9-A cho rằng lỗ hổng lớp E7 mà đợt
+tám tuyên bố đã đóng vẫn còn mở; 9-B cho rằng nộp được sau khi sửa hai MAJOR nằm trong chính các artifact bằng chứng
+của đợt tám. Cả hai chạy trong bản sao riêng và log của chúng **không** được commit, nên mục này không trích số đo nào
+từ chúng — bằng chứng đo của đợt này (bộ canh báo cáo, bộ fast, bộ slow, hai test on-chain, `make test-ts-c`, bộ canh
+thử đột biến và ba phép thử §10.7) nằm ở mục 8 của `docs/report/verification/final-tree-guard-2026-12-19.txt`, đo trên
+chính cây đóng đợt chín. Mọi phát hiện đều được kiểm lại trên cây trước khi sửa.
+
+- **Đính chính §8.15.** Ba câu ở §8.15 nay không còn đúng, và §8.15 không bao giờ được sửa lại: “bảy phản hồi thô của
+  NVD không commit (nằm ngoài repo, tệp log ghi sha256 của từng phản hồi)” — nay bảy phản hồi ấy đã nằm trong repo ở
+  `docs/report/verification/nvd-2026-12-19/` và tệp log ghi cả hash thô lẫn hash chuẩn hoá; “bộ canh vẫn 44 test” —
+  nay bộ canh báo cáo có 46 test; “bộ fast vẫn 644 passed / 1 skipped / 5 deselected” — nay bộ fast có thêm bốn test.
+
+- **MAJOR (9-A M-1) — lỗ hổng lớp E7 vẫn mở.** 9-A đo được 17 trong 31 mutation một dòng làm chết ít nhất một quy tắc
+  trong khi bộ canh 44 test vẫn xanh (số này là của bản rà soát 9-A, không commit): ghim của đợt tám là một ngưỡng
+  kích thước (`len(read) > 400`) và các ghim tổng hợp chỉ dùng một tệp với vi phạm ở dòng 1, nên miễn trừ cả một cây
+  con lớn vẫn lọt qua. Đã sửa: (a) ghim **giá trị** của năm bộ lọc (`EXEMPT_PREFIXES`, `NON_REPO_DIRS`,
+  `GENERATED_DIRS`, `GENERATED_PATHS`, `SKIP_DIRS`); (b) ghim **độ phủ** của lần duyệt đọc bằng đường dẫn —
+  `REQUIRED_READ_PATHS` (11 tệp, mỗi cây con một tệp) cộng một khẳng định rằng cả tám thư mục cấp một (`apps`, `data`,
+  `docs`, `evidence`, `lab`, `packages`, `scripts`, `services`) đều có tệp được đọc; (c) mọi quy tắc được ghim trên
+  đầu vào tổng hợp **hai tệp** với vi phạm ở **dòng 5**, một tệp nằm dưới `docs/`; (d) ghim riêng cho hai họ tên
+  (`final-*` của quy tắc verification, `.log` của quy tắc tên dạng ngày) và cho trường hợp một tệp chỉ tồn tại dưới
+  `runs/`; (e) bộ canh thử đột biến `scripts/tests/guard_mutation_harness.py` (34 mutation, 36 lần chạy đối chứng;
+  chạy bằng `python3 scripts/tests/guard_mutation_harness.py` trên cây sạch) đo lại chính cây đóng đợt chín.
+
+- **MAJOR (9-B MAJOR-1) — tệp log đối chiếu CVE hứa tái lập từng byte mà chính hash nó ghi lại phủ định.** 9-B tải
+  lại cả bảy bản ghi NVD và thấy 7/7 hash không tái lập được, vì phản hồi của API 2.0 chứa trường `timestamp` đổi theo
+  từng request. Đã sửa: commit bảy phản hồi thô vào `docs/report/verification/nvd-2026-12-19/`, đưa bộ sinh log vào
+  repo (`scripts/docs/gen_cve_reference_log.py`), và mỗi khối CVE nay ghi **hai** hash — của phản hồi thô và của phản
+  hồi sau khi bỏ `timestamp` (chuẩn hoá bằng `json.dumps(..., sort_keys=True, separators=(',', ':'))`, ổn định qua các
+  lần tải lại).
+
+- **MAJOR (9-B MAJOR-2) — hồ sơ D7 `CVE-2019-9155` nói sai về OSV và chứa một suy luận chưa khai báo.** Đã sửa: thêm
+  kênh `provenance.inference` vào `packages/schemas/cve/cve-dossier.schema.json`, `lab/cve/dossier.py` và
+  `lab/cve/catalog.py`; thêm URL cố vấn OSV vào `provenance.sources`; sửa câu `attempt.reason` và `evidence.notes`
+  (OSV ghi khoảng `introduced 0 → fixed 4.3.0`, nên theo OSV bản bị ảnh hưởng cuối cùng là 4.2.2); `fixed = 4.2.1`
+  được giữ nguyên nhưng nay khai báo là suy luận của người viết. Test mới
+  `test_inferred_values_are_declared_instead_of_read_as_sourced` giữ ràng buộc ấy.
+
+- **MINOR (9-A m-1) — `be2f052` không có lần chạy nào được commit, trong khi `prose/10` nói lần chạy cuối của phiên
+  nằm trong tệp log canh.** Đã sửa: mục 8 của tệp log canh ghi lần chạy trên `be2f052` và lần chạy trên cây đóng đợt
+  chín; câu ở `docs/report/prose/10-phu-luc.md` nay nêu mục 8 và nói rõ cây đo là commit ngay trước commit chỉ thêm
+  mục 8.
+
+- **MINOR (9-A m-2) — cổng kiểm bảng lattice không được test nào ghim và không kiểm `recovered`, `curve`, `model`.**
+  Đã sửa: `_lattice_verdict()` chỉ nhận `bool` (ném `TypeError` cho mọi kiểu khác, kể cả `None`), `_row_ok()` kiểm
+  kiểu của `curve`, `model` và của mọi cột số, còn `null` hiện `—`; test mới
+  `test_lattice_verdict_is_type_checked_and_null_renders_a_dash` ghim cả bốn hàm của bảng ấy. Bảng sinh ra vẫn trùng
+  từng byte với bảng cũ.
+
+- **MINOR (9-A m-3, trùng 9-B MINOR-3) — tệp log đối chiếu CVE ghi thiếu CWE của CVE-2015-7940.** Đã sửa: bộ sinh log
+  đọc **mọi** giá trị weakness mà NVD gán (`CWE-200, CWE-310`), bảng CWE suy ra từ chính dữ liệu, và tệp log được sinh
+  lại (185 dòng, không dòng nào quá 120 cột).
+
+- **MINOR (9-A m-4) — `docs/spec/checklist.md` §13 trỏ tới `runtime/image-pins.env`, một tệp bị gitignore mà test
+  được nêu ngay bên cạnh không kiểm.** Đã sửa: ô tương ứng nay nói tệp ghim do host sinh ra và bị gitignore;
+  `lab/tests/test_ops_config.py` có thêm
+  `test_image_pin_contract_is_in_the_makefile_and_the_pin_file_stays_generated`.
+
+- **MINOR (9-B MINOR-1) — sáu chỗ vẫn viết “trên cây đóng đợt tám” mà không nêu hash, và bộ fast chưa từng chạy trên
+  HEAD.** Đã sửa: các câu ở `docs/report/README.md`, `docs/report/prose/08-danh-gia-thong-ke.md`,
+  `docs/requirements/requirements-map.md` và `docs/report/security-architecture.md` nêu thẳng `3a86616`, `0894981`,
+  `de9473e`, `03afaeb`, `be2f052` và cây đóng đợt chín; bộ fast (cùng bộ slow, hai test on-chain và `make test-ts-c`)
+  chạy trên cây đóng đợt chín.
+
+- **MINOR (9-B MINOR-2) — cột “dùng ở đâu” của §10.7 là văn xuôi viết tay, không có kiểm tự động.** Đã sửa: thêm
+  `test_reference_table_usage_claims_match_the_report` vào `lab/tests/test_thesis.py` (19 dòng; hai bất biến: dòng ghi
+  “không dùng” thì token vắng ngoài §10.7, dòng nêu mục thì token có mặt trong ít nhất một mục được nêu) và bộ ba phép
+  thử `scripts/tests/reference_table_probes.py` chứng minh test ấy đỏ khi từng claim bị phá. Giới hạn đã ghi trong
+  docstring: test không đòi token có mặt ở **mọi** mục mà dòng nêu, cũng không kiểm vị trí trong mục.
+
+- **NIT (9-B NIT-1) — ước lượng số trang cách cận trên của dải đề bài chưa tới 0,4 trang.** Đã sửa:
+  `docs/report/README.md` và `docs/experiments/acceptance.md` nay nêu ngưỡng mật độ trang (650–974 từ/trang ứng với 38
+  975 từ) thay vì chỉ một con số trang làm tròn.
+
+- **NIT (9-A n-1) — hai dòng log được xuống dòng ở mục 7.5 mang tiền tố pytest không có trong log thô.** Không sửa
+  (mục 7 là log đã đo, không bao giờ sửa); đính chính ở đây và ở mục 8 của tệp log canh: câu “nội dung không đổi” của
+  mục 7.5 đúng với phần nội dung nhưng không đúng với tiền tố nối tiếp của hai dòng ấy.
+
+- **NIT (9-A n-2) — còn 13 lời gọi `read_text()`/`write_text()` không chỉ định encoding trong hai mô-đun đã đổi.** Đã
+  sửa cả 13 (8 trong `lab/reporting/thesis.py`, 5 trong `lab/reporting/portfolio.py`); `report.md` và `portfolio.md`
+  sinh lại vẫn trùng byte với bản trước khi sửa. Còn lại: `lab/cve/run_h.py` và các tệp test vẫn dùng encoding mặc
+  định của nền tảng (vô hại trên CPython 3.12 với UTF-8 mode).
+
+- **NIT (9-A n-3) — §8.15 dùng cùng mã `8-B1`/`8-B2`/`8-B3` cho cả một MINOR lẫn một NIT.** Không sửa (§8.15 đã
+  đóng); mục này dùng đúng cách đánh số của chính hai bản rà soát.
+
+- **NIT (9-A n-4) — ba mutation không bị bắt mà cũng không làm chết quy tắc nào.** Mutation dừng sau hit đầu tiên nay
+  bị ghim hai hit bắt; ba mutation còn lại chỉ làm yếu một ghim và cả bốn quy tắc vẫn báo đỏ ở mọi phép thử, nên bộ
+  canh thử ghi chúng là `undetected-but-silent`, không phải escape.
+
+- **NIT (9-A n-5) — `docs/report/prose/02-co-so-ly-thuyet.md` nói “ba nhóm nhãn” trong khi `category` có sáu giá
+  trị.** Đã sửa: câu ấy nay nói ba nhóm là theo nguồn (`source`) và nói rõ `category` có sáu giá trị vì bốn đường cong
+  teaching được tách theo lý do không an toàn.
+
+- **Đối chiếu `runs/` ↔ `evidence/` (9-B nêu là không kiểm được).** Đã đối chiếu trên host: cả 46 mục của
+  `evidence/index.json` đều có tệp nguồn trong `runs/`, và `source_sha256` cùng `source_size` của từng mục trùng với
+  tệp nguồn ấy (46/46). Trong `runs/track-f/20261219T034715Z/`, tám tệp dùng chung với
+  `evidence/track-f/20261219T034715Z/` trùng nhau sau khi bỏ tiền tố `/w/`: sáu tệp trùng hẳn từng byte, còn
+  `p256_control.json` và `probe.json` chỉ khác ở `calibrated_by` và `probe_binary`; `environment.json` không có mục
+  nào trong `evidence/index.json`. Bản `evidence/track-d/20261219T033549Z/p256_crt_summary.json` là bản rút gọn có chủ
+  đích của `runs/track-d/20261219T033549Z/p256_crt.json`: `attack_orders` (19 số) trùng đúng thứ tự 19 `order` của
+  `attack_points` (các trường `b_prime` và `method` bị bỏ), `curve` rút còn `name` và `n_bits`, `run_dir` của cả ba
+  receiver bỏ tiền tố `/w/`, và `d_mod_modulus` bị bỏ ở cả ba receiver — nó chỉ còn xuất hiện trong chuỗi ghi chú
+  `redaction`.
+
+- **Độ dài báo cáo sau khi tái sinh.** `report.md` dài 38 975 từ (đầu đề 117 + thân chính chương 1–9: 35 042 + phụ
+  lục chương 10: 3 816), 335 dòng bảng và 9 hình; ở định dạng dày đặc ≈ 60 trang (59,96 ở 650 từ/trang) — đúng cận
+  trên của dải 40–60 trang của đề bài — và ở định dạng luận văn ≈ 118 trang. Số đo được cập nhật ở
+  `docs/report/README.md` và `docs/experiments/acceptance.md`.
+
+- **Đã kiểm lại và không đổi:** bộ canh báo cáo còn 46 test (thêm hai test của `lab/tests/test_thesis.py`;
+  `lab/tests/test_no_dangling_refs.py` vẫn có đúng ba `def test_`); bộ fast có thêm bốn test (hai ở `test_thesis.py`,
+  một ở `test_ops_config.py`, một ở `test_cve_dossier.py`); số quy tắc của extractor vẫn là 8;
+  `docs/report/portfolio.md` và `docs/report/figures/` không bị đụng tới; `evidence/` không đổi; `data/` chỉ đổi ở hồ
+  sơ D7 `CVE-2019-9155` và ở `registry.json` (hash, kích thước và `generated_at`); ba marker `PENDING` vẫn mở.
+
+- **Những gì đợt này không sửa hoặc không kiểm được.** Job `compose-smoke` vẫn chưa bao giờ chạy trên runner GitHub
+  thật; phép đo Track F x86_64 ghim lõi vẫn không làm được trên host aarch64; hai bản rà soát 9-A và 9-B chạy trong
+  bản sao riêng, log của chúng không commit; `runs/` vẫn bị `.gitignore` (đã đối chiếu với `evidence/` ở mục trên);
+  `lab/cve/run_h.py` và các tệp test còn dùng encoding mặc định; mục 7.5 của tệp log canh giữ nguyên, kể cả tiền tố
+  nối tiếp đã nêu.

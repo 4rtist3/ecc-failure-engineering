@@ -128,7 +128,7 @@ def _evidence_rules(root: Path) -> str:
 def _evidence_index(root: Path) -> dict | None:
     """The committed evidence index, or None when it has not been extracted yet."""
     try:
-        data = json.loads((Path(root) / _EVIDENCE_INDEX).read_text())
+        data = json.loads((Path(root) / _EVIDENCE_INDEX).read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return None
     if not isinstance(data, dict) or not isinstance(data.get("entries"), list):
@@ -202,7 +202,7 @@ def _evidence_table(root: Path) -> str:
 def _registry_table(reg_path: Path) -> str:
     import json
     try:
-        reg = json.loads(reg_path.read_text())
+        reg = json.loads(reg_path.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return "_(registry chưa sinh)_\n"
     rows = "".join(f"| {e['id']} | {e['label']} | {len(e.get('artifacts', []))} |\n" for e in reg["entries"])
@@ -212,7 +212,7 @@ def _registry_table(reg_path: Path) -> str:
 def _registry_meta(reg_path: Path) -> tuple[str, int]:
     """(`generated_at`, tổng số artifact) đọc từ registry — văn xuôi không được gõ tay hai giá trị này."""
     try:
-        reg = json.loads(reg_path.read_text())
+        reg = json.loads(reg_path.read_text(encoding="utf-8"))
         return str(reg.get("generated_at") or "_(không ghi)_"), sum(len(e.get("artifacts", [])) for e in reg["entries"])
     except (OSError, ValueError, KeyError, TypeError):
         return "_(registry chưa sinh)_", 0
@@ -255,29 +255,49 @@ def _lattice_model(row: dict) -> str:
     return model
 
 
+def _lattice_verdict(recovered: object) -> str:
+    """The "Kết quả" column: `—` when the artifact left it null, "thu hồi" only for the boolean `True`.
+
+    The type is checked here and not only in the row filter: the string `"false"` is truthy, so `if recovered:`
+    printed "thu hồi" for a case that did not recover — the ninth review wave measured exactly that.
+    """
+    if recovered is None:
+        return "—"
+    if recovered is True:
+        return "thu hồi"
+    if recovered is False:
+        return "**không** thu hồi"
+    raise TypeError(f"recovered phải là bool hoặc null, nhận {recovered!r}")
+
+
 def _lattice_profile_table(root: Path) -> str:
     """Bảng hồ sơ lattice của Track E (§4.2), sinh từ artifact đã biên tập trong `evidence/`.
 
     Chỉ đọc `evidence/`: `runs/` bị `.gitignore`, nên bảng phải dựng lại được từ một bản clone sạch — và cột mô
     hình rò rỉ lấy `leak_params` của chính artifact thay vì chú thích gõ tay. Artifact thiếu khoá, hoặc có giá
     trị không phải số ở cột số, thì bị bỏ qua và bảng rơi về thông báo “chưa có …”; giá trị `null` hợp lệ thì
-    hiện `—` (`_fixed_or_dash` / `_cell`).
+    hiện `—` (`_fixed_or_dash` / `_cell` / `_lattice_verdict`). Cột số không nhận `bool` (trong Python `True` là
+    một `int`), và `recovered` chỉ nhận `bool` hoặc `null`.
     """
     root = Path(root)
     required = {"curve", "model", "leak_params", "n_signatures", "leaked_bits", "lattice_dim", "seconds",
                 "lll_delta", "root_hermite_factor", "key_row_log2_norm", "key_row_root_hermite", "recovered"}
     numeric = ("n_signatures", "leaked_bits", "lattice_dim", "seconds", "lll_delta", "root_hermite_factor",
                "key_row_log2_norm", "key_row_root_hermite")
+
+    def _row_ok(r: object) -> bool:
+        return (isinstance(r, dict) and required <= set(r)
+                and all(r[k] is None or (isinstance(r[k], (int, float)) and not isinstance(r[k], bool))
+                        for k in numeric)
+                and (r["recovered"] is None or isinstance(r["recovered"], bool)))
+
     for path in sorted(root.glob("evidence/track-e/*/lattice_profile.json"), reverse=True):
         try:
-            data = json.loads(path.read_text())
+            data = json.loads(path.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             continue
         rows = data.get("rows") if isinstance(data, dict) else None
-        if not (isinstance(rows, list) and rows
-                and all(isinstance(r, dict) and required <= set(r)
-                        and all(r[k] is None or isinstance(r[k], (int, float)) for k in numeric)
-                        for r in rows)):
+        if not (isinstance(rows, list) and rows and all(_row_ok(r) for r in rows)):
             continue
         table = ["| Đường cong | Mô hình rò rỉ | `m` | Bit rò | Chiều | Thời gian (s) | `δ` (LLL) | "
                  "`δ` đo (vector ngắn nhất) | `‖hàng khoá‖` (bit) | `δ` hàng khoá | Kết quả |",
@@ -285,7 +305,7 @@ def _lattice_profile_table(root: Path) -> str:
         for r in rows:
             norm = _fixed_or_dash(r["key_row_log2_norm"], 1)
             hermite = _fixed_or_dash(r["key_row_root_hermite"], 4)
-            verdict = "thu hồi" if r["recovered"] else "**không** thu hồi"
+            verdict = _lattice_verdict(r["recovered"])
             table.append(f"| {r['curve']} | {_lattice_model(r)} | {_cell(r['n_signatures'])} | "
                          f"{_cell(r['leaked_bits'])} | {_cell(r['lattice_dim'])} | "
                          f"{_fixed_or_dash(r['seconds'], 4)} | "
@@ -328,7 +348,7 @@ def _track_d_q_sweep(root: Path) -> str:
     root = Path(root)
     for path in sorted(root.glob("evidence/track-d/*/sweep_q.json"), reverse=True):
         try:
-            data = json.loads(path.read_text())
+            data = json.loads(path.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             continue
         rows = data.get("rows") if isinstance(data, dict) else None
@@ -385,7 +405,7 @@ def _p256_crt_table(root: Path) -> str:
     root = Path(root)
     for path in sorted(root.glob("evidence/track-d/*/p256_crt_summary.json"), reverse=True):
         try:
-            data = json.loads(path.read_text())
+            data = json.loads(path.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             continue
         receivers = data.get("receivers")
@@ -481,7 +501,7 @@ def _cve_count(d7: Path) -> int:
 def _corpus_range(reg: Path) -> str:
     """`D1–D8` from the registry entry ids (falls back to the committed range when the registry is missing)."""
     try:
-        ids = [int(e["id"][1:]) for e in json.loads(reg.read_text())["entries"]]
+        ids = [int(e["id"][1:]) for e in json.loads(reg.read_text(encoding="utf-8"))["entries"]]
         return f"D{min(ids)}–D{max(ids)}"
     except (OSError, ValueError, KeyError, TypeError):
         return "D1–D8"
@@ -626,7 +646,7 @@ def build_thesis(root: Path) -> str:
 def write_thesis(root: Path, out: Path | None = None) -> Path:
     out = out or Path(root) / "docs" / "report" / "report.md"
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(build_thesis(root))
+    out.write_text(build_thesis(root), encoding="utf-8")
     return out
 
 

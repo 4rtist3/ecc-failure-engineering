@@ -5,7 +5,8 @@ proposal. Notably go-jose's fix is 1.0.4 (the proposal's 1.0.5 was a Debian pack
 version, not the upstream fix). Precondition/root-cause/impact follow the Revised spec §12 D7.
 `cwe` is the weakness the PRIMARY source assigns (NVD where NVD has one); where the report's own
 failure-class taxonomy uses a different CWE for the same class, `note` says so instead of leaving
-the two to be read as a contradiction.
+the two to be read as a contradiction. `inference` marks a value that no source states, so it is
+never read as a source claim.
 """
 
 from dataclasses import dataclass
@@ -26,6 +27,10 @@ class CveMeta:
     root_cause: str
     impact: str
     note: str = ""  # optional provenance note (carried into dossier.provenance.note)
+    # Dossier fields whose value is the student's own reading rather than a claim of any source, as
+    # (field, why). The Revised spec §12 (row D7) asks the corpus to distinguish CNA/NVD claims from
+    # student inference; `make_dossier` carries these into `provenance.inference`.
+    inference: tuple[tuple[str, str], ...] = ()
 
 
 CATALOG: list[CveMeta] = [
@@ -148,10 +153,20 @@ CATALOG: list[CveMeta] = [
         fixed="4.2.1",
         vuln_class="invalid-curve attack on ECDH decryption: forged messages + decryption feedback form a key-recovery oracle",
         track="D",
-        sources=("https://nvd.nist.gov/vuln/detail/CVE-2019-9155",),
+        sources=(
+            "https://nvd.nist.gov/vuln/detail/CVE-2019-9155",
+            "https://github.com/advisories/GHSA-77jf-fjjf-xcww",
+        ),
         cwe="CWE-20",
         precondition="Attacker can submit forged OpenPGP messages with off-curve ECDH points and observe whether decryption succeeds or fails.",
         root_cause="Forged messages plus decryption feedback enabled an invalid-curve attack (point not validated against the expected curve).",
         impact="Application feedback turns malformed-point handling into a practical adaptive oracle for recovering the ECDH private key.",
+        # NVD states only `versionEndIncluding = 4.2.0` and names no fix; OSV records `fixed 4.3.0` and
+        # npm ships 4.2.1 and 4.2.2 in between, so 4.2.1 is the next release after the NVD bound, not a
+        # value any source gives.
+        inference=(
+            ("fixed", "next release after the NVD upper bound 4.2.0; OSV GHSA-77jf-fjjf-xcww records the "
+                      "fix as 4.3.0 and npm also ships 4.2.2 in between"),
+        ),
     ),
 ]

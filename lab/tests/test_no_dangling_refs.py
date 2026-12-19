@@ -21,6 +21,13 @@ The two walks differ on purpose: READ additionally skips the four EXEMPT_PREFIXE
 over 2 MB and non-UTF-8 files; EXISTS skips none of those, because a name that is on disk does exist.
 
 The blind spots are listed in §8.14 of docs/report/independent-review.md.
+
+What is pinned, and why by value: the filters (`EXEMPT_PREFIXES`, `NON_REPO_DIRS`, `GENERATED_DIRS`,
+`GENERATED_PATHS`), the coverage of the read walk (`REQUIRED_READ_PATHS`, one file per subtree), and every
+rule on synthetic input with two files per probe. The ninth review wave measured that a one-line edit which
+exempts `lab/`, `services/`, `packages/` or `docs/report/verification/` — or scans only the first file, only
+files outside `docs/`, or only the first three lines — silenced a rule while the suite stayed green, because
+the eighth wave's pins were a size threshold and one-file probes.
 """
 
 import re
@@ -79,6 +86,24 @@ GENERATED_DIRS = {"runtime", ".venv", "__pycache__", "out", "cache", "dist", "bu
 GENERATED_PATHS = {"contracts/lib/", "runs/"}
 # Everything the walks prune by name (the docs and the review history use this one name).
 SKIP_DIRS = NON_REPO_DIRS | GENERATED_DIRS
+
+#: One representative file per subtree the read walk must cover. A walk that silently stops yielding —
+#: the E7 hole the eighth wave half-closed — leaves every rule dead with a green suite, and a size
+#: threshold alone does not notice: exempting the largest subtree still leaves hundreds of files. So the
+#: coverage is pinned by path, here, and asserted by the first test.
+REQUIRED_READ_PATHS = (
+    "docs/report/report.md",
+    "docs/report/prose/02-co-so-ly-thuyet.md",
+    "docs/report/verification/final-tree-guard-2026-12-19.txt",
+    "docs/experiments/data/baseline-a-20261202T032300Z.csv",
+    "data/public-corpus/D6/openssl-cve-2024-13176-timing.json",
+    "apps/dapp/src/lib/amount.ts",
+    "scripts/lib/process.sh",
+    "lab/cve/catalog.py",
+    "packages/schemas/cve/cve-dossier.schema.json",
+    "services/backend/package.json",
+    "evidence/index.json",
+)
 
 
 def _pruned(dirs, dirpath):
@@ -175,6 +200,15 @@ def _missing_dated_artifacts(files=None, known=None):
 
 
 def test_no_dangling_doc_references(monkeypatch):
+    # The filters ARE the guard: pin them by value, so that a one-line edit which exempts or prunes a
+    # subtree (the E7 hole the eighth wave half-closed) turns this red instead of silencing four rules.
+    assert EXEMPT_PREFIXES == ("docs/superpowers/", ".superpowers/", "lab/tests/", "services/backend/test/")
+    assert NON_REPO_DIRS == {".git", "node_modules"}
+    assert GENERATED_DIRS == {"runtime", ".venv", "__pycache__", "out", "cache", "dist", "build", "broadcast",
+                              ".pytest_cache", ".ruff_cache"}
+    assert GENERATED_PATHS == {"contracts/lib/", "runs/"}
+    assert SKIP_DIRS == NON_REPO_DIRS | GENERATED_DIRS
+
     # One walk feeds all three rules, and the walk itself is pinned: the eighth review wave showed that a
     # guard whose walk silently stops yielding (an `or True` in the skip condition, an EXEMPT_PREFIX that
     # swallows `docs/report/`) leaves every rule dead with a green suite.
@@ -182,11 +216,11 @@ def test_no_dangling_doc_references(monkeypatch):
     known = _existing_names()
     read = {rel for rel, _ in files}
     assert len(read) > 400, f"the walk yields only {len(read)} files"
-    for rel in ("docs/report/report.md", "data/public-corpus/D6/openssl-cve-2024-13176-timing.json",
-                "apps/dapp/src/lib/amount.ts", "scripts/lib/process.sh",
-                "docs/experiments/data/baseline-a-20261202T032300Z.csv"):
+    for rel in REQUIRED_READ_PATHS:
         assert rel in read, f"the walk no longer reads {rel}"
-    assert not any(rel.startswith(("contracts/lib/", "runs/")) for rel in read), "a pruned path leaked in"
+    for top in ("apps", "data", "docs", "evidence", "lab", "packages", "scripts", "services"):
+        assert any(rel.startswith(f"{top}/") for rel in read), f"the walk reads nothing under {top}/"
+    assert not any(rel.startswith(tuple(GENERATED_PATHS)) for rel in read), "a pruned path leaked in"
 
     hits = _hits(DELETED_PATHS, files)
     assert not hits, "references to deleted paths:\n" + "\n".join(hits)
@@ -194,6 +228,19 @@ def test_no_dangling_doc_references(monkeypatch):
     assert not missing, "references to verification logs that do not exist:\n" + "\n".join(missing)
     dated = _missing_dated_artifacts(files, known)
     assert not dated, "date-stamped artifacts named but absent from the tree:\n" + "\n".join(dated)
+
+    # A name that exists only under the gitignored `runs/` must not count as existing — the property the
+    # module docstring promises. Plant one and require both the name set and the dated rule to ignore it.
+    decoy = REPO_ROOT / "runs" / "zz-runsonly-2026-12-19.txt"
+    decoy.parent.mkdir(parents=True, exist_ok=True)
+    decoy.write_text("decoy\n", encoding="utf-8")
+    try:
+        assert "zz-runsonly-2026-12-19.txt" not in _existing_names(), "runs/ leaked into the name set"
+        assert _missing_dated_artifacts([("p.md", "xem `zz-runsonly-2026-12-19.txt`")], _existing_names()) == [
+            "p.md:1: zz-runsonly-2026-12-19.txt"]
+    finally:
+        decoy.unlink()
+
     # The bare-filename shape is the one VERIFICATION_REF cannot see, so pin it on synthetic lines …
     assert DATED_ARTIFACT.findall("xem `zz-2026-12-19.txt`") == ["zz-2026-12-19.txt"]
     assert DATED_ARTIFACT.findall("xem `docs/report/verification/*-2026-12-19.txt`") == []
@@ -201,27 +248,50 @@ def test_no_dangling_doc_references(monkeypatch):
     # … and pin every rule on synthetic input: a regex that still matches says nothing about a function that
     # stopped reporting. That is how the seventh review wave silenced the dated-name rule (a `return []` left
     # the suite green) and how the eighth found the same hole one level up, in the walk and in the other two.
-    probe = [("probe.md", "xem `zz-2026-12-19.txt`")]
-    assert _missing_dated_artifacts(probe, set()) == ["probe.md:1: zz-2026-12-19.txt"]
-    assert _missing_dated_artifacts(probe, {"zz-2026-12-19.txt"}) == []
+    # Two files per probe, a violation in each, one of them under `docs/`, and the violation on line 5: an
+    # edit that scans only the first file, only files outside `docs/`, or only the first three lines has to
+    # show up here (the ninth wave measured all three shapes against the eighth wave's one-file probes).
+    two = [("docs/a.md", "1\n2\n3\n4\nxem `aa-2026-12-19.txt`"),
+           ("lab/b.py", "1\n2\n3\n4\nxem `bb-2026-12-19.txt`")]
+    assert _missing_dated_artifacts(two, set()) == ["docs/a.md:5: aa-2026-12-19.txt",
+                                                    "lab/b.py:5: bb-2026-12-19.txt"]
+    assert _missing_dated_artifacts(two, {"aa-2026-12-19.txt"}) == ["lab/b.py:5: bb-2026-12-19.txt"]
+    two = [("docs/a.md", "1\n2\n3\n4\nxem docs/report/verification/aa-nope.txt"),
+           ("lab/b.py", "1\n2\n3\n4\nxem docs/report/verification/bb-nope.txt")]
+    assert _missing_verification_refs(two) == ["docs/a.md:5: aa-nope.txt", "lab/b.py:5: bb-nope.txt"]
+    two = [("docs/a.md", "1\n2\n3\n4\nxem docs/plans/old.md"),
+           ("lab/b.py", "1\n2\n3\n4\nxem docs/plans/old.md")]
+    assert _hits(DELETED_PATHS, two) == ["docs/a.md:5: xem docs/plans/old.md",
+                                         "lab/b.py:5: xem docs/plans/old.md"]
+    # … the name families a rule could be narrowed to (`final-*` verification logs, `.log` artifacts):
+    assert _missing_verification_refs([("p.md", "xem docs/report/verification/final-zz.txt")]) == [
+        "p.md:1: final-zz.txt"]
+    assert _missing_dated_artifacts([("p.md", "xem `zz-2026-12-19.log`")], set()) == [
+        "p.md:1: zz-2026-12-19.log"]
     assert _missing_dated_names("xem `final-measurement-2026-12-19.txt`", known) == []
-    assert _missing_verification_refs([("probe.md", "xem docs/report/verification/zz-nope.txt")]) == [
-        "probe.md:1: zz-nope.txt"]
-    assert _hits(DELETED_PATHS, [("probe.md", "xem docs/plans/old.md")]) == ["probe.md:1: xem docs/plans/old.md"]
     # … including the wiring: the no-argument calls must read the module's own walks.
-    wiring = [("probe.md", "xem docs/plans/old.md\nxem docs/report/verification/zz-nope.txt\n"
-                           "xem `zz-2026-12-19.txt`")]
+    wiring = [("docs/a.md", "xem docs/plans/old.md\nxem docs/report/verification/aa-nope.txt\n"
+                            "xem `aa-2026-12-19.txt`"),
+              ("lab/b.py", "xem docs/plans/old.md\nxem docs/report/verification/bb-nope.txt\n"
+                           "xem `bb-2026-12-19.txt`")]
     monkeypatch.setattr(sys.modules[__name__], "_tracked_text_files", lambda: wiring)
     monkeypatch.setattr(sys.modules[__name__], "_existing_names", lambda: set())
-    assert _missing_dated_artifacts() == ["probe.md:3: zz-2026-12-19.txt"]
-    assert _missing_verification_refs() == ["probe.md:2: zz-nope.txt"]
-    assert _hits(DELETED_PATHS) == ["probe.md:1: xem docs/plans/old.md"]
+    assert _missing_dated_artifacts() == ["docs/a.md:3: aa-2026-12-19.txt", "lab/b.py:3: bb-2026-12-19.txt"]
+    assert _missing_verification_refs() == ["docs/a.md:2: aa-nope.txt", "lab/b.py:2: bb-nope.txt"]
+    assert _hits(DELETED_PATHS) == ["docs/a.md:1: xem docs/plans/old.md", "lab/b.py:1: xem docs/plans/old.md"]
 
 
 def test_no_old_vulnerable_profile_vocabulary():
     hits = _hits(OLD_PROFILE)
     assert not hits, "docs/code still describe a `vulnerable` profile:\n" + "\n".join(hits)
-    assert _hits(OLD_PROFILE, [("probe.md", "PROFILE=vulnerable")]) == ["probe.md:1: PROFILE=vulnerable"]
+    # Two files, two hits each, one of them under `docs/` and the second hit past the first three lines: a
+    # rule that stops after the first hit, scans only the first file, or skips `docs/` has to show up here.
+    two = [("docs/p.md", "PROFILE=vulnerable\n1\n2\n3\n--profile vulnerable"),
+           ("lab/q.py", "PROFILE=vulnerable\n1\n2\n3\n--profile vulnerable")]
+    assert _hits(OLD_PROFILE, two) == ["docs/p.md:1: PROFILE=vulnerable",
+                                       "docs/p.md:5: --profile vulnerable",
+                                       "lab/q.py:1: PROFILE=vulnerable",
+                                       "lab/q.py:5: --profile vulnerable"]
 
 
 def test_deleted_files_stay_deleted():

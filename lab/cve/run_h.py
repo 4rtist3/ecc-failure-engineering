@@ -15,6 +15,16 @@ from lab.corpus.registry import write_registry
 
 _TIER_TO_EVIDENCE = {"real_build": "real_build", "class_synthetic": "class_synthetic", "literature_only": "none"}
 
+#: The one catalog CVE with no reproduction at all: documented from public advisories, never built here.
+#: Module level so the live path and a regeneration of the committed dossier cannot spell it two ways.
+_LITERATURE_ONLY: dict[str, dict] = {
+    "CVE-2019-9155": {"tier": "literature_only",
+                      "reason": "documented from the Revised spec table and public advisories; NVD names no "
+                                "fixed version (affected <=4.2.0) and OSV GHSA-77jf-fjjf-xcww records the fix "
+                                "as 4.3.0, so `fixed` is the student's own reading (provenance.inference); "
+                                "no OpenPGP.js build or oracle was run in this lab"},
+}
+
 
 _NOTE_SKIP = {"tier", "ok", "partial", "error", "component", "version", "raw_logs", "evidence_path"}
 
@@ -129,10 +139,7 @@ def _live_attempts(root: Path) -> dict[str, dict]:
         "CVE-2026-26007": _with_logs(pyca_cryptography.attempt(rt / "pyca", raw_log_dir=raw("CVE-2026-26007")), root),
         "CVE-2024-31497": putty_p521.attempt(),
         "CVE-2024-13176": openssl_timing.attempt(),
-        "CVE-2019-9155": {"tier": "literature_only",
-                          "reason": "documented from the Revised spec table and public advisories (OSV/GitLab/Snyk; OSV lists "
-                                    "v4.2.0 as the last affected release and ties the fix to the v4.3.0 tag); "
-                                    "no OpenPGP.js build or oracle was run in this lab"},
+        **_LITERATURE_ONLY,
     }
 
 

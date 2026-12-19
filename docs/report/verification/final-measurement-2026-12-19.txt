@@ -161,3 +161,8 @@ Ghi chú đọc số: 9 container, 8 đang chạy, 1 không chạy (ecclab-stand
 3a86616467b6bb6d1d40b97ffbf6c336054387ca  (cây làm việc sạch)
 Cuối lần đo:
 3a86616467b6bb6d1d40b97ffbf6c336054387ca  (cây làm việc sạch)
+
+Ghi chú bổ sung (19/12/2026, sau đợt rà soát độc lập thứ chín): commit đóng đợt tám là `03afaeb`, và sau đó còn
+`be2f052` — commit chỉ thêm mục 7 của `docs/report/verification/final-tree-guard-2026-12-19.txt` vào chính tệp log
+canh, không đổi tệp mã nào. Bộ canh + bộ fast đã được chạy lại trên `be2f052`; kết quả nằm ở mục 8 của tệp log
+canh, cùng lần chạy trên cây đóng đợt chín.

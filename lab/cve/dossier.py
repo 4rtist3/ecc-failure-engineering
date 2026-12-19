@@ -16,6 +16,10 @@ _TRACKS = ("D", "E", "F", "G")
 #: and the report already speak — so this map is the ONE place that says which dossier key carries each
 #: spec field. A trailing `[]` means "a non-empty array". `validate_dossier` refuses a dossier that
 #: stops carrying one of them, so the corpus cannot silently drift below the spec's minimum.
+#:
+#: The same row also asks the corpus to distinguish CNA/NVD claims from student inference. That is a
+#: property of a value, not a tenth field, so it sits beside the sources: `provenance.inference` maps a
+#: dossier field to why its value is the student's own reading (see `CveMeta.inference`).
 SPEC_FIELD_MAPPING = {
     "CVE": "cve",
     "product": "component",
@@ -73,6 +77,8 @@ def make_dossier(meta: CveMeta, attempt: dict, evidence: dict) -> dict:
     provenance = {"sources": list(meta.sources)}
     if meta.note:
         provenance["note"] = meta.note
+    if meta.inference:
+        provenance["inference"] = dict(meta.inference)
     return {
         "cve": meta.cve,
         "component": meta.component,

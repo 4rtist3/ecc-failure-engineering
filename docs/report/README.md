@@ -23,11 +23,13 @@ các marker `PENDING` còn lại chỉ đánh dấu những con số **chưa đo
 > `lab-runner`; `make verify-images` đối chiếu digest đó với container **đang chạy** (ảnh build lại sau lần `lab-up`
 > gần nhất sẽ báo `DRIFT` thay vì âm thầm ghi manifest cho một image khác).
 
-**Độ dài báo cáo (đo 19/12/2026):** `report.md` có **38 777 từ** (phần đầu đề 117 từ; thân chính chương 1–9: 34 909 từ;
-phụ lục chương 10: 3 751 từ), 335 dòng bảng và 9 hình. Số trang **phụ thuộc định dạng nộp**, nên báo cáo không tự nhận
+**Độ dài báo cáo (đo 19/12/2026):** `report.md` có **38 975 từ** (phần đầu đề 117 từ; thân chính chương 1–9: 35 042 từ;
+phụ lục chương 10: 3 816 từ), 335 dòng bảng và 9 hình. Số trang **phụ thuộc định dạng nộp**, nên báo cáo không tự nhận
 một con số trang: ở định dạng kỹ thuật dày đặc (A4, 11pt, giãn dòng đơn, lề 2 cm, ≈ 650 từ/trang) báo cáo dài **≈ 60
-trang**, tức đúng ở cận trên của dải 40–60 trang của đề bài; ở định dạng luận văn 13pt/giãn dòng 1,5 (≈ 330 từ/trang)
-thì dài **≈ 118 trang** — khi đó phải cắt bớt hoặc tách bảng bằng chứng ra phụ lục riêng. Cách đếm: `len(md.split())`
+trang** (59,96), tức đúng cận trên của dải 40–60 trang của đề bài; ở định dạng luận văn 13pt/giãn dòng 1,5 (≈ 330
+từ/trang) thì dài **≈ 118 trang** — khi đó phải cắt bớt hoặc tách bảng bằng chứng ra phụ lục riêng. Ngưỡng của dải 40–60
+trang ứng với đúng số từ này: mật độ trang phải nằm trong khoảng **650–974 từ/trang** (38 975/60 = 649,6 và
+38 975/40 = 974,4) — dưới ≈ 650 từ/trang thì báo cáo vượt 60 trang. Cách đếm: `len(md.split())`
 cho tổng số từ, cắt tại tiêu đề `## Phụ lục: bằng chứng` cho phần phụ lục, và đếm mọi dòng bắt đầu bằng `|` cho số dòng
 bảng (kể cả dòng tiêu đề và dòng phân cách).
 
@@ -43,14 +45,19 @@ bảng (kể cả dòng tiêu đề và dòng phân cách).
   đường dẫn tương đối, **không** có truth); `runs/` nguyên bản vẫn bị `.gitignore`. Bản đánh giá độc lập gọi hạng
   mục này là REQ-31; trong `docs/requirements/requirements-map.md` yêu cầu về raw log/bằng chứng là REQ-30, còn REQ-31
   là mục tiêu gốc của vòng lặp.
-- Kiểm chứng gần nhất (**19/12/2026**, host Linux/aarch64 có Docker + Foundry + gcc; số hiện hành, đo trên cây mã
-  `3a86616`; sau đó còn hai commit mã (`0894981` chỉ sửa `lab/tests/test_no_dangling_refs.py`, `de9473e` của đợt rà
-  soát thứ bảy) cùng commit đóng đợt tám; bộ canh + bộ fast được chạy lại trên `617f636`, `c4700ee`, `de9473e` (mục 6
-  của `docs/report/verification/final-tree-guard-2026-12-19.txt`), trên `3313ad0` và trên cây đóng đợt tám (mục 7 của
-  cùng tệp); bộ bằng chứng `evidence/` đã trích xuất lại trên `45eb7f4` và tài liệu đã tái sinh; log thô ở
-  `docs/report/verification/final-measurement-2026-12-19.txt`): Python
-  `make test-py-c` → fast **644 passed / 1 skipped / 5 deselected** (164,05 s; skip = đo OpenSSL cần image
-  `ecclab/openssl`) và slow **6 passed / 2 skipped / 645 deselected** (247,53 s; 2 skip =
+- Kiểm chứng gần nhất (**19/12/2026**, host Linux/aarch64 có Docker + Foundry + gcc). Bộ canh báo cáo, bộ fast, bộ
+  slow, hai test on-chain và `make test-ts-c` được chạy lại trên **cây đóng đợt chín** (đợt rà soát độc lập thứ chín;
+  mục 8 của `docs/report/verification/final-tree-guard-2026-12-19.txt`, kèm hash của cây đó) — `make test-ts-c` chạy
+  lại vì đợt này sửa `packages/schemas/cve/cve-dossier.schema.json`. Các bộ còn lại giữ số của lần đo cuối có log thô
+  đã commit (`docs/report/verification/final-measurement-2026-12-19.txt`, cây mã `3a86616` — commit bỏ hai dạng hex
+  không tiền tố của phép quét khoá và siết guard tham chiếu sau đợt rà soát độc lập thứ năm; sau đó còn hai commit mã
+  `0894981` chỉ sửa `lab/tests/test_no_dangling_refs.py`, `de9473e` của đợt rà soát thứ bảy, cùng commit đóng đợt tám
+  `03afaeb`) vì đợt này không đụng tới đầu vào của chúng; các lần chạy lại trước đó trong phiên — `617f636`,
+  `c4700ee`, `de9473e` (mục 6 của tệp log canh), `3313ad0`, `03afaeb` (mục 7) và `be2f052` — commit chỉ thêm chính
+  mục 7 ấy — vẫn giữ nguyên số của chúng; bộ bằng chứng `evidence/` đã trích xuất lại trên `45eb7f4` và tài liệu đã
+  tái sinh. Python
+  `make test-py-c` → fast **648 passed / 1 skipped / 5 deselected** (165,09 s; skip = đo OpenSSL cần image
+  `ecclab/openssl`) và slow **6 passed / 2 skipped / 649 deselected** (238,47 s; 2 skip =
   `tests/integration/lab-signer-swap/test_onchain_impact.py` vì image `ecclab/lab` không có `anvil`/`forge`/`cast` —
   chạy riêng trong cùng image với toolchain Foundry của host thì **2 passed**, lệnh + log thô ở
   `docs/report/verification/onchain-impact-2026-12-19.txt`); forge `make test-sol-c` **53 test pass** (image, forge

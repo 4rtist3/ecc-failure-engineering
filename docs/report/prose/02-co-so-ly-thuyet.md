@@ -30,7 +30,7 @@ Các đường cong chuẩn dùng trong đồ án (P-256, secp256k1, P-521) đ�
 
 ### 2.3 Corpus đường cong D1
 
-Corpus D1 (`data/public-corpus/D1/curves.json`) chứa mười hai đường cong, chia thành ba nhóm nhãn:
+Corpus D1 (`data/public-corpus/D1/curves.json`) chứa mười hai đường cong, chia thành ba nhóm theo nguồn (`source`); trường `category` có sáu giá trị vì bốn đường cong teaching được tách theo lý do không an toàn:
 
 - Năm đường cong **toy** (`toy16`, `toy20`, `toy24`, `toy28`, `toy32`) sinh bằng công cụ nội bộ, đều có bậc nguyên tố và `h = 1`, với mức an toàn tổng quát lần lượt là 8, 10, 12, 14 và 16 bit. Chúng được dùng cho các baseline và cho các thí nghiệm cần chạy trong ngân sách thời gian ngắn.
 - Ba đường cong **chuẩn** (`P-256`, `secp256k1`, `P-521`) lấy tham số từ SEC 2 / FIPS 186-5, mức an toàn tổng quát 128 bit, 128 bit và 260,5 bit. Chúng xuất hiện trong corpus để các thí nghiệm có thể đối chiếu tham số, **không** phải để giải ECDLP trên chúng.

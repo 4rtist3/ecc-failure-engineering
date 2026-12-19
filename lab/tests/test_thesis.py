@@ -4,6 +4,8 @@ import json
 import re
 from pathlib import Path
 
+import pytest
+
 from lab.reporting.thesis import (
     CHAPTERS, _PENDING_NOTES, _cve_count, _load_prose, _milestones_table, build_thesis,
 )
@@ -161,3 +163,133 @@ def test_evidence_rule_count_is_pinned():
     from lab.reporting.thesis import _evidence_rules
 
     assert _evidence_rules(ROOT) == "8"
+
+
+#: §10.7 rows whose source name is prose rather than an identifier: the token each claim is about.
+#: Row [18] names the Minerva line as "CVE-2019-14318, CVE-2019-13628/13629"; the body cites it as
+#: "Minerva (CVE-2019-14318 và các advisory liên quan)", so 13628/13629 is deliberately not a token.
+_PROSE_ROW_TOKENS = {
+    "[16]": ("Antipa",),
+    "[17]": ("Brumley", "Tuveri"),
+    "[18]": ("Minerva", "CVE-2019-14318"),
+    "[19]": ("OpenSSL", "pyca", "libsecp256k1", "libsodium"),
+}
+_ROW_IDENTIFIERS = re.compile(r"CVE-\d{4}-\d+|(?:RFC|FIPS|SP)\s?\d[\dA-Za-z.-]*")
+_HEADING = re.compile(r"^(#{1,3}) (.+)$", re.M)
+_SECTION_NO = re.compile(r"^(\d+(?:\.\d+)*)\s")
+_CLAIM_NO = re.compile(r"\d+(?:\.\d+)*")
+
+
+def _reference_rows(md: str) -> tuple[list[list[str]], str]:
+    """The §10.7 table rows, and the report without that section."""
+    head = "### 10.7 Tài liệu tham khảo"
+    start = md.index(head)
+    tail = md[start + len(head):]
+    nxt = re.search(r"^#{1,3} ", tail, re.M)
+    end = start + len(head) + (nxt.start() if nxt else len(tail))
+    rows = [[c.strip() for c in line.strip().strip("|").split("|")]
+            for line in md[start:end].splitlines() if line.startswith("| [")]
+    return rows, md[:start] + md[end:]
+
+
+def _chunks(md: str) -> list[tuple[int, str | None, str]]:
+    """`(chapter, section, text)` for every heading-delimited chunk of the report.
+
+    Chapters are the `##` headings in document order (1 = "Mở đầu" … 10 = the appendix), so a bare number
+    in the §10.7 usage column means "that chapter" and `N.M` means that numbered subsection. A heading
+    with no leading number (the chapter titles, "So sánh với mốc công bố", …) belongs to its chapter.
+    """
+    heads = list(_HEADING.finditer(md))
+    out: list[tuple[int, str | None, str]] = []
+    chapter = 0
+    for i, h in enumerate(heads):
+        if h.group(1) == "##":
+            chapter += 1
+        end = heads[i + 1].start() if i + 1 < len(heads) else len(md)
+        number = _SECTION_NO.match(h.group(2))
+        out.append((chapter, number.group(1) if number else None, md[h.start():end]))
+    return out
+
+
+def _text_for(chunks: list[tuple[int, str | None, str]], number: str) -> str:
+    """The text a §10.7 usage number points at: one numbered subsection, or a whole chapter."""
+    if "." in number:
+        return "".join(text for _, section, text in chunks if section == number)
+    return "".join(text for chapter, _, text in chunks if chapter == int(number))
+
+
+def test_reference_table_usage_claims_match_the_report():
+    """§10.7 states where each of the Revised spec's 19 sources is used, so that column is a claim about
+    this report and is checked here rather than trusted.
+
+    Two invariants, both read off the regenerated report: a source the row marks "không dùng" must not
+    appear anywhere outside §10.7, and a source the row says is used must appear in at least one of the
+    sections that row names (a bare number = that chapter). A claim that names no section at all falls
+    back to "appears in the body".
+
+    What this does not check is that the token appears in *every* section the row names, nor that a
+    mention sits in the right place inside a section — the ninth review wave verified the 19 rows
+    section by section by hand.
+    """
+    md = build_thesis(ROOT)
+    rows, body = _reference_rows(md)
+    chunks = _chunks(md)
+    assert len(rows) == 19, "the Revised spec §19 lists 19 sources"
+    for i, (num, source, url, usage) in enumerate(rows, start=1):
+        assert num == f"[{i}]" and url, num
+        tokens = list(_PROSE_ROW_TOKENS.get(num) or _ROW_IDENTIFIERS.findall(source))
+        claims = [c.strip() for c in usage.split("·")]
+        if len(claims) == 1:  # one verdict for the whole row
+            verdicts = {token: claims[0] for token in tokens}
+        else:  # row [19] names four libraries and gives each its own verdict
+            verdicts = {}
+            for token in tokens:
+                claim = next((c for c in claims if token in c), "")
+                assert claim, f"{num}: no claim mentions {token}"
+                verdicts[token] = claim
+        for token, claim in verdicts.items():
+            if "không dùng" in claim:
+                assert token not in body, f"{num} {token}: marked unused but present in the body"
+                continue
+            numbers = _CLAIM_NO.findall(claim)
+            if not numbers:
+                assert token in body, f"{num} {token}: marked used but absent from the body"
+                continue
+            for number in numbers:
+                text = _text_for(chunks, number)
+                assert text, f"{num} {token}: '{claim}' names a section the report does not have"
+            assert any(token in _text_for(chunks, n) for n in numbers), f"{num} {token}: '{claim}'"
+
+
+def test_lattice_verdict_is_type_checked_and_null_renders_a_dash(tmp_path):
+    """Cột "Kết quả" của bảng lattice (§4.2) chỉ in "thu hồi" cho bool `True`; null in `—`, và một hàng có
+    kiểu sai bị bỏ qua thay vì in một kết quả bịa ra — đợt rà soát thứ chín đo được cả hai lỗi."""
+    from lab.reporting.thesis import _cell, _fixed_or_dash, _lattice_profile_table, _lattice_verdict
+
+    assert _lattice_verdict(True) == "thu hồi"
+    assert _lattice_verdict(False) == "**không** thu hồi"
+    assert _lattice_verdict(None) == "—"
+    for bad in ("false", "true", 0, 1, [], {}):
+        with pytest.raises(TypeError):
+            _lattice_verdict(bad)
+    # the two null-rendering helpers of the same table, which no test referenced before this wave
+    assert _fixed_or_dash(None, 4) == "—" and _cell(None) == "—"
+    assert _cell(50) == "50" and _fixed_or_dash(0.3048, 4) == "0,3048"
+
+    row = {"curve": "toy16", "model": "msb_zero", "leak_params": {"zero_msb_bits": 8}, "n_signatures": 48,
+           "leaked_bits": 8, "lattice_dim": 50, "seconds": 0.3048, "lll_delta": 0.99,
+           "root_hermite_factor": 0.952374, "key_row_log2_norm": 505.094, "key_row_root_hermite": 0.980426,
+           "recovered": True}
+
+    def table(rows):
+        root = tmp_path / f"r{len(list(tmp_path.iterdir()))}"
+        (root / "evidence" / "track-e" / "20260101T000000Z").mkdir(parents=True)
+        (root / "evidence" / "track-e" / "20260101T000000Z" / "lattice_profile.json").write_text(
+            json.dumps({"rows": rows}))
+        return _lattice_profile_table(root)
+
+    good = table([row])
+    assert "| toy16 |" in good and good.rstrip().endswith("thu hồi |")
+    assert table([dict(row, recovered=None, key_row_log2_norm=None)]).rstrip().endswith("| — |")
+    for bad in (dict(row, recovered="false"), dict(row, n_signatures=True), dict(row, seconds="0,3")):
+        assert "chưa có" in table([bad]), bad

@@ -273,11 +273,15 @@ repo (CI dùng mount hẹp read-only — `docs/ops/ci.md`).
 
 ### Bằng chứng (đo lại 19/12/2026 — số hiện hành)
 
-Đo trên cây mã `3a86616` (commit bỏ hai dạng hex không tiền tố của phép quét khoá và siết guard tham chiếu sau đợt rà
-soát độc lập thứ năm; sau đó còn hai commit mã — `0894981` chỉ sửa `lab/tests/test_no_dangling_refs.py` và `de9473e`
-của đợt rà soát thứ bảy — cùng commit đóng đợt tám; bộ canh + bộ fast được chạy lại trên `617f636`, `c4700ee`,
-`de9473e` (mục 6 của `docs/report/verification/final-tree-guard-2026-12-19.txt`), trên `3313ad0` và trên cây đóng đợt
-tám (mục 7 của cùng tệp)), bộ bằng chứng `evidence/` đã trích xuất trên `45eb7f4` và tài liệu đã tái sinh (máy
+Bộ canh báo cáo, bộ fast, bộ slow, hai test on-chain và `make test-ts-c` được đo lại trên **cây đóng đợt chín** (đợt
+rà soát độc lập thứ chín; mục 8 của `docs/report/verification/final-tree-guard-2026-12-19.txt`, kèm hash của cây đó)
+— `make test-ts-c` chạy lại vì đợt này sửa `packages/schemas/cve/cve-dossier.schema.json`. Các bộ còn lại giữ số của
+lần đo cuối có log thô đã commit trên cây mã `3a86616` (commit bỏ hai dạng hex không tiền tố của phép quét khoá và
+siết guard tham chiếu sau đợt rà soát độc lập thứ năm; sau đó còn hai commit mã — `0894981` chỉ sửa
+`lab/tests/test_no_dangling_refs.py` và `de9473e` của đợt rà soát thứ bảy — cùng commit đóng đợt tám `03afaeb`) vì
+đợt này không đụng tới đầu vào của chúng; các lần chạy lại trước đó trong phiên — `617f636`, `c4700ee`, `de9473e`
+(mục 6 của tệp log canh), `3313ad0`, `03afaeb` (mục 7) và `be2f052` — commit chỉ thêm chính mục 7 ấy — vẫn giữ
+nguyên số của chúng; bộ bằng chứng `evidence/` đã trích xuất trên `45eb7f4` và tài liệu đã tái sinh (máy
 aarch64, Docker, Foundry 1.11.0 native, image `ecclab/foundry` với forge 1.5.1, gcc).
 Container = đúng các lệnh `make test-*` chạy trong image `ecclab/*`; host = `forge test` native và `make test-backend`
 (anvil + Postgres thật của stack đang chạy). Log thô của lần đo cuối:
@@ -285,9 +289,9 @@ Container = đúng các lệnh `make test-*` chạy trong image `ecclab/*`; host
 
 | Bộ kiểm thử | Lệnh | Kết quả |
 |---|---|---|
-| Python fast | `make test-py-c` → `pytest -q lab/tests` | **644 passed / 1 skipped / 5 deselected** (164,05 s) — skip = đo OpenSSL cần image `ecclab/openssl` |
-| Python slow | `make test-py-c` → `pytest -q -m slow lab/tests tests/integration` | **6 passed / 2 skipped / 645 deselected** (247,53 s) — 2 skip = `tests/integration/lab-signer-swap/test_onchain_impact.py`: image `ecclab/lab` không có `anvil`/`forge`/`cast` để fixture `lab_chain` tự dựng chain |
-| 2 test on-chain (chạy riêng) | cùng image `ecclab/lab`, mount thêm Foundry của host | **2 passed** (3,32 s) trên anvil do fixture tự dựng (không phải chain của stack); lệnh + log thô ở `docs/report/verification/onchain-impact-2026-12-19.txt` |
+| Python fast | `make test-py-c` → `pytest -q lab/tests` | **648 passed / 1 skipped / 5 deselected** (165,09 s) — skip = đo OpenSSL cần image `ecclab/openssl` |
+| Python slow | `make test-py-c` → `pytest -q -m slow lab/tests tests/integration` | **6 passed / 2 skipped / 649 deselected** (238,47 s) — 2 skip = `tests/integration/lab-signer-swap/test_onchain_impact.py`: image `ecclab/lab` không có `anvil`/`forge`/`cast` để fixture `lab_chain` tự dựng chain |
+| 2 test on-chain (chạy riêng) | cùng image `ecclab/lab`, mount thêm Foundry của host | **2 passed** (5,21 s) trên anvil do fixture tự dựng (không phải chain của stack); lệnh + log thô ở `docs/report/verification/onchain-impact-2026-12-19.txt` |
 | `forge test` (Router/Pool/Token/Order, 9 suite) | `make test-sol-c` (forge 1.5.1) · `forge test` (native 1.11.0) | **53 test pass** · **48 test pass** |
 | TS trong container | `make test-ts-c` | DApp **195 test / 32 tệp** + typecheck; backend unit `vitest.nolive.config.ts` **95 test / 11 tệp** + typecheck; `packages/crypto-vectors` **14 test / 2 tệp** · `packages/schemas` **25 test / 2 tệp** |
 | Backend live | `make test-backend` (anvil + Postgres) | **191 test / 25 tệp** (95 unit + 96 live) |

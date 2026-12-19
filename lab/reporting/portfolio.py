@@ -29,7 +29,7 @@ def scan_runs(runs_root: Path) -> list[dict]:
     for mf in sorted(runs_root.rglob("manifest.json")):
         d = mf.parent
         try:
-            m = json.loads(mf.read_text())
+            m = json.loads(mf.read_text(encoding="utf-8"))
         except (OSError, json.JSONDecodeError):
             continue
         row = {k: m.get(k, "") for k in _RUN_FIELDS}
@@ -66,14 +66,14 @@ def write_run_index(runs_root: Path, out: Path, git_commit: str = "unknown") -> 
            "runs": rows}
     out = Path(out)
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(json.dumps(doc, indent=2, ensure_ascii=False) + "\n")
+    out.write_text(json.dumps(doc, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     return doc
 
 
 def load_run_index(path: Path) -> list[dict] | None:
     """Rows of the committed run index, or None when it has not been extracted yet."""
     try:
-        doc = json.loads(Path(path).read_text())
+        doc = json.loads(Path(path).read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return None
     rows = doc.get("runs") if isinstance(doc, dict) else None
@@ -104,7 +104,7 @@ def cve_summary(d7_dir: Path) -> dict:
     counts: dict[str, int] = defaultdict(int)
     for p in sorted(d7_dir.glob("CVE-*.json")):
         try:
-            counts[json.loads(p.read_text())["status"]] += 1
+            counts[json.loads(p.read_text(encoding="utf-8"))["status"]] += 1
         except (OSError, json.JSONDecodeError, KeyError):
             continue
     return dict(counts)
@@ -135,7 +135,7 @@ def build_report(runs: list[dict], d7_dir: Path, registry_path: Path) -> str:
     # Corpus registry
     parts.append("\n## Corpus registry (D1–D8)\n")
     try:
-        reg = json.loads(registry_path.read_text())
+        reg = json.loads(registry_path.read_text(encoding="utf-8"))
         rows = [[e["id"], e["label"], len(e.get("artifacts", []))] for e in reg["entries"]]
         parts.append(_table(["id", "label", "artifacts"], rows))
     except (OSError, json.JSONDecodeError, KeyError):

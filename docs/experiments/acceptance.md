@@ -286,10 +286,11 @@ và video demo là **khung + dữ liệu thật**, tác giả hoàn thiện.
 
 ### Phần tác giả hoàn thiện (không phải lỗ hổng kỹ thuật, là deliverable người viết)
 - ~~Văn xuôi diễn giải 40–60 trang~~ — **đã viết 18/12/2026, cập nhật 19/12/2026** (`docs/report/prose/01..10-*.md`,
-  `report.md` sinh lại; xem mục 10.2 của báo cáo cho các marker `PENDING` còn lại). Độ dài đo được **38 777 từ** (thân
-  chính 34 909 + phụ lục 3 751 + đầu đề 117): ở định dạng kỹ thuật dày đặc (≈ 650 từ/trang) là **≈ 60 trang**, đúng ở
-  cận trên dải 40–60; ở định dạng luận văn 13pt/giãn dòng 1,5 (≈ 330 từ/trang) là **≈ 118 trang**, khi đó tác giả phải
-  cắt bớt hoặc tách phụ lục bằng chứng.
+  `report.md` sinh lại; xem mục 10.2 của báo cáo cho các marker `PENDING` còn lại). Độ dài đo được **38 975 từ** (thân
+  chính 35 042 + phụ lục 3 816 + đầu đề 117): ở định dạng kỹ thuật dày đặc (≈ 650 từ/trang) là **≈ 60 trang** (59,96),
+  đúng cận trên của dải 40–60; ở định dạng luận văn 13pt/giãn dòng 1,5 (≈ 330 từ/trang) là **≈ 118 trang**, khi đó tác
+  giả phải cắt bớt hoặc tách phụ lục bằng chứng. Ngưỡng ứng với đúng số từ này: mật độ trang phải nằm trong khoảng
+  **650–974 từ/trang** (38 975/60 = 649,6; 38 975/40 = 974,4) — dưới ≈ 650 từ/trang thì báo cáo vượt 60 trang.
 - Slide trình bày (outline đã có) và video demo (kịch bản lệnh thật đã có) — **vẫn là phần của tác giả**.
 
 ### Trạng thái Q6

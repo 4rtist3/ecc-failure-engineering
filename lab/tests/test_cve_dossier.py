@@ -163,6 +163,34 @@ def test_catalog_cwe_and_versions_match_the_primary_source():
     assert "note" not in make_dossier(by["CVE-2019-9155"], attempt=attempt, evidence=evidence)["provenance"]
 
 
+def test_inferred_values_are_declared_instead_of_read_as_sourced():
+    """Revised spec §12 D7: the corpus must distinguish CNA/NVD claims from student inference.
+
+    CVE-2019-9155 is where it matters — NVD names no fixed version and OSV names 4.3.0 — so `fixed` is
+    the student's own reading and has to say so, next to the sources, instead of being read as a claim
+    of either advisory.
+    """
+    import json
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[2]
+    meta = next(m for m in CATALOG if m.cve == "CVE-2019-9155")
+    assert [field for field, _ in meta.inference] == ["fixed"]
+    assert any("GHSA-77jf-fjjf-xcww" in s for s in meta.sources), "the OSV advisory the value is compared with"
+    d = make_dossier(meta, attempt={"tier": "literature_only"}, evidence={"kind": "none", "notes": "x"})
+    assert d["provenance"]["inference"] == {"fixed": dict(meta.inference)["fixed"]}
+    validate_dossier(d)
+    # … and the committed dossier carries exactly that, so the corpus and the catalog cannot disagree
+    committed = json.loads((root / "data" / "public-corpus" / "D7" / "CVE-2019-9155.json").read_text())
+    assert committed["provenance"]["inference"] == d["provenance"]["inference"]
+    assert committed["provenance"]["sources"] == list(meta.sources)
+    assert committed["fixed"] == meta.fixed == "4.2.1"  # the value stays; only its basis is declared
+    # an inference about a field the dossier does not carry is refused by the shared schema
+    d["provenance"]["inference"] = {"cwe": "not a source claim"}
+    with pytest.raises(ValueError):
+        validate_dossier(d)
+
+
 def test_every_dossier_carries_the_spec_d7_minimum_fields():
     """Revised spec §12 lists nine minimum fields for D7; the dossier names four of them differently,
     so the mapping must stay complete and every dossier must still carry all nine."""

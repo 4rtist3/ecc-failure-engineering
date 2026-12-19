@@ -17,11 +17,14 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
 
-#: Repo paths the containerised suites really do read, yet CI deliberately does NOT mount them: the container gets
-#: an empty writable scratch dir instead. EXACT paths, each with the reader that justifies it — a blanket "never
-#: mounted" set used to exempt every path under runtime/ and runs/, so a NEW reader there passed silently.
+#: Repo paths the containerised suites really do read (or, for the decoy below, write), yet CI deliberately does NOT
+#: mount them: the container gets an empty writable scratch dir instead. EXACT paths, each with the reader that
+#: justifies it — a blanket "never mounted" set used to exempt every path under runtime/ and runs/, so a NEW reader
+#: there passed silently.
 _MOUNT_EXEMPT = {
     "runs": "lab/tests/test_portfolio.py::scan_runs (returns [] when runs/ is missing)",
+    "runs/zz-runsonly-2026-12-19.txt": "lab/tests/test_no_dangling_refs.py::test_no_dangling_doc_references "
+                                        "(plants a decoy under the gitignored runs/ and deletes it; CI never mounts runs/)",
     "runtime/anvil.rpc": "tests/integration/lab-signer-swap/conftest.py (self-skips without a live chain)",
 }
 
@@ -1012,3 +1015,23 @@ def test_d2_cycle_measurement_has_a_committed_entry_point():
     assert "--user 0:0" in block and "--cap-add PERFMON" in block
     assert "lab.corpus.d2_benchmark" in block
     assert "chown -R $(UIDGID) /w/data/public-corpus/D2 /w/runtime/d2" in block, "root-created artifacts must be handed back"
+
+
+def test_image_pin_contract_is_in_the_makefile_and_the_pin_file_stays_generated():
+    """`make verify-images` là hợp đồng pin ảnh, còn `runtime/image-pins.env` là tệp do `make lab-up` sinh ra.
+
+    Tệp pin bị `.gitignore` nên không có trong một bản clone sạch: điều kiểm được từ repo là hợp đồng trong
+    Makefile — target tồn tại và nằm trong `.PHONY`, đọc đúng tệp pin, so bằng digest nội dung (`.Image`) chứ
+    không bằng tag, và `lab-up` tự gọi nó ngay sau khi ghi tệp pin. `docs/spec/checklist.md` (chiều Operational
+    correctness) trích đúng những điều này.
+    """
+    mk = (ROOT / "Makefile").read_text()
+    assert re.search(r"^verify-images:", mk, re.M), "Makefile must expose verify-images"
+    assert "verify-images" in mk.splitlines()[0], "verify-images must be .PHONY"
+    block = mk.split("verify-images:", 1)[1].split("\n\n", 1)[0]
+    assert "runtime/image-pins.env" in block, "verify-images must read the pin file"
+    assert "--format '{{.Image}}'" in block, "verify-images must compare the content digest, not the tag"
+    assert mk.count("runtime/image-pins.env") >= 2, "the pin file must be both written (lab-up) and read"
+    assert "$(MAKE) --no-print-directory verify-images" in mk, "lab-up must run verify-images itself"
+    ignored = {line.strip() for line in (ROOT / ".gitignore").read_text().splitlines()}
+    assert "runtime/" in ignored, "runtime/ must stay gitignored — the pin file is generated, never committed"
