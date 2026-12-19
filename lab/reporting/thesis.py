@@ -4,11 +4,12 @@ The report STRUCTURE with real data tables (CVE status, corpus registry, vulnera
 comparison, run totals, milestones, work factor, figures) is generated here; the narrative of
 each chapter is read from `docs/report/prose/NN-*.md` (one file per chapter, sorted by the
 numeric prefix) and appended where the author-prose marker used to sit. Prose may use the
-tokens `{{CORPUS_RANGE}}`, `{{N_CVE}}`, `{{N_REPRODUCED}}`, `{{N_PARTIAL}}`, `{{N_LITERATURE}}`,
-`{{N_BLOCKED}}`, `{{PENDING_TABLE}}` and the evidence tokens `{{EVIDENCE_TABLE}}`,
-`{{EVIDENCE_SUMMARY}}`, `{{EVIDENCE_COUNTS}}`; every one of them is resolved from the data on
-disk, and an unresolved `{{` aborts the build. Numbers come only from real artifacts — nothing
-is fabricated, and no private key is surfaced.
+tokens `{{CORPUS_RANGE}}`, `{{REGISTRY_GENERATED_AT}}`, `{{REGISTRY_ARTIFACTS}}`, `{{N_CVE}}`,
+`{{N_REPRODUCED}}`, `{{N_PARTIAL}}`, `{{N_LITERATURE}}`, `{{N_BLOCKED}}`, `{{PENDING_TABLE}}`,
+`{{TRACK_D_Q_SWEEP}}`, `{{EVIDENCE_RULES}}` and the evidence tokens `{{EVIDENCE_TABLE}}`,
+`{{EVIDENCE_SUMMARY}}`, `{{EVIDENCE_COUNTS}}`; every one of them is resolved from the data on disk, and an
+unresolved `{{` aborts the build. Numbers come only from real artifacts — nothing is fabricated, and no
+private key is surfaced.
 """
 
 import json
@@ -17,7 +18,7 @@ from collections import Counter
 from pathlib import Path
 
 from lab.reporting.before_after import comparison, render_markdown
-from lab.reporting.portfolio import cve_summary, scan_runs, track_summary
+from lab.reporting.portfolio import cve_summary, committed_runs, track_summary
 from lab.work_factor import track_table
 
 CHAPTERS = [
@@ -26,7 +27,7 @@ CHAPTERS = [
     "Mối đe doạ & thất bại triển khai",
     "Bốn track tấn công (D/E/F/G)",
     "Baseline A/B/C",
-    "CVE historical",  # prefixed with the real dossier count in build_thesis (7 at the time of writing)
+    "CVE historical",  # prefixed with the real dossier count in build_thesis
     "Corpus & tái lập",
     "Đánh giá & thống kê",
     "Kết luận",
@@ -42,18 +43,12 @@ _PROSE_DIR = Path("docs") / "report" / "prose"
 _PENDING_RE = re.compile(r"<!--\s*PENDING:([a-z0-9][a-z0-9-]*)\s*-->")
 
 # What each open item would need, shown in the appendix table. A key that is not listed here is
-# still reported (the table never hides a marker), just without a description.
+# still reported (the table never hides a marker), just without a description. Every entry must
+# correspond to a marker that is still in the prose — `test_pending_notes_have_no_dead_entries`
+# fails when a marker is closed and its note is left behind.
 _PENDING_NOTES = {
-    "track-d-p256-crt-bits":
-        "Số bit và không gian ứng viên khi ghép CRT trên một receiver P-256 thật (mục 4.1.4).",
-    "track-e-sweep-n":
-        "Sweep tỉ lệ thành công theo số chữ ký `N` quanh ngưỡng công bố, và hình `track-e-success-vs-n.png` (mục 4.2.5).",
-    "track-e-lattice-timing":
-        "Bảng thời gian giải lattice, số chiều và `δ` theo từng mô hình rò rỉ, kèm đối chiếu công cụ ngoài (mục 4.2.5).",
     "track-f-x86-64-pinned":
         "Phép đo chuẩn ở mức ~300 ns trên host Linux x86_64 có ghim nhân và tắt turbo (mục 4.3.6 và mục 6.4).",
-    "d2-cpu-cycles":
-        "Cột `cpu_cycles` của corpus D2 — chỉ còn `null` khi container đo không có `CAP_PERFMON` (mục 5.1.3).",
     "cve-2026-26007-sect-witness":
         "Witness off-subgroup thật trên binary pyca/cryptography (SECT) cho CVE-2026-26007 (mục 6.3.3).",
     "cve-2019-9155-build":
@@ -109,7 +104,25 @@ def _cve_table(d7: Path) -> str:
 
 
 _EVIDENCE_INDEX = Path("evidence") / "index.json"
+_EVIDENCE_EXTRACTOR = Path("evidence") / "extract_evidence.py"
 _EVIDENCE_MISSING = "_(chưa có `evidence/index.json` — chạy `python evidence/extract_evidence.py`)_"
+_RULE_RE = re.compile(r"^\d+\. ", re.M)
+
+
+def _evidence_rules(root: Path) -> str:
+    """Số quy tắc mà `evidence/extract_evidence.py` tự liệt kê trong docstring của nó.
+
+    Văn xuôi không gõ tay con số này: thêm hay bớt một quy tắc trong script thì báo cáo đổi theo, và khi
+    không đọc được danh sách thì build dừng chứ không in một con số đoán.
+    """
+    try:
+        docstring = (Path(root) / _EVIDENCE_EXTRACTOR).read_text(encoding="utf-8").split('"""', 2)[1]
+    except (OSError, IndexError) as exc:
+        raise ValueError(f"không đọc được docstring của {_EVIDENCE_EXTRACTOR}: {exc}") from exc
+    rules = _RULE_RE.findall(docstring)
+    if not rules:
+        raise ValueError(f"{_EVIDENCE_EXTRACTOR}: docstring không liệt kê quy tắc nào")
+    return str(len(rules))
 
 
 def _evidence_index(root: Path) -> dict | None:
@@ -181,36 +194,113 @@ def _registry_table(reg_path: Path) -> str:
     return "| id | nhãn | artifacts |\n|---|---|---|\n" + rows
 
 
+def _registry_meta(reg_path: Path) -> tuple[str, int]:
+    """(`generated_at`, tổng số artifact) đọc từ registry — văn xuôi không được gõ tay hai giá trị này."""
+    try:
+        reg = json.loads(reg_path.read_text())
+        return str(reg.get("generated_at") or "_(không ghi)_"), sum(len(e.get("artifacts", [])) for e in reg["entries"])
+    except (OSError, ValueError, KeyError, TypeError):
+        return "_(registry chưa sinh)_", 0
+
+
+def _num(x: object) -> str:
+    """Vietnamese decimal comma with at least one decimal (`1.0` -> `1,0`, `0.2775` -> `0,2775`)."""
+    text = f"{float(x):.4f}".rstrip("0")
+    if text.endswith("."):
+        text += "0"
+    return text.replace(".", ",")
+
+
+def _q_transition_note(rows: list[dict]) -> str:
+    """Derived sentence about where the success rate flips, or "" when the sweep does not show one.
+
+    The sweep is 0/N up to some Q and N/N from some Q on; the sentence states both Wilson intervals
+    and whether they overlap, so the conclusion follows from the artifact instead of from prose.
+    """
+    zero = [r for r in rows if r.get("trials") and r.get("recovered") == 0]
+    full = [r for r in rows if r.get("trials") and r.get("recovered") == r.get("trials")]
+    if not zero or not full:
+        return ""
+    lo, hi = max(zero, key=lambda r: r["Q"]), min(full, key=lambda r: r["Q"])
+    if lo["Q"] >= hi["Q"]:
+        return ""
+    overlap = lo["ci_low"] <= hi["ci_high"] and hi["ci_low"] <= lo["ci_high"]
+    verdict = ("hai khoảng **chồng nhau**, nên bảng chưa kết luận được khoảng chuyển tiếp"
+               if overlap else
+               "hai khoảng **không** chồng nhau, nên kết luận được khoảng chuyển tiếp nằm giữa hai giá trị Q đó "
+               "— nhưng bảng không xác định được một ngưỡng chính xác hơn bên trong khoảng")
+    return (f"\n\nÔ 0/{lo['trials']} cao nhất là Q = {lo['Q']} (CI Wilson 95% "
+            f"[{_num(lo['ci_low'])}; {_num(lo['ci_high'])}]) và ô {hi['recovered']}/{hi['trials']} thấp nhất là "
+            f"Q = {hi['Q']} (CI [{_num(hi['ci_low'])}; {_num(hi['ci_high'])}]): {verdict}.")
+
+
+def _track_d_q_sweep(root: Path) -> str:
+    """Track D success-vs-query-budget table, read from the COMMITTED sweep artifact.
+
+    Only `evidence/` is read: `runs/` is gitignored and may hold a newer sweep, and the report has to
+    be byte-identical when it is rebuilt from a clean clone.
+    """
+    root = Path(root)
+    for path in sorted(root.glob("evidence/track-d/*/sweep_q.json"), reverse=True):
+        try:
+            data = json.loads(path.read_text())
+        except (OSError, ValueError):
+            continue
+        rows = data.get("rows") if isinstance(data, dict) else None
+        if not (isinstance(rows, list) and rows
+                and all(isinstance(r, dict) and {"Q", "trials", "recovered", "rate", "ci_low", "ci_high"} <= set(r)
+                        for r in rows)):
+            continue
+        rows = sorted(rows, key=lambda r: r["Q"])
+        seeds = data.get("seeds") or []
+        head = (f"Nguồn: `{path.relative_to(root)}` — {len(seeds)} seed công khai"
+                + (f" (`{seeds[0]}..{seeds[-1]}`)" if seeds else "") + ".\n\n")
+        table = ["| Q (ngân sách truy vấn) | trials | recovered | tỉ lệ | CI 95% (Wilson) |",
+                 "|---:|---:|---:|---:|---|"]
+        table += [f"| {r['Q']} | {r['trials']} | {r['recovered']} | {_num(r['rate'])} | "
+                  f"[{_num(r['ci_low'])}; {_num(r['ci_high'])}] |" for r in rows]
+        return head + "\n".join(table) + _q_transition_note(rows)
+    return ("_(chưa có `evidence/track-d/*/sweep_q.json` — chạy "
+            "`python -m lab.track_d.experiments.run_d --sweep-q --seeds 10` rồi `python evidence/extract_evidence.py`)_")
+
+
 def _work_factor_table() -> str:
     rows = "".join(
-        f"| {r['track']} | {r['scenario']} | {r['W_eff_bits']} | {r['limiting_component']} | {r['note']} |\n"
+        f"| {r['track']} | {r['scenario']} | {r['W_eff_bits']} | {r['limiting_component']} | {r['note']} "
+        f"| {r['measured']} |\n"
         for r in track_table()
     )
-    return ("| track | kịch bản | W_eff (bits) | thành phần giới hạn | ghi chú |\n"
-            "|---|---|---|---|---|\n" + rows)
+    return ("| track | kịch bản | W_eff (bits) | thành phần giới hạn | ghi chú | đo thật trong lab |\n"
+            "|---|---|---|---|---|---|\n" + rows)
 
 
-# Published recovery milestones, quoted from the Revised assignment text (docs/spec). They are a
-# reference point for reading our own counts, NOT results of this lab: curve, device, leak model and
-# budget differ, so the table says explicitly what can and cannot be compared.
+# Published recovery milestones, quoted from the Master proposal text (docs/spec/Proposal_Master_Topic14_ECC_Format_v2.docx
+# — the Revised assignment carries none of these figures). They are a reference point for reading our own
+# counts, NOT results of this lab: curve, device, leak model and budget differ, so the table says explicitly
+# what can and cannot be compared.
 MILESTONES = [
     ("PuTTY P-521 nonce bias (CVE-2024-31497)", "ECDSA P-521, nonce bị bias khi ký",
      "~60 chữ ký có thể lộ khóa", "D3: corpus chữ ký bias 9-bit trên P-521 (synthetic) + D7 dossier CVE-2024-31497",
      "Không đồng nhất: đồ án không tái hiện PuTTY; chỉ so sánh về **cỡ mẫu** của cơ chế bias nonce"),
     ("Minerva (CVE-2019-14318 và các advisory liên quan)", "Timing ECDSA/EdDSA trên smartcard, dịch vụ ký dùng chung",
-     "~500 / 1200 / 2100 chữ ký (tùy cài đặt)", "Track F: đo timing local, effect size + CI; D6 có trace synthetic và record OpenSSL detection-level (null)",
+     "~500 / 1200 / 2100 chữ ký (mô phỏng / thư viện / smartcard)",
+     "Track F: đo timing local, effect size + CI; D6 có trace synthetic và record OpenSSL detection-level (null)",
      "Chỉ so sánh khi cùng leak model và cùng ngưỡng đo; số công bố không dùng làm mục tiêu đạt được"),
     ("TPM-FAIL", "Timing trên TPM, tấn công từ mạng",
-     "~40.000 vết → ~900 vết sau khi vá constant-time", "Track F: so sánh leak trước/sau vá trên cùng runner",
-     "So sánh **chiều hướng** (số vết giảm sau vá), không so sánh số tuyệt đối"),
+     "~40.000 chữ ký; Minerva giảm còn ~900 chữ ký trên cùng bộ dữ liệu TPM-FAIL",
+     "Track F: so sánh leak trước/sau vá trên cùng runner",
+     "So sánh **chiều hướng** (chênh trước/sau vá trên cùng runner), không so sánh số tuyệt đối"),
 ]
 
 
 def _milestones_table() -> str:
     rows = "".join(f"| {a} | {b} | {c} | {d} | {e} |\n" for a, b, c, d, e in MILESTONES)
     return ("### So sánh với mốc công bố\n\n"
-            "Số ở cột 3 **trích từ đề bài** (`docs/spec/Topic_14_..._Revised.docx`), chưa được kiểm chứng độc lập "
-            "trong repo. Cột 4–5 nói rõ đồ án này có gì để so và không so được gì.\n\n"
+            "Số ở cột 3 **trích từ bản đề xuất** `docs/spec/Proposal_Master_Topic14_ECC_Format_v2.docx` (mục “Bối cảnh "
+            "học thuật” của Track F, mục 5.1.4 và bảng 8.1); bản đề bài `docs/spec/Topic_14_..._Revised.docx` "
+            "**không** có các con số này. Chính bản đề xuất ghi ở phần “Ghi chú về nguồn” rằng số liệu Minerva và "
+            "TPM-FAIL lấy từ bản tóm tắt tìm kiếm và cần đối chiếu với bản gốc, nên chúng chưa được kiểm chứng độc "
+            "lập trong repo. Cột 4–5 nói rõ đồ án này có gì để so và không so được gì.\n\n"
             "| mốc công bố | loại rò rỉ | số lượng đã công bố | trong đồ án này | có so sánh được không |\n"
             "|---|---|---|---|---|\n" + rows)
 
@@ -221,7 +311,11 @@ def _figures_markdown(fig_dir: Path) -> str:
         "cve-status.png": "Trạng thái tái hiện 7 CVE (D7)",
         "corpus-coverage.png": "Số artifact của corpus D1–D8",
         "track-e-success-vs-n.png": "Track E — success rate theo N (95% CI)",
+        "track-d-success-vs-q.png": "Track D — success rate theo ngân sách truy vấn Q (95% CI)",
         "track-d-queries.png": "Track D — chi phí truy vấn trước/sau vá",
+        "architecture-zones.png": "Kiến trúc hệ thống — phân vùng (zones)",
+        "system-topology.png": "Topology triển khai (compose profiles)",
+        "transaction-flow.png": "Luồng lệnh swap: edge → API → chain",
     }
     if not fig_dir.exists():
         return ""
@@ -249,12 +343,13 @@ def build_thesis(root: Path) -> str:
     root = Path(root)
     d7 = root / "data" / "public-corpus" / "D7"
     reg = root / "data" / "public-corpus" / "registry.json"
-    runs = scan_runs(root / "runs")
+    runs = committed_runs(root)  # evidence/run-index.json — never runs/, which a clean clone does not have
     tsum = track_summary(runs)
     n_cve = _cve_count(d7)
     chapters = list(CHAPTERS)
-    chapters[5] = f"{n_cve} CVE historical"
+    chapters[5] = f"CVE historical ({n_cve} CVE)"
     corpus_range = _corpus_range(reg)
+    reg_generated_at, reg_artifacts = _registry_meta(reg)
     prose = _load_prose(root)
     csum = cve_summary(d7)
 
@@ -264,8 +359,11 @@ def build_thesis(root: Path) -> str:
 
     out = ["# Báo cáo: ECC Cryptanalysis & Implementation Failure Engineering",
            "\n**Khung báo cáo 40–60 trang** — cấu trúc + bảng số **thật** từ artifact. Văn xuôi diễn giải "
-           "do tác giả hoàn thiện. Mọi số liệu truy được tới `runs/` và `data/public-corpus/`; không chứa "
-           "private key.\n"]
+           "do tác giả biên soạn; các mục còn mở được đánh dấu `<!-- PENDING:… -->` và liệt kê ở phụ lục 10.2 "
+           "để tác giả hoàn thiện. Mọi số liệu truy được tới `evidence/` và `data/public-corpus/`; không chứa "
+           "private key. Báo cáo dài **{{REPORT_WORDS}} từ** (`wc -w`); số trang phụ thuộc định dạng nộp nên "
+           "báo cáo không tự nhận một con số trang — cách quy đổi và số đo hiện hành ghi ở `docs/report/README.md`, "
+           "và repo chưa xuất PDF cho `report.md` (chỉ `security-architecture.md` có đường xuất `.docx`/`.pdf`).\n"]
 
     out.append(f"\n## {CHAPTERS[0]}\n\nBối cảnh, mục tiêu, phạm vi (sàn swap EVM cục bộ + lab ECC 4 track + {n_cve} CVE).\n")
     out.append(body(1))
@@ -295,14 +393,15 @@ def build_thesis(root: Path) -> str:
     cyc = [r for r in runs if r.get("profile") == "cycle"]
     out.append("| track | run cycle | verdict |\n|---|---|---|\n")
     out.append("".join(f"| {r['track']} | {r['run_id']} | {r['outcome']} |\n" for r in cyc) or
-               "| — | (chưa có run cycle trong `runs/`; chạy `make cycle TRACK=<D|E|F|G>`) | — |\n")
+               "| — | (chưa có run cycle trong `evidence/run-index.json`; chạy `make cycle TRACK=<D|E|F|G>` "
+               "rồi `python evidence/extract_evidence.py`) | — |\n")
     out.append("\n" + _milestones_table())
     out.append(body(4))
 
     out.append(f"\n## {CHAPTERS[4]}\n\nBaseline A (ECDLP toy), B (weak curve Pohlig–Hellman), C (nonce reuse).\n")
     out.append(body(5))
 
-    out.append(f"\n## {chapters[5]}\n\n{n_cve} CVE historical với trạng thái thực và so sánh vulnerable/fixed:\n")
+    out.append(f"\n## {chapters[5]}\n\nDanh sách {n_cve} CVE historical với trạng thái thực và so sánh vulnerable/fixed:\n")
     out.append(_cve_table(d7))
     out.append("\n### So sánh vulnerable/fixed\n")
     out.append(render_markdown(comparison(d7)))
@@ -336,18 +435,27 @@ def build_thesis(root: Path) -> str:
     # never a placeholder shipped into the report.
     tokens = {
         "{{CORPUS_RANGE}}": corpus_range,
+        "{{REGISTRY_GENERATED_AT}}": reg_generated_at,
+        "{{REGISTRY_ARTIFACTS}}": str(reg_artifacts),
         "{{N_CVE}}": str(n_cve),
         "{{N_REPRODUCED}}": str(csum.get("reproduced", 0)),
         "{{N_PARTIAL}}": str(csum.get("partially_reproduced", 0)),
         "{{N_LITERATURE}}": str(csum.get("literature_only", 0)),
         "{{N_BLOCKED}}": str(csum.get("blocked", 0)),
         "{{PENDING_TABLE}}": _pending_table(prose),
+        "{{TRACK_D_Q_SWEEP}}": _track_d_q_sweep(root),
+        "{{EVIDENCE_RULES}}": _evidence_rules(root),
         "{{EVIDENCE_TABLE}}": _evidence_table(root),
         "{{EVIDENCE_SUMMARY}}": _evidence_summary(root),
         "{{EVIDENCE_COUNTS}}": _evidence_counts(_evidence_index(root)),
     }
     for token, value in tokens.items():
         md = md.replace(token, value)
+    # Two-pass, self-consistent word count: the placeholder is exactly one whitespace-delimited token and
+    # so is the number that replaces it, therefore `len(md.split())` measured BEFORE the substitution is
+    # the word count of the final document (`wc -w`).
+    words = len(md.split())
+    md = md.replace("{{REPORT_WORDS}}", str(words))
     if "{{" in md:
         left = sorted({m.group(0) for m in re.finditer(r"\{\{[^}\n]*\}\}?", md)})
         raise ValueError("unresolved token(s) in report: " + ", ".join(left))

@@ -1,5 +1,9 @@
 """Task 10 — Track G verifier adapters and acceptance matrix."""
 
+import inspect
+
+import pytest
+
 from lab.track_g.adapters import ed25519_na, lax_evm, run_adapter, strict_evm
 from lab.track_g.evaluator.acceptance import matrix
 from lab.track_g.mutations.gen_mutations import generate
@@ -70,7 +74,7 @@ def test_sec_v01_covers_order_and_jwt():
     for name in PROFILES:
         p = load_profile(name)
         v = p.verifier
-        order = profile_evm(order_hi, enforce_low_s=v.enforce_low_s, check_range=v.check_range)
+        order = profile_evm(order_hi, enforce_low_s=v.enforce_low_s)
         jwt = jwt_es256_policy(jwt_hi, enforce_low_s=v.enforce_low_s)
         sec_v01_off = "SEC-V01" in p.weak()
         # one flag loosens BOTH verifiers, or neither
@@ -87,6 +91,32 @@ def test_alg_confusion_and_expired_rejected_even_when_weak():
     for cls in ("alg_confusion", "expired"):
         assert jwt_es256_policy(_jwt(cls), enforce_low_s=False) == "reject"
         assert jwt_es256_policy(_jwt(cls), enforce_low_s=True) == "reject"
+
+
+def test_range_check_is_not_a_profile_knob():
+    """No profile can accept an out-of-range scalar: the deployed primitive rejects them always."""
+    from lab.track_g.adapters import profile_evm
+
+    out_of_range = _one("range")
+    assert strict_evm(out_of_range) == "reject" and lax_evm(out_of_range) == "reject"
+    for name in PROFILES:
+        v = load_profile(name).verifier
+        assert v.check_range is True
+        assert profile_evm(out_of_range, enforce_low_s=v.enforce_low_s) == "reject"
+    assert "check_range" not in inspect.signature(profile_evm).parameters
+
+
+def test_ed25519_missing_dependency_is_an_error_not_a_reject(monkeypatch):
+    """A verdict must never be fabricated from a missing library."""
+    import sys
+
+    from lab.track_g.adapters import ed25519_strict
+
+    fx = next(f for f in build_d5()["fixtures"] if f["scheme"] == "ed25519")
+    monkeypatch.setitem(sys.modules, "cryptography.hazmat.primitives.asymmetric.ed25519", None)
+    with pytest.raises(ImportError):
+        ed25519_strict(fx)
+    assert run_adapter(ed25519_strict, fx) == "error"
 
 
 def test_d5_has_jwt_es256_cases():

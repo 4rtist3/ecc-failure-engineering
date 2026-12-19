@@ -35,18 +35,27 @@ def compile_bench(prefix: Path, out: Path) -> Path:
         "-O2", f"-I{prefix}/include", "-o", str(out), str(BENCH_SRC),
         f"-L{prefix}/lib", f"-Wl,-rpath,{prefix}/lib", "-lcrypto",
     ]
-    subprocess.run(cmd, check=True, capture_output=True)
+    subprocess.run(cmd, check=True, capture_output=True, timeout=300)
     return out
 
 
 def summarize(ticks: list[int], counter_hz: int) -> dict:
+    """Median / p10 / p90 of the tick samples.
+
+    An empty sample or a non-positive counter frequency is a FAILED measurement, not a zero: it raises
+    instead of inventing a number that `detect_difference` would then compare.
+    """
+    if not ticks:
+        raise ValueError("summarize needs at least one tick sample")
+    if counter_hz <= 0:
+        raise ValueError(f"counter_hz must be positive, got {counter_hz}")
     s = sorted(ticks)
     n = len(s)
     ns = 1e9 / counter_hz
     return {
         "n": n,
         "median_ticks": median(s),
-        "p10_ticks": s[n // 10],
+        "p10_ticks": s[n // 10],          # n // 10 and (9n) // 10 are both <= n-1 for every n >= 1
         "p90_ticks": s[(9 * n) // 10],
         "median_ns": median(s) * ns,
         "tick_resolution_ns": ns,

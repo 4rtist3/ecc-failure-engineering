@@ -4,12 +4,10 @@ including failures and the config with too few signatures — so the rate is not
 """
 
 import json
-
-from lab.common.paths import new_run_dir
-from datetime import UTC, datetime
 from pathlib import Path
 
 from lab.common.curves import load_d1
+from lab.common.paths import new_run_dir
 from lab.common.stats import wilson_interval
 from lab.track_e.hnp import biased_signatures, recover_msb
 

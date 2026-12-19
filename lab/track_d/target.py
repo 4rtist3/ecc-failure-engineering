@@ -5,13 +5,13 @@ and its fingerprint in truth; execute() publishes only Q and the D4 attack point
 (vulnerable or fixed) is built from truth by the experiment, never by this adapter.
 """
 
-import hashlib
 import json
 import secrets
 from pathlib import Path
 
 from lab.common.adapter import AdapterInfo
 from lab.common.ec import mul
+from lab.common.hashing import key_fingerprint
 from lab.common.invalid_curve import TARGET, small_order_points
 
 
@@ -25,7 +25,7 @@ class DTarget:
     def prepare(self, config: dict, truth_dir: Path) -> None:
         self.d = 1 + secrets.randbelow(TARGET.n - 1)
         (truth_dir / "private_key").write_text(str(self.d))
-        (truth_dir / "key_fingerprint").write_text(hashlib.sha256(str(self.d).encode()).hexdigest())
+        (truth_dir / "key_fingerprint").write_text(key_fingerprint(self.d))
         Qx, Qy = mul(TARGET, self.d, TARGET.G)
         (truth_dir / "public_key.json").write_text(json.dumps({"curve": TARGET.name, "Qx": str(Qx), "Qy": str(Qy)}))
 

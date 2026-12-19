@@ -1,8 +1,8 @@
 import { parseTransaction, type PublicClient } from "viem";
 import type { AppConfig } from "../config.js";
 import { transition } from "../db/orders.js";
-import type { Db } from "../db/pool.js";
-import type { RelayRpc } from "./rpc.js";
+import { withTransaction, type Db } from "../db/pool.js";
+import type { Receipt, RelayRpc } from "./rpc.js";
 import type { Telemetry } from "../telemetry.js";
 import { advanceReceived } from "../orders/service.js";
 import { onExpectedChain, toSignedOrder } from "./worker.js";
@@ -15,7 +15,10 @@ import { onExpectedChain, toSignedOrder } from "./worker.js";
  * - tx unknown and its gasNonce unused → sign a REPLACEMENT attempt at the same gasNonce with a
  *   bumped fee and record it with `replaces_id` (M4); after MAX_REBROADCASTS replacements the order
  *   is rejected instead of being re-sent forever;
- * - tx unknown and its gasNonce consumed by something else → rejected (dropped);
+ * - tx unknown and its gasNonce consumed → first look for a receipt among the attempts this one
+ *   replaced (the node may have re-learned the original, or a reorg brought its block back): the
+ *   order settles from the attempt that actually mined; only when none of them mined is it rejected
+ *   (dropped);
  * - any RPC error → leave the status as is;
  * - `received` for longer than `stuckReceivedSecs` (the API's early chain check hit an RPC error and nobody
  *   resubmitted) → re-run that check: validated + job, rejected, or stay received (re-touched so it is retried
@@ -44,6 +47,8 @@ interface PendingRow {
   genesis: string;
   rebroadcasts: number;
   gasPrice: string | null;
+  /** tx hashes of the attempts this one replaced on the same genesis, oldest first */
+  olderHashes: string[];
 }
 
 interface Deps {
@@ -61,11 +66,17 @@ export async function reconcile(deps: { db: Db; rpc: RelayRpc; cfg: AppConfig; c
     await db.query(
       `SELECT o.id::int AS id, o.payload, a.id::int AS "attemptId", a.tx_hash AS "txHash", a.raw_tx AS raw,
               a.gas_nonce::int AS "gasNonce", a.genesis_hash AS genesis, a.rebroadcasts::int AS rebroadcasts,
-              a.gas_price::text AS "gasPrice"
+              a.gas_price::text AS "gasPrice",
+              COALESCE(older.hashes, ARRAY[]::text[]) AS "olderHashes"
        FROM orders o JOIN LATERAL (
          SELECT id, tx_hash, raw_tx, gas_nonce, genesis_hash, rebroadcasts, gas_price
          FROM transaction_attempts WHERE order_id = o.id ORDER BY id DESC LIMIT 1
        ) a ON true
+       LEFT JOIN LATERAL (
+         SELECT array_agg(t.tx_hash ORDER BY t.id) AS hashes
+         FROM transaction_attempts t
+         WHERE t.order_id = o.id AND t.id < a.id AND t.genesis_hash = a.genesis_hash
+       ) older ON true
        WHERE o.status IN ('submitted', 'pending_unknown')
        ORDER BY a.gas_nonce`,
     )
@@ -87,10 +98,17 @@ export async function reconcile(deps: { db: Db; rpc: RelayRpc; cfg: AppConfig; c
       if (await rpc.isKnownTransaction(r.txHash)) continue; // in the mempool: wait
       if ((await rpc.getTransactionCount("latest")) <= r.gasNonce) {
         changed += await replaceLostAttempt(deps, r, settle);
-      } else {
-        await db.query("UPDATE transaction_attempts SET status = 'dropped' WHERE tx_hash = $1", [r.txHash]);
-        if (await transition(db, r.id, ["submitted", "pending_unknown"], "rejected", "dropped: the relayer's gas nonce was used by another transaction; sign a new order")) changed++;
+        continue;
       }
+      // The nonce is spent — but not necessarily by something else: an attempt this one replaced may
+      // have landed after the replacement was written (the node re-learned the original, or a reorg
+      // brought its block back). Settle from the attempt that actually mined before giving up.
+      const mined = await findMined(rpc, r.olderHashes);
+      if (mined) {
+        if (await settle(r.id, mined.receipt.status === "success" ? "confirmed" : "reverted", mined.hash, mined.receipt.amountOut)) changed++;
+        continue;
+      }
+      changed += await giveUp(deps, r, "dropped: the relayer's gas nonce was used by another transaction; sign a new order");
     } catch {
       // RPC down or flaky: keep the current status and try again on the next pass
     }
@@ -98,7 +116,13 @@ export async function reconcile(deps: { db: Db; rpc: RelayRpc; cfg: AppConfig; c
   return changed;
 }
 
-/** Receipt found: move the order to its chain truth and mark the attempt mined. True when the order moved. */
+/**
+ * Receipt found: move the order to its chain truth, mark the attempt that mined and record amountOut —
+ * in ONE transaction, so a crash can never leave a terminal order whose attempt is still `broadcast`
+ * or whose amountOut is missing (the next pass no longer selects a terminal order).
+ * Every other attempt of the order shares the mined attempt's gas nonce and can never land, so it
+ * becomes `dropped` (which is also what releases the nonce in the unique index). True when the order moved.
+ */
 async function settleAttempt(
   deps: Deps,
   id: number,
@@ -106,11 +130,42 @@ async function settleAttempt(
   txHash: string,
   amountOut?: bigint,
 ): Promise<boolean> {
-  const moved = await transition(deps.db, id, ["submitted", "pending_unknown"], to, to === "reverted" ? "transaction reverted on chain" : undefined);
+  const moved = await withTransaction(deps.db, async (tx) => {
+    const ok = await transition(tx, id, ["submitted", "pending_unknown"], to, to === "reverted" ? "transaction reverted on chain" : undefined);
+    if (ok) {
+      // The hash that mined is the order's tx (an attempt this one replaced may be the one that landed).
+      await tx.query("UPDATE orders SET tx_hash = $2, amount_out = COALESCE($3, amount_out) WHERE id = $1", [
+        id,
+        txHash,
+        amountOut === undefined ? null : amountOut.toString(),
+      ]);
+    }
+    await tx.query(
+      "UPDATE transaction_attempts SET status = CASE WHEN tx_hash = $2 THEN 'mined' ELSE 'dropped' END WHERE order_id = $1 AND status <> 'mined'",
+      [id, txHash],
+    );
+    return ok;
+  });
   if (moved) deps.telemetry?.record({ event: "tx_settled", tx_hash: txHash, status: to, test_result: to });
-  await deps.db.query("UPDATE transaction_attempts SET status = 'mined' WHERE tx_hash = $1", [txHash]);
-  if (amountOut !== undefined) await deps.db.query("UPDATE orders SET amount_out = $2 WHERE id = $1", [id, amountOut.toString()]);
   return moved;
+}
+
+/** The order will not be relayed again: every attempt of it is `dropped` and the order is rejected, atomically. 1 when it moved. */
+async function giveUp(deps: Deps, r: PendingRow, reason: string): Promise<number> {
+  const moved = await withTransaction(deps.db, async (tx) => {
+    await tx.query("UPDATE transaction_attempts SET status = 'dropped' WHERE order_id = $1 AND status <> 'mined'", [r.id]);
+    return transition(tx, r.id, ["submitted", "pending_unknown"], "rejected", reason);
+  });
+  return moved ? 1 : 0;
+}
+
+/** The first of `hashes` (oldest first) the chain has a receipt for, or null. */
+async function findMined(rpc: RelayRpc, hashes: string[]): Promise<{ hash: string; receipt: Receipt } | null> {
+  for (const hash of hashes) {
+    const receipt = await rpc.getTransactionReceipt(hash as `0x${string}`);
+    if (receipt) return { hash, receipt };
+  }
+  return null;
 }
 
 /**
@@ -126,24 +181,27 @@ async function replaceLostAttempt(
 ): Promise<number> {
   const { db, rpc, cfg } = deps;
   if (r.rebroadcasts >= MAX_REBROADCASTS) {
-    await db.query("UPDATE transaction_attempts SET status = 'dropped' WHERE id = $1", [r.attemptId]);
+    const given = await giveUp(deps, r, `dropped: relay transaction lost after ${MAX_REBROADCASTS} fee-bumped rebroadcasts; sign a new order`);
     deps.telemetry?.record({ event: "tx_rebroadcast_exhausted", order_id: r.id, tx_hash: r.txHash, rebroadcasts: r.rebroadcasts });
-    return (await transition(db, r.id, ["submitted", "pending_unknown"], "rejected",
-      `dropped: relay transaction lost after ${MAX_REBROADCASTS} fee-bumped rebroadcasts; sign a new order`)) ? 1 : 0;
+    return given;
   }
   const { order, signature } = toSignedOrder(r.payload);
   // Prefer the fee recorded at signing time; fall back to the raw tx for rows written before 0004.
   const previous = r.gasPrice !== null ? BigInt(r.gasPrice) : (parseTransaction(r.raw).gasPrice ?? 0n);
   const gasPrice = bumpFee(previous);
   const { raw, hash } = await rpc.signTransaction(order, signature, r.gasNonce, gasPrice);
-  const ins = await db.query(
-    `INSERT INTO transaction_attempts (order_id, chain_id, genesis_hash, tx_hash, gas_nonce, sender, raw_tx, status, replaces_id, rebroadcasts, gas_price)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, 'signed', $8, $9, $10) RETURNING id::int AS id`,
-    [r.id, cfg.chainId, cfg.genesisHash.toLowerCase(), hash, r.gasNonce, rpc.sender.toLowerCase(), raw, r.attemptId, r.rebroadcasts + 1, gasPrice.toString()],
-  );
-  const attemptId = ins.rows[0].id as number;
-  await db.query("UPDATE transaction_attempts SET status = 'dropped' WHERE id = $1", [r.attemptId]);
-  await db.query("UPDATE orders SET tx_hash = $2, updated_at = now() WHERE id = $1 AND status IN ('submitted', 'pending_unknown')", [r.id, hash]);
+  // The replacement row, the attempt it replaces and the order's tx_hash are ONE write: a crash between
+  // them would leave a signed tx the order row does not know about (or a nonce reserved twice).
+  const attemptId = await withTransaction(db, async (tx) => {
+    const ins = await tx.query(
+      `INSERT INTO transaction_attempts (order_id, chain_id, genesis_hash, tx_hash, gas_nonce, sender, raw_tx, status, replaces_id, rebroadcasts, gas_price)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, 'signed', $8, $9, $10) RETURNING id::int AS id`,
+      [r.id, cfg.chainId, cfg.genesisHash.toLowerCase(), hash, r.gasNonce, rpc.sender.toLowerCase(), raw, r.attemptId, r.rebroadcasts + 1, gasPrice.toString()],
+    );
+    await tx.query("UPDATE transaction_attempts SET status = 'dropped' WHERE id = $1", [r.attemptId]);
+    await tx.query("UPDATE orders SET tx_hash = $2, updated_at = now() WHERE id = $1 AND status IN ('submitted', 'pending_unknown')", [r.id, hash]);
+    return ins.rows[0].id as number;
+  });
   await rpc.sendRawTransaction(raw);
   await db.query("UPDATE transaction_attempts SET status = 'broadcast' WHERE id = $1", [attemptId]);
   deps.telemetry?.record({ event: "tx_rebroadcast", order_id: r.id, tx_hash: hash, rebroadcasts: r.rebroadcasts + 1, gas_price: gasPrice.toString() });

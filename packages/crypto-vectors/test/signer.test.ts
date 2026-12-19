@@ -73,12 +73,17 @@ describe("lab wallet — SEC-N01", () => {
     expect(sig).toBe(await acct.signTypedData(typedData));
   });
 
-  test("signerPolicyOf: only a well-formed msb_zero section is honoured", () => {
+  test("signerPolicyOf: only a well-formed msb_zero section is honoured, a declared one is never downgraded", () => {
     expect(signerPolicyOf(undefined)).toEqual({ nonce: "deterministic", zero_msb_bits: 0 });
     expect(signerPolicyOf({ signer: { nonce: "msb_zero", zero_msb_bits: 8 } })).toEqual({ nonce: "msb_zero", zero_msb_bits: 8 });
-    expect(signerPolicyOf({ signer: { nonce: "msb_zero", zero_msb_bits: 0 } })).toEqual({ nonce: "deterministic", zero_msb_bits: 0 });
-    expect(signerPolicyOf({ signer: { nonce: "msb_zero", zero_msb_bits: "8" } })).toEqual({ nonce: "deterministic", zero_msb_bits: 0 });
+    // msb_zero the wallet cannot honour is a lie about SEC-N01 — refused, never downgraded, whatever
+    // the shape of the unusable bit count.
+    for (const bits of [0, -1, 129, 1.5, "8", null, undefined]) {
+      expect(() => signerPolicyOf({ signer: { nonce: "msb_zero", zero_msb_bits: bits } })).toThrow(/zero_msb_bits/);
+    }
+    // A section that does not declare the bias at all is not a claim: the safe default.
     expect(signerPolicyOf({ signer: { nonce: "whatever", zero_msb_bits: 8 } })).toEqual({ nonce: "deterministic", zero_msb_bits: 0 });
+    expect(signerPolicyOf({ signer: {} })).toEqual({ nonce: "deterministic", zero_msb_bits: 0 });
   });
 });
 
@@ -103,15 +108,20 @@ describe("verifier policy — SEC-V01", () => {
     await expect(recoverWithPolicy(digest, t, STRICT)).rejects.toThrow(/high-s/);
   });
 
-  test("check_range is dropped only when off; v is always checked", async () => {
+  test("check_range cannot be switched off — refused, never silently ignored; v is always checked", async () => {
     const sig = await acct.signTypedData(typedData);
     const zeroR = `0x${"00".repeat(32)}${sig.slice(66)}` as Hex;
     await expect(recoverWithPolicy(digest, zeroR, STRICT)).rejects.toThrow(); // recoverStrict: viem's own range check
     await expect(recoverWithPolicy(digest, zeroR, NO_LOW_S)).rejects.toThrow(/out of range/); // our explicit check
-    await expect(recoverWithPolicy(digest, zeroR, NO_RANGE)).rejects.toThrow(); // handed to recovery unvalidated
-    await expect(recoverWithPolicy(digest, zeroR, NO_RANGE)).rejects.not.toThrow(/out of range/);
+    // The recovery primitive rejects out-of-range scalars itself, so a policy that declares the range
+    // check off is refused instead of being accepted and ignored (it used to be a silent no-op).
+    for (const p of [NO_RANGE, { enforce_low_s: false, check_range: false }] as VerifierPolicy[]) {
+      await expect(recoverWithPolicy(digest, sig, p)).rejects.toThrow(/check_range cannot be disabled/);
+      await expect(recoverWithPolicy(digest, zeroR, p)).rejects.toThrow(/check_range cannot be disabled/);
+    }
+    // Length and v stay on for the only lax policy this implementation can express (low-s off).
     for (const bad of [`0x${sig.slice(2, 130)}00`, `0x${sig.slice(2, 130)}1e`, "0x1234", "0x"] as Hex[]) {
-      await expect(recoverWithPolicy(digest, bad, NO_RANGE)).rejects.toThrow();
+      await expect(recoverWithPolicy(digest, bad, NO_LOW_S)).rejects.toThrow();
     }
   });
 });

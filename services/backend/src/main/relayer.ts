@@ -3,6 +3,7 @@ import { loadConfig } from "../config.js";
 import { createPool } from "../db/pool.js";
 import { pruneRejectedOrders, PRUNE_AFTER_SECS } from "../db/prune.js";
 import { createLogger } from "../log.js";
+import { redactSecrets } from "../telemetry.js";
 import { loadGasAccount } from "../relayer/gasKey.js";
 import { reconcile } from "../relayer/reconcile.js";
 import { viemRelayRpc } from "../relayer/rpc.js";
@@ -47,7 +48,7 @@ for (;;) {
     }
     if (r === "idle") await new Promise((res) => setTimeout(res, 500));
   } catch (err) {
-    log.warn({ err: (err as Error).message }, "relay loop error");
+    log.warn({ err: redactSecrets(err) }, "relay loop error");
     await new Promise((res) => setTimeout(res, 2_000));
   }
 }

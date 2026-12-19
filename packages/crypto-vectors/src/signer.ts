@@ -121,14 +121,24 @@ export function signDigestWithNonce(digest: Hex, secret: Hex, k: bigint): Hex {
   return serializeSignature({ r: toHex(r, { size: 32 }), s: toHex(s, { size: 32 }), yParity });
 }
 
-/** Read the wallet's nonce policy from a /config body; anything unexpected is the safe default. */
+/**
+ * Read the wallet's nonce policy from a /config body; anything that does not declare a bias is the
+ * safe default.
+ *
+ * A section that DECLARES the bias must be honourable: `msb_zero` whose `zero_msb_bits` is not an
+ * integer in [1, 128] is refused, never downgraded — signing deterministically while the profile
+ * still claims SEC-N01 is off would be a lie about the deployed control. (The deployment profile
+ * loader is stricter still, deploy/profiles allows at most 32 bits; 128 is what this signer can
+ * express.) The deployed backend refuses such a profile at load time, so this is the second gate.
+ */
 export function signerPolicyOf(faults: unknown): SignerFault {
   const s = (faults as { signer?: { nonce?: unknown; zero_msb_bits?: unknown } } | undefined)?.signer;
-  const bits = s?.zero_msb_bits;
-  if (s?.nonce === "msb_zero" && typeof bits === "number" && Number.isInteger(bits) && bits >= 1 && bits <= 128) {
-    return { nonce: "msb_zero", zero_msb_bits: bits };
+  if (s?.nonce !== "msb_zero") return { nonce: "deterministic", zero_msb_bits: 0 };
+  const bits = s.zero_msb_bits;
+  if (typeof bits !== "number" || !Number.isInteger(bits) || bits < 1 || bits > 128) {
+    throw new Error("signer.nonce msb_zero needs an integer zero_msb_bits in [1, 128]");
   }
-  return { nonce: "deterministic", zero_msb_bits: 0 };
+  return { nonce: "msb_zero", zero_msb_bits: bits };
 }
 
 /** Typed data arrives over JSON-RPC as JSON, so uint/int fields are strings. Turn them back into bigint. */

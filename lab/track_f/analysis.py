@@ -10,7 +10,7 @@ the run and every rate is scored on the second half, so no reported rate is in-s
 
 import statistics
 
-from lab.common.stats import bootstrap_ci, mann_whitney_u
+from lab.common.stats import bootstrap_diff_ci, mann_whitney_u
 from lab.track_f.environment import timer_info
 from lab.track_f.holdout import heldout_report
 
@@ -27,14 +27,8 @@ def analyze(traces: list[dict], seed: int = 1) -> dict:
     m0, m1 = statistics.median(c0), statistics.median(c1)
     diff = m1 - m0
     effect = abs(diff) / _mad(c0 + c1)
-    # bootstrap CI of the median difference
-    import random
-    rng = random.Random(seed)
-    diffs = sorted(
-        statistics.median(rng.choices(c1, k=len(c1))) - statistics.median(rng.choices(c0, k=len(c0)))
-        for _ in range(1000)
-    )
-    ci = (diffs[25], diffs[974])
+    # bootstrap CI of the median difference (two independent class resamples per iteration)
+    ci = bootstrap_diff_ci(c1, c0, stat="median", iters=1000, seed=seed)
     _, p = mann_whitney_u(c0, c1)
     # Require the CI of the median difference to exclude 0 AND the difference to exceed TWO timer
     # ticks, so a 1–2 tick (≤~83 ns) scheduler artifact on a loaded host cannot false-positive.

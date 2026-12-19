@@ -46,9 +46,10 @@ guard M8 chặn class-level ở partially. Đây là nâng **chất lượng b�
 
 ## Corpus D8 (ctf-style)
 
-`data/public-corpus/D8/` — 4 instance challenge (msb_known, lsb_known, window, linear): public key Q +
-chữ ký + tham số leak công khai, **không** chứa `d` hay nonce. Solver phải khôi phục d và được verify `dG==Q`.
-Bộ low-entropy/PRNG bổ sung (gợi ý củng cố, không bắt buộc bởi spec) **chưa có**; để mở.
+`data/public-corpus/D8/` — **9 artifact**: 4 instance challenge (msb_known, lsb_known, window, linear) và
+5 instance low-entropy/PRNG do `lab/corpus/d8_low_entropy.py` sinh (18/12/2026), trong đó **hai đối chứng âm**
+(`prng_mt19937_full_width`, `csprng_rfc6979`) không thu hồi được khoá. Mọi tệp chỉ chứa public key Q + chữ ký +
+tham số leak công khai, **không** chứa `d` hay nonce. Solver phải khôi phục d và được verify `dG==Q`.
 
 ## Chạy
 - `make test-eplus` (test-m9-style; test nặng P-521 đánh `slow`, mặc định bỏ qua).

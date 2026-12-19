@@ -8,9 +8,15 @@ machine the lab was developed on:
   * macOS (Apple Silicon): mach_absolute_time, ticks converted to ns by the timebase
     (125/3 ≈ 41.67 ns on M1). This host is NOT suitable for faithful CVE timing measurement; we
     record that explicitly and run the methodology on synthetic controls instead.
+  * Linux aarch64 (the host every committed Track F artifact was measured on): the same
+    clock_gettime(CLOCK_MONOTONIC) as x86_64, but the measured resolution is ~40 ns (25 MHz tick),
+    so `host_suitable_for_cve_timing` is false here too — see `describe_timing_host`, which is the
+    single place that decides suitability from (system, machine, measured resolution).
 """
 
 import ctypes
+import json
+import os
 import platform
 import shutil
 import subprocess
@@ -93,9 +99,6 @@ _CALIBRATED: dict | None = None
 
 def calibrated_timer(binary) -> dict | None:
     """Ask the compiled probe for its own clock calibration (`probe timer`). None if it cannot."""
-    import json
-    import subprocess
-
     try:
         out = subprocess.run([str(binary), "timer"], capture_output=True, text=True, timeout=60, check=True)
         info = json.loads(out.stdout.strip().splitlines()[-1])
@@ -127,7 +130,7 @@ def compiler_command() -> str:
     The SAME command is used for the vulnerable and the fixed build of a cycle, so the two runs
     differ only by the profile parameters, never by the toolchain.
     """
-    cc = (shutil.os.environ.get("CC") or "").strip()
+    cc = (os.environ.get("CC") or "").strip()
     if cc:
         return cc
     for cand in ("clang", "gcc", "cc"):
@@ -184,10 +187,3 @@ def describe_timing_host() -> dict:
         "host_suitable_for_cve_timing": suitable,
         "reason": reason,
     }
-
-
-def write_environment(path) -> None:
-    import json
-    from pathlib import Path
-
-    Path(path).write_text(json.dumps(describe_timing_host(), indent=2) + "\n")

@@ -24,6 +24,8 @@ const swapExecuted = getAbiItem({ abi: routerAbi, name: "SwapExecuted" });
 /**
  * One indexer pass. The checkpoint block hash is re-checked against the chain first; on mismatch
  * (local reset or reorg) the projection is rolled back and scanning restarts at deployBlock.
+ * The end block is read before and after the logs: if it moved while the batch was being read
+ * (reorg), nothing is written and the next pass redoes the range.
  * Events, order projection and checkpoint are written in one transaction.
  */
 export async function indexOnce(deps: IndexDeps): Promise<IndexResult> {
@@ -58,8 +60,13 @@ export async function indexOnce(deps: IndexDeps): Promise<IndexResult> {
   const latest = await client.getBlockNumber();
   if (from > latest) return { fromBlock: from, toBlock: latest, events: 0, rolledBack };
   const to = from + deps.batchSize - 1n < latest ? from + deps.batchSize - 1n : latest;
-  const logs = await client.getLogs({ address: cfg.router, event: swapExecuted, fromBlock: from, toBlock: to });
   const toBlock = await client.getBlock({ blockNumber: to });
+  const logs = await client.getLogs({ address: cfg.router, event: swapExecuted, fromBlock: from, toBlock: to });
+  // A reorg between the two reads would pair the logs of one branch with the checkpoint hash of another,
+  // and the next pass would then accept that checkpoint as canonical. Read the end block again: if it
+  // moved, write nothing — the next pass re-reads the same range on the chain as it is by then.
+  const toBlockAfter = await client.getBlock({ blockNumber: to });
+  if (toBlockAfter.hash !== toBlock.hash) return { fromBlock: from, toBlock: to, events: 0, rolledBack };
 
   const tx = await db.connect();
   try {

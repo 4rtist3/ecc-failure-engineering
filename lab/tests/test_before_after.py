@@ -2,7 +2,10 @@
 
 from pathlib import Path
 
-from lab.reporting.before_after import comparison, render_markdown
+import json
+import re
+
+from lab.reporting.before_after import FALLBACK_NOTE, comparison, render_markdown
 
 D7 = Path(__file__).resolve().parents[2] / "data" / "public-corpus" / "D7"
 
@@ -33,3 +36,31 @@ def test_comparison_marks_na_for_literature():
 def test_render_markdown():
     md = render_markdown(comparison(D7))
     assert "CVE-2015-7940" in md and "|" in md
+
+
+_VERSION = re.compile(r"\d+\.\d+(?:\.\d+)?[a-z]*")
+
+
+def test_every_dossier_has_a_column_builder():
+    """A new CVE must get a real column, not the verbatim fallback."""
+    assert not [r["cve"] for r in comparison(D7) if FALLBACK_NOTE in r["note"]]
+
+
+def test_versions_in_the_table_come_from_the_dossiers():
+    """The old table hard-coded `1.50`, `1.51`, `1.0.3`, …; every version must now be readable in the dossier."""
+    for row in comparison(D7):
+        d = json.loads((D7 / f"{row['cve']}.json").read_text())
+        att = d.get("attempt") or {}
+        columns = " ".join(str(d.get(k, "")) for k in ("affected", "fixed")) + " " + str(att.get("version", ""))
+        # a note may quote the dossier's own free text (reason / evidence notes) verbatim
+        notes = columns + " " + str(att.get("reason", "")) + " " + str((d.get("evidence") or {}).get("notes", ""))
+        for cell, allowed in ((row["vulnerable"], columns), (row["fixed"], columns), (row["note"], notes)):
+            for token in _VERSION.findall(cell):
+                assert token in allowed, (row["cve"], token, cell)
+
+
+def test_cells_are_markdown_safe():
+    for row in comparison(D7):
+        for key in ("vulnerable", "fixed", "note"):
+            assert "\n" not in row[key] and not row[key].endswith("|")
+            assert row[key], (row["cve"], key)

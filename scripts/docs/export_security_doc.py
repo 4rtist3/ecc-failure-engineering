@@ -64,10 +64,6 @@ def inline(text: str) -> list[Run]:
     return out
 
 
-def plain(runs: list[Run]) -> str:
-    return "".join(r.text for r in runs)
-
-
 def _is_table_sep(line: str) -> bool:
     cells = [c.strip() for c in line.strip().strip("|").split("|")]
     return bool(cells) and all(re.fullmatch(r":?-{3,}:?", c) for c in cells)

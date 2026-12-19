@@ -11,16 +11,11 @@ Nonces are generated plain-Python so the leaked bits are exactly the recorded va
 goes through recover_hnp (recentered) and is verified on the curve (dG == Q).
 """
 
-import hashlib
 import random
 
 from lab.common.ec import Curve, mul
+from lab.common.hashing import message_hash
 from lab.track_e.lattice import recover_hnp
-
-
-def _h(msg: bytes, n: int) -> int:
-    e = int.from_bytes(hashlib.sha256(msg).digest(), "big")
-    return e >> max(0, 256 - n.bit_length())
 
 
 def _sign_known(c: Curve, count: int, high_bits: int, low_bits: int, seed: int):
@@ -39,7 +34,7 @@ def _sign_known(c: Curve, count: int, high_bits: int, low_bits: int, seed: int):
         if R is None:
             continue
         r = R[0] % n
-        h = _h(f"km-{seed}-{i}".encode(), n)
+        h = message_hash(f"km-{seed}-{i}".encode(), n)
         s = pow(k, -1, n) * (h + r * d) % n
         if not (r and s):
             continue

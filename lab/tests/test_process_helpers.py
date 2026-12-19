@@ -9,7 +9,6 @@ fail at random in the NEXT backend test run.
 import os
 import subprocess
 import time
-from pathlib import Path
 
 import pytest
 
@@ -22,10 +21,20 @@ pytestmark = pytest.mark.skipif(os.name != "posix", reason="pgrep/kill")
 def _spawn_tree() -> tuple[subprocess.Popen, list[int]]:
     """launcher -> shell -> sleep, sleep  (three generations, like npx -> tsx -> node)."""
     root = subprocess.Popen(["bash", "-c", 'bash -c "sleep 60 & sleep 60 & wait" & wait'])
-    time.sleep(0.4)
-    kids = subprocess.run(["pgrep", "-P", str(root.pid)], capture_output=True, text=True).stdout.split()
-    leaves = [int(x) for k in kids for x in subprocess.run(["pgrep", "-P", k], capture_output=True, text=True).stdout.split()]
-    return root, [int(k) for k in kids] + leaves
+    # poll until all three generations exist instead of sleeping a fixed time: a loaded runner is slower
+    # than any delay chosen here, and a fixed sleep is exactly how this test used to flake
+    deadline = time.monotonic() + 10
+    family: list[int] = []
+    while time.monotonic() < deadline:
+        kids = subprocess.run(["pgrep", "-P", str(root.pid)], capture_output=True, text=True).stdout.split()
+        leaves = [int(x) for k in kids
+                  for x in subprocess.run(["pgrep", "-P", k], capture_output=True, text=True).stdout.split()]
+        family = [int(k) for k in kids] + leaves
+        if len(family) >= 3:
+            break
+        time.sleep(0.05)
+    assert len(family) >= 3, f"the three-generation tree never appeared (saw {family})"
+    return root, family
 
 
 def _alive(pid: int) -> bool:
@@ -44,11 +53,13 @@ def test_killing_only_the_launcher_leaves_the_program_running(lib):
     root, family = _spawn_tree()
     try:
         subprocess.run(["kill", str(root.pid)], capture_output=True)
-        time.sleep(0.3)
+        root.wait(timeout=10)  # the launcher is really gone (and reaped) — no fixed sleep to race with
         assert any(_alive(p) for p in family), "if this fails the OS reaped the children and the regression test is moot"
     finally:
-        for p in [*family, root.pid]:
+        for p in family:
             subprocess.run(["kill", "-9", str(p)], capture_output=True)
+        if root.poll() is None:
+            subprocess.run(["kill", "-9", str(root.pid)], capture_output=True)
 
 
 def test_stop_tree_ends_every_generation(lib):

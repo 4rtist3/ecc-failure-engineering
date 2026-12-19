@@ -7,11 +7,8 @@ from pathlib import Path
 import pytest
 
 from lab.common.curves import load_d1
-from lab.corpus.d1_enrich import discriminant_ok, enrich_curve, factorize, point_on_curve
-from lab.corpus.d2_benchmark import build_d2
+from lab.corpus.d1_enrich import discriminant_ok, factorize, point_on_curve
 from lab.corpus.d3_signatures import SETS, build_set
-from lab.corpus.d4_enrich import build_d4
-from lab.corpus.d5_verification import build_d5
 from lab.corpus.d6_timing import DEFAULT_TRACES_PER_CLASS, build_d6, compiler
 from lab.corpus.registry import build_registry
 from lab.cve.catalog import CATALOG
@@ -126,12 +123,12 @@ def test_d2_slope_grows_with_n():
     assert bsgs[16] < bsgs[20] < bsgs[24]
 
 
-def test_d3_has_biased_sets_negative_controls_and_no_ground_truth():
-    from lab.corpus.d3_signatures import NEGATIVE_CONTROLS
+def test_d3_has_biased_sets_controls_and_no_ground_truth():
+    from lab.corpus.d3_signatures import CONTROL_SETS
 
     ids = {s["set_id"] for s in D3["sets"]}
     assert {s[0] for s in SETS} <= ids
-    assert set(NEGATIVE_CONTROLS) <= ids
+    assert set(CONTROL_SETS) <= ids
     text = json.dumps(D3)
     for forbidden in ('"d":', '"k":', '"private_key"', '"nonce":', '"seed"'):
         assert forbidden not in text
@@ -144,7 +141,7 @@ def test_d3_has_biased_sets_negative_controls_and_no_ground_truth():
             assert 0 < int(sig["r"]) < c.n and 0 < int(sig["s"]) < c.n
         if s.get("control") == "negative_no_bias_rfc6979":
             assert s["nonce_class"] == "rfc6979_deterministic" and not any(x["repeated_r"] for x in s["signatures"])
-        if s.get("control") == "negative_full_nonce_reuse":
+        if s.get("control") == "positive_algebraic_nonce_reuse":
             assert len({x["r"] for x in s["signatures"]}) == 1 and s["signatures"][1]["repeated_r"] is True
             # algebraic recovery from the public pair works and matches Q (no secret in artifact)
             c_ = c
@@ -157,7 +154,12 @@ def test_d3_has_biased_sets_negative_controls_and_no_ground_truth():
 
 
 def test_d3_public_artifact_has_no_key_seed():
-    """Truth isolation: the key-generation seed regenerates d and the nonces, so it must not ship."""
+    """The artifact ships no key material: no d/k/nonce/seed field and no seed VALUE.
+
+    The generator's seeds ARE committed in `lab/corpus/d3_signatures.py` — these are lab keys, so
+    the corpus is regenerable from source by design; what must never reach the public artifact is
+    the key/nonce material itself, and the emitted `ground_truth` says exactly that.
+    """
     def keys(o):
         if isinstance(o, dict):
             for k, v in o.items():
@@ -221,6 +223,13 @@ def test_d6_has_100k_measured_traces_with_cycles_and_separation():
     assert meta["traces_per_class"] == DEFAULT_TRACES_PER_CLASS == 25_000
     assert meta["collector"] == "native-c"
     assert meta["cycles_counter"] in {"rdtsc", "cntvct_el0"}
+    # the column name is the spec's, the unit is not core cycles — both stated next to the data
+    assert meta["cpu_cycles_unit"] == {"rdtsc": "rdtsc_ticks", "cntvct_el0": "cntvct_el0_ticks"}[meta["cycles_counter"]]
+    assert "not comparable" in meta["cpu_cycles_vs_d2"]
+    assert "timestamp_ns" in meta["spec_field_mapping"]
+    # Revised spec §12 D6 minimum fields (timestamp stored with a unit suffix) plus the two extra columns
+    assert set(D6[0]) == {"operation", "curve", "build", "mitigation", "trial", "cpu_cycles", "timestamp_ns",
+                          "leakage_label", "wall_time_ns", "target"}
     assert meta["host_suitable_for_cve_timing"] is False  # a stand-in workload, never sold as a CVE measurement
     for r in D6:
         for k in ("operation", "curve", "build", "mitigation", "trial", "cpu_cycles",
@@ -305,7 +314,11 @@ def test_d6_builder_native_small_run_matches_the_committed_shape(tmp_path):
     meta = json.loads(meta_path.read_text())
     assert len(rows) == 100 and meta["total_traces"] == 100
     assert meta["collector"] == "native-c" and meta["compiler"]
-    assert all(isinstance(r["cpu_cycles"], int) for r in rows) if meta["cycles_counter"] != "none" else True
+    if meta["cycles_counter"] != "none":
+        assert all(isinstance(r["cpu_cycles"], int) for r in rows)
+    else:
+        # no hardware counter on this architecture: the column must stay null, never 0 and never estimated
+        assert all(r["cpu_cycles"] is None for r in rows)
     assert {k for k in rows[0]} == {k for k in D6[0]}  # same shape as the committed corpus
 
 

@@ -29,16 +29,22 @@ Quy tắc (xem `evidence/README.md`):
    `git_commit` của run nguồn; chỉ khi run nguồn không ghi commit thì mới gắn commit trích xuất và khai báo
    `git_commit` trong `rewritten`.
 6. Artifact **độc lập** (không có run manifest, nên không có `artifacts[]` để dựa vào) chỉ được sao chép khi
-   tên file nằm trong danh sách cho phép riêng (`sweep_n.json`, `lattice_profile.json`, và bộ bằng chứng Track F
-   `TRACK_F_EVIDENCE_FILES`); đường dẫn tuyệt đối trỏ vào repo được viết lại thành tương đối và ghi vào
-   `rewritten`. File không có gì để viết lại được sao chép **nguyên byte**.
+   tên file nằm trong danh sách cho phép riêng (`sweep_n.json`, `sweep_q.json`, `lattice_profile.json`, lưới E05
+   `sweep.json` lọc theo hình dạng, và bộ bằng chứng Track F `TRACK_F_EVIDENCE_FILES`); đường dẫn tuyệt đối trỏ
+   vào repo được viết lại thành tương đối và ghi vào `rewritten`. File không có gì để viết lại được sao chép
+   **nguyên byte**.
+7. `evidence/run-index.json`: phép chiếu **đã commit** của `runs/**/manifest.json` (chỉ trường được phép, giữ cả
+   run failed/timed_out). Đây là thứ `lab.reporting.thesis` / `portfolio` đọc — `runs/` bị `.gitignore` nên báo
+   cáo không thể đọc nó và vẫn tái lập được từ một bản clone sạch.
+8. `evidence/cve/<cve>/*.stdout.json` **không** do script này sinh hay dọn: chúng là stdout thô của chính bản
+   dựng thật (`lab.cve.reproductions.*.attempt(raw_log_dir=…)`), script chỉ **lập chỉ mục** chúng. Chạy lại
+   reproduction trước, rồi mới chạy script này.
 
 Script dừng (SystemExit) ngay khi một quy tắc bị vi phạm — không bao giờ "sửa cho qua".
 """
 
 from __future__ import annotations
 
-import hashlib
 import json
 import os
 import shutil
@@ -78,29 +84,11 @@ except Exception as exc:  # noqa: BLE001 - thiếu jsonschema thì bỏ qua bư�
     validate = None
     VALIDATE_SKIP_REASON = f"{type(exc).__name__}: {exc}"
 
-
-def sha256_file(path: Path) -> str:
-    h = hashlib.sha256()
-    with open(path, "rb") as f:
-        for chunk in iter(lambda: f.read(1 << 16), b""):
-            h.update(chunk)
-    return h.hexdigest()
-
-
-def git_commit() -> tuple[str, str]:
-    """(commit, nguồn) — `$GIT_COMMIT`, else `git rev-parse HEAD`, else "unknown". Không bao giờ bịa."""
-    env = os.environ.get("GIT_COMMIT", "").strip()
-    if env:
-        return env, "env GIT_COMMIT"
-    try:
-        proc = subprocess.run(["git", "-C", str(ROOT), "rev-parse", "HEAD"],
-                              capture_output=True, text=True, timeout=10, check=False)
-    except (OSError, subprocess.SubprocessError) as exc:
-        return "unknown", f"git không chạy được ({type(exc).__name__})"
-    out = proc.stdout.strip()
-    if proc.returncode == 0 and out:
-        return out, "git rev-parse HEAD"
-    return "unknown", "git rev-parse HEAD thất bại"
+# Bắt buộc (không bắt lỗi): báo cáo đọc `evidence/run-index.json`, nên thiếu module này thì script phải dừng.
+sys.path.insert(0, str(ROOT))
+from lab.common.environment import git_commit  # noqa: E402
+from lab.common.hashing import sha256_file  # noqa: E402
+from lab.reporting.portfolio import write_run_index  # noqa: E402
 
 
 def rel_under_runs(path: Path) -> Path:
@@ -334,6 +322,69 @@ def source_runs_commit(entries: list[dict]) -> tuple[str | None, str]:
     return None, "không tìm thấy environment.json của run nguồn"
 
 
+def _newest_standalone(pattern: str, accept) -> Path | None:
+    """Newest file under `runs/` matching `pattern` whose parsed JSON passes `accept` (unreadable ones skipped)."""
+    for path in sorted(RUNS.glob(pattern), reverse=True):
+        try:
+            data = json.loads(path.read_text())
+        except (OSError, ValueError):
+            continue
+        if accept(data):
+            return path
+    return None
+
+
+def extract_sweep_q() -> list[dict]:
+    """Sweep Q của Track D mới nhất (`sweep_q.json`): tỉ lệ thành công theo ngân sách truy vấn oracle."""
+    src = _newest_standalone("track-d/*/sweep_q.json", lambda d: isinstance(d, dict) and bool(d.get("rows")))
+    if src is None:
+        return []
+    dst_dir = EVIDENCE / src.parent.relative_to(RUNS)
+    dst_dir.mkdir(parents=True, exist_ok=True)
+    dst = dst_dir / src.name
+    return [entry(dst, src, rewrite_standalone(src, dst), "sweep", manifest=None,
+                  note="sweep tham số Q (ngân sách truy vấn oracle) của Track D; không đọc deploy/profiles/*.yaml "
+                       "nên không có run manifest")]
+
+
+def extract_e05_sweep() -> list[dict]:
+    """Lưới E05 mới nhất (`sweep.json` có `config` + `success_rate` trong mọi row).
+
+    Cùng tên file với `sweep.json` của vòng lặp (một row mỗi seed, không có `config`) nên phải lọc theo
+    hình dạng — xem `lab.reporting.charts.is_e05_sweep`.
+    """
+    def is_grid(d) -> bool:
+        rows = d.get("rows") if isinstance(d, dict) else None
+        return (isinstance(rows, list) and bool(rows)
+                and all(isinstance(r, dict) and isinstance(r.get("config"), dict) and "success_rate" in r
+                        for r in rows))
+
+    src = _newest_standalone("track-e/*/sweep.json", is_grid)
+    if src is None:
+        return []
+    dst_dir = EVIDENCE / src.parent.relative_to(RUNS)
+    dst_dir.mkdir(parents=True, exist_ok=True)
+    dst = dst_dir / src.name
+    return [entry(dst, src, rewrite_standalone(src, dst), "sweep", manifest=None,
+                  note="lưới E05 (model × curve × số chữ ký) của Track E; không đọc deploy/profiles/*.yaml "
+                       "nên không có run manifest")]
+
+
+def index_cve_raw_logs() -> list[dict]:
+    """Index the raw stdout of the CVE reproductions (`evidence/cve/<cve>/*.stdout.json`).
+
+    These files are written by the reproduction itself (`lab.cve.reproductions.*.attempt(raw_log_dir=…)`),
+    not copied out of `runs/`, so there is no source run to hash — the file IS its own source. They are
+    what makes a `real_build` dossier verifiable: `evidence.relative_path` points here, never at the
+    dossier itself.
+    """
+    out: list[dict] = []
+    for path in sorted((EVIDENCE / "cve").rglob("*.stdout.json")):
+        out.append(entry(path, path, [], "cve-raw-log", manifest=None,
+                         note="stdout thô của bản dựng thật (CVE reproduction), không phải bản sao từ runs/"))
+    return out
+
+
 def main() -> int:
     if not RUNS.is_dir():
         raise SystemExit(f"không có {RUNS}")
@@ -352,6 +403,15 @@ def main() -> int:
     entries += sweep
     if sweep:
         print(f"sweep N: {sweep[0]['path']}")
+    for label, fn in (("sweep Q", extract_sweep_q), ("sweep E05", extract_e05_sweep)):
+        got = fn()
+        entries += got
+        if got:
+            print(f"{label}: {got[0]['path']}")
+    raw_logs = index_cve_raw_logs()
+    entries += raw_logs
+    if raw_logs:
+        print(f"raw log CVE: {len(raw_logs)} file")
     profile = extract_lattice_profile(commit)
     entries += profile
     if profile:
@@ -368,7 +428,8 @@ def main() -> int:
         "extracted_at": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "source_root": "runs",
         "selection": "cycle mới nhất theo tên của mỗi track D/E/F/G + hai run phía của nó + sweep N P-521 mới nhất"
-                     " + hồ sơ lattice Track E mới nhất + bằng chứng Track F của run không có manifest mới nhất",
+                     " + sweep Q Track D mới nhất + lưới E05 Track E mới nhất + hồ sơ lattice Track E mới nhất"
+                     " + bằng chứng Track F của run không có manifest mới nhất + stdout thô của các CVE reproduction",
         "source_runs_git_commit": src_commit,
         "source_runs_git_commit_basis": src_basis,
         "schema_validated": validate is not None,
@@ -377,7 +438,9 @@ def main() -> int:
     if validate is None:
         index["schema_validation_skipped"] = VALIDATE_SKIP_REASON
     dump(index, EVIDENCE / "index.json")
+    write_run_index(RUNS, EVIDENCE / "run-index.json", git_commit=commit)
     print(f"git_commit={commit} ({commit_source}); {len(entries)} file; index: evidence/index.json")
+    print("run index: evidence/run-index.json")
     return 0
 
 

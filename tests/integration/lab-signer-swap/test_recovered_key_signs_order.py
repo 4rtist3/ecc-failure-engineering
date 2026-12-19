@@ -11,8 +11,6 @@ from lab.common.curves import load_d1
 from lab.common.eip712 import recover_strict, swap_order_digest
 from lab.track_e.hnp import biased_signatures, recover_msb
 
-INTEGRATION_STATUS = "crypto_verified; on_chain_execution=integration_incomplete(M4/U07)"
-
 _DOMAIN = {"name": "ECCLabSwapRouter", "version": "1", "chainId": "31337",
            "verifyingContract": "0x5FbDB2315678afecb367f032d93F642f64180aa3"}
 

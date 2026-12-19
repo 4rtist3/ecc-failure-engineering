@@ -203,7 +203,11 @@ services:
       DOCKER_IMAGE_DIGEST_LAB_RUNNER: ${DOCKER_IMAGE_DIGEST_LAB_RUNNER:-}
     volumes:
       # Narrow mounts only: NEVER the repo root (that would expose runtime/secrets and deploy/certs).
-      - ../../lab:/w/lab
+      # :ro — no lab code writes into its own tree at run time (evidence goes to /w/runs, truth and build
+      # scratch to the /w/runtime tmpfs). The only writers are host-side refresh scripts that mount the
+      # worktree themselves (scripts/d5_bc_refresh.sh, scripts/d5_node_forge_refresh.sh,
+      # `python -m lab.track_d.p256_points`), never this service.
+      - ../../lab:/w/lab:ro
       - ../../runs:/w/runs
       - ../../data:/w/data:ro
       - ../profiles:/w/deploy/profiles:ro

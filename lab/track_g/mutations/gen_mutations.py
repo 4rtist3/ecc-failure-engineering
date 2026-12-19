@@ -10,6 +10,8 @@ from lab.common.ec import mul
 from lab.common.eip712 import swap_order_digest
 from lab.common.secp256k1 import CURVE, is_low_s, sign
 
+# Fixed LAB key and nonce of the D5 corpus: public, deterministic fixtures so the mutation corpus
+# regenerates byte-identically from source. Never a production key (docs/report/responsible-use.md).
 _D = 0x9A7C4F2E11B3D8A6F50C9E7B2D14A6380F5C1E9B7A3D20F84C6E1B5A9D3F70C2
 _K = 0x4D1F8B3E6A2C9057E1B4D7A0F3C6912E5A8D0B47F2E9C6315A4D7B0E3F1C8A62
 

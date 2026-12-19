@@ -86,11 +86,11 @@ Ngày: 2026-12-03. Nhánh `m8`. Registry: `data/public-corpus/registry.json`
 
 | # | Tiêu chí | Bằng chứng | Trạng thái |
 |---|---|---|---|
-| 1 | Registry phủ đủ D1–D7 | `test_registry_has_all_seven` | PASS |
+| 1 | Registry phủ đủ D1–D8 | `test_registry_covers_d1_to_d8` | PASS |
 | 2 | Mỗi corpus có nhãn ∈ {historical, synthetic, ctf-style} | `CORPUS_LABELS`, schema enum | PASS |
-| 3 | SHA-256 + size mọi artifact có trên đĩa khớp | `test_sha256_matches_disk` | PASS |
+| 3 | SHA-256 + size mọi artifact có trên đĩa khớp | `test_every_artifact_hash_matches_disk` | PASS |
 | 4 | Nhãn ngoài enum bị từ chối | `test_label_enum_rejects_unknown` + schema | PASS |
-| 5 | D7 = sáu dossier historical, truy được provenance | `D7/*.json`, label historical | PASS |
+| 5 | D7 = bảy dossier historical, truy được provenance | `D7/*.json`, label historical | PASS |
 | 6 | Tái lập: `run_h --live` sinh lại dossier + registry | `run_h.run(live)` | PASS |
 
 ### Phân nhãn corpus
@@ -128,7 +128,7 @@ Ngày: 2026-12-02. Nhánh `m5`. Chạy: `make test-m5` (45 test Python cho D/G/b
 |---|---|---|---|
 | 1 | D4 có valid controls + lớp invalid/subgroup theo từng curve | `test_track_d_generator.py`; `data/public-corpus/D4/points.json` | PASS |
 | 2 | Target vulnerable cho observable đúng threat model; debug không cấp cho solver | `oracle_runner` chỉ phát accept/reject; truth 0700 | PASS |
-| 3 | Ghi tổng query, ambiguity, số candidate, phạm vi suy ra | `metrics.oracle_queries`, `candidate.detail.residues/ambiguous` | PASS |
+| 3 | Ghi tổng query, ambiguity, số candidate, phạm vi suy ra | `metrics.oracle_queries`, `candidate.detail.residues/ambiguous/rejected` | PASS |
 | 4 | Full key chỉ công nhận khi evaluator xác minh; partial ghi riêng | `evaluate_key_recovery` (dG==Q + fingerprint); solver báo `d=null` khi thiếu | PASS |
 | 5 | Fixed chặn input sai trước sensitive op, valid vẫn chạy | `test_track_d_oracle.py` (fixed reject + honest path accept) | PASS |
 | 6 | Tách ảnh hưởng confidentiality envelope vs quyền ký ví | `run_d.compare(...)["impact"]`; `docs/experiments/track-d.md` §D05 | PASS |

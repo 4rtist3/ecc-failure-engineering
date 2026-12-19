@@ -27,6 +27,7 @@ from lab.common.x25519_rules import (
     X25519Rejected,
     clamp,
     decode_u,
+    differential,
     encode_u_raw,
     is_all_zero,
     shared_secret_legacy,
@@ -348,3 +349,18 @@ def test_clamp_matches_rfc7748_decode_scalar():
     assert s >> 255 == 0
     assert (s >> 254) & 1 == 1
     assert s == int.from_bytes(bytes([k[0] & 248]) + k[1:31] + bytes([(k[31] & 127) | 64]), "little")
+
+
+def test_differential_agrees_with_the_reference_verdicts():
+    """`differential` derives both verdicts from ONE ladder run; the two reference policy functions
+    each run their own, and the fast path must agree with them on every input the module can meet."""
+    k = bytes.fromhex("77076d0a7318a57d3c16c17251b26645df4c2f87ebc0992ab177fba51db92c2a")
+    us = [*LOW_ORDER_U_ENCODED, encode_u_raw(2), encode_u_raw(P - 2), encode_u_raw(9),
+          b"", b"\x09" * 31, b"\x09" * 33]
+    for u in us:
+        d = differential(k, u)
+        assert d["validate_u"] == validate_u(u)[1], u.hex()
+        assert d["strict"] == verdict_strict(k, u), u.hex()
+        assert d["legacy"] == verdict_legacy(k, u), u.hex()
+        assert d["legacy_all_zero"] is (is_all_zero(shared_secret_legacy(k, u))
+                                        if d["legacy"] == "accept" else None), u.hex()

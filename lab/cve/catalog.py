@@ -2,7 +2,10 @@
 
 Affected/fixed versions are taken from NVD / CERT-EU / vendor advisories, NOT from the
 proposal. Notably go-jose's fix is 1.0.4 (the proposal's 1.0.5 was a Debian packaging
-version, not the upstream fix). CWE/precondition/root-cause/impact follow the Revised spec §12 D7.
+version, not the upstream fix). Precondition/root-cause/impact follow the Revised spec §12 D7.
+`cwe` is the weakness the PRIMARY source assigns (NVD where NVD has one); where the report's own
+failure-class taxonomy uses a different CWE for the same class, `note` says so instead of leaving
+the two to be read as a contradiction.
 """
 
 from dataclasses import dataclass
@@ -22,6 +25,7 @@ class CveMeta:
     precondition: str
     root_cause: str
     impact: str
+    note: str = ""  # optional provenance note (carried into dossier.provenance.note)
 
 
 CATALOG: list[CveMeta] = [
@@ -70,28 +74,37 @@ CATALOG: list[CveMeta] = [
         sources=(
             "https://nvd.nist.gov/vuln/detail/CVE-2024-31497",
             "https://cert.europa.eu/publications/security-advisories/2024-039/",
+            "https://www.chiark.greenend.org.uk/~sgtatham/putty/wishlist/vuln-p521-bias.html",
         ),
-        cwe="CWE-330",
+        cwe="CWE-338",
         precondition="PuTTY 0.68-0.80 signs with a P-521 key; about 60 signatures are observable.",
         root_cause="Deterministic nonce generation leaves the top 9 bits of the 512-bit nonce zero.",
         impact="ECDSA private-key recovery via lattice HNP; affected keys must be replaced.",
+        note="NVD (primary) assigns CWE-338 (cryptographic weak PRNG); the report's failure-class "
+             "taxonomy uses CWE-330 (insufficiently random values) for the biased-nonce class. "
+             "NVD's structured range is 0.68 to before 0.81.",
     ),
     CveMeta(
         cve="CVE-2024-13176",
         component="OpenSSL",
         language="c",
-        affected="<3.0.16 / <3.1.8 / <3.2.4 / <3.3.3",
-        fixed="3.0.16, 3.1.8, 3.2.4, 3.3.3, 3.4.1",
+        affected="1.0.2-<1.0.2zl / 1.1.1-<1.1.1zb / 3.0.0-<3.0.16 / 3.1.0-<3.1.8 / "
+                 "3.2.0-<3.2.4 / 3.3.0-<3.3.3 / 3.4.0-<3.4.1",
+        fixed="1.0.2zl, 1.1.1zb, 3.0.16, 3.1.8, 3.2.4, 3.3.3, 3.4.1",
         vuln_class="timing side-channel in ECDSA signing (~300ns; leaks when top word of inverted nonce is zero)",
         track="F",
         sources=(
             "https://nvd.nist.gov/vuln/detail/CVE-2024-13176",
+            "https://openssl-library.org/news/secadv/20250120.txt",
             "https://groups.google.com/a/openssl.org/g/openssl-announce/c/kV3rF1Zd9RU",
         ),
-        cwe="CWE-208",
+        cwe="CWE-385",
         precondition="Local timing measurement of OpenSSL ECDSA signing on an affected build, especially P-521.",
         root_cause="Signing time varies with the top word of the nonce inverse.",
         impact="Partial nonce leakage; key recovery with enough local measurements.",
+        note="NVD assigns CWE-385 (covert timing channel); the report's failure-class taxonomy uses "
+             "CWE-208 (observable timing discrepancy) for the same timing class. The seven affected "
+             "branches are NVD's structured ranges; the vendor advisory names the 3.0-3.4 fixes.",
     ),
     CveMeta(
         cve="CVE-2026-26007",

@@ -1,9 +1,12 @@
 """V05 — 40–60p thesis skeleton: real evidence tables + author-prose markers, no secrets."""
 
 import json
+import re
 from pathlib import Path
 
-from lab.reporting.thesis import CHAPTERS, _cve_count, build_thesis
+from lab.reporting.thesis import (
+    CHAPTERS, _PENDING_NOTES, _cve_count, _load_prose, _milestones_table, build_thesis,
+)
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -11,7 +14,7 @@ ROOT = Path(__file__).resolve().parents[2]
 def test_thesis_has_all_chapters():
     md = build_thesis(ROOT)
     chapters = list(CHAPTERS)
-    chapters[5] = f"{_cve_count(ROOT / 'data' / 'public-corpus' / 'D7')} CVE historical"  # the one data-derived title
+    chapters[5] = f"CVE historical ({_cve_count(ROOT / 'data' / 'public-corpus' / 'D7')} CVE)"  # the one data-derived title
     for ch in chapters:
         assert f"# {ch}" in md or f"## {ch}" in md
 
@@ -19,7 +22,7 @@ def test_thesis_has_all_chapters():
 def test_thesis_embeds_real_counts():
     md = build_thesis(ROOT)
     n_cve = _cve_count(ROOT / "data" / "public-corpus" / "D7")
-    assert f"## {n_cve} CVE historical" in md  # the count comes from the dossiers on disk, never from a constant
+    assert f"## CVE historical ({n_cve} CVE)" in md  # the count comes from the dossiers on disk, never from a constant
     assert "Sáu CVE" not in md
     assert "reproduced" in md
     # the real reproduced count (2) appears in the CVE status table
@@ -38,14 +41,52 @@ def test_thesis_no_secret(tmp_path):
     # sanity: no obvious private-key markers
     assert "private_key" not in md.lower()
 
+    # …and the guard has to bite: build the same report from a root whose committed run index carries a
+    # planted key and raw observation payload, exactly the fields the whitelist exists to keep out.
+    planted_key = "0x" + "deadbeef" * 8
+    planted_payload = "PLANTED-OBSERVATION-PAYLOAD"
+    (tmp_path / "data").symlink_to(ROOT / "data", target_is_directory=True)
+    (tmp_path / "docs").symlink_to(ROOT / "docs", target_is_directory=True)
+    ev = tmp_path / "evidence"
+    ev.mkdir()
+    (ev / "extract_evidence.py").symlink_to(ROOT / "evidence" / "extract_evidence.py")  # a clone ships the extractor
+    (ev / "index.json").write_text(json.dumps({"entries": [], "extracted_at": "2026-01-01T00:00:00Z"}))
+    (ev / "run-index.json").write_text(json.dumps({"runs": [{
+        "run_id": "D-planted", "track": "D", "profile": "cycle", "status": "completed", "outcome": "recovered",
+        "private_key": planted_key, "d": planted_key, "observations": [planted_payload],
+        "attack_succeeded": True, "sample_count": 1, "controls": {"disabled": ["SEC-C01"]},
+        "created_at": "2026-01-01T00:00:00+00:00", "source_type": "synthetic", "curve": "toy", "build": "lab"}]}))
+    planted = build_thesis(tmp_path)
+    for secret in (planted_key, planted_payload, "private_key", "observations"):
+        assert secret not in planted, secret
+    assert "D-planted" in planted, "the run itself is still listed — only its payload is withheld"
+
+
+def test_registry_artifact_count_is_generated_not_typed():
+    """The corpus artifact count comes from `registry.json`, never from a number typed into the prose."""
+    reg = json.loads((ROOT / "data" / "public-corpus" / "registry.json").read_text())
+    expected = sum(len(e.get("artifacts", [])) for e in reg["entries"])
+    assert expected > 0
+    assert "{{REGISTRY_ARTIFACTS}}" in _load_prose(ROOT)[9], "chương 9 phải dùng token, không gõ tay số artifact"
+    md = build_thesis(ROOT)
+    assert f"gồm {expected} artifact" in md
+    assert "{{" not in md
+
 
 def test_thesis_has_published_milestones_with_honest_scope():
     text = build_thesis(ROOT)
     assert "So sánh với mốc công bố" in text
-    for needle in ("CVE-2024-31497", "Minerva", "TPM-FAIL", "~60 chữ ký", "~500 / 1200 / 2100", "~40.000 vết"):
+    for needle in ("CVE-2024-31497", "Minerva", "TPM-FAIL", "~60 chữ ký", "~500 / 1200 / 2100", "~40.000 chữ ký"):
         assert needle in text, needle
-    assert "trích từ đề bài" in text and "không tái hiện PuTTY" in text
+    # the published figures live in the Master proposal, not in the Revised assignment, and the proposal
+    # itself flags the Minerva/TPM-FAIL numbers as unverified
+    assert "Proposal_Master_Topic14_ECC_Format_v2.docx" in text
+    assert "trích từ bản đề xuất" in text and "không tái hiện PuTTY" in text
     assert "Vòng lặp đề bài" in text and "fixed_verified" in text
+    # the table must not go back to quoting traces or a constant-time patch that the source never mentions
+    table = _milestones_table()
+    assert "~40.000 chữ ký" in table and "Minerva giảm còn ~900 chữ ký" in table
+    assert "vết" not in table and "constant-time" not in table
 
 
 def test_thesis_evidence_appendix_is_generated_from_the_index():
@@ -62,3 +103,37 @@ def test_thesis_evidence_appendix_is_generated_from_the_index():
         assert f"`{e['path']}`" in md, e["path"]
     assert f"**{len(entries)} mục**" in md
     assert index["extracted_at"] in md
+
+
+def test_committed_report_is_exactly_what_the_generator_produces():
+    """`report.md` is generated, never hand-edited: a rebuild must be byte-identical."""
+    assert (ROOT / "docs" / "report" / "report.md").read_text() == build_thesis(ROOT)
+
+
+def test_report_is_reproducible_from_a_clean_clone(tmp_path):
+    """A clean clone has no `runs/` (gitignored) — the report must not depend on it.
+
+    The temp root symlinks every committed input (data/docs/evidence) and deliberately has no `runs/`,
+    so this fails the moment the generator reaches for a live run directory again.
+    """
+    for name in ("data", "docs", "evidence"):
+        (tmp_path / name).symlink_to(ROOT / name, target_is_directory=True)
+    assert not (tmp_path / "runs").exists()
+    assert build_thesis(tmp_path) == build_thesis(ROOT)
+
+
+def test_reported_word_count_is_the_real_word_count():
+    """The header states the length of the document it is part of — measured, not remembered."""
+    md = build_thesis(ROOT)
+    stated = re.search(r"Báo cáo dài \*\*(\d+) từ\*\*", md)
+    assert stated, "header phải ghi số từ của chính báo cáo"
+    assert int(stated.group(1)) == len(md.split())
+
+
+def test_pending_notes_have_no_dead_entries():
+    """A closed marker must not leave its description behind (the appendix table would advertise work that is done)."""
+    live = set()
+    for text in _load_prose(ROOT).values():
+        live.update(re.findall(r"<!--\s*PENDING:([a-z0-9][a-z0-9-]*)\s*-->", text))
+    assert live, "expected the three known open items to still be marked"
+    assert set(_PENDING_NOTES) == live, f"thừa: {set(_PENDING_NOTES) - live}; thiếu: {live - set(_PENDING_NOTES)}"

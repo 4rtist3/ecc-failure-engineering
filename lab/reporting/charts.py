@@ -8,7 +8,6 @@ regenerated from a clean clone.
 from __future__ import annotations
 
 import json
-import math
 from pathlib import Path
 
 import matplotlib
@@ -131,12 +130,28 @@ def chart_track_d_queries(comparison: dict, out: Path) -> Path:
     return _save(fig, out)
 
 
-def _track_d_sides(runs: Path) -> dict | None:
-    """{fault profile: side, "fixed": side} of the newest Track D cycle, each side read from its own comparison.json.
+def _sources(root: Path) -> list[Path]:
+    """Where run artifacts may live: the committed `evidence/` bundle first, then the live `runs/`.
 
-    The cycle runner writes each side as a run directory of its own; older layouts kept both sides in one
-    file, so the fallback merges the newest comparison.json files until both sides are present.
+    The report embeds these figures and may only cite what ships with the repo, so the committed copy
+    wins; `runs/` is gitignored and may hold a newer sweep that no committed artifact backs (the same
+    rule `thesis._track_d_q_sweep` follows). A clean clone only has `evidence/` — the same globs resolve
+    there because `evidence/extract_evidence.py` keeps the `runs/` layout (`evidence/track-e/<ts>/sweep_n.json`, …).
     """
+    return [p for p in (Path(root) / "evidence", Path(root) / "runs") if p.is_dir()]
+
+
+def _first_match(sources: list[Path], pattern: str, accept) -> tuple[Path | None, object]:
+    """Newest match in the first source that has one at all (the committed copy wins over live runs)."""
+    for base in sources:
+        path, data = _latest_matching(base, pattern, accept)
+        if path is not None:
+            return path, data
+    return None, None
+
+
+def _sides_from(runs: Path) -> dict:
+    """{fault profile: side, "fixed": side} read from one source root (see `_track_d_sides`)."""
     sides: dict = {}
     _, cyc = _latest_matching(runs, "cycles/D-*/cycle.json", lambda d: isinstance(d, dict) and bool(d.get("before")) and bool(d.get("after")))
     if cyc:
@@ -154,7 +169,23 @@ def _track_d_sides(runs: Path) -> dict | None:
                 sides.setdefault(k, v)
             if len(sides) >= 2:
                 break
-    return sides or None
+    return sides
+
+
+def _track_d_sides(sources: list[Path]) -> dict | None:
+    """Both sides of the newest Track D cycle, from the first source that has both (`_sources` order).
+
+    The cycle runner writes each side as a run directory of its own; older layouts kept both sides in one
+    file, so `_sides_from` merges the newest comparison.json files until both sides are present. A source
+    that only has one side never shadows a complete one further down the list.
+    """
+    partial: dict | None = None
+    for runs in sources:
+        sides = _sides_from(runs)
+        if len(sides) >= 2:
+            return sides
+        partial = partial or sides
+    return partial or None
 
 
 def _rate_chart(rows: list[dict], key: str, xlabel: str, title: str, out: Path, color: str, xlog: bool = False) -> Path:
@@ -184,11 +215,6 @@ def chart_success_vs_n(rows: list[dict], out: Path) -> Path:
 def chart_success_vs_q(rows: list[dict], out: Path) -> Path:
     return _rate_chart(rows, "Q", "oracle query budget Q (log)", "Track D — invalid-curve success vs Q (95% Wilson CI)",
                        out, _PALETTE[1], xlog=True)
-
-
-def _latest(root: Path, pattern: str) -> Path | None:
-    matches = sorted(root.glob(pattern))
-    return matches[-1] if matches else None
 
 
 def _latest_matching(root: Path, pattern: str, accept) -> tuple[Path | None, object]:
@@ -223,23 +249,23 @@ def write_charts(root: Path = ROOT, doc_dir: Path | None = None, dash_dir: Path 
             written.append(fn(data, base / name))
 
     d2 = json.loads((root / "data/public-corpus/D2/ecdlp-benchmarks.json").read_text())
-    d7 = {p.stem: json.loads(p.read_text())["status"] for p in (root / "data/public-corpus/D7").glob("CVE-*.json")}
     from lab.reporting.portfolio import cve_summary
     emit("baseline-scaling.png", chart_baseline_scaling, d2)
     emit("cve-status.png", chart_cve_status, cve_summary(root / "data/public-corpus/D7"))
     reg_path = root / "data/public-corpus/registry.json"
     if reg_path.exists():
         emit("corpus-coverage.png", chart_corpus_coverage, json.loads(reg_path.read_text()))
-    _, sweep_n = _latest_matching(root / "runs", "track-e/*/sweep_n.json", lambda d: isinstance(d, dict) and bool(d.get("rows")))
-    _, sweep = _latest_matching(root / "runs", "track-e/*/sweep.json", is_e05_sweep)
+    sources = _sources(root)
+    _, sweep_n = _first_match(sources, "track-e/*/sweep_n.json", lambda d: isinstance(d, dict) and bool(d.get("rows")))
+    _, sweep = _first_match(sources, "track-e/*/sweep.json", is_e05_sweep)
     if sweep_n:  # the P-521 N-around-the-bound sweep owns this figure; else fall back to the E05 grid
         emit("track-e-success-vs-n.png", chart_success_vs_n, sweep_n["rows"])
     elif sweep:
         emit("track-e-success-vs-n.png", chart_track_e_sweep, sweep["rows"])
-    _, sweep_q = _latest_matching(root / "runs", "track-d/*/sweep_q.json", lambda d: isinstance(d, dict) and bool(d.get("rows")))
+    _, sweep_q = _first_match(sources, "track-d/*/sweep_q.json", lambda d: isinstance(d, dict) and bool(d.get("rows")))
     if sweep_q:
         emit("track-d-success-vs-q.png", chart_success_vs_q, sweep_q["rows"])
-    sides = _track_d_sides(root / "runs")
+    sides = _track_d_sides(sources)
     if sides:
         emit("track-d-queries.png", chart_track_d_queries, sides)
     return written

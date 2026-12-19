@@ -2,7 +2,11 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
+import { hashTypedData, parseSignature, type Hex } from "viem";
+import { privateKeyToAccount } from "viem/accounts";
 import { expect, test } from "vitest";
+import { SECP256K1_N, recoverWithPolicy } from "@ecclab/crypto-vectors/policy";
+import { signerPolicyOf } from "@ecclab/crypto-vectors/signer";
 import { controlsOff, jwtCanonicalSignature, loadFaults, parseProfile, PROFILES_DIR, SAFE_FAULTS, verifierPolicy, type FaultParams } from "../../src/faults.js";
 
 const shipped = (p: string) => readFileSync(join(PROFILES_DIR, `${p}.yaml`), "utf8");
@@ -107,5 +111,50 @@ test("SEC-V01 is ONE control over two enforcement points: order signature policy
   for (const p of ["D_missing_validation", "E_nonce_bias", "F_vulnerable_build"]) {
     const f = parseProfile(shipped(p), p as FaultParams["profile"]);
     expect(verifierPolicy(f).jwtCanonical && verifierPolicy(f).orderLowS).toBe(true);
+  }
+});
+
+// anvil dev account #1 — the lab wallet's key (public by construction).
+const acct = privateKeyToAccount("0x59c6995e998f97a5a0044966f0945389dc9e86dae88c7a8412f4603b6b78690d");
+const typedData = {
+  domain: { name: "ECCLabSwapRouter", version: "1", chainId: 31337, verifyingContract: "0x0000000000000000000000000000000000000042" },
+  types: { SwapOrder: [{ name: "owner", type: "address" }, { name: "nonce", type: "uint256" }] },
+  primaryType: "SwapOrder",
+  message: { owner: acct.address, nonce: 1n },
+} as const;
+const digest = hashTypedData(typedData);
+/** High-s twin of a valid low-s signature: (r, n − s, v flipped). */
+const highSTwin = (sig: Hex): Hex => {
+  const { r, s, v } = parseSignature(sig);
+  return `0x${BigInt(r).toString(16).padStart(64, "0")}${(SECP256K1_N - BigInt(s)).toString(16).padStart(64, "0")}${(v === 27n ? 28 : 27).toString(16)}` as Hex;
+};
+
+test("no profile can declare a control off that the code still enforces", async () => {
+  // The two knobs that used to be able to lie: the range check (enforced by the recovery routine
+  // whatever the profile says) and a zero-bit bias (signed deterministically). Both lying profiles
+  // below used to parse cleanly — values and disabled_controls agreed, the code disagreed.
+  const rangeLie = shipped("fixed").replace("check_range: true", "check_range: false").replace("disabled_controls: []", "disabled_controls: [SEC-V01]");
+  expect(() => parseProfile(rangeLie, "fixed")).toThrow(/check_range cannot be false/);
+  const nonceLie = shipped("E_nonce_bias").replace("zero_msb_bits: 8", "zero_msb_bits: 0");
+  expect(() => parseProfile(nonceLie, "E_nonce_bias")).toThrow(/zero_msb_bits >= 1/);
+  // A verifier section whose only "off" knob is check_range switches nothing off...
+  expect(controlsOff({ ...SAFE_FAULTS, verifier: { enforce_low_s: true, check_range: false } }).size).toBe(0);
+  // ...and the library refuses that claim instead of ignoring it.
+  const sig = await acct.signTypedData(typedData);
+  await expect(recoverWithPolicy(digest, sig, { enforce_low_s: false, check_range: false })).rejects.toThrow(/check_range cannot be disabled/);
+
+  const zeroR = `0x${"00".repeat(32)}${sig.slice(66)}` as Hex;
+  for (const p of ["standard", "fixed", "D_missing_validation", "E_nonce_bias", "F_vulnerable_build", "G_weak_policy"] as const) {
+    const f = parseProfile(shipped(p), p);
+    // SEC-V01: the high-s twin passes the order verifier exactly when the profile declares SEC-V01 off.
+    const highSAccepted = await recoverWithPolicy(digest, highSTwin(sig), f.verifier).then(() => true, () => false);
+    expect(highSAccepted, p).toBe(f.disabled_controls.includes("SEC-V01"));
+    // ...and the range check holds under EVERY profile, whatever it declares.
+    await expect(recoverWithPolicy(digest, zeroR, f.verifier), p).rejects.toThrow();
+    // SEC-N01: the policy the lab wallet derives from the published /config body is the profile's own
+    // (no silent downgrade to deterministic).
+    const policy = signerPolicyOf({ signer: f.signer });
+    expect(policy, p).toEqual({ nonce: f.signer.nonce, zero_msb_bits: f.signer.zero_msb_bits });
+    expect(policy.nonce !== "deterministic", p).toBe(f.disabled_controls.includes("SEC-N01"));
   }
 });

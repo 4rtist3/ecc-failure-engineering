@@ -1,4 +1,3 @@
-import hashlib
 import json
 import random
 from pathlib import Path
@@ -6,6 +5,7 @@ from pathlib import Path
 from lab.common.adapter import AdapterInfo
 from lab.common.curves import TOY17
 from lab.common.ec import mul
+from lab.common.hashing import key_fingerprint
 
 
 class ToyKeyTarget:
@@ -19,7 +19,7 @@ class ToyKeyTarget:
 
     def prepare(self, config: dict, truth_dir: Path) -> None:
         (truth_dir / "private_key").write_text(str(self.d))
-        (truth_dir / "key_fingerprint").write_text(hashlib.sha256(str(self.d).encode()).hexdigest())
+        (truth_dir / "key_fingerprint").write_text(key_fingerprint(self.d))
         Qx, Qy = mul(TOY17, self.d, TOY17.G)
         (truth_dir / "public_key.json").write_text(json.dumps({"curve": "toy17", "Qx": str(Qx), "Qy": str(Qy)}))
 

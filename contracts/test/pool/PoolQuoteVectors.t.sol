@@ -36,7 +36,11 @@ contract PoolQuoteVectorsTest is Test {
             uint256 ro = _u(string.concat(p, ".reserveOut"));
             string memory expectKind = vm.parseJsonString(json, string.concat(p, ".expect"));
             if (keccak256(bytes(expectKind)) == keccak256("ok")) {
-                assertEq(h.getAmountOut(a, ri, ro), _u(string.concat(p, ".amountOut")), vm.parseJsonString(json, string.concat(p, ".id")));
+                assertEq(
+                    h.getAmountOut(a, ri, ro),
+                    _u(string.concat(p, ".amountOut")),
+                    vm.parseJsonString(json, string.concat(p, ".id"))
+                );
             } else {
                 vm.expectRevert(PoolMath.InsufficientOutput.selector);
                 h.getAmountOut(a, ri, ro);

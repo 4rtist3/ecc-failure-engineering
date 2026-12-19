@@ -55,7 +55,11 @@
       "minLength": 1
     },
     "seed": {
-      "type": "integer"
+      "type": [
+        "integer",
+        "null"
+      ],
+      "description": "public seed of the run; a multi-seed sweep records its FIRST seed (the full list is in the run artifact); null when the run draws no seed at all (a deterministic committed corpus)"
     },
     "sample_count": {
       "type": "integer",
@@ -103,8 +107,12 @@
       }
     },
     "budget_seconds": {
-      "type": "number",
-      "exclusiveMinimum": 0
+      "type": [
+        "number",
+        "null"
+      ],
+      "exclusiveMinimum": 0,
+      "description": "wall-clock budget the runner really enforces; null when the run has no time budget (its cost is bounded by a fixed grid or corpus) — never a nominal number"
     },
     "images": {
       "type": "object",

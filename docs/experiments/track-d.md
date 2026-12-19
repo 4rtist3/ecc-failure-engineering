@@ -2,12 +2,12 @@
 
 ## D01 — Experiment protocol
 
-**Scope families.** The lab separates four ECDH settings and this track exercises the first:
+**Scope families.** The lab separates four ECDH settings; D01–D05 exercise the first, D06 the second as a receiver model:
 
 | Family | Role in M5 | Curve |
 |---|---|---|
 | toy | main experiment (recover a real scalar) | `toy-p256-shaped` — y²=x³+2x+54 over F₆₅₅₁₉, prime order 65357, cofactor 1 |
-| P-256 | production receiver shape (structure mirrored by the toy) | secp256r1 — not run here (full-size DLP) |
+| P-256 | production receiver shape (structure mirrored by the toy) | secp256r1 — **run in D06** on a receiver model (`lab/track_d/p256_receiver.py`, artifact `runs/track-d/20261218T094822Z/p256_crt.json`); the full-size DLP is **not** solved, `d = null` in every run |
 | SECT (binary) | noted for taxonomy only | — |
 | historical | adapter, deferred to M8 | library-specific |
 
@@ -21,9 +21,10 @@ The toy curve is structurally a P-256-shaped short-Weierstrass curve (prime orde
 
 ## D02–D04 — Generator, target, solver
 
-- **D4 corpus** ([data/public-corpus/D4/points.json](../../data/public-corpus/D4/points.json)): valid controls (on-curve, correct subgroup), infinity, out-of-range, off-curve (wrong curve, large order), and subgroup points (small prime order on the smooth invalid curves b∈{1,6}). Each fixture carries the classification a reference checker (`classify_point`) must reproduce, so an over-rejecting fixed target is detectable against the valid controls.
+- **D4 corpus** ([data/public-corpus/D4/points.json](../../data/public-corpus/D4/points.json)): valid controls (on-curve, correct subgroup), infinity, out-of-range, off-curve (wrong curve, large order), and subgroup points (small prime order on the smooth invalid curves b∈{1,6}). Each fixture carries the classification a reference checker (`classify_point`) must reproduce, so an over-rejecting fixed target is detectable against the valid controls. **This file is a classification corpus, not the solver's input:** its fixtures carry `class` / `expected` / `validator_result` and deliberately no `order` field. The attack points of a run are written by `DTarget.execute()` into that run's own `points.json` as `{x, y, order}` (from `small_order_points(200)`), and the solver reads only that file — so a D4 fixture can never be mistaken for an oracle query.
 - **Target** (`lab/track_d/target.py`): one static key `d` from the OS CSPRNG (not the run seed — EV04). The vulnerable oracle skips the on-curve check; the fixed oracle rejects any non-valid point *before* the scalar multiplication.
-- **Solver** (`lab/track_d/solver/solve_d.py`): queries the oracle for each small-order point, records accepting residues, CRT-combines only primes with **exactly one** accepting residue, and reports a partial result (`d = null`) when coverage is insufficient or a prime is ambiguous. It never guesses a residue under ambiguity.
+- **Solver** (`lab/track_d/solver/solve_d.py`): queries the oracle for each small-order point and records accepting residues; CRT combines only the primes with **exactly one** accepting residue, and reports a partial result (`d = null`) when coverage is insufficient. It never guesses a residue under ambiguity.
+- **One order policy for every Track D solver** (`lab/track_d/solver/orders.py`, shared by the toy solver and the P-256 subprocess solver): exactly one accepting guess → the order is **pinned** (`d mod r` goes into the CRT); two or more → **ambiguous** (an x-only receiver cannot tell `+d` from `-d`, and the solver never guesses); none → **rejected** (the receiver validated the point and refused it). A repeated order is a hard `ValueError`, never a silent overwrite or skip, because two residues modulo the same `r` cannot be combined. When the oracle budget runs out mid-collection, the orders already finished are kept and the interrupted order is dropped whole.
 
 The available small primes {3, 7, 11, 37, 53} multiply to 452991 > 65357, so CRT pins `d` uniquely in [0, n).
 
@@ -34,7 +35,7 @@ Same input, same budget, same 111 oracle queries (sum of the subgroup orders):
 | Receiver | Oracle queries | Residues recovered | Outcome (evaluator) |
 |---|---|---|---|
 | vulnerable (no point validation) | 111 | 5 of 5 | **recovered** — evaluator confirms `d·G == Q` and the truth fingerprint |
-| fixed (validates on-curve + subgroup before `d·P`) | 111 | 0 of 5 | **not_recovered** — every invalid point rejected, no residue leaks |
+| fixed (validates on-curve + subgroup before `d·P`) | 111 | 0 of 5 | **not_recovered** — every invalid point rejected (`rejected = {3, 7, 11, 37, 53}`, `ambiguous = ∅`), no residue leaks |
 
 Reproduce: `uv run python -m lab.track_d.experiments.run_d` (writes `runs/track-d/<ts>/comparison.json`). The evaluator is independent — it reads `Q` from the target's record in `truth/`, verifies `d·G == Q`, and matches the key fingerprint; the solver's claim alone is never trusted.
 
@@ -93,9 +94,38 @@ nếu `d ≡ 0 (mod r)` thì `±d` trùng nhau và bậc đó trở thành resid
 **Phạm vi trung thực.** Tích 19 bậc nhỏ là `M ≈ 2^84.118` ≪ `n ≈ 2^256`: biết `d mod M`, còn lại
 ≈ 2^171.882 ứng viên trong `[0, n)`. Khôi phục đầy đủ `d` đòi hỏi modulus ≥ n, tức phải có điểm bậc lớn
 hơn rất nhiều so với những gì tìm được. Vì vậy `d = null` ở mọi run và đây **không** phải bằng chứng
-phá được P-256; kết quả chỉ chứng minh lỗi invalid-curve rò từng residue trên receiver P-256 thật và
+phá được P-256; kết quả chỉ chứng minh lỗi invalid-curve rò từng residue trên **mô hình receiver P-256 do repo tự
+viết** (`lab/track_d/p256_receiver.py`, không phải backend sản phẩm hay thư viện sản xuất) và
 bản vá chặn hoàn toàn.
 
 **Tái lập.** `sudo -n docker run --rm --init --user 1001:1001 -v "$PWD":/w -w /w ecclab/lab python -m
 lab.track_d.experiments.run_d_p256` (ghi `runs/track-d/<ts>/p256_crt.json`); kiểm thử:
 `… ecclab/lab pytest -q -p no:cacheprovider lab/tests/test_track_d_p256.py` (18 test).
+
+## D07 — Sweep Q: tỉ lệ thành công theo ngân sách truy vấn (REQ-25)
+
+Câu hỏi: một cuộc tấn công invalid-curve cần bao nhiêu truy vấn oracle thì thành công?
+
+**Thiết kế (chốt trước khi chạy).** `lab/track_d/experiments/run_d.py` định nghĩa
+`Q_GRID = [20, 40, 60, 80, 100, 111, 140, 200]` — lưới bao quanh con số 111 (tổng các bậc nhóm con
+3 + 7 + 11 + 37 + 53) ở cả hai phía, không tinh chỉnh sau khi thấy kết quả. Mỗi ô chạy 10 seed công khai
+(`1..10`), mỗi trial chạy **bản lỗi** `D_missing_validation` với đúng `Q` truy vấn và ngân sách thời gian
+120 s (so với 60 s của `compare`). Bản vá không được đo ở đây: nó không bao giờ khôi phục được khoá, nên
+sweep này nói về chi phí truy vấn của bản lỗi, không phải về hiệu quả của bản vá.
+
+**Bằng chứng.** Chỉ bảng tổng hợp `sweep_q.json` là evidence (`runs/track-d/<ts>/sweep_q.json` →
+`evidence/track-d/<ts>/sweep_q.json`); các run từng trial là scratch (`runtime/d-sweep-q`, bị xoá sau khi
+chạy) vì chúng chứa `candidate.json` với scalar thu được. Mỗi ô ghi `trials`, `recovered`, `rate` và
+khoảng tin cậy Wilson 95% (`ci_low`, `ci_high`); mọi trial đều được giữ, kể cả thất bại.
+
+**Tái lập.**
+
+```bash
+sudo -n docker run --rm --init --user 1001:1001 -v "$PWD":/w -w /w ecclab/lab \
+  python -m lab.track_d.experiments.run_d --sweep-q --seeds 10
+sudo -n docker run --rm --init --user 1001:1001 -v "$PWD":/w -w /w ecclab/lab \
+  python -m lab.reporting.charts      # → docs/report/figures/track-d-success-vs-q.png
+```
+
+Bảng kết quả được sinh vào báo cáo (mục 4.1.5) trực tiếp từ artifact đã commit, nên số trong báo cáo không
+thể lệch khỏi `evidence/track-d/*/sweep_q.json`.

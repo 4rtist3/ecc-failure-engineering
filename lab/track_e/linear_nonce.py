@@ -11,15 +11,10 @@ ALGEBRAIC solve, NOT a lattice attack:
 a_i = h_i/s_i, t_i = r_i/s_i. The recovered d is verified on the curve (d·G == Q) before return.
 """
 
-import hashlib
 import random
 
 from lab.common.ec import Curve, mul
-
-
-def _h(msg: bytes, n: int) -> int:
-    e = int.from_bytes(hashlib.sha256(msg).digest(), "big")
-    return e >> max(0, 256 - n.bit_length())
+from lab.common.hashing import message_hash
 
 
 def _at(sig, n):
@@ -40,7 +35,7 @@ def sign_linear(c: Curve, A: int, C: int, seed: int):
     for idx, k in ((0, k0), (1, k1)):
         R = mul(c, k, c.G)
         r = R[0] % n
-        h = _h(f"lin-{seed}-{idx}".encode(), n)
+        h = message_hash(f"lin-{seed}-{idx}".encode(), n)
         s = pow(k, -1, n) * (h + r * d) % n
         sigs.append((h, r, s))
     return d, Q, sigs, {"A": A, "C": C}

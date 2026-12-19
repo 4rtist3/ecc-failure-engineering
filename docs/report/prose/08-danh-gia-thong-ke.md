@@ -17,13 +17,13 @@ Bốn quy tắc thống kê được áp dụng xuyên suốt:
 
 ### 8.2 Tổng hợp run và bản bằng chứng trong `evidence/`
 
-Bảng tổng hợp run ở đầu chương 4 (track, tổng run, phân bố theo status) được sinh từ `runs/` của host đo, nơi mọi status — kể cả `failed` và `timed_out` — đều được liệt kê. Bản bằng chứng trong `evidence/` chỉ giữ phần chọn lọc: 12 manifest gồm bốn vòng lặp `cycle` và hai run phía của mỗi track. Vì vậy hai con số khác nhau là đúng và không mâu thuẫn: `runs/` là toàn bộ lịch sử trên host, `evidence/` là bản biên tập của bốn vòng lặp mới nhất.
+Bảng tổng hợp run ở đầu chương 4 (track, tổng run, phân bố theo status) được sinh từ `evidence/run-index.json` — phép chiếu **đã commit** của mọi `runs/**/manifest.json` trên host đo, kể cả `failed` và `timed_out` — nên bảng tái lập được từ một bản clone sạch, nơi `runs/` không tồn tại (dashboard đọc `runs/` sống và chỉ quay về index này khi thiếu `runs/`). Bản bằng chứng trong `evidence/` chỉ giữ phần chọn lọc: 12 manifest gồm bốn vòng lặp `cycle` và hai run phía của mỗi track, cộng các artifact độc lập (sweep N, sweep Q, lưới E05, hồ sơ lattice, bộ bằng chứng Track F, stdout thô của các CVE reproduction). Vì vậy hai con số khác nhau là đúng và không mâu thuẫn: index là toàn bộ lịch sử run, `evidence/` là bản biên tập của bốn vòng lặp mới nhất.
 
 Bốn vòng lặp trong `evidence/cycles/*/cycle.json` cho cùng một verdict `fixed_verified`, và mỗi vòng ghi `attack_unchanged = true` cùng `parameter_changed` là đường dẫn tệp hồ sơ trước/sau:
 
 | Track | Trước (hồ sơ lỗi) | Sau (hồ sơ `fixed`) | Verdict |
 |---|---|---|---|
-| D | `D_missing_validation` → `recovered`, 111 truy vấn, 5/5 residue | `fixed` → `blocked`, 111 truy vấn, 0/5 residue, `ambiguous = {3, 7, 11, 37, 53}` | `fixed_verified` |
+| D | `D_missing_validation` → `recovered`, 111 truy vấn, 5/5 residue | `fixed` → `blocked`, 111 truy vấn, 0/5 residue, `rejected = {3, 7, 11, 37, 53}` | `fixed_verified` |
 | E | `E_nonce_bias` → `recovered`, 10/10 seed | `fixed` → `blocked`, 0/10 seed | `fixed_verified` |
 | F | `F_vulnerable_build` → `detected` | `fixed` → `not_detected` | `fixed_verified` |
 | G | `G_weak_policy` → `accepted_invalid` | `fixed` → `enforced` | `fixed_verified` |
@@ -32,7 +32,7 @@ Bốn vòng lặp trong `evidence/cycles/*/cycle.json` cho cùng một verdict `
 
 ### 8.3 Thống kê theo từng track
 
-**Track D.** Vòng lặp trong `evidence/` cho 111 truy vấn oracle ở cả hai phía. Bản lỗi khôi phục 5/5 residue nhóm con (bậc 3, 7, 11, 37, 53; tích 452 991 > 65 357 nên ghép CRT trên modulus vượt bậc nhóm), bản vá khôi phục 0/5 và giữ nguyên tập `ambiguous` — tức bản vá không "che" kết quả, nó vẫn trả lời nhưng trả lời từ chối. Số truy vấn không đổi giữa hai lần chạy, nên chi phí của việc vá là bằng không về mặt truy vấn.
+**Track D.** Vòng lặp trong `evidence/` cho 111 truy vấn oracle ở cả hai phía. Bản lỗi khôi phục 5/5 residue nhóm con (bậc 3, 7, 11, 37, 53; tích 452 991 > 65 357 nên ghép CRT trên modulus vượt bậc nhóm), bản vá khôi phục 0/5 và ghi đủ năm bậc đó vào tập `rejected` (tập `ambiguous` rỗng) — tức bản vá không "che" kết quả, nó vẫn trả lời nhưng trả lời từ chối. Cách phân loại là một chính sách duy nhất cho mọi solver của Track D (`lab/track_d/solver/orders.py`): đúng một guess được chấp nhận thì bậc đó được **ghim** (`pinned`), hai guess trở lên thì **mơ hồ** (`ambiguous`, không bao giờ đoán), không guess nào thì bị **từ chối** (`rejected`). Số truy vấn không đổi giữa hai lần chạy, nên chi phí của việc vá là bằng không về mặt truy vấn.
 
 **Track E.** Vòng lặp trong `evidence/` (`evidence/track-e/*/sweep.json`) dùng 10 seed, 6 chữ ký, 8 bit cao của nonce bằng 0, đường cong `toy32`: bản lỗi khôi phục 10/10 (`success_rate = 1,0`), bản vá 0/10. Cả hai tệp ghi `failures_kept = true` và `claims_rejected = 0`, nghĩa là không có lời khai nào của solver bị evaluator bác bỏ. Với 10/10, khoảng tin cậy Wilson 95% là [0,72; 1,0] — đủ để nói "cấu hình này luôn thành công trong 10 lần thử", nhưng **không** đủ để nói tỉ lệ thành công thật là 1,0. Các cấu hình rộng hơn của sweep (8-bit/4 chữ ký: 0,0 [0; 0,28]; 6-bit/8 chữ ký: 1,0; secp256k1 với 24 và 40 chữ ký) được trình bày ở mục 4.2 và đều giữ lại cả thất bại.
 
@@ -55,7 +55,7 @@ Một chi tiết của bản vá trong vòng lặp của `evidence/` cần đư�
 | Q3 — Corpus & tái lập | 03/12/2026 | **PASS** (phần corpus/registry của M8) | Văn bản gate viết khi registry phủ D1–D7; nay phủ D1–D8 |
 | Q4 — Bốn track | 02–03/12/2026 | **CONDITIONAL** | Track D, E, G đạt; Track F đạt ở mức phương pháp, phần đo CVE thực trên x86_64 chưa hoàn thành |
 | Q5 — CVE historical | 03/12/2026 | **CONDITIONAL** | Đo timing ~300 ns trên x86_64; witness SECT cho pyca; build OpenPGP.js |
-| Q6 — Bàn giao | 03/12/2026 | **CONDITIONAL** | Code bàn giao đạt; văn xuôi, slide, video là phần của tác giả |
+| Q6 — Bàn giao | 03/12/2026 | **CONDITIONAL** | Code bàn giao và văn xuôi mười chương đạt; slide và video demo là phần của tác giả |
 
 Hai lưu ý về cách đọc bảng. Thứ nhất, số test trong từng gate là **ảnh chụp tại ngày của gate đó**, không phải tổng hiện tại. Thứ hai, Q4 ở trạng thái CONDITIONAL không phải vì thiếu bằng chứng cho D/E/G mà vì một hạng mục cụ thể — phép đo timing chuẩn trên host x86_64 — chưa thực hiện được; đợt 18/12/2026 đã thu hẹp khoảng trống đó bằng holdout và âm tính đối chứng P-256, nhưng không thay thế được nó.
 
@@ -86,9 +86,9 @@ Cần nói rõ ranh giới: các con số trên là **ảnh chụp theo phiên**
 
 Bảng **so sánh với mốc công bố** nằm ở chương 4 (sinh từ `MILESTONES` trong generator). Ba quy tắc đọc bảng đó:
 
-1. **Cột số lượng đã công bố là số trích từ đề bài**, chưa được kiểm chứng độc lập trong repo. Không dùng chúng làm mục tiêu.
+1. **Cột số lượng đã công bố là số trích từ bản đề xuất** (`docs/spec/Proposal_Master_Topic14_ECC_Format_v2.docx`; bản đề bài Revised không có các con số này), chưa được kiểm chứng độc lập trong repo. Không dùng chúng làm mục tiêu.
 2. **Chỉ so sánh khi cùng mô hình rò rỉ và cùng ngưỡng đo.** PuTTY là P-521 với 9 bit thiên lệch; sweep mới nhất của đồ án (mục 4.2.5) cũng là P-521 với 9 bit cao bằng 0, nhưng dùng bộ ký **tổng hợp** của lab chứ không phải bản dựng PuTTY, nên chỉ so sánh được về **cỡ độ** của ngưỡng; sweep cũ là `toy32` với 8 bit và 6 chữ ký, còn `D3-p521-msb9-80` là 80 chữ ký **tổng hợp** ở mức lớp lỗi. Vì vậy đồ án **không tái hiện PuTTY**; nó chỉ minh hoạ cùng một cơ chế.
-3. **Với timing, so chiều hướng chứ không so số tuyệt đối.** TPM-FAIL công bố ~40 000 vết trước vá và ~900 vết sau vá; Track F của đồ án so sánh rò rỉ trước/sau trên **cùng một runner**, với cỡ mẫu 200 mỗi lớp và bộ đếm thô 40 ns. Hai con số không cùng thang đo, và báo cáo không đặt chúng cạnh nhau như thể là một.
+3. **Với timing, so chiều hướng chứ không so số tuyệt đối.** Trên bộ dữ liệu TPM-FAIL, Minerva giảm số chữ ký cần thiết từ khoảng 40 000 xuống khoảng 900 — đó là **hai phương pháp tấn công trên cùng một bộ dữ liệu**, không phải trước/sau khi vá constant-time, và chính bản đề xuất ghi rằng hai con số ấy lấy từ bản tóm tắt tìm kiếm, cần đối chiếu bản gốc. Track F của đồ án so sánh rò rỉ trước/sau trên **cùng một runner**, với cỡ mẫu 200 mỗi lớp và bộ đếm thô 40 ns. Các con số không cùng thang đo, và báo cáo không đặt chúng cạnh nhau như thể là một.
 
 ### 8.7 Những gì thống kê chưa chứng minh được
 
@@ -99,6 +99,7 @@ Danh sách này được giữ ở đây để người đọc không phải t�
 - **Phép đo chuẩn ~300 ns trên x86_64 có ghim nhân** chưa thực hiện (mục 4.3.6 và mục 6); kết quả null ở OpenSSL là null **của phép đo mức phát hiện trên host aarch64**, không phải bằng chứng rằng CVE-2024-13176 không quan sát được.
 - **Ghép CRT trên receiver P-256 thật đã chạy** (mục 4.1.4) nhưng mới phủ 84,118 bit trên 256: `d = null` ở cả ba receiver, còn ≈ 2^171,882 ứng viên, và khôi phục đầy đủ đòi hỏi modulus ≥ `n`. Bản x-only chỉ ghim được 1/19 bậc vì 18 bậc lẻ cho tập `{d mod r, −d mod r}`.
 - **Witness off-subgroup thật trên binary pyca (SECT)** và **bản dựng OpenPGP.js** chưa có (chương 6).
+- **Sweep Q của Track D** (mục 4.1.5) chỉ có mười trial mỗi ô, nên một ô 0/10 hay 10/10 vẫn mang khoảng tin cậy rộng; bảng chỉ khoanh được khoảng chuyển tiếp mà ghi chú sinh kèm bảng nêu ra, không xác định được ngưỡng bên trong khoảng đó. Bản vá không được đo trong sweep này (nó không bao giờ khôi phục được khoá), nên sweep nói về chi phí truy vấn của **bản lỗi**, không phải về hiệu quả của bản vá.
 - **Baseline A với 20 trial mỗi ô** chưa đủ để công bố khoảng tin cậy, theo chính tài liệu của baseline đó.
 - **Cách ly solver của Track E/F/G** là trong cùng tiến trình (giới hạn L4, mục 7.3); evaluator vẫn xác minh bằng toán, nhưng đây không phải sandbox.
 

@@ -4,12 +4,12 @@ then matches the truth fingerprint.
 The solver's claim is never trusted; detail never contains the candidate or true key.
 """
 
-import hashlib
 import json
 from pathlib import Path
 
 from lab.common.curves import TOY17, load_d1
 from lab.common.ec import Curve, mul
+from lab.common.hashing import key_fingerprint
 from lab.evaluator.types import Evaluation
 
 
@@ -50,6 +50,6 @@ def evaluate_key_recovery(public_dir: Path, truth_dir: Path, cfg) -> Evaluation:
     if mul(c, d, c.G) != Q:
         return Evaluation("not_recovered", False, {"reason": "dG != Q"})
     truth = (truth_dir / "key_fingerprint").read_text().strip()
-    if hashlib.sha256(str(d).encode()).hexdigest() != truth:
+    if key_fingerprint(d) != truth:
         return Evaluation("inconclusive", False, {"reason": "truth_mismatch"})
     return Evaluation("recovered", True, {"check": "dG == Q and fingerprint match", "curve": curve_name})

@@ -2,21 +2,24 @@
 
 ## E01 — Protocol and leak models
 
-The attacker observes ECDSA signatures `(h, r, s)` plus a public **constraint** on the signing nonce `k`, and recovers the private key `d`. Five leak models are distinguished; M6 solves the first and uses the last as a baseline control:
+The attacker observes ECDSA signatures `(h, r, s)` plus a public **constraint** on the signing nonce `k`, and recovers the private key `d`. The registry of models is `lab/track_e/hnp.py::LEAK_MODELS` — the table below is that registry, not a wish list:
 
 | Model | Constraint on k | Solved by |
 |---|---|---|
-| **msb_zero** (chosen first) | top `b` bits of k are 0, so `0 ≤ k < 2^(bitlen(n)−b)` | HNP lattice (this track) |
-| lsb_known | low bits of k known | declared only (future) |
-| bounded | `k < B` general | declared only |
-| bias | k statistically skewed | declared only |
+| **msb_zero** (chosen first) | top `b` bits of k are 0, so `0 ≤ k < 2^(bitlen(n)−b)` | HNP lattice (this track, `hnp.recover_msb`) |
+| msb_known | top bits of k equal a known value | HNP lattice — Track E+ (`leak_models.recover_msb_known`) |
+| lsb_known | low bits of k equal a known value | HNP lattice — Track E+ (`leak_models.recover_lsb_known`) |
+| window | high **and** low bits known | HNP lattice — Track E+ (`leak_models.recover_window`) |
+| linear | `k_{i+1} = A·k_i + C`, A and C known | closed form on two signatures (`linear_nonce.recover_linear`) — not a lattice |
 | reuse | two signatures share k | baseline C (closed form) |
+
+Two further constraints of the original taxonomy in ADR 0009 — `bounded` (`k < B` in general) and `bias` (k statistically skewed) — were never implemented, are **not** in `LEAK_MODELS`, and nothing in the lab claims to solve them. The four models added on 17/12/2026 (`msb_known`, `lsb_known`, `window`, `linear`) are described in `docs/experiments/track-e-plus.md` and ADR 0012; E05 below measures them.
 
 **Hash interpretation.** `z = SHA-256(msg)` truncated to `bitlen(n)` high bits (`e >> (256 − bitlen(n))`), matching ECDSA's leftmost-bits rule. **Scalar encoding** is big-endian mod n.
 
 **Curve separation.** The application wallet signs with **secp256k1**; the historical PuTTY CVE (biased P-521 nonce) is a *separate* dataset — a P-521 recovery never signs an EVM order (E07). Each dataset is tagged with exactly one leak model; they do not share one embedding.
 
-**Config schema (E).** `{curve, sample_count, params:{zero_msb_bits, block_size}}`; the key, nonces and the secret seed live only in `truth/` (EV04), so the public run seed never reveals the key.
+**Config schema (E).** `{curve, sample_count, params:{zero_msb_bits}}`; the key, nonces and the secret seed live only in `truth/` (EV04), so the public run seed never reveals the key.
 
 ## E02–E04 — Generator, solver, evaluator
 
@@ -26,21 +29,29 @@ The attacker observes ECDSA signatures `(h, r, s)` plus a public **constraint** 
 
 ## E05 — Sweep (success rate × bias/sample, 10 seeds, 95% Wilson CI)
 
-| Curve | zero MSB bits | signatures | success | rate | 95% CI |
-|---|---|---|---|---|---|
-| toy32 | 8 | 6 | 10/10 | 1.00 | [0.72, 1.00] |
-| toy32 | 8 | 4 | 0/10 | 0.00 | [0.00, 0.28] |
-| toy32 | 6 | 8 | 10/10 | 1.00 | [0.72, 1.00] |
+Bảy cấu hình của `run_e.GRID` (chốt trước khi chạy), đo trên 10 seed công khai:
 
-The grid is fixed **before** running (`run_e.GRID`); every trial is kept, including the too-few-signatures config (4 signatures for a 32-bit key with 8 leaked bits is below the ~⌈32/8⌉ threshold, so recovery fails). Reproduce: `uv run python -m lab.track_e.experiments.run_e` (writes `runs/track-e/<ts>/sweep.json`). Lattice: Kannan embedding, scale `n`, LLL (fpylll 0.6.4; see Track E+ ADR 0012). The secp256k1-scale recovery (60 signatures, 8-bit bias) runs as a `slow` test.
+| Model | Curve | Leaked bits | signatures | success | rate | 95% CI |
+|---|---|---|---|---|---|---|
+| msb_zero | toy32 | 8 zero MSB | 6 | 10/10 | 1.00 | [0.72, 1.00] |
+| msb_zero | toy32 | 8 zero MSB | 4 | 0/10 | 0.00 | [0.00, 0.28] |
+| msb_zero | toy32 | 6 zero MSB | 8 | 10/10 | 1.00 | [0.72, 1.00] |
+| msb_known | secp256k1 | 8 known | 24 | 0/10 | 0.00 | [0.00, 0.28] |
+| msb_known | secp256k1 | 8 known | 40 | 10/10 | 1.00 | [0.72, 1.00] |
+| lsb_known | secp256k1 | 8 known | 24 | 0/10 | 0.00 | [0.00, 0.28] |
+| lsb_known | secp256k1 | 8 known | 40 | 10/10 | 1.00 | [0.72, 1.00] |
+
+The grid is fixed **before** running (`run_e.GRID`, 7 configs); every trial is kept, including the too-few-signatures configs: with 8 leaked bits per signature, toy32 (`n` 32 bit) needs more than ⌈32/8⌉ = 4 signatures (4 → 0/10, 6 → 10/10) and secp256k1 (`n` 256 bit) more than ⌈256/8⌉ = 32 (24 → 0/10, 40 → 10/10). Artifact: `evidence/track-e/20261218T222034Z/sweep.json` (bản sao của run `20261218T222034Z` trong bộ bằng chứng, `failures_kept = true` ở mọi dòng; bản gốc `runs/track-e/20261218T222034Z/sweep.json`). Reproduce: `uv run python -m lab.track_e.experiments.run_e` (writes `runs/track-e/<ts>/sweep.json`). Lattice: Kannan embedding, scale `n`, LLL (fpylll 0.6.4; see Track E+ ADR 0012). The secp256k1-scale recovery (60 signatures, 8-bit bias) runs as a `slow` test.
 
 ## E06 — Fixed signer (deterministic nonce)
 
 A FIXED signer using deterministic RFC6979-style nonces (`k = HMAC-SHA256(d, msg) mod n`, full entropy) is re-tested with the attacker still assuming an 8-bit MSB bias: the lattice is built on a false bound and recovery **fails within budget** (`no_recovery_in_budget`). This is recorded as a budget limit, **not** as "the key was saved": patching the nonce prevents only *future* leakage — a key already exposed by biased signatures stays compromised (`old_key_still_exposed = True`). See `lab/track_e/experiments/fixed/`.
 
-## E07 — Swap impact (crypto-level; on-chain is M4)
+## E07 — Swap impact (crypto-level; on-chain lab test; DApp path is M4)
 
-A secp256k1 key **genuinely recovered** via the HNP lattice is loaded into `eth_account` and used to sign a holdout EIP-712 `SwapOrder` redirecting funds to an attacker-chosen lab recipient; the Router's strict verifier (`recover_strict`) recovers the owner from the signature, so the order **would be accepted**. This demonstrates that nonce leakage on the wallet's own curve (secp256k1) is a full wallet compromise — unlike Track D, which only breaks envelope confidentiality. Only a genuinely recovered **secp256k1** key is used; a P-521 recovery never signs an EVM order. The on-chain execution and balance change depend on the DApp integration (U07) and are completed in M4 — labelled `integration_incomplete(M4/U07)`. See `tests/integration/lab-signer-swap/`.
+A secp256k1 key **genuinely recovered** via the HNP lattice is loaded into `eth_account` and used to sign a holdout EIP-712 `SwapOrder` redirecting funds to an attacker-chosen lab recipient; the Router's strict verifier (`recover_strict`) recovers the owner from the signature, so the order **would be accepted**. This demonstrates that nonce leakage on the wallet's own curve (secp256k1) is a full wallet compromise — unlike Track D, which only breaks envelope confidentiality. Only a genuinely recovered **secp256k1** key is used; a P-521 recovery never signs an EVM order.
+
+On-chain execution and balance change are **no longer `integration_incomplete`**: `tests/integration/lab-signer-swap/test_onchain_impact.py` submits the recovered-key order to a real `SwapRouter` on a real anvil chain and asserts the balances actually move (`test_recovered_key_signs_order_balance_changes`), plus the matching defence (`test_rotated_key_revokes_old_allowance`). Both passed on 18/12/2026 — raw log `docs/report/verification/onchain-impact-2026-12-18.txt` (2 passed, 3.44 s). Two caveats: the chain is bootstrapped by the test fixture itself (`scripts/chain/reset.sh`), **not** the compose stack, and the tests **skip** in `make test-py-c` because image `ecclab/lab` ships no Foundry toolchain. That path does **not** run through the DApp (U07), which stays in M4. `tests/integration/lab-signer-swap/test_recovered_key_signs_order.py` remains the crypto-level step: its own docstring still labels the on-chain execution + balance change as M4 integration (`integration-incomplete`) because it never touches a chain, and `test_onchain_impact.py` names that label `on_chain_execution=integration_incomplete` before closing the gap. E07 is covered only under `tests/integration/lab-signer-swap/`: `services/backend/test` only touches the `E_nonce_bias` profile (SEC-N01), and `contracts/test` has no test for it. See `tests/integration/lab-signer-swap/`.
 
 ## E08 — Signature-count sweep and lattice profile (2026-12-18)
 

@@ -9,12 +9,12 @@ import hashlib
 from lab.common.curves import load_d1
 from lab.common.ec import mul
 from lab.common.ecdsa import rfc6979_k
+from lab.common.hashing import message_hash
 from lab.track_e.hnp import recover_msb
 
 
 def _msg_hash(c, i: int) -> int:
-    e = int.from_bytes(hashlib.sha256(f"fixed-msg-{i}".encode()).digest(), "big")
-    return e >> max(0, 256 - c.n.bit_length())
+    return message_hash(f"fixed-msg-{i}".encode(), c.n)
 
 
 def deterministic_signatures(c, count: int, seed: int):

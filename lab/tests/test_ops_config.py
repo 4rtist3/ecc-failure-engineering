@@ -1,12 +1,161 @@
-"""V03 — single parameterized compose stack (5 trust zones) + CI runs `make test`."""
+"""V03 — single parameterized compose stack (5 trust zones) + the CI narrow-mount contract.
 
+CI does NOT call `make test` (that bind-mounts the whole repo, secrets included): the `containers` job
+re-implements each suite with an explicit read-only mount list. These tests hold that contract: the list
+covers every repo path the suites actually read, and it never exposes a secret directory.
+"""
+
+import ast
+import importlib
 import re
 
 from pathlib import Path
+from typing import NamedTuple
 
+import pytest
 import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
+
+#: Repo paths the containerised suites really do read, yet CI deliberately does NOT mount them: the container gets
+#: an empty writable scratch dir instead. EXACT paths, each with the reader that justifies it — a blanket "never
+#: mounted" set used to exempt every path under runtime/ and runs/, so a NEW reader there passed silently.
+_MOUNT_EXEMPT = {
+    "runs": "lab/tests/test_portfolio.py::scan_runs (returns [] when runs/ is missing)",
+    "runtime/anvil.rpc": "tests/integration/lab-signer-swap/conftest.py (self-skips without a live chain)",
+}
+
+
+def _ci_run_blobs() -> list[str]:
+    doc = yaml.safe_load((ROOT / ".github" / "workflows" / "ci.yml").read_text())
+    assert doc.get("jobs"), "CI has no jobs"
+    return [step["run"] for job in doc["jobs"].values() for step in job.get("steps", []) if "run" in step]
+
+
+def _pytest_step() -> str:
+    """The `run:` body of the step that runs pytest inside the container with an explicit mount list."""
+    for run in _ci_run_blobs():
+        if "pytest" in run and "--mount" in run:
+            return run
+    raise AssertionError("no CI step runs pytest with an explicit bind-mount list")
+
+
+def _mount_allowlist(run: str) -> set[str]:
+    """Repo paths the step bind-mounts: the `for e in …`/`for f in …` lists plus any literal `--mount` source."""
+    out: set[str] = set()
+    for m in re.finditer(r"for ([a-z]) in ([^;]+?); do", run):
+        if f"dst=/w/${m.group(1)}" not in run[m.end():m.end() + 400]:
+            continue  # a loop that is not building the mount list
+        out |= set(m.group(2).replace("\\\n", " ").split())
+    out |= set(re.findall(r'--mount\s+"?type=bind,src=\$PWD/([^,"]+)', run))
+    return {p for p in out if "$" not in p}  # `src=$PWD/$e` inside a loop body is not a path of its own
+
+
+def test_ci_mount_list_covers_every_path_the_tests_read():
+    """Every repo path a suite reads must be in the CI mount list, or the job dies on a clean runner.
+
+    Recovered statically from the `ROOT / "a" / "b"` chains in lab/tests + tests/integration, so a NEW test
+    that reads a path nobody mounted fails here instead of failing only on GitHub. Only the exact paths in
+    `_MOUNT_EXEMPT` may stay unmounted.
+    """
+    allow = _mount_allowlist(_pytest_step())
+    missing = sorted(p for p in _repo_paths_read_by_tests()
+                     if p not in _MOUNT_EXEMPT and not _covered(p, allow))
+    assert not missing, f"CI does not mount: {missing} (mount list: {sorted(allow)})"
+
+
+def test_every_mount_exemption_is_still_read_by_a_suite():
+    """An exemption no suite reads any more is dead weight that would silently hide a NEW reader."""
+    read = _repo_paths_read_by_tests()
+    stale = sorted(p for p in _MOUNT_EXEMPT if p not in read)
+    assert not stale, f"exempted from the CI mount list, but nothing reads it any more: {stale}"
+
+
+def _covered(path: str, allow: set[str]) -> bool:
+    parts = path.split("/")
+    return any("/".join(parts[:i]) in allow for i in range(1, len(parts) + 1))
+
+
+def test_ci_narrow_mounts_never_expose_secrets():
+    """M8c: the containerised suites must not see secrets, certificates, the venv or real run evidence."""
+    allow = _mount_allowlist(_pytest_step())
+    for bad in ("runtime", "runs", "deploy/certs", "node_modules", ".venv"):
+        assert bad not in allow, f"CI mounts {bad} into the test container"
+    assert not any(a.startswith(".env") for a in allow), sorted(allow)
+
+
+def test_ci_runs_tests_integration_for_real():
+    """M8a: a step must run tests/integration AND fail the job when the fixture skips instead of running."""
+    blob = "\n".join(_ci_run_blobs())
+    assert re.search(r"pytest[^\n]*tests/integration", blob), "no CI step runs tests/integration"
+    assert "live lab chain unavailable" in blob, "the skip gate (grep on the skip reason) is gone"
+
+
+_REPO = "<repo>"
+
+
+def _resolve(node, env: dict[str, str], file: Path) -> str | None:
+    """Static evaluation of a path expression -> '<repo>', '<repo>/a/b', '<repo>/a/~' (dynamic tail) or None."""
+    if isinstance(node, ast.Name):
+        return env.get(node.id)
+    if isinstance(node, ast.Constant) and isinstance(node.value, str):
+        return node.value
+    if isinstance(node, ast.Subscript):
+        value = node.value
+        if (isinstance(value, ast.Attribute) and value.attr == "parents"
+                and isinstance(node.slice, ast.Constant) and isinstance(node.slice.value, int)):
+            # only a `parents[N]` that really is the repo root counts; anything else is not a repo path
+            return _REPO if file.parents[node.slice.value] == ROOT else None
+        return None
+    if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Div):
+        left = _resolve(node.left, env, file)
+        if left is None:
+            return None
+        right = node.right
+        if isinstance(right, ast.Constant) and isinstance(right.value, str):
+            return f"{left}/{right.value}"
+        return f"{left}/~"  # dynamic segment: the known prefix is still checkable
+    return None
+
+
+def _repo_paths_read_by_tests() -> set[str]:
+    """Repo-relative paths read by lab/tests + tests/integration, recovered from their path expressions."""
+    files = sorted((ROOT / "lab" / "tests").rglob("*.py")) + sorted((ROOT / "tests" / "integration").rglob("*.py"))
+    out: set[str] = set()
+    for file in files:
+        try:
+            tree = ast.parse(file.read_text(encoding="utf-8"))
+        except (OSError, SyntaxError):
+            continue
+        env: dict[str, str] = {}
+        for stmt in tree.body:
+            if isinstance(stmt, ast.Assign) and len(stmt.targets) == 1 and isinstance(stmt.targets[0], ast.Name):
+                value = _resolve(stmt.value, env, file)
+                if value is not None:
+                    env[stmt.targets[0].id] = value
+        for node in ast.walk(tree):  # imported repo roots (lab.common.environment.REPO_ROOT)
+            if isinstance(node, ast.ImportFrom) and node.module:
+                try:
+                    module = importlib.import_module(node.module)
+                except Exception:  # noqa: BLE001 - a module that cannot be imported has no repo root to check
+                    continue
+                for alias in node.names:
+                    value = getattr(module, alias.name, None)
+                    if isinstance(value, Path) and value.resolve() == ROOT:
+                        env[alias.asname or alias.name] = _REPO
+        for node in ast.walk(tree):
+            if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Div):
+                # only the OUTERMOST chain is a path that gets read: `ROOT / "deploy" / "compose" / name`
+                # needs `deploy/compose`, not the intermediate `deploy` prefix
+                if any(isinstance(other, ast.BinOp) and isinstance(other.op, ast.Div) and other.left is node
+                       for other in ast.walk(tree)):
+                    continue
+                value = _resolve(node, env, file)
+                if value and value.startswith(_REPO + "/"):
+                    parts = value[len(_REPO) + 1:].split("/")
+                    if parts[0] != "~":  # the first segment is dynamic -> nothing checkable
+                        out.add("/".join(parts))
+    return out
 
 
 def test_stack_is_one_parameterized_service_set():
@@ -19,18 +168,6 @@ def test_stack_is_one_parameterized_service_set():
     text = (ROOT / "deploy" / "compose" / "stack.yml").read_text()
     assert "vulnerable" not in text.replace("F_vulnerable_build", "")
     assert "SWAP_PROFILE" in text and "COMPOSE_PROJECT_NAME" in (ROOT / "Makefile").read_text()
-
-
-def test_ci_runs_make_test():
-    doc = yaml.safe_load((ROOT / ".github" / "workflows" / "ci.yml").read_text())
-    assert doc.get("jobs"), "CI has no jobs"
-    all_runs = []
-    for job in doc["jobs"].values():
-        for step in job.get("steps", []):
-            if "run" in step:
-                all_runs.append(step["run"])
-    blob = "\n".join(all_runs)
-    assert "make test" in blob
 
 
 def _compose(name):
@@ -250,21 +387,329 @@ def test_dapp_has_no_fault_toggle():
     assert "fetch(" not in lab  # the bundle is read through fetchLabRuns (GET) and nothing else
 
 
+# ---- DApp requests, observed at the HTTP layer -----------------------------------------------------
+# A `fetch(` regex cannot see the two auth calls: auth/useSession.ts wraps fetch in `post(f, url, body)` and passes
+# the URL down, so the endpoint only exists where the wrapper is CALLED. These helpers walk the real call structure
+# (strings, templates, comments and regex literals skipped, brackets balanced) so the guard below resolves every
+# request to the path it actually targets — and fails loudly on a shape it cannot resolve instead of guessing.
+
+_JS_KEYWORDS_BEFORE_REGEX = {"return", "typeof", "case", "of", "in", "delete", "void", "instanceof", "new", "yield", "await"}
+_OPEN = {"(": ")", "[": "]", "{": "}"}
+_ARROW = re.compile(r"\s*(?::[^=]*)?=>")
+_INTERP = re.compile(r"\$\{[^}]*\}")
+_METHOD_KEY = re.compile(r"\bmethod\s*:")
+_METHOD = re.compile(r"\bmethod\s*:\s*([\"'`])([A-Za-z]+)\1")
+_METHOD_TYPE = re.compile(r"\bmethod\s*:\s*(?:string|number|boolean|unknown|any|never|void|object)\b")
+
+
+class _Call(NamedTuple):
+    """One `(...)` in a TS/TSX file: who is called, the span of each argument, whether it declares a function."""
+
+    callee: str
+    args: list[tuple[int, int]]
+    open: int
+    close: int
+    decl: bool
+
+
+def _skip_string(text: str, i: int) -> int:
+    q, j = text[i], i + 1
+    while j < len(text):
+        if text[j] == "\\":
+            j += 2
+        elif text[j] == q:
+            return j + 1
+        else:
+            j += 1
+    raise ValueError(f"unterminated string at offset {i}")
+
+
+def _skip_regex(text: str, i: int) -> int:
+    j, in_class = i + 1, False
+    while j < len(text):
+        ch = text[j]
+        if ch == "\\":
+            j += 2
+            continue
+        if ch == "[":
+            in_class = True
+        elif ch == "]":
+            in_class = False
+        elif ch == "/" and not in_class:
+            j += 1
+            while j < len(text) and text[j].isalpha():
+                j += 1
+            return j
+        elif ch == "\n":
+            raise ValueError(f"unterminated regex at offset {i}")
+        j += 1
+    raise ValueError(f"unterminated regex at offset {i}")
+
+
+def _regex_allowed(text: str, i: int) -> bool:
+    """A `/` opens a regex literal only where an expression may start — not `/>`, not `</`, not `a / b`."""
+    if i + 1 < len(text) and text[i + 1] == ">":
+        return False  # JSX self-closing tag
+    if i > 0 and text[i - 1] == "<":
+        return False  # JSX closing tag
+    j = i - 1
+    while j >= 0 and text[j] in " \t\r\n":
+        j -= 1
+    if j < 0:
+        return True
+    ch = text[j]
+    if ch in "(,=:[!&|?{};+-*%~^":
+        return True
+    if ch.isalnum() or ch in "_$":
+        k = j
+        while k >= 0 and (text[k].isalnum() or text[k] in "_$"):
+            k -= 1
+        return text[k + 1:j + 1] in _JS_KEYWORDS_BEFORE_REGEX
+    return False
+
+
+def _skip_comment(text: str, i: int) -> int:
+    if text[i + 1] == "/":
+        j = text.find("\n", i)
+        return len(text) if j == -1 else j + 1
+    j = text.find("*/", i + 2)
+    if j == -1:
+        raise ValueError(f"unterminated block comment at offset {i}")
+    return j + 2
+
+
+def _skip_template(text: str, i: int) -> int:
+    j = i + 1
+    while j < len(text):
+        ch = text[j]
+        if ch == "\\":
+            j += 2
+        elif ch == "`":
+            return j + 1
+        elif ch == "$" and j + 1 < len(text) and text[j + 1] == "{":
+            j = _skip_balanced(text, j + 1)
+        else:
+            j += 1
+    raise ValueError(f"unterminated template at offset {i}")
+
+
+def _skip_balanced(text: str, i: int) -> int:
+    """Index just past the bracket at `i` — used for the `${...}` inside a template literal."""
+    close, depth, j = _OPEN[text[i]], 0, i
+    while j < len(text):
+        ch = text[j]
+        if ch == "/" and j + 1 < len(text) and text[j + 1] in "/*":
+            j = _skip_comment(text, j)
+            continue
+        if ch in "\"'":
+            j = _skip_string(text, j)
+            continue
+        if ch == "`":
+            j = _skip_template(text, j)
+            continue
+        if ch == "/" and _regex_allowed(text, j):
+            j = _skip_regex(text, j)
+            continue
+        if ch in _OPEN:
+            depth += 1
+        elif ch in ")]}":
+            depth -= 1
+            if depth == 0:
+                if ch != close:
+                    raise ValueError(f"mismatched {ch!r} at offset {j}")
+                return j + 1
+        j += 1
+    raise ValueError(f"unbalanced bracket at offset {i}")
+
+
+def _ident_before(text: str, j: int) -> tuple[str, int]:
+    end = j + 1
+    while j >= 0 and (text[j].isalnum() or text[j] in "_$."):
+        j -= 1
+    return text[j + 1:end], j + 1
+
+
+def _before_parens(text: str, i: int) -> int:
+    """Index of the last significant char before the `(` at `i`, skipping a `<...>` type-argument list."""
+    j = i - 1
+    while j >= 0 and text[j] in " \t\r\n":
+        j -= 1
+    if j >= 0 and text[j] == ">":
+        depth = 0
+        while j >= 0:
+            if text[j] == ">":
+                depth += 1
+            elif text[j] == "<":
+                depth -= 1
+                if depth == 0:
+                    break
+            j -= 1
+        j -= 1
+        while j >= 0 and text[j] in " \t\r\n":
+            j -= 1
+    return j
+
+
+def _callee_before(text: str, i: int) -> tuple[str, bool] | None:
+    """`(callee, is a `function` declaration)` for the `(` at `i`, or None when it is not a call at all."""
+    j = _before_parens(text, i)
+    if j < 0:
+        return None
+    name, start = _ident_before(text, j)
+    if not name or not (name[-1].isalnum() or name[-1] in "_$"):
+        return None
+    k = start - 1
+    while k >= 0 and text[k] in " \t\r\n":
+        k -= 1
+    prev, _ = _ident_before(text, k) if k >= 0 else ("", 0)
+    return name.split(".")[-1], prev == "function"
+
+
+def _decl_name_before(text: str, i: int) -> str | None:
+    """`const post = (a, b) => …` / `const post = async (a, b) => …` -> post."""
+    j = _before_parens(text, i)
+    if j < 0:
+        return None
+    name, _ = _ident_before(text, j)
+    if name == "async":
+        j -= 1
+        while j >= 0 and text[j] in " \t\r\n":
+            j -= 1
+        name, _ = _ident_before(text, j)
+    if j < 0 or text[j] != "=":
+        return None
+    j -= 1
+    while j >= 0 and text[j] in " \t\r\n":
+        j -= 1
+    name, _ = _ident_before(text, j)
+    return name or None
+
+
+def _scan_calls(text: str) -> list[_Call]:
+    """Every `(...)` in a TS/TSX file, with the span of each argument (outermost brackets balanced)."""
+    calls: list[_Call] = []
+    stack: list[dict] = []
+    i, n = 0, len(text)
+    while i < n:
+        ch = text[i]
+        if ch == "/" and i + 1 < n and text[i + 1] in "/*":
+            i = _skip_comment(text, i)
+        elif ch in "\"'":
+            i = _skip_string(text, i)
+        elif ch == "`":
+            i = _skip_template(text, i)
+        elif ch == "/" and _regex_allowed(text, i):
+            i = _skip_regex(text, i)
+        elif ch in _OPEN:
+            stack.append({"ch": ch, "open": i, "arg_start": i + 1, "commas": [],
+                          "callee": _callee_before(text, i) if ch == "(" else None})
+            i += 1
+        elif ch in ")]}":
+            if not stack:
+                raise ValueError(f"unbalanced {ch!r} at offset {i}")
+            top = stack.pop()
+            if top["ch"] == "(":
+                starts = [top["arg_start"], *[c + 1 for c in top["commas"]]]
+                args = [(a, b) for a, b in zip(starts, [*top["commas"], i]) if text[a:b].strip()]
+                name = _decl_name_before(text, top["open"]) if _ARROW.match(text[i + 1:]) else None
+                if name:
+                    calls.append(_Call(name, args, top["open"], i, True))
+                elif top["callee"]:
+                    calls.append(_Call(top["callee"][0], args, top["open"], i, top["callee"][1]))
+            i += 1
+        elif ch == "," and stack:
+            stack[-1]["commas"].append(i)
+            i += 1
+        else:
+            i += 1
+    if stack:
+        raise ValueError(f"unclosed {stack[-1]['ch']!r} at offset {stack[-1]['open']}")
+    return calls
+
+
+def _api_path(arg: str) -> str | None:
+    """The API path a URL argument spells, or None when it is not a string / template literal."""
+    arg = arg.strip()
+    if len(arg) >= 2 and arg[0] == arg[-1] and arg[0] in "\"'`":
+        body = _INTERP.sub("", arg[1:-1])
+        return body if body.startswith("/") else None
+    return None
+
+
+def _param_name(arg: str) -> str | None:
+    m = re.match(r"\s*([A-Za-z_$][\w$]*)", arg)
+    return m.group(1) if m else None
+
+
+def _url_paths(url_arg: str, path: Path, call: _Call, parsed: dict) -> set[str]:
+    """The API path(s) a request can target: the literal at the call site, or — when the call only forwards a
+    parameter — the argument every call site of the declaring wrapper passes in that position."""
+    literal = _api_path(url_arg)
+    if literal is not None:
+        return {literal}
+    ident = _param_name(url_arg)
+    assert ident, f"{path.name}: cannot read a URL out of {url_arg!r}"
+    text, calls = parsed[path]
+    decls = [c for c in calls if c.decl and c.open < call.open
+             and ident in [_param_name(text[a:b]) for a, b in c.args]]
+    assert decls, (f"{path.name}: {call.callee}({url_arg}, …) forwards a URL this guard cannot resolve — write the "
+                   "endpoint literally at the call site, or teach the guard the wrapper")
+    wrapper = max(decls, key=lambda c: c.open)
+    slot = [_param_name(text[a:b]) for a, b in wrapper.args].index(ident)
+    paths = set()
+    for q, (qtext, qcalls) in parsed.items():
+        for c in qcalls:
+            if c.callee == wrapper.callee and not c.decl and len(c.args) > slot:
+                arg = qtext[c.args[slot][0]:c.args[slot][1]].strip()
+                resolved = _api_path(arg)
+                assert resolved, f"{q.name}: {wrapper.callee}(…) passes {arg!r} where a URL path is expected"
+                paths.add(resolved)
+    assert paths, f"no call site of {wrapper.callee} passes a URL"
+    return paths
+
+
+def _dapp_requests(src: Path) -> list[tuple[str, str, str, set[str]]]:
+    """Every HTTP request the DApp constructs -> (file, callee, method, the API paths it can target).
+
+    A `method:` inside a call's arguments marks a request; its URL is the argument just before it. A `method:`
+    that is neither a literal verb nor a type annotation, or that sits outside any call argument, is a request
+    this guard cannot see — so it fails instead of passing silently.
+    """
+    parsed: dict[Path, tuple[str, list[_Call]]] = {}
+    for p in sorted(src.rglob("*")):
+        if p.suffix in {".ts", ".tsx"} and ".test." not in p.name:
+            text = p.read_text()
+            parsed[p] = (text, _scan_calls(text))
+    out = []
+    for p, (text, calls) in parsed.items():
+        rel = p.relative_to(src).as_posix()
+        for m in _METHOD_KEY.finditer(text):
+            literal = _METHOD.match(text, m.start())
+            if not literal:
+                assert _METHOD_TYPE.match(text, m.start()), \
+                    f"{rel}: `method:` is neither a literal verb nor a type annotation: {text[m.start():m.start() + 40]!r}"
+                continue
+            owner = next((c for c in calls if any(a <= m.start() < b for a, b in c.args)), None)
+            assert owner is not None, f"{rel}: `method:` outside any call argument — this request is invisible to the guard"
+            idx = next(i for i, (a, b) in enumerate(owner.args) if a <= m.start() < b)
+            assert idx > 0, f"{rel}: request options without a URL argument"
+            url_arg = text[owner.args[idx - 1][0]:owner.args[idx - 1][1]].strip()
+            out.append((rel, owner.callee, literal.group(2), _url_paths(url_arg, p, owner, parsed)))
+    return out
+
+
 def test_dapp_only_writes_by_submitting_an_order():
-    """Every request the DApp makes is a GET except one: POST of the encrypted order envelope.
-    So no view — however it is extended — can reach a profile/fault endpoint."""
+    """Every request the DApp constructs is a GET except three POSTs — the two auth calls and the order envelope —
+    resolved to the endpoints they really hit, so no view, however extended, can reach a profile/fault endpoint."""
     src = ROOT / "apps" / "dapp" / "src"
-    files = [p for p in src.rglob("*") if p.suffix in {".ts", ".tsx"} and ".test." not in p.name]
-    writers = {}
-    for p in files:
-        text = p.read_text()
-        for m in re.finditer(r'fetch\((\w+|`[^`]*`|"[^"]*")(,\s*\{[^}]*?method:\s*"([A-Z]+)")?', text, re.S):
-            url, method = m.group(1), m.group(3) or "GET"
-            if method != "GET":
-                writers.setdefault(p.relative_to(src).as_posix(), []).append((url, method))
-    assert writers == {"lib/submit.ts": [("`${baseUrl}/orders`", "POST")]}
-    for p in files:  # and nobody bypasses fetch()
-        assert not any(w in p.read_text() for w in ("XMLHttpRequest", "navigator.sendBeacon", "axios"))
+    sites = _dapp_requests(src)
+    assert {method for _, _, method, _ in sites} <= {"GET", "POST"}, sites
+    posts = sorted(path for _, _, method, paths in sites if method == "POST" for path in paths)
+    assert posts == ["/auth/challenge", "/auth/token", "/orders"], posts
+    assert {f for f, _, method, _ in sites if method == "POST"} == {"auth/useSession.ts", "lib/submit.ts"}
+    for p in src.rglob("*"):  # and nobody bypasses fetch()
+        if p.suffix in {".ts", ".tsx"} and ".test." not in p.name:
+            assert not any(w in p.read_text() for w in ("XMLHttpRequest", "navigator.sendBeacon", "axios"))
 
 
 def _chain_scripts(tmp_path):
@@ -400,3 +845,155 @@ def test_lab_switch_stale_state_file_does_not_abort():
     assert 0 < guard < sh.find("# STEP export-evidence")
     assert 'OLD=""' in sh[guard : guard + 200]
     assert "com.docker.compose.project=ecclab-$(echo \"$OLD\"" in sh[:guard]  # running-container check precedes it
+
+
+def _ops_sandbox(tmp_path, script: str) -> Path:
+    """Copy scripts/ops/<script> into a throwaway root so its `cd ../..` lands in tmp_path, not in the repo."""
+    dst = tmp_path / "scripts" / "ops"
+    dst.mkdir(parents=True)
+    (dst / script).write_text((ROOT / "scripts" / "ops" / script).read_text())
+    return tmp_path
+
+
+def test_lab_switch_export_tarball_is_not_inside_runs():
+    """lab.ops.backup archives runs/ — a tarball written under runs/ is read back into its own archive."""
+    sh = (ROOT / "scripts" / "ops" / "lab-switch.sh").read_text()
+    out = re.search(r'^\s*OUT="([^"]+)"', sh, re.M)
+    assert out, "lab-switch.sh no longer names its evidence tarball"
+    assert out.group(1).startswith("runtime/backup/"), out.group(1)
+    assert "runs/switch" not in sh
+    # the directory is created and handed to the operator BEFORE the container writes into it
+    assert sh.index("mkdir -p runtime/backup") < sh.index("own runtime/backup") < sh.index("python -m lab.ops.backup")
+
+
+def test_backup_refuses_an_output_inside_an_archived_path(tmp_path):
+    """The self-swallowing layout must be refused, not tarred: the output is a member of what it archives."""
+    from lab.ops.backup import backup
+
+    src = tmp_path / "src"
+    (src / "runs" / "A-1").mkdir(parents=True)
+    (src / "runs" / "A-1" / "manifest.json").write_text('{"run_id":"A-1"}')
+    with pytest.raises(ValueError, match="inside the archived path"):
+        backup([src / "runs"], src / "runs" / "switch" / "old.tar.gz", base=src)
+    assert not (src / "runs" / "switch").exists(), "a refused backup must not create anything"
+    out = backup([src / "runs"], src / "runtime" / "backup" / "old.tar.gz", base=src)
+    assert out.exists()
+
+
+def test_clean_rebuild_refuses_while_a_stack_is_running(tmp_path):
+    """`rm -rf runtime` under a live stack deletes the secrets / compose env it is reading: refuse, and say which."""
+    import os
+    import subprocess
+
+    root = _ops_sandbox(tmp_path, "clean-rebuild.sh")
+    (root / "runtime" / "secrets").mkdir(parents=True)
+    (root / "runtime" / "secrets" / "api.key").write_text("secret")
+    docker = _stub(tmp_path, "docker", '[ "$1" = ps ] && printf \'%s\\n\' "$FAKE_STACKS"\nexit 0')
+    env = {**os.environ, "PATH": f"{docker}{os.pathsep}{os.environ['PATH']}",
+           "DOCKER": str(docker / "docker"), "FAKE_STACKS": "ecclab-standard"}
+    r = subprocess.run(["bash", str(root / "scripts/ops/clean-rebuild.sh")], env=env,
+                       capture_output=True, text=True, timeout=60)
+    assert r.returncode == 1, r.stdout + r.stderr
+    assert "refusing" in r.stderr and "ecclab-standard" in r.stderr, r.stderr
+    assert (root / "runtime" / "secrets" / "api.key").read_text() == "secret", "runtime/ was deleted anyway"
+
+    # nothing running -> the drill really runs (install + suite are stubbed; only tmp_path is touched)
+    for name in ("pnpm", "uv", "make"):
+        _stub(tmp_path, name, "exit 0")
+    r = subprocess.run(["bash", str(root / "scripts/ops/clean-rebuild.sh")],
+                       env={**env, "FAKE_STACKS": ""}, capture_output=True, text=True, timeout=60)
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert "refusing" not in r.stderr
+    assert not (root / "runtime").exists(), "with no stack up the drill must still remove runtime/"
+
+
+def test_backup_probe_and_dump_hit_the_same_server(tmp_path):
+    """The probe must look at the server the dump uses — one set of values — and name itself when it fails."""
+    import os
+    import subprocess
+
+    root = _ops_sandbox(tmp_path, "backup.sh")
+    bin_dir = _stub(tmp_path, "uv", "exit 0")
+    _stub(tmp_path, "pg_isready", 'printf \'%s\\n\' "$*" >> "$RECORD"\nexit "${PG_ISREADY_RC:-0}"')
+    _stub(tmp_path, "pg_dump", 'printf \'%s\\n\' "$*" >> "$RECORD"\necho "-- dump"')
+    out = root / "evidence.tar.gz"
+    record = tmp_path / "argv.log"
+    env = {**os.environ, "PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}", "RECORD": str(record),
+           "DB_PORT": "6000", "PG_ISREADY_RC": "1"}  # non-default port: a hardcoded 55432 probe must not pass
+    r = subprocess.run(["bash", str(root / "scripts/ops/backup.sh"), str(out)], env=env,
+                       capture_output=True, text=True, timeout=60)
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert record.read_text().splitlines() == ["-h 127.0.0.1 -p 6000 -U ecclab -d ecclab"], record.read_text()
+    assert "probe failed: pg_isready -h 127.0.0.1 -p 6000 -U ecclab -d ecclab" in r.stderr, r.stderr
+    assert not (root / "evidence.sql").exists(), "no dump may be written when the probe failed"
+
+    record.write_text("")
+    r = subprocess.run(["bash", str(root / "scripts/ops/backup.sh"), str(out)], env={**env, "PG_ISREADY_RC": "0"},
+                       capture_output=True, text=True, timeout=60)
+    assert r.returncode == 0, r.stdout + r.stderr
+    # pg_isready first, then pg_dump: same host, same port, same user, same database
+    assert record.read_text().splitlines() == ["-h 127.0.0.1 -p 6000 -U ecclab -d ecclab",
+                                              "-h 127.0.0.1 -p 6000 -U ecclab ecclab"]
+    assert (root / "evidence.sql").read_text() == "-- dump\n"
+
+
+def test_edge_port_reaches_the_recipe_environment():
+    """EDGE_PORT is read by lab-switch.sh's RECIPE (`${EDGE_PORT:-8443}`), not by make: a value set in the
+    Makefile must be exported, or the healthcheck probes 8443 while the stack listens elsewhere."""
+    import shutil
+    import subprocess
+
+    mk = (ROOT / "Makefile").read_text()
+    assert re.search(r"^export EDGE_PORT\b", mk, re.M), "Makefile must export EDGE_PORT into recipe environments"
+    make = shutil.which("make")
+    if not make or "GNU" not in subprocess.run([make, "--version"], capture_output=True, text=True).stdout:
+        pytest.skip("needs GNU make")
+    probe = 'EDGE_PORT = 9443\nprint-edge-port:\n\t@echo "EDGE_PORT=$$EDGE_PORT"'
+    r = subprocess.run([make, "--no-print-directory", "-f", "Makefile", "--eval", probe, "print-edge-port"],
+                       cwd=ROOT, capture_output=True, text=True, timeout=120)
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert r.stdout.strip().splitlines()[-1] == "EDGE_PORT=9443", f"recipe did not see EDGE_PORT: {r.stdout!r}"
+
+
+def test_lab_runner_mounts_the_lab_tree_read_only():
+    """Nothing in the lab tree is written at run time (evidence -> /w/runs, scratch -> the /w/runtime tmpfs),
+    so the research container gets it read-only: a run cannot rewrite the code it is measured by."""
+    svcs = _all_services()
+    assert [v for v in svcs["lab-runner"]["volumes"] if "/w/lab" in v] == ["../../lab:/w/lab:ro"]
+    assert [v for v in svcs["dashboard"]["volumes"] if "/w/lab" in v] == ["../../lab:/w/lab:ro"]
+
+
+def test_cycle_attack_unchanged_is_measured_from_the_side_manifests(tmp_path, monkeypatch):
+    """`attack_unchanged` must come from what the two sides recorded — never a hardcoded True."""
+    import json
+
+    import lab.cycle
+    from lab.cycle import _attack_unchanged
+
+    def side(name: str, **over) -> dict:
+        d = tmp_path / name
+        d.mkdir(parents=True, exist_ok=True)
+        mf = d / "manifest.json"
+        mf.write_text(json.dumps({"track": "D", "source_type": "synthetic", "curve": "c", "seed": 1,
+                                  "seed_policy": "solver_only", "budget_seconds": 60.0, **over}))
+        return {"attack_succeeded": True, "outcome": "recovered", "manifest": str(mf),
+                "curve": over.get("curve", "c"), "build": "b"}
+
+    same = side("before")
+    assert _attack_unchanged(same, side("after")) is True
+    assert _attack_unchanged(same, side("other-curve", curve="c2")) is False
+    # a side that recorded too little to tell is unknown, not "unchanged"
+    thin = side("thin")
+    (tmp_path / "thin" / "manifest.json").write_text('{"seed": 1, "seed_policy": "solver_only", "budget_seconds": 60.0}')
+    assert _attack_unchanged(same, thin) is None
+    assert _attack_unchanged(same, {"manifest": str(tmp_path / "missing.json")}) is None
+
+    # and the cycle writes what it measured: two sides that attacked different curves are NOT "unchanged"
+    runs = iter([side("c-before"), side("c-after", curve="c2")])
+    monkeypatch.setattr("lab.run_track.run_track", lambda *a, **k: next(runs))
+    out = lab.cycle.run_cycle("D", tmp_path / "runs", tmp_path / "truth")
+    assert out["attack_unchanged"] is False
+    cyc = json.loads(next((tmp_path / "runs" / "cycles").glob("*/cycle.json")).read_text())
+    assert cyc["attack_unchanged"] is False
+    src = (ROOT / "lab" / "cycle.py").read_text()
+    assert '"attack_unchanged": unchanged' in src and '"attack_unchanged": True' not in src

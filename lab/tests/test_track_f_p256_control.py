@@ -57,8 +57,14 @@ def test_constant_time_p256_shows_no_class_signal():
 
 
 def test_naive_p256_reference_is_detected_on_real_arithmetic():
-    """Same pipeline, same curve, same nonces — only the implementation is not constant-time."""
-    rep = run_control(n_per_class=10, trials=2, zero_msb_bits_list=(128,), modes=("nct",))
+    """Same pipeline, same curve, same nonces — only the implementation is not constant-time.
+
+    The timing is REAL, so the estimator is min-over-`trials`: a single preempted sample must not be
+    able to flip a class (with `trials=2` one sample out of 20 did, once, under host load). The claim
+    itself is unchanged and stays strict — the reference is detected and every held-out trace is
+    classified correctly.
+    """
+    rep = run_control(n_per_class=10, trials=5, zero_msb_bits_list=(128,), modes=("nct",))
     nct = rep["measurements"][0]["backends"]["nct"]
     assert nct["analysis"]["detected"] is True
     assert nct["holdout"]["accuracy"] == 1.0

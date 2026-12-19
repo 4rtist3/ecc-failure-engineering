@@ -182,11 +182,22 @@ def test_track_e_real_loop_vulnerable_side_is_recovered_then_fixed_blocks(tmp_pa
     assert before["recovered"] == before["trials"] > 0 and before["claims_rejected"] == 0
 
 
+def _fake_side(root: Path, name: str, **identity) -> str:
+    """Path of a real side manifest — the cycle reads seed/seed_policy/budget_seconds from it."""
+    d = root / name
+    d.mkdir(parents=True, exist_ok=True)
+    mf = d / "manifest.json"
+    mf.write_text(json.dumps({"seed": 1, "seed_policy": "solver_only", "budget_seconds": 60.0, **identity}))
+    return str(mf)
+
+
 def test_cycle_verdicts_are_not_hardcoded(tmp_path, monkeypatch):
     import lab.cycle
 
-    runs = iter([{"attack_succeeded": True, "outcome": "recovered", "manifest": "x", "curve": "c", "build": "b-vuln"},
-                 {"attack_succeeded": True, "outcome": "recovered", "manifest": "x", "curve": "c", "build": "b-fixed"}])
+    runs = iter([{"attack_succeeded": True, "outcome": "recovered", "manifest": _fake_side(tmp_path, "before"),
+                  "curve": "c", "build": "b-vuln"},
+                 {"attack_succeeded": True, "outcome": "recovered", "manifest": _fake_side(tmp_path, "after"),
+                  "curve": "c", "build": "b-fixed"}])
     monkeypatch.setattr("lab.run_track.run_track", lambda *a, **k: next(runs))
     out = lab.cycle.run_cycle("D", tmp_path / "runs", tmp_path / "t")
     assert out["verdict"] == "not_fixed"
@@ -198,8 +209,10 @@ def test_cycle_is_inconclusive_when_a_side_did_not_complete(tmp_path, monkeypatc
     import lab.cycle
     from lab.common.schemas import validate
 
-    runs = iter([{"status": "completed", "attack_succeeded": True, "outcome": "recovered", "manifest": "x", "curve": "c", "build": "b"},
-                 {"status": "timed_out", "attack_succeeded": None, "outcome": "inconclusive", "manifest": "x", "curve": "c", "build": "b"}])
+    runs = iter([{"status": "completed", "attack_succeeded": True, "outcome": "recovered",
+                  "manifest": _fake_side(tmp_path, "before"), "curve": "c", "build": "b"},
+                 {"status": "timed_out", "attack_succeeded": None, "outcome": "inconclusive",
+                  "manifest": _fake_side(tmp_path, "after"), "curve": "c", "build": "b"}])
     monkeypatch.setattr("lab.run_track.run_track", lambda *a, **k: next(runs))
     out = lab.cycle.run_cycle("D", tmp_path / "runs", tmp_path / "t")
     assert out["verdict"] == "inconclusive"
@@ -265,7 +278,8 @@ def test_manifest_hash_matches_disk(tmp_path):
     d.mkdir(parents=True)
     (d / "sweep.json").write_text("{}\n")
     mf = write_aggregate_manifest(d, tmp_path, track="Z", profile="fixed", status="completed", outcome="not_recovered",
-                                  sample_count=1, curve="toy", build="lab")
+                                  sample_count=1, seed=1, seed_policy="solver_only", budget_seconds=60.0,
+                                  curve="toy", build="lab")
     m = json.loads(mf.read_text())
     assert m["artifacts"][0]["relative_path"].endswith("sweep.json")
 
@@ -282,8 +296,9 @@ def test_manifest_records_git_commit(tmp_path, monkeypatch):
 
     def write() -> dict:
         return json.loads(write_aggregate_manifest(d, tmp_path, track="Z", profile="fixed", status="completed",
-                                                   outcome="not_recovered", sample_count=1, curve="toy",
-                                                   build="lab").read_text())
+                                                   outcome="not_recovered", sample_count=1, seed=1,
+                                                   seed_policy="solver_only", budget_seconds=60.0,
+                                                   curve="toy", build="lab").read_text())
 
     monkeypatch.setenv("GIT_COMMIT", "0" * 40)
     m = write()
@@ -294,10 +309,36 @@ def test_manifest_records_git_commit(tmp_path, monkeypatch):
         stdout = ""
 
     monkeypatch.delenv("GIT_COMMIT")
-    monkeypatch.setattr("lab.run_track.subprocess.run", lambda *a, **k: _NoGit())
+    monkeypatch.setattr("lab.common.environment.subprocess.run", lambda *a, **k: _NoGit())
     m = write()
     assert m["git_commit"] == "unknown" and validate("run-manifest", m) == []
 
     monkeypatch.setenv("GIT_COMMIT", "not-a-commit")  # a truncated/garbage id is rejected, not sanitised
     with pytest.raises(ValueError, match="run manifest violates schema"):
         write()
+
+
+def test_manifest_records_the_attack_identity_each_track_really_ran(tmp_path):
+    """D enforces an oracle budget; E/F/G do not (fixed grid / corpus) and G draws no seed at all.
+
+    The manifest must say so — a nominal 60 s budget or a made-up seed would describe a run that
+    never happened (independent review H4)."""
+    d = json.loads(Path(run("D", "D_missing_validation", tmp_path / "runs", tmp_path / "truth")["manifest"]).read_text())
+    assert (d["seed"], d["seed_policy"], d["budget_seconds"]) == (1, "solver_only", 60.0)
+    g = json.loads(Path(run("G", "G_weak_policy", tmp_path / "runs", tmp_path / "truth")["manifest"]).read_text())
+    assert (g["seed"], g["seed_policy"], g["budget_seconds"]) == (None, "solver_only", None)
+
+
+def test_cycle_refuses_sides_that_disagree_on_the_attack_identity(tmp_path, monkeypatch):
+    """A cycle claims the SAME attack on both sides: when seed / seed policy / budget differ, no verdict
+    may be written at all."""
+    import lab.cycle
+
+    runs = iter([{"attack_succeeded": True, "outcome": "recovered", "manifest": _fake_side(tmp_path, "before"),
+                  "curve": "c", "build": "b"},
+                 {"attack_succeeded": False, "outcome": "blocked",
+                  "manifest": _fake_side(tmp_path, "after", budget_seconds=30.0), "curve": "c", "build": "b"}])
+    monkeypatch.setattr("lab.run_track.run_track", lambda *a, **k: next(runs))
+    with pytest.raises(ValueError, match="attack identity"):
+        lab.cycle.run_cycle("D", tmp_path / "runs", tmp_path / "t")
+    assert not (tmp_path / "runs" / "cycles").exists(), "a refused cycle must not leave a verdict directory"

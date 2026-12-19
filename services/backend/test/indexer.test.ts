@@ -64,6 +64,32 @@ describe("indexer", () => {
     expect(await n("SELECT count(*)::int AS n FROM chain_events")).toBeGreaterThanOrEqual(1);
   });
 
+  test("OPS09b_reorg_between_the_logs_and_the_checkpoint_writes_nothing", async () => {
+    const o = await fx.submit();
+    await relay();
+    // The chain reorgs right after the logs were read: the same block number answers with another hash.
+    // Pairing those logs with the new checkpoint hash would make the next pass accept a checkpoint that
+    // does not belong to the branch the events came from.
+    let blocks = 0;
+    const reorging = new Proxy(fx.client, {
+      get(target, prop) {
+        const v = (target as any)[prop];
+        if (prop !== "getBlock") return typeof v === "function" ? v.bind(target) : v;
+        return async (args: any) => {
+          const block = await v.call(target, args);
+          return ++blocks === 2 ? { ...block, hash: `0x${"11".repeat(32)}` } : block;
+        };
+      },
+    });
+    const r = await indexOnce({ db: fx.db.pool, client: reorging, cfg: fx.cfg, batchSize: 1000n });
+    expect(r.events).toBe(0);
+    expect(await n("SELECT count(*)::int AS n FROM chain_events")).toBe(0);
+    expect(await n("SELECT count(*)::int AS n FROM indexer_checkpoints")).toBe(0);
+    expect((await fx.order(o.orderHash)).status).toBe("submitted");
+    await idx(); // the next pass, on the settled chain, indexes it
+    expect((await fx.order(o.orderHash)).status).toBe("confirmed");
+  });
+
   // Runs last in this file: it resets the shared anvil chain.
   test("OPS09_chain_reset_detected", async () => {
     const o = await fx.submit();

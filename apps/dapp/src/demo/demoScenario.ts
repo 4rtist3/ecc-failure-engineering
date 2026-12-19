@@ -1,7 +1,9 @@
 /** The built-in demo script: what a presenter does, what the audience should hear, and which view
- *  shows it. Every step's "done" flag is derived from what actually happened in this session
- *  (a quote came back, an order was confirmed, the evidence bundle contains a verified cycle) —
- *  nothing here writes to the chain or to the backend. */
+ *  shows it. A step's "observed" flag is derived from what actually happened in this session
+ *  (a quote came back, an order was confirmed, the evidence bundle contains a verified cycle);
+ *  `presented` is a separate, manual list of steps the presenter says they already showed — it moves the
+ *  progress bar but never claims the session observed anything (N07). Nothing here writes to the chain
+ *  or to the backend. */
 import type { View } from "../overview/Overview.js";
 import type { LabRun } from "../lib/labRuns.js";
 import { isFaultProfile } from "../lib/config.js";
@@ -17,16 +19,21 @@ export interface DemoState {
   submitted: boolean;
   /** The relayer's transaction was confirmed. */
   confirmed: boolean;
+  /** The same signed order was sent again and the backend answered with the same orderHash (idempotent). */
+  replayed: boolean;
   /** The read-only evidence view has been opened. */
   labSeen: boolean;
   /** The bundle holds a run of the faulty build the attack got through. */
   attackShown: boolean;
   /** The bundle holds a verified cycle (faulty → parameter change → same attack blocked). */
   fixedShown: boolean;
+  /** Steps the presenter ticked by hand because they were already shown. Never an observed fact. */
+  presented: string[];
 }
 
 export const INITIAL_DEMO: DemoState = {
-  connected: false, funded: false, quoted: false, submitted: false, confirmed: false, labSeen: false, attackShown: false, fixedShown: false,
+  connected: false, funded: false, quoted: false, submitted: false, confirmed: false, replayed: false, labSeen: false, attackShown: false, fixedShown: false,
+  presented: [],
 };
 
 export interface DemoStep {
@@ -74,9 +81,16 @@ export const DEMO_STEPS: DemoStep[] = [
   {
     id: "confirm", title: "Chờ xác nhận", view: "history",
     line: "Vào trang Lịch sử lệnh và theo dõi: received → validated → submitted → confirmed.",
-    narrator: "Backend nhận envelope đã mã hóa (ECDH-ES + A256GCM), relayer trả gas và gửi giao dịch. “Đã nhận lệnh” chưa phải thành công — chỉ receipt confirmed mới là swap xong. Gửi lại cùng lệnh là idempotent, replay bị Router từ chối.",
+    narrator: "Backend nhận envelope đã mã hóa (ECDH-ES + A256GCM), relayer trả gas và gửi giao dịch. “Đã nhận lệnh” chưa phải thành công — chỉ receipt confirmed mới là swap xong.",
     hint: "Trang “Lịch sử lệnh”: vòng đời lệnh ở trên, danh sách lệnh của ví tự cập nhật ở dưới; bấm order hash để xem tx và lý do (nếu có). Hoạt động pool (Swap/Mint/Burn) ở trang Thị trường.",
     done: (s) => s.confirmed,
+  },
+  {
+    id: "replay", title: "Thử replay: gửi lại cùng lệnh", view: "swap",
+    line: "Quay lại trang Giao dịch, trong thẻ “Gửi lệnh” bấm “Gửi lại cùng lệnh (thử replay)”.",
+    narrator: "Gửi lại đúng lệnh đã ký. Backend khoá lệnh theo order hash nên trả về cùng một hash và không sinh giao dịch thứ hai; nếu một bản sao lọt xuống chuỗi thì Router từ chối vì nonce theo owner đã dùng. Đây là SEC-L01 — control không bao giờ tắt.",
+    hint: "Thẻ “Gửi lệnh” hiện kết quả “cùng order hash — không có lệnh thứ hai”; số dư và lịch sử lệnh không đổi.",
+    done: (s) => s.replayed,
   },
   {
     id: "attack", title: "Tấn công bản lỗi", view: "lab",
@@ -94,7 +108,7 @@ export const DEMO_STEPS: DemoStep[] = [
   },
 ];
 
-/** Steps 6–7 are proven by the evidence bundle alone: a run of the faulty build the attack got through,
+/** The last two steps are proven by the evidence bundle alone: a run of the faulty build the attack got through,
  *  and a verified cycle (faulty → parameter change → same attack blocked). Read-only. */
 export function evidenceFlags(runs: LabRun[]): Pick<DemoState, "attackShown" | "fixedShown"> {
   return {
@@ -103,33 +117,25 @@ export function evidenceFlags(runs: LabRun[]): Pick<DemoState, "attackShown" | "
   };
 }
 
-/** First step that is not done yet; null when the whole script is complete. */
+/** First step that is neither observed nor presented; null when the whole script is complete. */
 export function currentStep(state: DemoState): { index: number; step: DemoStep | null } {
-  const index = DEMO_STEPS.findIndex((st) => !st.done(state));
+  const index = DEMO_STEPS.findIndex((st) => !isDone(state, st));
   return { index, step: index === -1 ? null : DEMO_STEPS[index] };
 }
 
+/** A step is done when the session OBSERVED it; a presenter's manual tick is tracked separately. */
+export function isDone(state: DemoState, step: DemoStep): boolean {
+  return step.done(state) || state.presented.includes(step.id);
+}
+
 export function doneCount(state: DemoState): number {
-  return DEMO_STEPS.filter((st) => st.done(state)).length;
+  return DEMO_STEPS.filter((st) => isDone(state, st)).length;
 }
 
-/** Marks a step as done by hand (the presenter already showed it before opening the drawer). */
+/** Records that the presenter says a step was already shown. It never sets an observed flag, so a step
+ *  ticked by hand can still be un-observed: only a real verdict (e.g. the replay probe answering `same`)
+ *  marks the replay as verified. */
 export function markDone(state: DemoState, id: string): DemoState {
-  const st = DEMO_STEPS.find((x) => x.id === id);
-  if (!st) return state;
-  return { ...state, ...flagsFor(st.id) };
-}
-
-/** The boolean(s) a manual "mark done" sets for a step. */
-function flagsFor(id: string): Partial<DemoState> {
-  switch (id) {
-    case "connect": return { connected: true };
-    case "fund": return { funded: true };
-    case "quote": return { quoted: true };
-    case "sign": return { submitted: true };
-    case "confirm": return { confirmed: true };
-    case "attack": return { labSeen: true, attackShown: true };
-    case "fixed": return { labSeen: true, fixedShown: true };
-    default: return {};
-  }
+  if (!DEMO_STEPS.some((x) => x.id === id) || state.presented.includes(id)) return state;
+  return { ...state, presented: [...state.presented, id] };
 }

@@ -123,6 +123,23 @@ def test_vulnerable_oracle_leaks_exactly_d_mod_r():
     assert orc.queries == sum(r for _, r in points_as_tuples()[:6]) > 0
 
 
+def test_shared_point_is_computed_once_per_point():
+    """d·P chỉ phụ thuộc (d, P): hỏi lại cùng một điểm không nhân vô hướng lại.
+
+    `scalar_ops` đếm phép nhân thật, nên lần thứ hai trên cùng một điểm chỉ tốn phép nhân của giá
+    trị đoán — và đáp án phải y hệt lần đầu (bộ nhớ không được đổi kết quả).
+    """
+    orc = P256EcdhOracle(D_TEST, validate=False)
+    P, r = points_as_tuples()[1]
+    first = [orc.query(P, g) for g in range(r)]
+    assert orc.scalar_ops == r + 1  # 1 lần d·P + r phép nhân của giá trị đoán
+    assert [orc.query(P, g) for g in range(r)] == first
+    assert orc.scalar_ops == 2 * r + 1  # không nhân lại d·P
+    Q, _ = points_as_tuples()[2]
+    orc.query(Q, 0)
+    assert orc.scalar_ops == 2 * r + 3  # điểm mới: thêm d·Q + 1 phép nhân đoán
+
+
 def test_fixed_oracle_rejects_every_small_order_point_before_any_scalar_op():
     orc = P256EcdhOracle(D_TEST, validate=True)
     for P, r in points_as_tuples():
@@ -271,3 +288,24 @@ def test_run_p256_writes_the_artifact(tmp_path: Path):
     assert int(cand["detail"]["d_mod_modulus"]) == d % int(cand["detail"]["modulus_covered"])
     assert data["honest_scope"]["full_key_recovered"] is False
     assert "KHÔNG phải bằng chứng phá được P-256" in data["honest_scope"]["statement"]
+
+
+def test_main_cli_writes_into_the_given_roots(tmp_path: Path, capsys):
+    """The `__main__` block used to hard-code the repo roots; `main()` takes them like every other run."""
+    from lab.track_d.experiments.run_d_p256 import main
+
+    # one oracle query per receiver: enough to exercise the whole path (broker, solver subprocess,
+    # evaluator, artifact) without re-running the 680-query attack the test above already covers.
+    assert main(["--runs-root", str(tmp_path / "runs"), "--truth-root", str(tmp_path / "truth"),
+                 "--max-queries", "1"]) == 0
+    printed = json.loads(capsys.readouterr().out)
+    assert set(printed["receivers"]) == {"vulnerable_full_point", "vulnerable_x_only", "fixed"}
+    assert "attack_points" not in printed  # the CLI prints the receivers, not the point list
+    art = Path(printed["artifact"])
+    assert art.exists() and art.parent.parent == tmp_path / "runs" / "track-d"
+    data = json.loads(art.read_text())
+    assert data["honest_scope"]["full_key_recovered"] is False
+    assert data["honest_scope"]["d"] is None
+    for side in data["receivers"].values():
+        assert side["oracle_queries"] == 1
+        assert side["d"] is None

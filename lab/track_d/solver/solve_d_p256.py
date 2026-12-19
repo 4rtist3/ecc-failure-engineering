@@ -24,18 +24,18 @@ from math import log2, prod
 from pathlib import Path
 
 from lab.common.numtheory import crt
-from lab.track_d.oracle_client import OracleBudgetExceeded, OracleChannel
+from lab.track_d.oracle_client import OracleChannel
 from lab.track_d.p256_receiver import P256
+from lab.track_d.solver.orders import classify, collect
 
 
 def collect_residues(query, points) -> dict[int, list[int]]:
-    """`points`: iterable `(P, r)`. Trả về `{bậc: [các guess được accept]}` (mỗi bậc một điểm)."""
-    residues: dict[int, list[int]] = {}
-    for P, r in points:
-        if r in residues:
-            raise ValueError(f"trùng bậc {r}: mỗi bậc chỉ dùng một điểm để CRT có modulus nguyên tố cùng nhau")
-        residues[int(r)] = [g for g in range(int(r)) if query(P, g)]
-    return residues
+    """`points`: iterable `(P, r)`. Trả về `{bậc: [các guess được accept]}` (mỗi bậc một điểm).
+
+    Bản thư viện KHÔNG nuốt `OracleBudgetExceeded` (khác đường subprocess trong `main()`): người gọi
+    thư viện phải thấy được việc hết ngân sách.
+    """
+    return collect(query, points, stop=())
 
 
 def summarize(residues: dict[int, list[int]], *, n: int = P256.n) -> dict:
@@ -45,9 +45,7 @@ def summarize(residues: dict[int, list[int]], *, n: int = P256.n) -> dict:
     - ≥ 2 hit     → `ambiguous` (mơ hồ ±d của receiver x-only) — KHÔNG đoán;
     - 0 hit       → `rejected` (receiver từ chối điểm, không rò gì).
     """
-    good = {r: hits[0] for r, hits in sorted(residues.items()) if len(hits) == 1}
-    ambiguous = sorted(r for r, hits in residues.items() if len(hits) > 1)
-    rejected = sorted(r for r, hits in residues.items() if not hits)
+    good, ambiguous, rejected = classify(residues)
     modulus = prod(good) if good else 1
 
     d: str | None = None
@@ -86,16 +84,8 @@ def main() -> None:
     pts = json.loads((Path(args.input) / "points.json").read_text())["points"]
     chan = OracleChannel()
 
-    residues: dict[int, list[int]] = {}
-    try:
-        for p in pts:
-            P, r = (int(p["x"]), int(p["y"])), int(p["order"])
-            if r in residues:
-                continue
-            residues[r] = [g for g in range(r) if chan.query(P, g)]
-    except OracleBudgetExceeded:
-        pass
-
+    # đường subprocess: hết ngân sách oracle thì dừng và vẫn ghi phần đã thu được
+    residues = collect(chan.query, [((int(p["x"]), int(p["y"])), int(p["order"])) for p in pts])
     Path(args.out).write_text(json.dumps(summarize(residues)))
 
 

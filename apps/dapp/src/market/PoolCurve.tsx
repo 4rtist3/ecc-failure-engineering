@@ -7,10 +7,12 @@ const W = 560, H = 300, PAD = { l: 52, r: 16, t: 16, b: 36 };
 /** x·y = k of the pool, drawn from the reserves, with the current point marked. Display only. */
 export function PoolCurve({ r0, r1, symbol0, symbol1, priceLabel }: PoolCurveProps) {
   const pts = curvePoints(r0, r1);
-  if (pts.length === 0) return <p className="muted">Pool chưa có thanh khoản.</p>;
+  if (r0 <= 0n || r1 <= 0n) return <p className="muted">Pool chưa có thanh khoản.</p>;
+  if (pts.length < 2) return <p className="muted" data-testid="pool-curve-too-small">Pool quá nhỏ để vẽ đường cong (reserve chỉ vài base unit).</p>;
   const xs = pts.map((p) => Number(p.x));
   const ys = pts.map((p) => Number(p.y));
   const minX = Math.min(...xs), maxX = Math.max(...xs), maxY = Math.max(...ys);
+  if (maxX <= minX || maxY <= 0) return <p className="muted" data-testid="pool-curve-too-small">Pool quá nhỏ để vẽ đường cong (reserve chỉ vài base unit).</p>;
   const sx = (x: bigint) => PAD.l + ((Number(x) - minX) / (maxX - minX)) * (W - PAD.l - PAD.r);
   const sy = (y: bigint) => H - PAD.b - (Number(y) / maxY) * (H - PAD.t - PAD.b);
   const d = pts.map((p, i) => `${i ? "L" : "M"}${sx(p.x).toFixed(1)},${sy(p.y).toFixed(1)}`).join(" ");

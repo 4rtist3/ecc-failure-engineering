@@ -29,7 +29,7 @@ def interpret(observed: dict) -> bool:
     return observed.get("invalid_point_rejected") is False
 
 
-def _run_version(workdir: Path, version: str, runner, image: str) -> dict:
+def _run_version(workdir: Path, version: str, runner, image: str, raw_log_dir: Path | None = None) -> dict:
     d = workdir / version.replace(".", "_")
     d.mkdir(parents=True, exist_ok=True)
     (d / "main.go").write_text(_ASSET.read_text())
@@ -38,22 +38,27 @@ def _run_version(workdir: Path, version: str, runner, image: str) -> dict:
         "bash", "-c", _SCRIPT.format(ver=version),
     ])
     out = (getattr(res, "stdout", "") or "").strip()
+    if raw_log_dir is not None:  # the program's own stdout IS the evidence; the dossier only parses it
+        raw_log_dir.mkdir(parents=True, exist_ok=True)
+        (raw_log_dir / f"go-jose-{version.lstrip('v')}.stdout.json").write_text(out + "\n")
     return json.loads(out or "{}")
 
 
-def attempt(workdir: Path, runner=default_runner, image: str = _GO_IMAGE) -> dict:
+def attempt(workdir: Path, runner=default_runner, image: str = _GO_IMAGE,
+            raw_log_dir: Path | None = None) -> dict:
     try:
         workdir = Path(workdir).resolve()
-        vuln = _run_version(workdir, VULN_VERSION, runner, image)
+        vuln = _run_version(workdir, VULN_VERSION, runner, image, raw_log_dir)
         if vuln.get("error") or "invalid_point_rejected" not in vuln:
             return {"tier": "real_build", "component": "go-jose", "version": VULN_VERSION,
                     "error": vuln.get("error", "no observation"), "reason": vuln.get("detail", "")[:400]}
-        fixed = _run_version(workdir, FIXED_VERSION, runner, image)
+        fixed = _run_version(workdir, FIXED_VERSION, runner, image, raw_log_dir)
         ok = interpret(vuln)
         # flaw confirmed, but stdlib backstop (not a silent key leak) -> partial
         partial = ok and vuln.get("outcome") == "stdlib_backstop"
+        logs = sorted(str(p) for p in raw_log_dir.glob("go-jose-*.stdout.json")) if raw_log_dir else []
         return {"tier": "real_build", "component": "go-jose", "version": VULN_VERSION,
-                "observed": vuln, "control_fixed": fixed, "ok": ok, "partial": partial}
+                "observed": vuln, "control_fixed": fixed, "ok": ok, "partial": partial, "raw_logs": logs}
     except Exception as e:  # noqa: BLE001
         return {"tier": "real_build", "component": "go-jose", "version": VULN_VERSION,
                 "error": type(e).__name__, "reason": str(e)[:400]}

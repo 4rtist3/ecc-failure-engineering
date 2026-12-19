@@ -34,12 +34,16 @@ contract ReentrancyTest is RouterFixture {
     }
 
     function _order2(uint256 amountIn) internal view returns (SwapOrderLib.SwapOrder memory) {
-        return SwapOrderLib.SwapOrder(owner, address(re), address(b), amountIn, 1, recipient, router2.nonces(owner), block.timestamp + 600);
+        return SwapOrderLib.SwapOrder(
+            owner, address(re), address(b), amountIn, 1, recipient, router2.nonces(owner), block.timestamp + 600
+        );
     }
 
     function _state() internal view returns (bytes32) {
         (uint112 r0, uint112 r1) = pool2.getReserves();
-        return keccak256(abi.encode(re.balanceOf(owner), b.balanceOf(recipient), r0, r1, pool2.totalSupply(), router2.nonces(owner)));
+        return keccak256(
+            abi.encode(re.balanceOf(owner), b.balanceOf(recipient), r0, r1, pool2.totalSupply(), router2.nonces(owner))
+        );
     }
 
     function test_SC20_reentrant_token_cannot_reenter_router() public {
@@ -65,7 +69,10 @@ contract ReentrancyTest is RouterFixture {
         // give the token contract real LP so the re-entrant burn itself succeeds
         vm.prank(lp);
         pool2.transfer(address(re), 1e9);
-        re.arm(address(pool2), abi.encodeCall(ConstantProductPool.removeLiquidity, (1e9, 0, 0, address(re), block.timestamp)));
+        re.arm(
+            address(pool2),
+            abi.encodeCall(ConstantProductPool.removeLiquidity, (1e9, 0, 0, address(re), block.timestamp))
+        );
         bytes32 before = _state();
         uint256 reLp = pool2.balanceOf(address(re));
         vm.prank(relayer);
@@ -80,7 +87,8 @@ contract ReentrancyTest is RouterFixture {
         b.mint(owner, 1e8);
         vm.prank(owner);
         b.approve(address(router2), type(uint256).max);
-        SwapOrderLib.SwapOrder memory o = SwapOrderLib.SwapOrder(owner, address(b), address(re), 1e8, 1, recipient, 0, block.timestamp + 600);
+        SwapOrderLib.SwapOrder memory o =
+            SwapOrderLib.SwapOrder(owner, address(b), address(re), 1e8, 1, recipient, 0, block.timestamp + 600);
         bytes memory sig = _sign(OWNER_PK, o, router2.domainSeparator());
         re.arm(address(pool2), abi.encodeCall(ConstantProductPool.addLiquidity, (1, 1, 0, 0, owner, block.timestamp)));
         vm.prank(relayer);

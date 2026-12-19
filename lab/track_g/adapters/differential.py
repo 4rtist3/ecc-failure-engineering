@@ -1,4 +1,4 @@
-"""Track G cross-library differential: the SAME fixture through four independent libraries.
+"""Track G cross-library differential: the SAME fixture through five independent libraries.
 
 Each library answers one question only: "is this a valid signature for this key and message?" -- raw
 library behaviour, NO policy (low-s / range / alg / exp checks are the verifier policies in
@@ -6,16 +6,19 @@ library behaviour, NO policy (low-s / range / alg / exp checks are the verifier 
 validation bug. A cell is (verdict, reason) with verdict in {accept, reject, error, N/A}:
   - N/A   : the library genuinely does not support that scheme/curve, or is unavailable here (reason says which)
   - error : the library could not be run / crashed -- never folded into reject
-Libraries: pyca (cryptography), secp256k1_ref (in-repo lab.common.secp256k1), openssl (CLI, library-level
-`pkeyutl`/`dgst`), bouncycastle (bcprov in the ecclab/bc image; see `bc_*` below).
+Libraries (`LIBRARIES`): pyca (cryptography), secp256k1_ref (in-repo lab.common.secp256k1), openssl
+(CLI, library-level `pkeyutl`/`dgst`), bouncycastle (bcprov in the ecclab/bc image; see `bc_*` below)
+and node_forge (node-forge@1.3.3; its verdicts come from the committed run log `node_forge/verdicts.json`,
+refreshed by `scripts/d5_node_forge_refresh.sh` — see `nf_*` below).
 """
 
-import hashlib
 import json
 import shutil
 import subprocess
 import tempfile
 from pathlib import Path
+
+from lab.common.hashing import sha256_text
 
 LIBRARIES = ("pyca", "secp256k1_ref", "openssl", "bouncycastle", "node_forge")
 NA = "N/A"
@@ -165,7 +168,7 @@ def bc_line(f) -> str | None:
 
 
 def _line_key(line: str) -> str:
-    return hashlib.sha256(line.encode()).hexdigest()
+    return sha256_text(line)
 
 
 def bc_docker_available() -> bool:
@@ -199,12 +202,6 @@ def bc_write_cache(lines: list[str], verdicts: list[str]) -> Path:
                                     "verdicts": {_line_key(a): v for a, v in zip(lines, verdicts)}},
                                    indent=2, sort_keys=True) + "\n")
     return BC_CACHE
-
-
-def bc_refresh(fixtures: list[dict]) -> Path:
-    """Host with docker: execute every fixture in the BC image and write the verdict log."""
-    lines = bc_inputs(fixtures)
-    return bc_write_cache(lines, bc_run(lines))
 
 
 def bouncycastle_version() -> str:

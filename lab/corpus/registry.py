@@ -1,15 +1,16 @@
-"""L04 — corpus registry D1–D7 with labels (historical/synthetic/ctf-style) and SHA-256.
+"""L04 — corpus registry D1–D8 with labels (historical/synthetic/ctf-style) and SHA-256.
 
 Scans the known public-corpus directories, hashes every artifact on disk, assigns a label
 from CORPUS_LABELS, and emits a registry validated by packages/schemas/corpus-registry.schema.
-Corpora generated at run time (D3/D5/D6) have no committed artifact file; their entry still
-carries a label and a source_type describing the generator.
+Every corpus D1–D8 now has at least one committed artifact file; an entry whose generator has
+not been run yet would still carry its label and a source_type describing the generator.
 """
 
 import datetime as _dt
-import hashlib
 import json
 from pathlib import Path
+
+from lab.common.hashing import sha256_file
 
 # id -> (label, source_type, description). Labels: historical | synthetic | ctf-style.
 CORPUS_LABELS: dict[str, tuple[str, str, str]] = {
@@ -46,7 +47,7 @@ _ARTIFACTS: dict[str, list[str]] = {
             "CVE-2026-33895",
             "CVE-2019-9155",
         )
-    ],
+    ] + ["data/public-corpus/D7/summary.json"],
     "D8": [
         f"data/public-corpus/D8/{name}.json"
         for name in (
@@ -58,10 +59,6 @@ _ARTIFACTS: dict[str, list[str]] = {
         )
     ],
 }
-
-
-def sha256_file(p: Path) -> str:
-    return hashlib.sha256(p.read_bytes()).hexdigest()
 
 
 def _media_type(p: Path) -> str:

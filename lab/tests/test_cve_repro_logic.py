@@ -3,8 +3,6 @@ decide whether observed behavior is the vulnerability; `attempt(runner=...)` is 
 with an injected runner that raises, to prove failures become `blocked`, never `reproduced`.
 """
 
-import pytest
-
 from lab.cve.reproductions import go_jose, node_forge
 
 
@@ -138,18 +136,61 @@ def test_openssl_without_record_stays_literature_only(tmp_path):
 
 
 # ---- pyca class demo must be a real measurement, not a hardcoded boolean ----
-def test_pyca_receiver_subgroup_logic():
-    # a receiver WITHOUT a subgroup check accepts any on-curve point;
-    # a receiver WITH the check rejects a point whose order != the group order.
-    assert pyca_cryptography._receiver_accepts(order=3, main_order=1000003, subgroup_check=False) is True
-    assert pyca_cryptography._receiver_accepts(order=3, main_order=1000003, subgroup_check=True) is False
-    assert pyca_cryptography._receiver_accepts(order=1000003, main_order=1000003, subgroup_check=True) is True
+def test_pyca_receivers_decide_differently_on_a_small_order_point():
+    """The two REAL Track-D receivers, run on a genuine small-order point, must disagree.
+
+    This is the property the class demo derives its verdict from. It used to be asserted against a
+    helper that never looked at the point (and so could not fail); now it is the receivers themselves.
+    """
+    from lab.common.invalid_curve import small_order_points
+    from lab.track_d.oracle import EcdhOracle
+
+    P, order, _curve = small_order_points(60)[0]
+    d = 0x5EEDC0DE
+    assert EcdhOracle(d, validate=False).query(P, d % order) is True   # no subgroup check -> answers
+    assert EcdhOracle(d, validate=True).query(P, d % order) is False   # subgroup check -> refuses
 
 
 def test_pyca_class_demo_is_derived():
+    from lab.common.invalid_curve import TARGET, classify_point
+
     demo = pyca_cryptography._class_demo()
     assert demo["class_ok"] is True
     # derived from both arms running on a genuinely small-order point
     assert demo["unchecked_accepts"] is True
+    assert demo["checked_accepts"] is False
     assert demo["checked_rejects"] is True
-    assert demo["small_order"] < demo["main_order"]
+    # the point really is a small-order point of an invalid curve, not a point of the target group
+    assert demo["small_order"] > 1
+    assert classify_point(TARGET, tuple(demo["point"])) == "invalid_subgroup"
+
+
+def test_putty_interpret_is_the_bias_decision_not_the_lattice():
+    assert putty_p521.interpret({"p521_bias_enforced_by_construction": True}) is True
+    # a lattice miss is bonus evidence, never a failed reproduction of the class
+    assert putty_p521.interpret({"p521_bias_enforced_by_construction": True, "p521_recovered": False}) is True
+    assert putty_p521.interpret({"p521_bias_enforced_by_construction": False, "p521_recovered": True}) is False
+    assert putty_p521.interpret({}) is False
+
+
+def test_openssl_interpret_needs_a_detectable_difference_and_a_recovered_key():
+    assert openssl_timing.interpret({"detectable": True, "key_recovered": True}) is True
+    assert openssl_timing.interpret({"detectable": True, "key_recovered": False}) is False  # detection only
+    assert openssl_timing.interpret({"detectable": False, "key_recovered": True}) is False
+    assert openssl_timing.interpret({}) is False
+
+
+def test_every_reproduction_module_exposes_the_package_contract():
+    """`lab/cve/reproductions/__init__.py` promises a pure `interpret(observed)->bool` and an
+    `attempt(...)` per module; a new module that skips the decision function must fail here."""
+    import importlib
+    import pkgutil
+
+    import lab.cve.reproductions as pkg
+
+    names = [m.name for m in pkgutil.iter_modules(pkg.__path__) if not m.name.startswith("_")]
+    assert names, "no reproduction module found"
+    for name in names:
+        mod = importlib.import_module(f"{pkg.__name__}.{name}")
+        assert callable(getattr(mod, "interpret", None)), f"{name} has no interpret(observed)"
+        assert callable(getattr(mod, "attempt", None)), f"{name} has no attempt(...)"

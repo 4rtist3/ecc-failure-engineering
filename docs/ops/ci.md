@@ -21,14 +21,14 @@ cái gì, vì sao, và ranh giới trung thực của nó. Số liệu trong bá
 
 | Container | Mount (read-only trừ khi ghi chú) | Vì sao |
 |---|---|---|
-| `ecclab/lab` (pytest) | `lab`, `tests`, `data`, `docs`, `scripts`, `apps`, `services`, `packages`, `ontology`, `contracts`, `.github`, `deployments`, `deploy/compose`, `deploy/profiles`, `deploy/nginx`, `Makefile`, `pyproject.toml`, `uv.lock`, `README.md`, `.gitignore` | `lab/tests` + `tests/integration` đọc corpus (`data/`), tài liệu (`docs/`), compose/profile/nginx (`deploy/`), mã nguồn backend/DApp/hợp đồng (test kiến trúc + control map), `Makefile`, `.github/workflows/ci.yml`, `.gitignore` |
+| `ecclab/lab` (pytest) | `lab`, `tests`, `data`, `docs`, `scripts`, `apps`, `services`, `packages`, `ontology`, `contracts`, `.github`, `deployments`, `deploy/compose`, `deploy/profiles`, `deploy/nginx`, `deploy/postgres`, `evidence`, `Makefile`, `pyproject.toml`, `uv.lock`, `README.md`, `.gitignore` | `lab/tests` + `tests/integration` đọc corpus (`data/`), tài liệu (`docs/`), compose/profile/nginx/postgres (`deploy/`), mã nguồn backend/DApp/hợp đồng (test kiến trúc + control map), bộ bằng chứng đã commit (`evidence/` — `test_thesis.py`, `test_manifest.py`), `Makefile`, `.github/workflows/ci.yml`, `.gitignore` |
 | `ecclab/foundry` (forge) | `contracts` (**rw**: forge ghi `out/`, `cache/`, `broadcast/`), `packages/crypto-vectors`, `deployments` (**rw**) | đúng hai `fs_permissions` trong `contracts/foundry.toml` (`../packages/crypto-vectors` đọc, `../deployments` đọc-ghi); bước chạy `make sol-libs` trước (submodule `forge-std`/`openzeppelin` phải có sẵn, container không fetch được) |
 | `ecclab/backend:test` (TS) | `package.json`, `pnpm-workspace.yaml`, `pnpm-lock.yaml`, `tsconfig.base.json`, `packages`, `apps`, `services`, `db`, `deploy/docker`, `deploy/nginx`, `deploy/profiles` | `/src` được `deploy/docker/ts-tests.sh` đồng bộ vào `/app`; test đơn vị đọc `deploy/nginx/edge.conf` và `db/migrations` |
 
 **Không mount** `runtime/`, `runs/`, `node_modules`, `.venv`, `deploy/certs`, `.env*`, `.git`. `runtime/` và `runs/`
 trong container là thư mục rỗng, ghi được, lấy từ `$RUNNER_TEMP` — nên container test vừa không thấy secret, vừa
 không ghi evidence vào checkout. Vì không có `.git`, `lab/common/environment.py` ghi `git_commit: "unknown"` trong
-evidence của container; không test nào đòi commit thật (đã chạy đủ bộ test với đúng mount list này).
+evidence của container; không test nào đòi commit thật. Bộ pytest (fast + slow) đã được chạy lại trên host lab ngày 19/12/2026 với đúng mount list này; số liệu hiện hành ở `docs/report/README.md`.
 
 `make test` trên máy dev **không đổi** (Makefile không bị sửa ở đây); xem "Việc còn mở" bên dưới.
 

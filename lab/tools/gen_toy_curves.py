@@ -108,14 +108,15 @@ def find_prime_order_curve(bits: int, rng: random.Random) -> dict:
         if y is None:
             continue
         probe = Curve("probe", p, a, b, (x, y), 0, 0)
-        assert is_on_curve(probe, (x, y))
+        if not is_on_curve(probe, (x, y)):  # a silent assert would vanish under `python -O`
+            raise RuntimeError("probe point is not on its own curve — generator bug")
         multiples = _order_in_hasse(probe, (x, y))
         if len(multiples) != 1 or not is_probable_prime(multiples[0]) or multiples[0] <= 4 * isqrt(p):
             continue
         n = multiples[0]
         generator = "bsgs-hasse"
-        if p < 2**20:
-            assert count_points(p, a, b) == n
+        if p < 2**20 and count_points(p, a, b) != n:
+            raise RuntimeError("brute-force #E disagrees with the Hasse search — generator bug")
             generator = "bsgs-hasse+brute"
         return {"name": f"toy{bits}", "source": "generated", "generator": generator,
                 "p": p, "a": a, "b": b, "Gx": x, "Gy": y, "n": n, "h": 1}

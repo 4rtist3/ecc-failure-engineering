@@ -58,11 +58,16 @@ run() { if [ "$DRY" = 1 ]; then echo "+ $*"; else "$@"; fi; }
 INVOKER="${SUDO_UID:-$(id -u)}:${SUDO_GID:-$(id -g)}"
 own() { if [ -n "${SUDO_UID:-}" ]; then chown -R "$INVOKER" "$@"; fi; }
 
-# STEP export-evidence: keep the OLD profile's evidence (runs/ + corpus, DB dump if up) under runs/ before it is wiped.
+# STEP export-evidence: keep the OLD profile's evidence (runs/ + corpus, DB dump if up) under runtime/backup/ before it is wiped.
 if [ -n "$OLD" ]; then
   TS="$(date -u +%Y%m%dT%H%M%SZ)"
-  OUT="runs/switch/${OLD}-${TS}.tar.gz"
-  run mkdir -p runs/switch
+  # The tarball must NOT live inside runs/: lab.ops.backup archives runs/ itself, so an output there is read back
+  # into its own archive (and tar reports "file changed as we read it"). runtime/ is ignored, never archived, and
+  # survives the teardown below — the same directory the standalone evidence-backup script writes to by default.
+  OUT="runtime/backup/${OLD}-${TS}.tar.gz"
+  run mkdir -p runtime/backup
+  # `sudo make lab-switch` created that directory as root, but the container below writes as $INVOKER.
+  [ "$DRY" = 1 ] || own runtime/backup
   # evidence tarball built in the lab image (everything runs in Docker), bind-mounting the worktree
   run $DOCKER run --rm --init --user "$INVOKER" -v "$PWD":/w -w /w ecclab/lab python -m lab.ops.backup "$OUT"
   # DB dump from the OLD project's db container; a failure aborts the switch (evidence must not be lost silently).
@@ -76,7 +81,7 @@ if [ -n "$OLD" ]; then
       echo "ERROR: DB dump of profile=$OLD failed; aborting switch before teardown (evidence kept running)." >&2
       rm -f "${OUT%.tar.gz}.sql"; exit 1
     fi
-    own runs   # runs/ and everything the switch wrote under it belong to the operator
+    own runs runtime/backup   # runs/ and everything the switch wrote belong to the operator
   fi
 fi
 

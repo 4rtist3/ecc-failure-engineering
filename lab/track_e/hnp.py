@@ -7,12 +7,13 @@ lattice with a Kannan embedding, reduced by LLL (fpylll); recentering in lattice
     k_i = a_i + t_i·d (mod n),  t_i = r_i/s_i,  a_i = h_i/s_i,  0 <= k_i < B = 2^(bitlen(n)-bits)
 """
 
-import hashlib
 import random
 
 from lab.common.ec import Curve, Point, mul
+from lab.common.hashing import message_hash
 
-# Leak models (E01). Only msb_zero is implemented in M6; others are declared for the taxonomy.
+# Leak models (E01). `msb_zero` is the M6 model; the four below it are solved in Track E+
+# (`lab/track_e/leak_models.py`, `linear_nonce`), and `reuse` belongs to baseline C, not to the lattice.
 LEAK_MODELS = {
     "msb_zero": "top `zero_msb_bits` bits are zero; solved (Track E, recover_msb)",
     "msb_known": "top bits are a known value; solved (Track E+, leak_models.recover_msb_known)",
@@ -21,11 +22,6 @@ LEAK_MODELS = {
     "linear": "k_{i+1}=A*k_i+C, A,C known; solved algebraically (Track E+, linear_nonce)",
     "reuse": "handled by baseline C (closed form), not the lattice",
 }
-
-
-def _h(msg: bytes, n: int) -> int:
-    e = int.from_bytes(hashlib.sha256(msg).digest(), "big")
-    return e >> max(0, 256 - n.bit_length())
 
 
 def biased_signatures(c: Curve, count: int, zero_msb_bits: int, seed: int):
@@ -41,7 +37,7 @@ def biased_signatures(c: Curve, count: int, zero_msb_bits: int, seed: int):
     sigs = []
     i = 0
     while len(sigs) < count:
-        h = _h(f"msg-{seed}-{i}".encode(), n)
+        h = message_hash(f"msg-{seed}-{i}".encode(), n)
         i += 1
         k = rng.randrange(1, bound)
         R = mul(c, k, c.G)
@@ -54,7 +50,7 @@ def biased_signatures(c: Curve, count: int, zero_msb_bits: int, seed: int):
     return d, Q, sigs
 
 
-def recover_msb(c: Curve, Q: Point, sigs, zero_msb_bits: int, block_size: int = 20):
+def recover_msb(c: Curve, Q: Point, sigs, zero_msb_bits: int):
     """Recover d from MSB-zero-biased signatures. Delegates to the general solver.
 
     Uses recenter=False so the lattice is byte-identical to the original M6 implementation
@@ -64,4 +60,4 @@ def recover_msb(c: Curve, Q: Point, sigs, zero_msb_bits: int, block_size: int = 
     from lab.track_e.lattice import hnp_from_msb, recover_hnp
 
     t, a, B = hnp_from_msb(c, sigs, zero_msb_bits)
-    return recover_hnp(c, Q, t, a, B, recenter=False, block_size=block_size)
+    return recover_hnp(c, Q, t, a, B, recenter=False)

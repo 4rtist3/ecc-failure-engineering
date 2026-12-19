@@ -68,24 +68,15 @@ class FaultParams:
             off.add("SEC-C01")
         if self.signer.nonce != "deterministic":
             off.add("SEC-N01")
-        if not (self.verifier.enforce_low_s and self.verifier.check_range):
+        # SEC-V01 follows `enforce_low_s` ONLY. `check_range` cannot switch anything off: the deployed
+        # recovery primitive rejects r, s outside [1, n-1] unconditionally
+        # (packages/crypto-vectors/src/policy.ts), so deriving "off" from it would let a profile claim a
+        # control the code still enforces — `parse_profile` refuses such a profile outright.
+        if not self.verifier.enforce_low_s:
             off.add("SEC-V01")
         if self.timing.build != "fixed":
             off.add("SEC-F01")
         return off
-
-
-def controls_off(doc: dict) -> set[str]:
-    p = FaultParams(
-        profile=str(doc.get("profile")),
-        receiver=ReceiverParams(validate_point=bool(doc["receiver"]["validate_point"])),
-        signer=SignerParams(nonce=str(doc["signer"]["nonce"]), zero_msb_bits=int(doc["signer"]["zero_msb_bits"]),
-                            curve=str(doc["signer"]["curve"]), samples=int(doc["signer"]["samples"])),
-        verifier=VerifierParams(enforce_low_s=bool(doc["verifier"]["enforce_low_s"]), check_range=bool(doc["verifier"]["check_range"])),
-        timing=TimingParams(build=str(doc["timing"]["build"])),
-        disabled_controls=(),
-    )
-    return p.weak()
 
 
 def parse_profile(doc: dict, *, name: str) -> FaultParams:
@@ -105,6 +96,13 @@ def parse_profile(doc: dict, *, name: str) -> FaultParams:
     for section, key in (("receiver", "validate_point"), ("verifier", "enforce_low_s"), ("verifier", "check_range")):
         if not isinstance(doc[section].get(key), bool):
             raise ValueError(f"{section}.{key} must be true/false")
+    # The two refusals the deployed stack also makes (services/backend/src/faults.ts): a profile may not
+    # declare a control off that the code still enforces.
+    if v["check_range"] is False:
+        raise ValueError("verifier.check_range cannot be false: the signature recovery routine rejects "
+                         "r, s outside [1, n-1] unconditionally")
+    if s["nonce"] == "msb_zero" and int(s["zero_msb_bits"]) < 1:
+        raise ValueError("signer.nonce msb_zero needs zero_msb_bits >= 1 (0 bits is a deterministic nonce)")
     declared = doc.get("disabled_controls")
     if not isinstance(declared, list) or not all(isinstance(c, str) for c in declared):
         raise ValueError("disabled_controls must be a list of control IDs")

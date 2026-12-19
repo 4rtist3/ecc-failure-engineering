@@ -1,0 +1,114 @@
+{
+  "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10
+  ],
+  "rows": [
+    {
+      "config": {
+        "model": "msb_zero",
+        "curve": "toy32",
+        "zero_msb_bits": 8,
+        "count": 6
+      },
+      "trials": 10,
+      "successes": 10,
+      "success_rate": 1.0,
+      "ci_low": 0.7225,
+      "ci_high": 1.0,
+      "failures_kept": true
+    },
+    {
+      "config": {
+        "model": "msb_zero",
+        "curve": "toy32",
+        "zero_msb_bits": 8,
+        "count": 4
+      },
+      "trials": 10,
+      "successes": 0,
+      "success_rate": 0.0,
+      "ci_low": 0.0,
+      "ci_high": 0.2775,
+      "failures_kept": true
+    },
+    {
+      "config": {
+        "model": "msb_zero",
+        "curve": "toy32",
+        "zero_msb_bits": 6,
+        "count": 8
+      },
+      "trials": 10,
+      "successes": 10,
+      "success_rate": 1.0,
+      "ci_low": 0.7225,
+      "ci_high": 1.0,
+      "failures_kept": true
+    },
+    {
+      "config": {
+        "model": "msb_known",
+        "curve": "secp256k1",
+        "known_bits": 8,
+        "count": 24
+      },
+      "trials": 10,
+      "successes": 0,
+      "success_rate": 0.0,
+      "ci_low": 0.0,
+      "ci_high": 0.2775,
+      "failures_kept": true
+    },
+    {
+      "config": {
+        "model": "msb_known",
+        "curve": "secp256k1",
+        "known_bits": 8,
+        "count": 40
+      },
+      "trials": 10,
+      "successes": 10,
+      "success_rate": 1.0,
+      "ci_low": 0.7225,
+      "ci_high": 1.0,
+      "failures_kept": true
+    },
+    {
+      "config": {
+        "model": "lsb_known",
+        "curve": "secp256k1",
+        "known_bits": 8,
+        "count": 24
+      },
+      "trials": 10,
+      "successes": 0,
+      "success_rate": 0.0,
+      "ci_low": 0.0,
+      "ci_high": 0.2775,
+      "failures_kept": true
+    },
+    {
+      "config": {
+        "model": "lsb_known",
+        "curve": "secp256k1",
+        "known_bits": 8,
+        "count": 40
+      },
+      "trials": 10,
+      "successes": 10,
+      "success_rate": 1.0,
+      "ci_low": 0.7225,
+      "ci_high": 1.0,
+      "failures_kept": true
+    }
+  ]
+}

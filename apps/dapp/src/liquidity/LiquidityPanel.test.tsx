@@ -67,7 +67,31 @@ describe("LiquidityPanel", () => {
     render(<LiquidityPanel {...base} reserveA={0n} reserveB={0n} totalLp={0n} lpBalance={0n} phase="idle" />);
     type("10");
     expect(screen.queryByTestId("add-quote")).toBeNull();
+    expect(screen.getByRole("alert")).toHaveTextContent(/chưa có thanh khoản/i); // the first deposit needs both tokens
     expect(screen.getByRole("button", { name: /^Rút 100% LP$/ })).toBeDisabled();
+  });
+
+  it("M09: offers nothing until the pool data of THIS pool has actually been read", () => {
+    const onAdd = vi.fn(), onRemove = vi.fn();
+    render(<LiquidityPanel symbols={base.symbols} decimalsA={0} decimalsB={0} phase="idle"
+                           onApprove={vi.fn()} onAdd={onAdd} onRemove={onRemove} />);
+    expect(screen.getByTestId("lp-loading")).toBeInTheDocument();
+    type("10");
+    expect(screen.queryByTestId("add-quote")).toBeNull(); // unknown reserves must never read as zero
+    expect(screen.getByRole("button", { name: /thêm thanh khoản/i })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /^Rút 100% LP$/ })).toBeDisabled();
+    expect(onAdd).not.toHaveBeenCalled();
+    expect(onRemove).not.toHaveBeenCalled();
+  });
+
+  it("N10: refuses a quote that rounds to zero instead of sending an add the pool will reject", () => {
+    const onAdd = vi.fn();
+    render(<LiquidityPanel {...base} reserveA={10n ** 18n} reserveB={2000n} totalLp={10n ** 18n}
+                           decimalsA={18} decimalsB={0} onAdd={onAdd} phase="idle" />);
+    type("0.000000000000000001"); // 1 wei against a 1e18 pool → the second token rounds to 0
+    expect(screen.getByTestId("lp-zero-quote")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /thêm thanh khoản/i })).toBeDisabled();
+    expect(onAdd).not.toHaveBeenCalled();
   });
 });
 

@@ -1,75 +1,111 @@
 """V05 — vulnerable/fixed comparison derived from the real CVE dossiers (data/public-corpus/D7).
 
-For each CVE it renders what the vulnerable version did vs what the fixed version did, taken
-from the dossier's `attempt.observed` and `attempt.control_fixed`. Where no live before/after
-was captured (class-level or literature_only), the fixed column states the honest reason.
+Every version, boolean and count in the rendered table is read from a dossier: `affected` / `fixed`
+for the version range, `attempt.version` for the build that was actually run, and
+`attempt.observed` / `attempt.control_fixed` / `attempt.class_demo` / `attempt.measurement` for what
+was seen. The per-CVE branch in `_measured` only says WHICH dossier field carries a fact; it never
+states the fact itself, so a catalog correction (a new affected range, a different rejection
+message) reaches the report without touching this file. A side that was not measured renders `n/a`
+plus the dossier's own reason — never an inferred behaviour.
 """
 
 import json
 from pathlib import Path
 
+# Reading order of the table (not a filter: `comparison` appends any dossier that is not listed).
 _ORDER = ["CVE-2015-7940", "CVE-2016-9121", "CVE-2024-31497",
           "CVE-2024-13176", "CVE-2026-26007", "CVE-2026-33895", "CVE-2019-9155"]
 
+# Marker of the generic fallback in `_measured`; `test_before_after.py` fails if a real dossier uses it.
+FALLBACK_NOTE = "chưa có bộ dựng cột riêng"
 
-def _summ_vuln(cve: str, att: dict) -> str:
-    o = att.get("observed", {}) or {}
-    if cve == "CVE-2026-33895":
-        return "1.3.3: nhận cả chữ ký hợp lệ và biến thể S+L" if o.get("s_plus_l_accepts") else "n/a"
+
+def _cell(text: object) -> str:
+    """Markdown-safe table cell: single line, no unescaped pipe, never empty."""
+    flat = " ".join(str(text).split()).replace("|", "\\|")
+    return flat or "n/a"
+
+
+def _measured(cve: str, d: dict, att: dict) -> tuple[str, str, str]:
+    """(vulnerable, fixed, note) for a dossier whose attempt produced observations."""
+    affected, fixed = d.get("affected", "?"), d.get("fixed", "?")
+    built = att.get("version") or affected
+    o = att.get("observed") or {}
+    cf = att.get("control_fixed") or {}
+    tier = att.get("tier", "?")
+
     if cve == "CVE-2015-7940":
-        return f"1.50: nhận điểm off-curve, ECDH ra secret {o.get('secret_bits','?')} bit" if o.get("invalid_accepted") else "n/a"
+        vuln = (f"{built}: nhận điểm off-curve, ECDH ra secret {o.get('secret_bits', '?')} bit"
+                if o.get("invalid_accepted") else "n/a")
+        fx = (f"{fixed}: từ chối ({cf.get('rejected_by', '?')})"
+              if cf.get("invalid_accepted") is False else "n/a")
+        return vuln, fx, ""
+
     if cve == "CVE-2016-9121":
-        return f"1.0.3: jose KHÔNG từ chối epk off-curve ({o.get('outcome','?')})" if o.get("invalid_point_rejected") is False else "n/a"
+        vuln = (f"{built}: KHÔNG từ chối epk off-curve (outcome `{o.get('outcome', '?')}`)"
+                if o.get("invalid_point_rejected") is False else "n/a")
+        fx = (f"{fixed}: từ chối epk off-curve ở bước `{cf.get('stage', '?')}` "
+              f"(outcome `{cf.get('outcome', '?')}`)"
+              if cf.get("invalid_point_rejected") else "n/a")
+        note = f"bản lỗi dừng ở `{o.get('outcome', '?')}`: {o.get('detail', '')}" if o.get("detail") else ""
+        return vuln, fx, note
+
     if cve == "CVE-2024-31497":
-        return (f"P-521 nonce 9-bit bias ({o.get('p521_bias_signatures','?')} sig); "
-                f"HNP recentered khôi phục khóa P-521={o.get('p521_recovered')}") if o else "n/a"
+        vuln = (f"{att.get('curve', '?')} nonce {att.get('zero_msb_bits', '?')}-bit bias, "
+                f"{o.get('p521_bias_signatures', '?')} chữ ký, lattice dim {o.get('lattice_dim', '?')} "
+                f"({o.get('reduction', '?')}{', recentered' if o.get('recentered') else ''}); "
+                f"khôi phục khóa = {o.get('p521_recovered')}" if o else "n/a")
+        note = (f"`{tier}` trên {att.get('curve', '?')}: không dựng binary PuTTY nên không đo được "
+                f"control_fixed; bản vá theo advisory là {fixed}")
+        return vuln, "n/a", note
+
     if cve == "CVE-2026-26007":
-        cd = o.get("class_demo") if isinstance(o, dict) else None
-        # observed may be empty in the summary dump; read class_demo from attempt
-        cd = att.get("class_demo") or (att.get("observed") or {}).get("class_demo")
-        return "receiver KHÔNG subgroup-check nhận điểm bậc nhỏ (class-level)"
-    return "n/a"
+        cd = att.get("class_demo") or o.get("class_demo") or {}
+        rp = att.get("real_probe") or {}
+        receivers = cd.get("receivers") or []
+        vuln = (f"{receivers[0] if receivers else 'receiver không kiểm tra'}: nhận điểm bậc "
+                f"{cd.get('small_order', '?')} (class-level)" if cd.get("unchecked_accepts") else "n/a")
+        fx = (f"{fixed} / receiver có subgroup-check: từ chối điểm bậc nhỏ"
+              if cd.get("checked_rejects") else "n/a")
+        note = (f"`{tier}` trên receiver Track D, không có bản dựng thật của thành phần; real_probe: "
+                f"sect_class_exists={rp.get('sect_class_exists')}, "
+                f"real_layer_vulnerable={att.get('real_layer_vulnerable')}")
+        return vuln, fx, note
 
-
-def _summ_fixed(cve: str, att: dict) -> tuple[str, str]:
-    """Return (fixed_summary, note)."""
-    cf = att.get("control_fixed", {}) or {}
     if cve == "CVE-2026-33895":
-        return ("1.4.0: từ chối biến thể S+L" if cf.get("s_plus_l_accepts") is False else "n/a"), ""
-    if cve == "CVE-2015-7940":
-        return (f"1.51: từ chối ({cf.get('rejected_by','Invalid point')})" if cf.get("invalid_accepted") is False else "n/a"), ""
-    if cve == "CVE-2016-9121":
-        return ("1.0.4: jose từ chối epk off-curve (not on declared curve)" if cf.get("invalid_point_rejected") else "n/a"), \
-               "1.0.3 forward điểm → Go stdlib panic (không rò âm thầm)"
-    if cve == "CVE-2024-31497":
-        return "0.81: nonce không thiên lệch → HNP không khai thác được", "class-level trên P-521 thật; không build PuTTY binary"
-    if cve == "CVE-2026-26007":
-        return "46.0.5 / receiver có subgroup-check: từ chối điểm bậc nhỏ", "class-level trên receiver Track D; không dựng witness SECT binary"
-    if cve == "CVE-2024-13176":
-        return ("n/a", "blocked: đã đo detection-level OpenSSL 3.0.15 vs 3.0.16 (D6, aarch64 cntvct_el0, 40 ns/tick) "
-                       "— không phát hiện khác biệt (detectable=false); host không đạt chuẩn ~300 ns (cần Linux x86_64 pin core, "
-                       "turbo off); chưa thử trích khóa")
-    if cve == "CVE-2019-9155":
-        return "n/a", "literature_only: chưa dựng build OpenPGP.js <=4.2.0 / 4.2.1 trong lab này"
-    return "n/a", ""
+        vuln = (f"{built}: nhận cả chữ ký hợp lệ và biến thể S+L"
+                if o.get("s_plus_l_accepts") else "n/a")
+        fx = (f"{fixed}: từ chối biến thể S+L"
+              + (", vẫn nhận chữ ký hợp lệ" if cf.get("valid_accepts") else "")
+              if cf.get("s_plus_l_accepts") is False else "n/a")
+        return vuln, fx, ""
+
+    # Unknown CVE: show the artifact verbatim instead of guessing a wording.
+    vuln = f"{built}: {json.dumps(o, ensure_ascii=False, sort_keys=True)}" if o else "n/a"
+    fx = f"{fixed}: {json.dumps(cf, ensure_ascii=False, sort_keys=True)}" if cf else "n/a"
+    return vuln, fx, f"{FALLBACK_NOTE} cho {cve}; giá trị đọc thẳng từ dossier"
+
+
+def _side(d: dict, att: dict) -> tuple[str, str, str]:
+    """(vulnerable, fixed, note) for one dossier, including the tiers that measured nothing."""
+    reason = att.get("reason") or (d.get("evidence") or {}).get("notes") or ""
+    if att.get("tier") == "literature_only":
+        return "n/a", "n/a", f"literature_only — {reason}"
+    if att.get("ok") is False:
+        return "n/a", "n/a", f"blocked — {reason}"
+    return _measured(str(d.get("cve", "")), d, att)
 
 
 def comparison(d7_dir: Path) -> list[dict]:
     d7_dir = Path(d7_dir)
+    files = {p.stem: p for p in sorted(d7_dir.glob("CVE-*.json"))}
+    order = [c for c in _ORDER if c in files] + [c for c in sorted(files) if c not in _ORDER]
     rows = []
-    for cve in _ORDER:
-        p = d7_dir / f"{cve}.json"
-        if not p.exists():
-            continue
-        d = json.loads(p.read_text())
-        att = d.get("attempt", {})
-        fixed, note = _summ_fixed(cve, att)
-        if cve in ("CVE-2024-13176", "CVE-2019-9155"):
-            vuln = "n/a"
-        else:
-            vuln = _summ_vuln(cve, att)
+    for cve in order:
+        d = json.loads(files[cve].read_text())
+        vuln, fx, note = _side(d, d.get("attempt") or {})
         rows.append({"cve": cve, "component": d.get("component", ""), "status": d.get("status", ""),
-                     "vulnerable": vuln, "fixed": fixed, "note": note})
+                     "vulnerable": _cell(vuln), "fixed": _cell(fx), "note": _cell(note)})
     return rows
 
 

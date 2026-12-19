@@ -50,10 +50,11 @@ def build_matrix(n: int, t: list[int], a: list[int], B: int, recenter: bool = Tr
 
 
 def recover_hnp(c: Curve, Q: Point, t: list[int], a: list[int], B: int,
-                recenter: bool = True, block_size: int = 20, keep_matrix: bool = False):
+                recenter: bool = True, keep_matrix: bool = False):
     """Recover d from k_i = a_i + t_i·d (mod n), 0 <= k_i < B. Return (d | None, meta).
 
-    `block_size` is accepted for backward compatibility but unused (LLL only; see module docs).
+    There is no block-size parameter: reduction is LLL only (see module docs), so reporting one
+    would describe a BKZ run that never happens.
     `keep_matrix=True` additionally returns the LLL-reduced basis as `meta["matrix"]` (an fpylll
     IntegerMatrix) so a profiler can read the row norms and compute the root Hermite factor; the default
     keeps the previous behaviour (meta carries only JSON-serialisable scalars).
@@ -64,7 +65,7 @@ def recover_hnp(c: Curve, Q: Point, t: list[int], a: list[int], B: int,
     if M is None:
         return None, {"error": "bound too small"}
     meta = {"lattice_dim": m + 2, "bound_bits": beff.bit_length(),
-            "block_size": block_size, "recentered": recenter, "reductions": "LLL"}
+            "recentered": recenter, "reductions": "LLL"}
 
     LLL.reduction(M)
     if keep_matrix:

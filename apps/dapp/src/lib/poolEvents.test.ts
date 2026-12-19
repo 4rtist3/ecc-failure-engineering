@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { eventText, loadPoolEvents, orderedTokens, summarize, type PoolEvent } from "./poolEvents.js";
+import { eventText, loadPoolEvents, orderedTokens, type PoolEvent } from "./poolEvents.js";
 import type { TokenInfo } from "./config.js";
 
 const A: TokenInfo = { address: "0x1111111111111111111111111111111111111111", symbol: "LBA", decimals: 18 };
@@ -43,23 +43,6 @@ describe("loadPoolEvents", () => {
     const [e] = await loadPoolEvents(client as unknown as Parameters<typeof loadPoolEvents>[0], POOL);
     expect(e.kind).toBe("remove");
     expect(e.time).toBeNull();
-  });
-});
-
-describe("summarize", () => {
-  it("counts swaps/adds/removes and volume per token-in (lower-cased address)", () => {
-    const ev: PoolEvent[] = [
-      { id: "a", kind: "swap", blockNumber: 1n, time: null, txHash: tx(1), logIndex: 0, tokenIn: A.address, amountIn: 10n, amountOut: 1n, recipient: "0xr" },
-      { id: "b", kind: "swap", blockNumber: 2n, time: null, txHash: tx(2), logIndex: 0, tokenIn: "0x2222222222222222222222222222222222222222", amountIn: 5n, amountOut: 1n, recipient: "0xr" },
-      { id: "c", kind: "swap", blockNumber: 3n, time: null, txHash: tx(3), logIndex: 0, tokenIn: A.address, amountIn: 7n, amountOut: 1n, recipient: "0xr" },
-      { id: "d", kind: "add", blockNumber: 4n, time: null, txHash: tx(4), logIndex: 0, recipient: "0xlp" },
-      { id: "e", kind: "remove", blockNumber: 5n, time: null, txHash: tx(5), logIndex: 0, recipient: "0xo" },
-    ];
-    expect(summarize(ev)).toEqual({
-      swaps: 3, adds: 1, removes: 1,
-      volume: { [A.address]: 17n, [B.address]: 5n },
-    });
-    expect(summarize([])).toEqual({ swaps: 0, adds: 0, removes: 0, volume: {} });
   });
 });
 

@@ -1,6 +1,6 @@
 # Portfolio reproducibility report (L06)
 
-Tổng hợp **chỉ từ artifact thật** (`runs/`, `data/public-corpus/`). Hiện cả run failed/timed_out. Không chứa private key — chỉ trạng thái/fingerprint.
+Tổng hợp **chỉ từ artifact thật** (`evidence/run-index.json`, `data/public-corpus/`). Hiện cả run failed/timed_out. Không chứa private key — chỉ trạng thái/fingerprint.
 
 ## Runs theo track
 
@@ -38,7 +38,7 @@ Tổng: **7** CVE.
 | D4 | synthetic | 1 |
 | D5 | synthetic | 1 |
 | D6 | synthetic | 3 |
-| D7 | historical | 7 |
+| D7 | historical | 8 |
 | D8 | ctf-style | 9 |
 
 
@@ -54,6 +54,8 @@ Tổng: **7** CVE.
 ![system-topology](figures/system-topology.png)
 
 ![track-d-queries](figures/track-d-queries.png)
+
+![track-d-success-vs-q](figures/track-d-success-vs-q.png)
 
 ![track-e-success-vs-n](figures/track-e-success-vs-n.png)
 

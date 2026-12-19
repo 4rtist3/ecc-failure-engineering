@@ -5,7 +5,6 @@ Used by both the one-shot runner (lab.common.runner) and the interactive oracle 
 (lab.common.oracle_runner) so the two share one isolation and reporting contract.
 """
 
-import hashlib
 import json
 import math
 import os
@@ -15,14 +14,17 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from lab.common.environment import REPO_ROOT, describe_environment
+from lab.common.hashing import tree_digests
 from lab.common.manifest import RunMeta, write_manifest
 from lab.evaluator.types import Evaluation
 from lab.reporting.report import write_report
 
 # Only these solver-reported numbers are kept, under metrics["solver"]; anything else is
 # dropped so a solver can neither leak secrets into public artifacts nor overwrite
-# runner/adapter measurements.
-SOLVER_METRIC_KEYS = frozenset({"group_ops", "steps", "lattice_dim", "bkz_block_size", "candidates"})
+# runner/adapter measurements. Every key here is written by a solver in this repo
+# (baselines: group_ops; Track D: candidates; Track E: lattice_dim + candidates) — a key no
+# solver can produce would only suggest a measurement that does not exist.
+SOLVER_METRIC_KEYS = frozenset({"group_ops", "lattice_dim", "candidates"})
 
 # Runner-written files, excluded from the solver-tamper digests.
 RUNNER_LOGS = frozenset({"stdout.log", "stderr.log", "oracle_transcript.jsonl"})
@@ -37,11 +39,12 @@ def solver_env() -> dict:
 
 
 def digests(root: Path, skip: frozenset = frozenset()) -> dict[str, str]:
-    return {
-        p.relative_to(root).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest()
-        for p in sorted(root.rglob("*"))
-        if p.is_file() and p.name not in skip
-    }
+    """Integrity digests of a tree, read THROUGH symlinks.
+
+    The isolation check compares the tree before and after a solver runs, so it must notice a
+    solver that swapped a public file for a link into `truth/` — following links is the point.
+    """
+    return tree_digests(root, skip=frozenset(skip), follow_symlinks=True)
 
 
 def changed(before: dict[str, str], after: dict[str, str], *, allow_new: bool) -> list[str]:
@@ -57,12 +60,18 @@ def make_private(truth_dir: Path) -> None:
         p.chmod(0o700 if p.is_dir() else 0o600)
 
 
-def scrub_solver_metrics(run_dir: Path) -> dict:
+def read_candidate(run_dir: Path) -> dict:
+    """The solver's candidate.json as a dict, or {} when it is missing or not a JSON object."""
     try:
         cand = json.loads((run_dir / "candidate.json").read_text())
     except (OSError, json.JSONDecodeError):
         return {}
-    m = cand.get("metrics") if isinstance(cand, dict) else None
+    return cand if isinstance(cand, dict) else {}
+
+
+def scrub_solver_metrics(run_dir: Path) -> dict:
+    """The allowlisted, finite, numeric part of the solver's `metrics` block."""
+    m = read_candidate(run_dir).get("metrics")
     if not isinstance(m, dict):
         return {}
     return {
@@ -70,6 +79,17 @@ def scrub_solver_metrics(run_dir: Path) -> dict:
         for k, v in m.items()
         if k in SOLVER_METRIC_KEYS and isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
     }
+
+
+def solver_detail(run_dir: Path) -> dict:
+    """The solver's own `detail` block, or {} when it wrote none.
+
+    `detail` is list/string valued, so it cannot pass the numeric allowlist above; experiment code
+    reads NAMED keys out of it (never the whole block), which keeps a solver from injecting free
+    text or unbounded data into a public artifact.
+    """
+    d = read_candidate(run_dir).get("detail")
+    return d if isinstance(d, dict) else {}
 
 
 def finalize(run_dir: Path, run_id: str, cfg, status: str, metrics: dict, evaluation: Evaluation, info) -> None:

@@ -30,26 +30,21 @@ export function spotPrice(reserveIn: bigint, reserveOut: bigint, decIn: number, 
   return Number(scaled) / 1e36 * 10 ** (decIn - decOut);
 }
 
-/** Points of x·y = k around the current reserves: x from 0.2·r0 to 5·r0, y = k/x. For the chart only. */
+/** Points of x·y = k around the current reserves: x from 0.2·r0 to 5·r0, y = k/x. For the chart only.
+ *  A reserve of a few base units rounds the first samples to x = 0 (k/x would throw) and can round y to 0,
+ *  so only strictly positive samples are returned; the chart must cope with fewer (or no) points. */
 export function curvePoints(r0: bigint, r1: bigint, n = 60): XY[] {
   if (r0 <= 0n || r1 <= 0n || n < 2) return [];
   const k = r0 * r1;
-  return Array.from({ length: n }, (_, i) => {
+  const pts: XY[] = [];
+  for (let i = 0; i < n; i++) {
     const x = (r0 * (20n + (480n * BigInt(i)) / BigInt(n - 1))) / 100n;
-    return { x, y: k / x };
-  });
-}
-
-/** Share of the pool an LP balance represents, in percent (0–100). */
-export function poolSharePct(lp: bigint, supply: bigint): number {
-  if (supply <= 0n || lp <= 0n) return 0;
-  return Number((lp * 1_000_000n) / supply) / 10_000;
-}
-
-/** Tokens an LP balance could withdraw right now (pro-rata of the reserves). */
-export function lpUnderlying(lp: bigint, supply: bigint, r0: bigint, r1: bigint): [bigint, bigint] {
-  if (supply <= 0n || lp <= 0n) return [0n, 0n];
-  return [(lp * r0) / supply, (lp * r1) / supply];
+    if (x <= 0n) continue;
+    const y = k / x;
+    if (y <= 0n) continue;
+    pts.push({ x, y });
+  }
+  return pts;
 }
 
 /** "1.234567" — at most `digits` decimals, "." as the separator (for the chart, which is not locale-formatted). */

@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "description": "D3: biased-nonce ECDSA signature corpus (Track E / CVE-2024-31497 class) with negative controls (RFC 6979 no-bias and nonce-reuse).",
+  "description": "D3: biased-nonce ECDSA signature corpus (Track E / CVE-2024-31497 class) with a negative control (RFC 6979 no-bias) and a positive algebraic control (nonce reuse).",
   "source_type": "synthetic",
   "sets": [
     {
@@ -499,12 +499,12 @@
           "repeated_r": false
         }
       ],
-      "ground_truth": "withheld (key, nonces and generation seed are not published); verify a claimed key by dG == Q"
+      "ground_truth": "withheld (the private key and nonce VALUES are not in this artifact); the generation seed IS committed in lab/corpus/d3_signatures.py, so these lab keys are regenerable from source; verify a claimed key by dG == Q"
     },
     {
       "set_id": "D3-toy32-msb8-40",
       "source_type": "synthetic",
-      "source_label": "synthetic (class-level PuTTY P-521 bias; not a historical PuTTY build)",
+      "source_label": "synthetic (same msb_zero leak model on the lab toy32 curve; not a historical PuTTY build)",
       "curve": "toy32",
       "signer_version": "lab-biased-signer/1.0",
       "nonce_class": "msb_zero_8",
@@ -757,7 +757,7 @@
           "repeated_r": false
         }
       ],
-      "ground_truth": "withheld (key, nonces and generation seed are not published); verify a claimed key by dG == Q"
+      "ground_truth": "withheld (the private key and nonce VALUES are not in this artifact); the generation seed IS committed in lab/corpus/d3_signatures.py, so these lab keys are regenerable from source; verify a claimed key by dG == Q"
     },
     {
       "set_id": "D3-rfc6979-toy32-40",
@@ -1017,17 +1017,17 @@
           "repeated_r": false
         }
       ],
-      "ground_truth": "withheld (key, nonces and generation seed are not published); verify a claimed key by dG == Q"
+      "ground_truth": "withheld (the private key and nonce VALUES are not in this artifact); the generation seed IS committed in lab/corpus/d3_signatures.py, so these lab keys are regenerable from source; verify a claimed key by dG == Q"
     },
     {
       "set_id": "D3-nonce-reuse-toy32-2",
       "source_type": "synthetic",
-      "source_label": "synthetic negative control: nonce reuse across two messages (not an MSB bias)",
+      "source_label": "synthetic positive control: nonce reuse across two messages (algebraic recovery, not an MSB bias)",
       "curve": "toy32",
       "signer_version": "lab-reuse-signer/1.0",
       "nonce_class": "reused_nonce",
       "leaked_bits_class": "full_nonce_reuse",
-      "control": "negative_full_nonce_reuse",
+      "control": "positive_algebraic_nonce_reuse",
       "expected_solver_outcome": "algebraic recovery from repeated_r (not HNP)",
       "count": 2,
       "key_id": "sha256:ad5ff44c029a56f3cfc283bf943c183b",
@@ -1049,7 +1049,7 @@
           "repeated_r": true
         }
       ],
-      "ground_truth": "withheld (key, nonces and generation seed are not published); verify a claimed key by dG == Q"
+      "ground_truth": "withheld (the private key and nonce VALUES are not in this artifact); the generation seed IS committed in lab/corpus/d3_signatures.py, so these lab keys are regenerable from source; verify a claimed key by dG == Q"
     }
   ]
 }

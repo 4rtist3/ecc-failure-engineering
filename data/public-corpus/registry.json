@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-18T11:38:02Z",
+  "generated_at": "2026-12-19T00:13:51Z",
   "entries": [
     {
       "id": "D1",
@@ -40,8 +40,8 @@
         {
           "artifact_id": "D3-biased-signatures",
           "relative_path": "data/public-corpus/D3/biased-signatures.json",
-          "sha256": "524c4542a755a84e1a2032e0696713b3c3a2ac040d21c89e5df592df00b319e9",
-          "size": 59017,
+          "sha256": "39971709a9cc815e88e91539dced22d3cb6ae5cfc9a7bad90bda1604b50e9b39",
+          "size": 59573,
           "media_type": "application/json"
         }
       ]
@@ -70,8 +70,8 @@
         {
           "artifact_id": "D5-verification",
           "relative_path": "data/public-corpus/D5/verification.json",
-          "sha256": "edf4af4a1ad4d5c2e2f32a8ff9139848f114915454267cc5a2a03eee95b12e4e",
-          "size": 32305,
+          "sha256": "03ccdbad94eed753d800d61fa0aad3df3a2f1c257030c217a35a2f946b29b472",
+          "size": 32257,
           "media_type": "application/json"
         }
       ]
@@ -92,8 +92,8 @@
         {
           "artifact_id": "D6-timing-metadata",
           "relative_path": "data/public-corpus/D6/timing-metadata.json",
-          "sha256": "15d25e2b97fd22d07c99eb7e5ff22f42c6b3db89e17d27553d0e339ace7dea4f",
-          "size": 2203,
+          "sha256": "d5a5869f4ee6013024b64108f0ef1bf3b083ae68aa5b2ca15bad5d076cde9776",
+          "size": 2844,
           "media_type": "application/json"
         },
         {
@@ -114,50 +114,57 @@
         {
           "artifact_id": "D7-CVE-2015-7940",
           "relative_path": "data/public-corpus/D7/CVE-2015-7940.json",
-          "sha256": "3961707b00b40a7e7a0bbbb5877649b46494989fbdf804c12dd6efa79f62460b",
-          "size": 1183,
+          "sha256": "a17bb03e0bdc356274588050055ff16e9fc7fb53f4ae525fc614ecdbc4a4859a",
+          "size": 1412,
           "media_type": "application/json"
         },
         {
           "artifact_id": "D7-CVE-2016-9121",
           "relative_path": "data/public-corpus/D7/CVE-2016-9121.json",
-          "sha256": "5ede0f2ea9551886fe7c84a5e056444a51c9b279b45b20f9f95f89c18dfcf1ec",
-          "size": 1721,
+          "sha256": "77487e84102554258b0752a4d3170b425405e3ae7e797dc16b1b0388cd1e75ee",
+          "size": 1958,
           "media_type": "application/json"
         },
         {
           "artifact_id": "D7-CVE-2024-31497",
           "relative_path": "data/public-corpus/D7/CVE-2024-31497.json",
-          "sha256": "b9dbb503fb55ba9d92eab69cf01e92617addb4a766a1220d1698b02bfd676cb3",
-          "size": 1460,
+          "sha256": "33f7f0607b277ca827cd3617d79d096ecbf0832e8e7509c17225cee5cb508b14",
+          "size": 1710,
           "media_type": "application/json"
         },
         {
           "artifact_id": "D7-CVE-2024-13176",
           "relative_path": "data/public-corpus/D7/CVE-2024-13176.json",
-          "sha256": "adea4459371d4c29fd8d7a0d0b110f0fb63282dc1ce3d91fff4efeca37e5b829",
-          "size": 2335,
+          "sha256": "c4c43b55425f44a288e5dbfa37ce61d1106270e6c7a6b804137faa68cccd9804",
+          "size": 2758,
           "media_type": "application/json"
         },
         {
           "artifact_id": "D7-CVE-2026-26007",
           "relative_path": "data/public-corpus/D7/CVE-2026-26007.json",
-          "sha256": "b0fcf4d0add891d21d718e4276dc68623c4c6d0920b11e91b4da29c004f1e986",
-          "size": 1848,
+          "sha256": "8fb45608409efc62160ebfd2841089ee7201460b9bbd181a9eb0147f29be7731",
+          "size": 2240,
           "media_type": "application/json"
         },
         {
           "artifact_id": "D7-CVE-2026-33895",
           "relative_path": "data/public-corpus/D7/CVE-2026-33895.json",
-          "sha256": "753b58321eb2e4a11303fdbd956e2ee3ef5008058a746335e6658f1282718501",
-          "size": 1149,
+          "sha256": "9d64fa52b052837156e982306b3b2e31ac23e78b531044b6fbbb558be891cfc1",
+          "size": 1401,
           "media_type": "application/json"
         },
         {
           "artifact_id": "D7-CVE-2019-9155",
           "relative_path": "data/public-corpus/D7/CVE-2019-9155.json",
-          "sha256": "c6d0f5287212ca425f6f2b795ca40accbb151d2f66dab3dbdae0f421b1f2e298",
-          "size": 1281,
+          "sha256": "d23c8630cbf3ad68df10a90e67cffb02f0def58ec24a6d37fef050e10a48511e",
+          "size": 1391,
+          "media_type": "application/json"
+        },
+        {
+          "artifact_id": "D7-summary",
+          "relative_path": "data/public-corpus/D7/summary.json",
+          "sha256": "c745117a2a2450c988548633d6a4bfc4179ef9e255822d1d225d546b220eb817",
+          "size": 606,
           "media_type": "application/json"
         }
       ]
@@ -171,64 +178,64 @@
         {
           "artifact_id": "D8-msb_known",
           "relative_path": "data/public-corpus/D8/msb_known.json",
-          "sha256": "38baf728671edcea3e2548b097023415c90416881bcf26b7dfc2c246d9f3ab6c",
-          "size": 14649,
+          "sha256": "89a4a98773b79c93f350d59a130381002d67424937b8b31c1579b4307f78c4b5",
+          "size": 15008,
           "media_type": "application/json"
         },
         {
           "artifact_id": "D8-lsb_known",
           "relative_path": "data/public-corpus/D8/lsb_known.json",
-          "sha256": "ffc95f33be3e3685df672959245a6cefb00a40f53de3efc13d2b8477cddd261b",
-          "size": 14663,
+          "sha256": "24e5ed75bef19d0931961582c546fcb513d68b0b37b7af7f8fe94e786732336e",
+          "size": 15022,
           "media_type": "application/json"
         },
         {
           "artifact_id": "D8-window",
           "relative_path": "data/public-corpus/D8/window.json",
-          "sha256": "b1dde0a9e3c99cd595192b9460b04cc1b49dacfa2ec04f2d8ba09ebccb47d75d",
-          "size": 5635,
+          "sha256": "e21fd86cab022e08595b585d04a1aeaa1992b4cf228ebe16a11d9c69bb3de75e",
+          "size": 5991,
           "media_type": "application/json"
         },
         {
           "artifact_id": "D8-linear",
           "relative_path": "data/public-corpus/D8/linear.json",
-          "sha256": "3586fc1b91f14b489d7fc7b9febae934f86ab981ce490029df1be2fbbabf510a",
-          "size": 908,
+          "sha256": "2782e7faa238afb79cc2117bf7a9cbdbcc53d0a3484ce9421ae5dbba434c2a5d",
+          "size": 1264,
           "media_type": "application/json"
         },
         {
           "artifact_id": "D8-prng_lcg_public",
           "relative_path": "data/public-corpus/D8/prng_lcg_public.json",
-          "sha256": "324590343ba11e441a25dea3de61270902ce4f2dd811d9f34cdb997721eaee8f",
-          "size": 4337,
+          "sha256": "a0ad00ba1e5ea61000fe5912668eddeeadacc6734be68450467c7a4757eb84c7",
+          "size": 4446,
           "media_type": "application/json"
         },
         {
           "artifact_id": "D8-prng_mt19937",
           "relative_path": "data/public-corpus/D8/prng_mt19937.json",
-          "sha256": "244645df1512d43ff8a3ba02e4865700648a1594d68c91acd3cb359d568decd1",
-          "size": 3089,
+          "sha256": "ee27cf87881625f8ed97ab6d8de01d3f328c9c6e2861d4678ab04a694f0b271a",
+          "size": 3198,
           "media_type": "application/json"
         },
         {
           "artifact_id": "D8-truncated_nonce",
           "relative_path": "data/public-corpus/D8/truncated_nonce.json",
-          "sha256": "841d9f253c205a69f29ba4720031aab60fbb3fcba14c4c684ff4c0e4c74cb971",
-          "size": 3081,
+          "sha256": "743be6736263965b6501c3fff02d1f639e091a30dfbe79f80abc509f075a51b2",
+          "size": 3190,
           "media_type": "application/json"
         },
         {
           "artifact_id": "D8-prng_mt19937_full_width",
           "relative_path": "data/public-corpus/D8/prng_mt19937_full_width.json",
-          "sha256": "94be265cbd170e74273f37940daf8a8899ad7c2a73ed340e5514081631fd2dbe",
-          "size": 4256,
+          "sha256": "3910e52ae04dc3d8c85047cdfa650b5fdb81ccfc611b4f7c133bd23e895bfc13",
+          "size": 4365,
           "media_type": "application/json"
         },
         {
           "artifact_id": "D8-csprng_rfc6979",
           "relative_path": "data/public-corpus/D8/csprng_rfc6979.json",
-          "sha256": "e058c88f98dec056144f253d28e6ca17acd28b96c193b587811b8440057f05c0",
-          "size": 4231,
+          "sha256": "a7568483e71c1d4dbac2d84e0dbca3f6a67719abc57fcccdb9c6ce4ea4b3b848",
+          "size": 4340,
           "media_type": "application/json"
         }
       ]

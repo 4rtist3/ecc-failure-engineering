@@ -3,12 +3,12 @@ holdout message with the candidate key, checking it verifies under Q — so a ca
 merely fits the training signatures but is not the key cannot pass.
 """
 
-import hashlib
 import json
 from pathlib import Path
 
 from lab.common.curves import load_d1
 from lab.common.ecdsa import sign, verify
+from lab.common.hashing import key_fingerprint, sha256_int
 from lab.evaluator.types import Evaluation
 
 _HOLDOUT_MSG = b"track-e-holdout-verification-message"
@@ -36,11 +36,14 @@ def evaluate_hnp(public_dir: Path, truth_dir: Path, cfg) -> Evaluation:
     if mul(c, d, c.G) != Q:
         return Evaluation("not_recovered", False, {"reason": "dG != Q"})
     # Holdout cross-check: sign a fresh message with d, verify under the public Q.
-    z = int.from_bytes(hashlib.sha256(_HOLDOUT_MSG).digest(), "big") % c.n
-    r, s = sign(c, d, z, k=(z * 7 + 1) % c.n or 1)
+    z = sha256_int(_HOLDOUT_MSG) % c.n
+    try:
+        r, s = sign(c, d, z, k=(z * 7 + 1) % c.n or 1)
+    except ValueError as exc:  # degenerate holdout nonce: no signature exists to check with
+        return Evaluation("inconclusive", False, {"reason": f"degenerate holdout nonce: {exc}"})
     if not verify(c, Q, z, r, s):
         return Evaluation("inconclusive", False, {"reason": "holdout signature failed"})
     truth_fp = (truth_dir / "key_fingerprint").read_text().strip()
-    if hashlib.sha256(str(d).encode()).hexdigest() != truth_fp:
+    if key_fingerprint(d) != truth_fp:
         return Evaluation("inconclusive", False, {"reason": "truth_mismatch"})
     return Evaluation("recovered", True, {"check": "dG == Q", "holdout": "verified", "curve": c.name})

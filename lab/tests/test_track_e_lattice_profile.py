@@ -86,10 +86,11 @@ def test_profile_row_shape_and_honest_fields():
     rows = profile_all(cases=[("secp256k1", "msb_zero", 6, {"zero_msb_bits": 128}, 1)])
     assert len(rows) == 1
     r = rows[0]
-    assert set(r) == {"curve", "curve_bits", "model", "n_signatures", "leaked_bits", "seed", "lattice_dim",
-                      "bound_bits", "recentered", "reduction", "lll_delta", "seconds",
+    assert set(r) == {"curve", "curve_bits", "model", "leak_params", "n_signatures", "leaked_bits", "seed",
+                      "lattice_dim", "bound_bits", "recentered", "reduction", "lll_delta", "seconds",
                       "shortest_row_log2_norm", "log2_det", "root_hermite_factor",
                       "key_row_log2_norm", "key_row_root_hermite", "candidate", "recovered"}
+    assert r["leak_params"] == {"zero_msb_bits": 128}
     assert r["lattice_dim"] == r["n_signatures"] + 2
     assert r["recovered"] is True and r["candidate"] is True
     assert r["root_hermite_factor"] > 0.0 and r["seconds"] >= 0.0

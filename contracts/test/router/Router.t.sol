@@ -3,6 +3,7 @@ pragma solidity 0.8.28;
 
 import {RouterFixture} from "../helpers/RouterFixture.sol";
 import {SwapRouter} from "../../src/SwapRouter.sol";
+import {ConstantProductPool} from "../../src/ConstantProductPool.sol";
 import {PoolMath} from "../../src/libraries/PoolMath.sol";
 import {SwapOrderLib} from "../../src/libraries/SwapOrderLib.sol";
 
@@ -60,6 +61,20 @@ contract RouterTest is RouterFixture {
         vm.prank(relayer);
         vm.expectRevert(SwapRouter.NotDeployer.selector);
         SwapRouter(address(0x1234)).initialize(address(pool));
+    }
+
+    function test_initialize_rejects_a_pool_wired_to_another_router() public {
+        deployCodeTo("SwapRouter.sol:SwapRouter", address(0xBEEF));
+        SwapRouter fresh = SwapRouter(address(0xBEEF));
+        // `pool` was constructed with the golden Router as its router, so this Router must refuse it:
+        // the pool would reject every swap from here (OnlyRouter) — a wiring fault caught at deploy time.
+        vm.expectRevert(SwapRouter.PoolRouterMismatch.selector);
+        fresh.initialize(address(pool));
+        assertEq(fresh.pool(), address(0));
+        // A pool constructed for this very Router is accepted.
+        ConstantProductPool mine = new ConstantProductPool(address(a), address(b), address(fresh));
+        fresh.initialize(address(mine));
+        assertEq(fresh.pool(), address(mine));
     }
 
     function test_execute_before_initialize_reverts() public {

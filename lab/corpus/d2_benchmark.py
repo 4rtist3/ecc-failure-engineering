@@ -27,7 +27,6 @@ Tick counts and CPU times vary run to run; they are measurements, not reproducib
 
 import argparse
 import csv
-import hashlib
 import json
 import math
 import os
@@ -38,6 +37,7 @@ import sys
 from collections import defaultdict
 from pathlib import Path
 
+from lab.common.hashing import sha256_file, sha256_int
 from lab.corpus.cycle_counter import (
     CYCLE_COUNTER_REQUIRES,
     CYCLE_COUNTER_SCOPE,
@@ -60,14 +60,9 @@ TICK_LIBRARY_ENV = "ECCLAB_D2_TICK_LIBRARY"
 CYCLES_ENV = "ECCLAB_D2_CYCLES"
 
 
-def _load_curves() -> dict[str, str]:
-    d1 = json.loads(D1_PATH.read_text())
-    return {c["name"]: c["n"] for c in d1["curves"] if c["name"].startswith("toy")}
-
-
 def _cell_key(n: int, curve_id: str, algorithm: str, trial: int) -> int:
     """Deterministic private key of one cell: sha256('D2|curve|algorithm|trial') mod (n-1) + 1."""
-    return int.from_bytes(hashlib.sha256(f"D2|{curve_id}|{algorithm}|{trial}".encode()).digest(), "big") % (n - 1) + 1
+    return sha256_int(f"D2|{curve_id}|{algorithm}|{trial}".encode()) % (n - 1) + 1
 
 
 def _measure_cell_child(curve_id: str, algorithm: str, trial: int) -> dict:
@@ -84,26 +79,30 @@ def _measure_cell_child(curve_id: str, algorithm: str, trial: int) -> dict:
     Q = mul(c, d, c.G)
     library = os.environ.get(TICK_LIBRARY_ENV)
     read, tick = load_tick_counter(library) if library else (None, None)
-    cycles_read, cycles_info = (None, f"not requested ({CYCLES_ENV} unset)")
+    cycles, cycles_info = (None, f"not requested ({CYCLES_ENV} unset)")
     if os.environ.get(CYCLES_ENV):
-        cycles_read, cycles_info = open_cycle_counter()
-    ru0 = resource.getrusage(resource.RUSAGE_SELF)
-    t0 = read() if read else None
-    c0 = cycles_read() if cycles_read else None
-    if algorithm == "bsgs":
-        got, ops = bsgs(c, c.G, Q, c.n)
-    else:
-        got, ops = pollard_rho(c, c.G, Q, c.n, seed=trial, max_steps=50 * math.isqrt(c.n))
-    t1 = read() if read else None
-    c1 = cycles_read() if cycles_read else None
-    ru1 = resource.getrusage(resource.RUSAGE_SELF)
+        cycles, cycles_info = open_cycle_counter()
+    try:
+        ru0 = resource.getrusage(resource.RUSAGE_SELF)
+        t0 = read() if read else None
+        c0 = cycles.read() if cycles else None
+        if algorithm == "bsgs":
+            got, ops = bsgs(c, c.G, Q, c.n)
+        else:
+            got, ops = pollard_rho(c, c.G, Q, c.n, seed=trial, max_steps=50 * math.isqrt(c.n))
+        t1 = read() if read else None
+        c1 = cycles.read() if cycles else None
+        ru1 = resource.getrusage(resource.RUSAGE_SELF)
+    finally:
+        if cycles is not None:
+            cycles.close()  # the perf fd belongs to this process: never leak it
     user, system = ru1.ru_utime - ru0.ru_utime, ru1.ru_stime - ru0.ru_stime
     return {
         "timer_ticks": int(t1 - t0) if read else None,
         "timer_counter": tick["type"] if read else None,
-        "cpu_cycles": int(c1 - c0) if cycles_read else None,
-        "cpu_cycles_counter": cycles_info["type"] if cycles_read else None,
-        "cpu_cycles_null_reason": None if cycles_read else cycles_info,
+        "cpu_cycles": int(c1 - c0) if cycles else None,
+        "cpu_cycles_counter": cycles_info["type"] if cycles else None,
+        "cpu_cycles_null_reason": None if cycles else cycles_info,
         "operations": ops,
         "recovered": got == d,
         "cpu_seconds": round(user + system, 9),
@@ -223,6 +222,10 @@ def build_d2(csv_path: Path = CSV_PATH, d1_path: Path = D1_PATH, measure: bool =
     for (curve_id, algorithm), rs in sorted(groups.items()):
         ops = [x["operations"] for x in rs]
         measured = [x for x in rs if "cpu_seconds" in x]
+        # `measured` selects on cpu_seconds, which every measured row has; timer_ticks is null on a host
+        # with no tick counter (the cntvct helper is aarch64-only), so the median must skip those rows
+        # instead of calling statistics.median on None.
+        ticks = [x["timer_ticks"] for x in measured if x.get("timer_ticks") is not None]
         summary.append({
             "curve_id": curve_id,
             "algorithm": algorithm,
@@ -233,7 +236,7 @@ def build_d2(csv_path: Path = CSV_PATH, d1_path: Path = D1_PATH, measure: bool =
             "median_operations": statistics.median(ops),
             "median_wall_time_s": round(statistics.median(x["wall_time_s"] for x in rs), 6),
             "median_operations_per_sqrt_n": round(statistics.median(x["operations_per_sqrt_n"] for x in rs), 4),
-            "median_timer_ticks": statistics.median(x["timer_ticks"] for x in rs) if measured else None,
+            "median_timer_ticks": statistics.median(ticks) if ticks else None,
             "median_cpu_cycles": (statistics.median(x["cpu_cycles"] for x in rs) if cycles_measured else None),
             "median_cpu_seconds": round(statistics.median(x["cpu_seconds"] for x in rs), 9) if measured else None,
             "median_memory_bytes": statistics.median(x["memory_bytes"] for x in rs) if measured else None,
@@ -260,7 +263,7 @@ def build_d2(csv_path: Path = CSV_PATH, d1_path: Path = D1_PATH, measure: bool =
         "description": "D2: ECDLP benchmark corpus (baseline A: BSGS vs Pollard rho on toy curves; exhaustive solver available separately in lab/baselines/ecdlp/exhaustive.py).",
         "source_type": "synthetic",
         "source": str(csv_path.relative_to(ROOT)),
-        "source_sha256": hashlib.sha256(csv_path.read_bytes()).hexdigest(),
+        "source_sha256": sha256_file(csv_path),
         "measurement": {
             "timer": "python monotonic wall clock (seconds)",
             "cpu_cycles": None,

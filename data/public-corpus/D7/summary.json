@@ -1,5 +1,5 @@
 {
-  "generated_from": "committed",
+  "generated_from": "captured",
   "counts": {
     "reproduced": 2,
     "partially_reproduced": 3,
@@ -14,5 +14,16 @@
     "CVE-2026-26007",
     "CVE-2026-33895",
     "CVE-2019-9155"
-  ]
+  ],
+  "spec_field_mapping": {
+    "CVE": "cve",
+    "product": "component",
+    "affected_version": "affected",
+    "fixed_version": "fixed",
+    "precondition": "precondition",
+    "root_cause": "root_cause",
+    "impact": "impact",
+    "CWE": "cwe",
+    "source": "provenance.sources[]"
+  }
 }

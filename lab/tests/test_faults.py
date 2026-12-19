@@ -94,3 +94,27 @@ def test_invalid_profiles_are_rejected(mutate):
 def test_unknown_profile_rejected():
     with pytest.raises(ValueError):
         load_profile("evil")
+
+
+def test_sec_v01_follows_enforce_low_s_only():
+    """`check_range` is not a knob: the deployed recovery primitive always rejects r, s ∉ [1, n−1]."""
+    for name in PROFILES:
+        assert load_profile(name).verifier.check_range is True
+    doc = _doc()
+    doc["receiver"]["validate_point"] = True
+    doc["verifier"]["enforce_low_s"] = False
+    doc["disabled_controls"] = ["SEC-V01"]
+    assert parse_profile(doc, name="D_missing_validation").weak() == {"SEC-V01"}
+
+
+def test_a_profile_cannot_declare_a_control_the_code_still_enforces():
+    """The two refusals the deployed backend also makes (services/backend/src/faults.ts)."""
+    doc = _doc()
+    doc["verifier"]["check_range"] = False
+    with pytest.raises(ValueError, match="check_range"):
+        parse_profile(doc, name="D_missing_validation")
+    doc = _doc()
+    doc["signer"].update(nonce="msb_zero", zero_msb_bits=0)  # a 0-bit bias is a deterministic nonce
+    doc["disabled_controls"] = ["SEC-N01"]
+    with pytest.raises(ValueError, match="zero_msb_bits"):
+        parse_profile(doc, name="D_missing_validation")

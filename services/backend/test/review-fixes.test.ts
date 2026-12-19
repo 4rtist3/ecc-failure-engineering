@@ -84,6 +84,20 @@ describe("M3 review fixes", () => {
     expect(row.reason).toMatch(/retries/);
   });
 
+  test("I4_retry_cap_hands_an_order_with_a_signed_attempt_to_reconcile", async () => {
+    // The cap counts expired leases, not transactions. An order whose attempt is already signed must
+    // never be called `rejected` by it: that transaction may still land, and it still holds a gas nonce.
+    const a = await fx.submit();
+    await expect(runOnce(wdeps({ crashAt: "after_persist" }))).rejects.toThrow(/injected crash/);
+    await fx.db.pool.query("UPDATE relay_jobs SET state = 'leased', retries = 5, lease_expires_at = now() - interval '1 second'");
+    expect(await runOnce(wdeps({ workerId: "w2" }))).toBe("pending_unknown");
+    const row = await fx.order(a.orderHash);
+    expect(row.status).toBe("pending_unknown");
+    expect(row.reason).toMatch(/signed attempt/);
+    await reconcile(rdeps());
+    expect((await fx.order(a.orderHash)).status).toBe("confirmed");
+  });
+
   test("I5_resubmit_revalidates_order_stuck_in_received", async () => {
     const o = await makeOrder(fx.cfg);
     const broken = { ...fx.client, getBlock: () => Promise.reject(new Error("rpc down")) } as any;

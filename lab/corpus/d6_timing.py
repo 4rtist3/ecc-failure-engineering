@@ -19,6 +19,13 @@ of biasing one side. Each trial therefore contributes 4 traces (target × bit cl
 
 `timestamp_ns` is read from the monotonic clock by the collector immediately before the measurement
 it labels — it is part of the measurement record, not assigned when the file is written.
+
+Field names (Revised spec §12 D6 minimum fields: operation, curve, build, mitigation, trial,
+cpu_cycles, timestamp, leakage_label): every spec name is kept; the spec's `timestamp` is stored as
+`timestamp_ns` with a unit suffix, the same convention as D2's `wall_time_s` / `memory_bytes`.
+`wall_time_ns` and `target` are extra columns. `cpu_cycles` counts the counter named in
+`cycles_counter` (`cpu_cycles_unit`) — D2's `cpu_cycles` is real core cycles, so the two columns are
+not comparable; `cpu_cycles_vs_d2` in the metadata says so next to the data.
 """
 
 import argparse
@@ -40,6 +47,9 @@ DEFAULT_TRACES_PER_CLASS = 25_000
 TARGETS = ("vuln", "ct")
 _SCALE = 20_000  # ≈ 35 µs a trace on the reference host: ~800 clock quanta of a 25 MHz counter
 _PY_WORK = 2500
+
+#: unit of the `cpu_cycles` column, by hardware counter (the human sentence is `cycles_note`)
+_CYCLES_UNIT = {"rdtsc": "rdtsc_ticks", "cntvct_el0": "cntvct_el0_ticks", "none": "none"}
 
 #: one (target, bit) record of a trial, in the order the probe emits it
 PAIR_BITS = (0, 1)
@@ -123,7 +133,8 @@ def build_d6(traces_per_class: int = DEFAULT_TRACES_PER_CLASS, collector: str = 
         info = {
             "collector": "native-c",
             "probe_source": "lab/corpus/d6_probe.c",
-            "compiler": subprocess.run(compiler().split() + ["--version"], capture_output=True, text=True).stdout.splitlines()[0],
+            "compiler": subprocess.run(compiler().split() + ["--version"], capture_output=True, text=True,
+                                      timeout=60).stdout.splitlines()[0],
             "cycles_counter": cycles_counter,
             "cycles_note": {
                 "rdtsc": "x86 time-stamp counter ticks (core cycles; frequency not locked on this host)",
@@ -180,6 +191,10 @@ def build_d6(traces_per_class: int = DEFAULT_TRACES_PER_CLASS, collector: str = 
         "collector": info["collector"],
         "timer": timer,
         "cycles_counter": info["cycles_counter"],
+        "cpu_cycles_unit": _CYCLES_UNIT[info["cycles_counter"]],
+        "cpu_cycles_vs_d2": "D6 `cpu_cycles` counts the counter named in `cycles_counter`; D2 `cpu_cycles` is "
+                            "perf_event_open(PERF_COUNT_HW_CPU_CYCLES), i.e. real core cycles. Same column name "
+                            "(Revised spec §12), different units — the two are not comparable.",
         **{k: v for k, v in info.items() if k not in ("collector", "cycles_counter")},
         "traces_per_class": traces_per_class,
         "total_traces": len(rows),
@@ -198,6 +213,10 @@ def build_d6(traces_per_class: int = DEFAULT_TRACES_PER_CLASS, collector: str = 
         },
         "timestamp_source": "monotonic clock read by the collector immediately before the measurement it "
                             "labels (CLOCK_MONOTONIC ns since boot — NOT a wall-clock epoch, NOT assigned at write time)",
+        "spec_field_mapping": "Revised spec §12 D6 minimum fields: operation, curve, build, mitigation, trial, "
+                              "cpu_cycles, timestamp, leakage_label. Every spec name is kept; the spec's "
+                              "`timestamp` is stored as `timestamp_ns` (unit suffix, the same convention as "
+                              "D2's `wall_time_s`/`memory_bytes`); `wall_time_ns` and `target` are extra columns.",
         "measure_span_ns": stamps[-1] - stamps[0],
         "median_ns": _medians(rows, "wall_time_ns"),
         "note": "Synthetic calibration signal only. The native C probe is the real path when clang/gcc is available.",

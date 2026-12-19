@@ -7,7 +7,10 @@ Không có target ngoài lab, không có tài sản thật, không thu thập d�
 **Ranh giới an toàn.**
 - Lỗi chỉ bật qua `deploy/profiles/<profile>.yaml` do operator chọn lúc dựng môi trường. DApp không có
   nút đổi profile (test `test_dapp_has_no_fault_toggle`).
-- Ground truth (khóa, nonce) nằm ở `runtime/truth/` (0700), chỉ evaluator đọc; solver nhận input đã lọc.
+- Ground truth (khóa, nonce) nằm ở `runtime/truth/` (0700), chỉ evaluator đọc; solver nhận input đã lọc. Ranh giới
+  này là **tiến trình con + scrub môi trường + digest**, và nó chỉ áp dụng cho các track chạy qua runner (A, D);
+  thí nghiệm Track E, F, G gọi solver trong cùng tiến trình lab nên không có ranh giới tiến trình — xem
+  `docs/experiments/truth-isolation.md` và mục 7.3 của báo cáo. Đây là giới hạn đã biết, không phải sandbox.
 - Corpus ghi rõ nhãn `historical` / `synthetic` / `ctf-style`; D6 timing hiện là synthetic.
 - CVE historical chỉ mô tả qua D7 dossier + adapter; không phát hành exploit cho sản phẩm thật.
 

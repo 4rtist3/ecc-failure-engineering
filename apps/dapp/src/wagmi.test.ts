@@ -126,4 +126,15 @@ describe("lab wallet nonce policy (SEC-N01) — read from /config, never from th
     vi.stubGlobal("fetch", vi.fn(async () => { throw new Error("down"); }));
     expect(await labSignerPolicy("http://lab.invalid")).toEqual({ nonce: "deterministic", zero_msb_bits: 0 });
   });
+
+  it("a backend that declares a bias the wallet cannot honour is an error, never a silent downgrade", async () => {
+    for (const signer of [{ nonce: "msb_zero", zero_msb_bits: 0 }, { nonce: "msb_zero" }]) {
+      resetLabSignerPolicy();
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async () => ({ ok: true, json: async () => ({ faults: { signer } }) }) as unknown as Response),
+      );
+      await expect(labSignerPolicy("http://lab.invalid")).rejects.toThrow(/zero_msb_bits/);
+    }
+  });
 });

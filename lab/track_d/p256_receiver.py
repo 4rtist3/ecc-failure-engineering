@@ -6,6 +6,10 @@ Mô phỏng đúng receiver của backend (`services/backend/src/envelope/{p256,
   `(x, y)` bất kỳ được xử lý như điểm trên `E_{a,b'}` với `b' = y² - x³ - a·x` — đây chính là lỗi
   invalid-curve. Bản lỗi (`validate=False`) bỏ `isOnP256`; bản vá (`validate=True`) kiểm tra
   `is_on_curve` TRƯỚC khi nhân vô hướng (không có phép nhân nào chạy cho điểm không hợp lệ).
+- Toạ độ ngoài miền: `coord()` của backend chỉ đòi đúng 32 byte và `p256Multiply` rút gọn mod p
+  (`services/backend/src/envelope/{decrypt,p256}.ts`), nên bản lỗi xử lý toạ độ ≥ p như phần dư của
+  nó — mô hình giữ đúng hành vi đó, không thêm một kiểm tra mà backend không có. Bản vá thì từ chối,
+  vì `isOnP256` đòi `0 ≤ x, y < p`. (Corpus D4 mô tả receiver toy, nơi cả hai bản từ chối ở tầng giải mã.)
 - `p256EcdhX` chỉ trả về TOẠ ĐỘ x (khoá Z của RFC 7518), và điểm vô cực được mã hoá thành 32 byte 0.
   Oracle thật là accept/reject của tag A256GCM trên `Z`, nên `x_only=True` so sánh đúng giá trị đó:
   cả `d` và `-d` (mod r) đều accept ⇒ mơ hồ ±d. Quy ước "vô cực = 0" được mô phỏng nguyên vẹn, nên
@@ -25,6 +29,9 @@ from lab.common.ec import Curve, Point, is_on_curve, mul
 
 P256: Curve = load_d1()["P-256"]
 
+#: giới hạn bộ nhớ điểm đã nhớ (khoá là đầu vào của kẻ tấn công — bản đồ không giới hạn là rò rỉ)
+_CACHE_LIMIT = 64
+
 
 def arith_curve(b_prime: int) -> Curve:
     """Đường cong mang b' của điểm — phép cộng chỉ dùng p và a nên b' không đổi công thức."""
@@ -42,6 +49,9 @@ class P256EcdhOracle:
     - `validate=True`  — bản vá (SEC-C01 bật): từ chối điểm không nằm trên P-256 TRƯỚC mọi phép nhân.
     - `validate=False` — bản lỗi (profile `D_missing_validation`): nhân vô hướng trên đường cong của điểm.
     - `x_only=True`    — receiver x-only như backend thật ⇒ mơ hồ ±d; mặc định so sánh cả điểm.
+
+    `scalar_ops` đếm phép nhân vô hướng THỰC SỰ chạy: d·P được nhớ theo điểm (xem `_shared_point`),
+    còn kiểm tra on-curve của bản vá chạy lại ở MỌI truy vấn — nó chính là control, không được nhớ.
     """
 
     def __init__(self, d: int, *, validate: bool, x_only: bool = False) -> None:
@@ -53,6 +63,17 @@ class P256EcdhOracle:
         # instrumentation (không chứa bí mật): chứng minh bản vá không nhân vô hướng điểm invalid
         self.queries = 0
         self.scalar_ops = 0
+        # d·P chỉ phụ thuộc (d, P) nên được nhớ theo điểm (một lần tấn công hỏi CÙNG một điểm với
+        # r-1 giá trị đoán). `scalar_ops` đếm phép nhân THỰC SỰ chạy: lần nhớ lại không được đếm.
+        self._shared: dict[Point, Point | None] = {}
+
+    def _shared_point(self, c: Curve, P: Point) -> Point | None:
+        if P not in self._shared:
+            if len(self._shared) >= _CACHE_LIMIT:
+                self._shared.clear()
+            self._shared[P] = mul(c, self._d, P)
+            self.scalar_ops += 1
+        return self._shared[P]
 
     def query(self, P: Point, guess: int) -> bool:
         self.queries += 1
@@ -67,8 +88,9 @@ class P256EcdhOracle:
         else:
             x, y = P
             c = arith_curve((y * y - x * x * x - P256.a * x) % P256.p)
-        self.scalar_ops += 2
-        shared, probe = mul(c, self._d, P), mul(c, guess, P)
+        shared = self._shared_point(c, P)
+        self.scalar_ops += 1  # phép nhân của giá trị đoán
+        probe = mul(c, guess, P)
         if self._x_only:
             return x_only_key(shared) == x_only_key(probe)
         return shared == probe
@@ -90,8 +112,3 @@ class P256EcdhOracle:
 
     def __repr__(self) -> str:
         return f"P256EcdhOracle(curve={P256.name}, validate={self._validate}, x_only={self._x_only})"
-
-
-def honest_shared(d: int, P_valid: Point) -> Point:
-    """Điểm chung ECDH hợp lệ trên P-256 (đường đi không lỗi)."""
-    return mul(P256, d, P_valid)

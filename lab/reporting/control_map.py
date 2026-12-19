@@ -45,7 +45,7 @@ CONTROL_MAP: list[dict] = [
         ],
         "contracts": [N("— (lớp JWE ngoài chuỗi; Router không nhận epk)")],
         "lab": [
-            C("target D: `EcdhOracle.query` chỉ nhận điểm hợp lệ khi `validate`", "lab/track_d/oracle.py", 'classify_point(TARGET, P) != "valid"'),
+            C("target D: `EcdhOracle.query` chỉ nhận điểm hợp lệ khi `validate`", "lab/track_d/oracle.py", 'if self._validate and kind != "valid"'),
             C("`validate` đọc từ profile, không từ lời gọi", "lab/track_d/experiments/run_d.py", "load_profile(profile).receiver.validate_point"),
         ],
         "dapp": [N("—")],
@@ -77,14 +77,14 @@ CONTROL_MAP: list[dict] = [
     },
     {
         "id": "SEC-V01",
-        "what": "Chính sách verifier: low-s + range r,s (chữ ký chuẩn) cho đơn hàng và JWT",
+        "what": "Chính sách verifier: low-s theo profile cho đơn hàng và JWT; range r,s luôn được thực thi (không tắt được)",
         "profile": "G_weak_policy",
         "backend": [
             C("đơn hàng: `recoverWithPolicy(orderHash, sig, faults.verifier)`", "services/backend/src/orders/validate.ts", "recoverWithPolicy"),
             C("JWT: từ chối high-s khi `canonicalSignature`", "services/backend/src/auth/verify.ts", "policy.canonicalSignature && s > HALF_N"),
         ],
         "contracts": [C("Router luôn strict: OZ `ECDSA.tryRecover` (low-s)", "contracts/src/SwapRouter.sol", "ECDSA.tryRecover")],
-        "lab": [C("adapter EVM `enforce_low_s` / `check_range` theo profile", "lab/track_g/adapters/__init__.py", "enforce_low_s")],
+        "lab": [C("adapter EVM `enforce_low_s` theo profile; range luôn kiểm", "lab/track_g/adapters/__init__.py", "enforce_low_s")],
         "dapp": [N("—")],
     },
     {

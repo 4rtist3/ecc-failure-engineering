@@ -1,12 +1,13 @@
 """Run manifest: list every artifact of a run with SHA-256 and size; verify later."""
 
-import hashlib
 import json
 import os
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 
+from lab.common.environment import git_commit
+from lab.common.hashing import sha256_file
 from lab.common.schemas import validate
 
 MANIFEST_NAME = "manifest.json"
@@ -44,14 +45,6 @@ def image_digests(env: dict | None = None) -> dict[str, str]:
             for k, v in sorted(env.items()) if k.startswith(_DIGEST_PREFIX) and v.strip()}
 
 
-def sha256_file(path: Path) -> str:
-    h = hashlib.sha256()
-    with open(path, "rb") as f:
-        for chunk in iter(lambda: f.read(1 << 16), b""):
-            h.update(chunk)
-    return h.hexdigest()
-
-
 def _inside(run_dir: Path, path: Path) -> bool:
     return path.resolve().is_relative_to(run_dir.resolve())
 
@@ -75,6 +68,8 @@ def write_manifest(run_dir: Path, meta: RunMeta) -> Path:
             "media_type": _MEDIA.get(path.suffix, "application/octet-stream"),
         })
     manifest = {**asdict(meta), "created_at": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                # same commit policy as the aggregate manifest, so a run directory is self-describing
+                "git_commit": git_commit()[0],
                 "artifacts": artifacts}
     if images := image_digests():  # additive: omitted when the stack passed no digests
         manifest["images"] = images
@@ -94,11 +89,13 @@ def verify_manifest(run_dir: Path) -> list[str]:
         return [f"manifest is not JSON: {exc}"]
     errors = [f"schema: {e}" for e in validate("run-manifest", manifest)]
     listed = set()
+    outside: set[str] = set()  # rel paths already reported as outside the run dir
     for art in manifest.get("artifacts", []):
         rel = str(art.get("relative_path", ""))
         target = run_dir / rel
         if Path(rel).is_absolute() or not _inside(run_dir, target):
             errors.append(f"{rel}: outside run dir")
+            outside.add(rel)
             continue
         listed.add(target.resolve())
         if not target.is_file():
@@ -107,9 +104,11 @@ def verify_manifest(run_dir: Path) -> list[str]:
         if sha256_file(target) != art.get("sha256") or target.stat().st_size != art.get("size"):
             errors.append(f"{rel}: hash or size mismatch")
     for p in _listed_files(run_dir):
+        rel = p.relative_to(run_dir).as_posix()
         if not _inside(run_dir, p):
-            if not any(e.startswith(p.relative_to(run_dir).as_posix()) for e in errors):
-                errors.append(f"{p.relative_to(run_dir).as_posix()}: outside run dir")
+            if rel not in outside:  # exact path match: `a/b` is never silenced by an error about `a/bc`
+                outside.add(rel)
+                errors.append(f"{rel}: outside run dir")
         elif p.resolve() not in listed:
-            errors.append(f"{p.relative_to(run_dir).as_posix()}: unlisted file")
+            errors.append(f"{rel}: unlisted file")
     return errors

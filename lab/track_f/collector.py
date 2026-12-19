@@ -11,8 +11,6 @@ from pathlib import Path
 from lab.common.environment import REPO_ROOT
 from lab.track_f.environment import calibrated_timer, compiler_command, set_calibrated_timer
 
-PROBE_TARGETS = ("vuln", "ct")
-
 PROBE_SRC = Path(__file__).resolve().parent / "probe" / "probe.c"
 PROBE_BIN = REPO_ROOT / "runtime" / "track_f" / "probe"
 
@@ -35,7 +33,8 @@ def probe_target(build: str) -> str:
 
 def compile_probe(src: Path = PROBE_SRC, out: Path = PROBE_BIN) -> Path:
     out.parent.mkdir(parents=True, exist_ok=True)
-    subprocess.run(compiler_command().split() + ["-O2", "-o", str(out), str(src)], check=True, capture_output=True)
+    subprocess.run(compiler_command().split() + ["-O2", "-o", str(out), str(src)], check=True, capture_output=True,
+                   timeout=300)
     return out
 
 
@@ -47,7 +46,8 @@ def collect(target: str, scale: int, trials: int, bits: str, binary: Path | None
     cal = calibrated_timer(exe)
     if cal:
         set_calibrated_timer(cal)
-    proc = subprocess.run([str(exe), target, str(scale), str(trials), bits], check=True, capture_output=True, text=True)
+    proc = subprocess.run([str(exe), target, str(scale), str(trials), bits], check=True, capture_output=True,
+                          text=True, timeout=1800)
     rows = []
     for line in proc.stdout.splitlines():
         r = json.loads(line)

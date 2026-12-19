@@ -1,0 +1,1296 @@
+{
+  "schema": "ecc-ra/run-index/1",
+  "source": "runs/**/manifest.json — chỉ trường được phép (không payload quan sát)",
+  "git_commit": "05d97b0ae8dd4831a8c4548c7adc38c440cc6e22",
+  "count": 73,
+  "runs": [
+    {
+      "run_id": "D-20261216T084828Z-14dfce",
+      "track": "D",
+      "profile": "D_missing_validation",
+      "status": "completed",
+      "outcome": "recovered",
+      "sample_count": 1,
+      "controls": "",
+      "created_at": "2026-12-16T08:48:29Z",
+      "source_type": "synthetic",
+      "curve": "toy-p256-shaped",
+      "build": "lab-python",
+      "attack_succeeded": true,
+      "disabled_control": null,
+      "_rel_dir": "D-20261216T084828Z-14dfce"
+    },
+    {
+      "run_id": "D-20261216T084829Z-e51bfd",
+      "track": "D",
+      "profile": "fixed",
+      "status": "completed",
+      "outcome": "not_recovered",
+      "sample_count": 1,
+      "controls": "",
+      "created_at": "2026-12-16T08:48:30Z",
+      "source_type": "synthetic",
+      "curve": "toy-p256-shaped",
+      "build": "lab-python",
+      "attack_succeeded": false,
+      "disabled_control": null,
+      "_rel_dir": "D-20261216T084829Z-e51bfd"
+    },
+    {
+      "run_id": "D-20261216T120032Z-4d02df",
+      "track": "D",
+      "profile": "D_missing_validation",
+      "status": "completed",
+      "outcome": "recovered",
+      "sample_count": 1,
+      "controls": "",
+      "created_at": "2026-12-16T12:00:33Z",
+      "source_type": "synthetic",
+      "curve": "toy-p256-shaped",
+      "build": "lab-python",
+      "attack_succeeded": true,
+      "disabled_control": null,
+      "_rel_dir": "D-20261216T120032Z-4d02df"
+    },
+    {
+      "run_id": "D-20261216T120033Z-19bd12",
+      "track": "D",
+      "profile": "fixed",
+      "status": "completed",
+      "outcome": "not_recovered",
+      "sample_count": 1,
+      "controls": "",
+      "created_at": "2026-12-16T12:00:34Z",
+      "source_type": "synthetic",
+      "curve": "toy-p256-shaped",
+      "build": "lab-python",
+      "attack_succeeded": false,
+      "disabled_control": null,
+      "_rel_dir": "D-20261216T120033Z-19bd12"
+    },
+    {
+      "run_id": "D-20261216T120419Z-aac81a",
+      "track": "D",
+      "profile": "D_missing_validation",
+      "status": "completed",
+      "outcome": "recovered",
+      "sample_count": 1,
+      "controls": "",
+      "created_at": "2026-12-16T12:04:20Z",
+      "source_type": "synthetic",
+      "curve": "toy-p256-shaped",
+      "build": "lab-python",
+      "attack_succeeded": true,
+      "disabled_control": null,
+      "_rel_dir": "D-20261216T120419Z-aac81a"
+    },
+    {
+      "run_id": "D-20261216T120420Z-6525d2",
+      "track": "D",
+      "profile": "fixed",
+      "status": "completed",
+      "outcome": "not_recovered",
+      "sample_count": 1,
+      "controls": "",
+      "created_at": "2026-12-16T12:04:21Z",
+      "source_type": "synthetic",
+      "curve": "toy-p256-shaped",
+      "build": "lab-python",
+      "attack_succeeded": false,
+      "disabled_control": null,
+      "_rel_dir": "D-20261216T120420Z-6525d2"
+    },
+    {
+      "run_id": "D-20261218T094805Z-b64ce1",
+      "track": "D",
+      "profile": "D_missing_validation",
+      "status": "completed",
+      "outcome": "not_recovered",
+      "sample_count": 1,
+      "controls": "",
+      "created_at": "2026-12-18T09:48:13Z",
+      "source_type": "synthetic",
+      "curve": "P-256",
+      "build": "lab-python",
+      "attack_succeeded": false,
+      "disabled_control": null,
+      "_rel_dir": "D-20261218T094805Z-b64ce1"
+    },
+    {
+      "run_id": "D-20261218T094813Z-bad343",
+      "track": "D",
+      "profile": "D_missing_validation",
+      "status": "completed",
+      "outcome": "not_recovered",
+      "sample_count": 1,
+      "controls": "",
+      "created_at": "2026-12-18T09:48:22Z",
+      "source_type": "synthetic",
+      "curve": "P-256",
+      "build": "lab-python",
+      "attack_succeeded": false,
+      "disabled_control": null,
+      "_rel_dir": "D-20261218T094813Z-bad343"
+    },
+    {
+      "run_id": "D-20261218T094822Z-780c55",
+      "track": "D",
+      "profile": "fixed",
+      "status": "completed",
+      "outcome": "not_recovered",
+      "sample_count": 1,
+      "controls": "",
+      "created_at": "2026-12-18T09:48:22Z",
+      "source_type": "synthetic",
+      "curve": "P-256",
+      "build": "lab-python",
+      "attack_succeeded": false,
+      "disabled_control": null,
+      "_rel_dir": "D-20261218T094822Z-780c55"
+    },
+    {
+      "run_id": "D-20261218T101154Z-ac938a",
+      "track": "D",
+      "profile": "D_missing_validation",
+      "status": "completed",
+      "outcome": "recovered",
+      "sample_count": 1,
+      "controls": "",
+      "created_at": "2026-12-18T10:11:55Z",
+      "source_type": "synthetic",
+      "curve": "toy-p256-shaped",
+      "build": "lab-python",
+      "attack_succeeded": true,
+      "disabled_control": null,
+      "_rel_dir": "D-20261218T101154Z-ac938a"
+    },
+    {
+      "run_id": "D-20261218T101155Z-ab34f8",
+      "track": "D",
+      "profile": "fixed",
+      "status": "completed",
+      "outcome": "not_recovered",
+      "sample_count": 1,
+      "controls": "",
+      "created_at": "2026-12-18T10:11:56Z",
+      "source_type": "synthetic",
+      "curve": "toy-p256-shaped",
+      "build": "lab-python",
+      "attack_succeeded": false,
+      "disabled_control": null,
+      "_rel_dir": "D-20261218T101155Z-ab34f8"
+    },
+    {
+      "run_id": "D-20261218T101602Z-b93bd6",
+      "track": "D",
+      "profile": "D_missing_validation",
+      "status": "completed",
+      "outcome": "recovered",
+      "sample_count": 1,
+      "controls": "",
+      "created_at": "2026-12-18T10:16:03Z",
+      "source_type": "synthetic",
+      "curve": "toy-p256-shaped",
+      "build": "lab-python",
+      "attack_succeeded": true,
+      "disabled_control": null,
+      "_rel_dir": "D-20261218T101602Z-b93bd6"
+    },
+    {
+      "run_id": "D-20261218T101603Z-6feb3b",
+      "track": "D",
+      "profile": "fixed",
+      "status": "completed",
+      "outcome": "not_recovered",
+      "sample_count": 1,
+      "controls": "",
+      "created_at": "2026-12-18T10:16:04Z",
+      "source_type": "synthetic",
+      "curve": "toy-p256-shaped",
+      "build": "lab-python",
+      "attack_succeeded": false,
+      "disabled_control": null,
+      "_rel_dir": "D-20261218T101603Z-6feb3b"
+    },
+    {
+      "run_id": "D-20261216T084830Z-0ed3fe",
+      "track": "D",
+      "profile": "cycle",
+      "status": "completed",
+      "outcome": "fixed_verified",
+      "sample_count": 2,
+      "controls": null,
+      "created_at": "2026-12-16T08:48:30.157999+00:00",
+      "source_type": "synthetic",
+      "curve": "secp256k1/P-256",
+      "build": "lab-1.0",
+      "attack_succeeded": null,
+      "disabled_control": null,
+      "_rel_dir": "cycles/D-20261216T084830Z"
+    },
+    {
+      "run_id": "D-20261216T120034Z-83eb8d",
+      "track": "D",
+      "profile": "cycle",
+      "status": "completed",
+      "outcome": "fixed_verified",
+      "sample_count": 2,
+      "controls": null,
+      "created_at": "2026-12-16T12:00:34.424688+00:00",
+      "source_type": "synthetic",
+      "curve": "secp256k1/P-256",
+      "build": "lab-1.0",
+      "attack_succeeded": null,
+      "disabled_control": null,
+      "_rel_dir": "cycles/D-20261216T120034Z"
+    },
+    {
+      "run_id": "D-20261216T120421Z-f2a2e4",
+      "track": "D",
+      "profile": "cycle",
+      "status": "completed",
+      "outcome": "fixed_verified",
+      "sample_count": 2,
+      "controls": null,
+      "created_at": "2026-12-16T12:04:21.353129+00:00",
+      "source_type": "synthetic",
+      "curve": "toy-p256-shaped",
+      "build": "lab/track_d/target.py (receiver ECDH, small-subgroup oracle)",
+      "attack_succeeded": null,
+      "disabled_control": null,
+      "_rel_dir": "cycles/D-20261216T120421Z"
+    },
+    {
+      "run_id": "D-20261218T101156Z-c868b7",
+      "track": "D",
+      "profile": "cycle",
+      "status": "completed",
+      "outcome": "fixed_verified",
+      "sample_count": 2,
+      "controls": null,
+      "created_at": "2026-12-18T10:11:56.985191+00:00",
+      "source_type": "synthetic",
+      "curve": "toy-p256-shaped",
+      "build": "lab/track_d/target.py (receiver ECDH, small-subgroup oracle)",
+      "attack_succeeded": null,
+      "disabled_control": null,
+      "_rel_dir": "cycles/D-20261218T101156Z"
+    },
+    {
+      "run_id": "D-20261218T101604Z-5fbcd8",
+      "track": "D",
+      "profile": "cycle",
+      "status": "completed",
+      "outcome": "fixed_verified",
+      "sample_count": 2,
+      "controls": null,
+      "created_at": "2026-12-18T10:16:04.787569+00:00",
+      "source_type": "synthetic",
+      "curve": "toy-p256-shaped",
+      "build": "lab/track_d/target.py (receiver ECDH, small-subgroup oracle)",
+      "attack_succeeded": null,
+      "disabled_control": null,
+      "_rel_dir": "cycles/D-20261218T101604Z"
+    },
+    {
+      "run_id": "E-20261216T084830Z-9396e4",
+      "track": "E",
+      "profile": "cycle",
+      "status": "completed",
+      "outcome": "fixed_verified",
+      "sample_count": 2,
+      "controls": null,
+      "created_at": "2026-12-16T08:48:30.440532+00:00",
+      "source_type": "synthetic",
+      "curve": "secp256k1/P-256",
+      "build": "lab-1.0",
+      "attack_succeeded": null,
+      "disabled_control": null,
+      "_rel_dir": "cycles/E-20261216T084830Z"
+    },
+    {
+      "run_id": "E-20261216T120034Z-262c37",
+      "track": "E",
+      "profile": "cycle",
+      "status": "completed",
+      "outcome": "fixed_verified",
+      "sample_count": 2,
+      "controls": null,
+      "created_at": "2026-12-16T12:00:34.703038+00:00",
+      "source_type": "synthetic",
+      "curve": "secp256k1/P-256",
+      "build": "lab-1.0",
+      "attack_succeeded": null,
+      "disabled_control": null,
+      "_rel_dir": "cycles/E-20261216T120034Z"
+    },
+    {
+      "run_id": "E-20261216T120421Z-1b735a",
+      "track": "E",
+      "profile": "cycle",
+      "status": "completed",
+      "outcome": "fixed_verified",
+      "sample_count": 2,
+      "controls": null,
+      "created_at": "2026-12-16T12:04:21.612804+00:00",
+      "source_type": "synthetic",
+      "curve": "lab curve toy32 (lab/common/curves.py)",
+      "build": "lab/track_e signer + HNP solver",
+      "attack_succeeded": null,
+      "disabled_control": null,
+      "_rel_dir": "cycles/E-20261216T120421Z"
+    },
+    {
+      "run_id": "E-20261218T101158Z-026998",
+      "track": "E",
+      "profile": "cycle",
+      "status": "completed",
+      "outcome": "fixed_verified",
+      "sample_count": 2,
+      "controls": null,
+      "created_at": "2026-12-18T10:11:58.565952+00:00",
+      "source_type": "synthetic",
+      "curve": "lab curve toy32 (lab/common/curves.py)",
+      "build": "lab/track_e signer + HNP solver",
+      "attack_succeeded": null,
+      "disabled_control": null,
+      "_rel_dir": "cycles/E-20261218T101158Z"
+    },
+    {
+      "run_id": "E-20261218T101606Z-037b3e",
+      "track": "E",
+      "profile": "cycle",
+      "status": "completed",
+      "outcome": "fixed_verified",
+      "sample_count": 2,
+      "controls": null,
+      "created_at": "2026-12-18T10:16:06.388601+00:00",
+      "source_type": "synthetic",
+      "curve": "lab curve toy32 (lab/common/curves.py)",
+      "build": "lab/track_e signer + HNP solver",
+      "attack_succeeded": null,
+      "disabled_control": null,
+      "_rel_dir": "cycles/E-20261218T101606Z"
+    },
+    {
+      "run_id": "F-20261216T085522Z-1df51c",
+      "track": "F",
+      "profile": "cycle",
+      "status": "completed",
+      "outcome": "fixed_verified",
+      "sample_count": 2,
+      "controls": null,
+      "created_at": "2026-12-16T08:55:22.653982+00:00",
+      "source_type": "synthetic",
+      "curve": "secp256k1/P-256",
+      "build": "lab-1.0",
+      "attack_succeeded": null,
+      "disabled_control": null,
+      "_rel_dir": "cycles/F-20261216T085522Z"
+    },
+    {
+      "run_id": "F-20261216T120035Z-13810b",
+      "track": "F",
+      "profile": "cycle",
+      "status": "completed",
+      "outcome": "fixed_verified",
+      "sample_count": 2,
+      "controls": null,
+      "created_at": "2026-12-16T12:00:35.346429+00:00",
+      "source_type": "synthetic",
+      "curve": "secp256k1/P-256",
+      "build": "lab-1.0",
+      "attack_succeeded": null,
+      "disabled_control": null,
+      "_rel_dir": "cycles/F-20261216T120035Z"
+    },
+    {
+      "run_id": "F-20261216T120422Z-32d092",
+      "track": "F",
+      "profile": "cycle",
+      "status": "completed",
+      "outcome": "fixed_verified",
+      "sample_count": 2,
+      "controls": null,
+      "created_at": "2026-12-16T12:04:22.245162+00:00",
+      "source_type": "synthetic",
+      "curve": "none (synthetic timing target, no EC arithmetic)",
+      "build": "lab/track_f/probe/probe.c timing.build=vuln → lab/track_f/probe/probe.c timing.build=fixed",
+      "attack_succeeded": null,
+      "disabled_control": null,
+      "_rel_dir": "cycles/F-20261216T120422Z"
+    },
+    {
+      "run_id": "F-20261218T101200Z-213474",
+      "track": "F",
+      "profile": "cycle",
+      "status": "completed",
+      "outcome": "fixed_verified",
+      "sample_count": 2,
+      "controls": null,
+      "created_at": "2026-12-18T10:12:00.327647+00:00",
+      "source_type": "synthetic",
+      "curve": "none (synthetic timing target, no EC arithmetic)",
+      "build": "lab/track_f/probe/probe.c timing.build=vuln → lab/track_f/probe/probe.c timing.build=fixed",
+      "attack_succeeded": null,
+      "disabled_control": null,
+      "_rel_dir": "cycles/F-20261218T101200Z"
+    },
+    {
+      "run_id": "F-20261218T101608Z-d38838",
+      "track": "F",
+      "profile": "cycle",
+      "status": "completed",
+      "outcome": "fixed_verified",
+      "sample_count": 2,
+      "controls": null,
+      "created_at": "2026-12-18T10:16:08.138535+00:00",
+      "source_type": "synthetic",
+      "curve": "none (synthetic timing target, no EC arithmetic)",
+      "build": "lab/track_f/probe/probe.c timing.build=vuln → lab/track_f/probe/probe.c timing.build=fixed",
+      "attack_succeeded": null,
+      "disabled_control": null,
+      "_rel_dir": "cycles/F-20261218T101608Z"
+    },
+    {
+      "run_id": "G-20261216T084831Z-daf556",
+      "track": "G",
+      "profile": "cycle",
+      "status": "completed",
+      "outcome": "fixed_verified",
+      "sample_count": 2,
+      "controls": null,
+      "created_at": "2026-12-16T08:48:31.474266+00:00",
+      "source_type": "synthetic",
+      "curve": "secp256k1/P-256",
+      "build": "lab-1.0",
+      "attack_succeeded": null,
+      "disabled_control": null,
+      "_rel_dir": "cycles/G-20261216T084831Z"
+    },
+    {
+      "run_id": "G-20261216T120036Z-2923b3",
+      "track": "G",
+      "profile": "cycle",
+      "status": "completed",
+      "outcome": "fixed_verified",
+      "sample_count": 2,
+      "controls": null,
+      "created_at": "2026-12-16T12:00:36.360214+00:00",
+      "source_type": "synthetic",
+      "curve": "secp256k1/P-256",
+      "build": "lab-1.0",
+      "attack_succeeded": null,
+      "disabled_control": null,
+      "_rel_dir": "cycles/G-20261216T120036Z"
+    },
+    {
+      "run_id": "G-20261216T120423Z-8dc867",
+      "track": "G",
+      "profile": "cycle",
+      "status": "completed",
+      "outcome": "fixed_verified",
+      "sample_count": 2,
+      "controls": null,
+      "created_at": "2026-12-16T12:04:23.237182+00:00",
+      "source_type": "synthetic",
+      "curve": "P-256 (JWT ES256) + secp256k1 (orders)",
+      "build": "lab/track_g verifier adapters (strict/lax, jwt_es256 strict/weak; policy from the profile)",
+      "attack_succeeded": null,
+      "disabled_control": null,
+      "_rel_dir": "cycles/G-20261216T120423Z"
+    },
+    {
+      "run_id": "G-20261218T101203Z-ae2f04",
+      "track": "G",
+      "profile": "cycle",
+      "status": "completed",
+      "outcome": "fixed_verified",
+      "sample_count": 2,
+      "controls": null,
+      "created_at": "2026-12-18T10:12:03.086722+00:00",
+      "source_type": "synthetic",
+      "curve": "P-256 (JWT ES256) + secp256k1 (orders)",
+      "build": "lab/track_g verifier adapters (strict/lax, jwt_es256 strict/weak; policy from the profile)",
+      "attack_succeeded": null,
+      "disabled_control": null,
+      "_rel_dir": "cycles/G-20261218T101203Z"
+    },
+    {
+      "run_id": "G-20261218T101610Z-fcfcb5",
+      "track": "G",
+      "profile": "cycle",
+      "status": "completed",
+      "outcome": "fixed_verified",
+      "sample_count": 2,
+      "controls": null,
+      "created_at": "2026-12-18T10:16:10.761496+00:00",
+      "source_type": "synthetic",
+      "curve": "P-256 (JWT ES256) + secp256k1 (orders)",
+      "build": "lab/track_g verifier adapters (strict/lax, jwt_es256 strict/weak; policy from the profile)",
+      "attack_succeeded": null,
+      "disabled_control": null,
+      "_rel_dir": "cycles/G-20261218T101610Z"
+    },
+    {
+      "run_id": "D-20261216T084829Z-ae6552",
+      "track": "D",
+      "profile": "D_missing_validation",
+      "status": "completed",
+      "outcome": "recovered",
+      "sample_count": 111,
+      "controls": {
+        "disabled": [
+          "SEC-C01"
+        ]
+      },
+      "created_at": "2026-12-16T08:48:29.349214+00:00",
+      "source_type": "synthetic",
+      "curve": "secp256k1/P-256",
+      "build": "lab-1.0",
+      "attack_succeeded": true,
+      "disabled_control": "SEC-C01",
+      "_rel_dir": "track-d/20261216T084829Z"
+    },
+    {
+      "run_id": "D-20261216T084830Z-a6ada4",
+      "track": "D",
+      "profile": "fixed",
+      "status": "completed",
+      "outcome": "blocked",
+      "sample_count": 111,
+      "controls": {
+        "disabled": []
+      },
+      "created_at": "2026-12-16T08:48:30.157236+00:00",
+      "source_type": "synthetic",
+      "curve": "secp256k1/P-256",
+      "build": "lab-1.0",
+      "attack_succeeded": false,
+      "disabled_control": null,
+      "_rel_dir": "track-d/20261216T084830Z"
+    },
+    {
+      "run_id": "D-20261216T120033Z-ee32ac",
+      "track": "D",
+      "profile": "D_missing_validation",
+      "status": "completed",
+      "outcome": "recovered",
+      "sample_count": 111,
+      "controls": {
+        "disabled": [
+          "SEC-C01"
+        ]
+      },
+      "created_at": "2026-12-16T12:00:33.621510+00:00",
+      "source_type": "synthetic",
+      "curve": "toy-p256-shaped",
+      "build": "lab/track_d/target.py (receiver ECDH, small-subgroup oracle)",
+      "attack_succeeded": true,
+      "disabled_control": "SEC-C01",
+      "_rel_dir": "track-d/20261216T120033Z"
+    },
+    {
+      "run_id": "D-20261216T120034Z-eef920",
+      "track": "D",
+      "profile": "fixed",
+      "status": "completed",
+      "outcome": "blocked",
+      "sample_count": 111,
+      "controls": {
+        "disabled": []
+      },
+      "created_at": "2026-12-16T12:00:34.423919+00:00",
+      "source_type": "synthetic",
+      "curve": "toy-p256-shaped",
+      "build": "lab/track_d/target.py (receiver ECDH, small-subgroup oracle)",
+      "attack_succeeded": false,
+      "disabled_control": null,
+      "_rel_dir": "track-d/20261216T120034Z"
+    },
+    {
+      "run_id": "D-20261216T120420Z-d268d9",
+      "track": "D",
+      "profile": "D_missing_validation",
+      "status": "completed",
+      "outcome": "recovered",
+      "sample_count": 111,
+      "controls": {
+        "disabled": [
+          "SEC-C01"
+        ]
+      },
+      "created_at": "2026-12-16T12:04:20.544627+00:00",
+      "source_type": "synthetic",
+      "curve": "toy-p256-shaped",
+      "build": "lab/track_d/target.py (receiver ECDH, small-subgroup oracle)",
+      "attack_succeeded": true,
+      "disabled_control": "SEC-C01",
+      "_rel_dir": "track-d/20261216T120420Z"
+    },
+    {
+      "run_id": "D-20261216T120421Z-3e933e",
+      "track": "D",
+      "profile": "fixed",
+      "status": "completed",
+      "outcome": "blocked",
+      "sample_count": 111,
+      "controls": {
+        "disabled": []
+      },
+      "created_at": "2026-12-16T12:04:21.352284+00:00",
+      "source_type": "synthetic",
+      "curve": "toy-p256-shaped",
+      "build": "lab/track_d/target.py (receiver ECDH, small-subgroup oracle)",
+      "attack_succeeded": false,
+      "disabled_control": null,
+      "_rel_dir": "track-d/20261216T120421Z"
+    },
+    {
+      "run_id": "D-20261218T101155Z-3a2d01",
+      "track": "D",
+      "profile": "D_missing_validation",
+      "status": "completed",
+      "outcome": "recovered",
+      "sample_count": 111,
+      "controls": {
+        "disabled": [
+          "SEC-C01"
+        ]
+      },
+      "created_at": "2026-12-18T10:11:55.905607+00:00",
+      "source_type": "synthetic",
+      "curve": "toy-p256-shaped",
+      "build": "lab/track_d/target.py (receiver ECDH, small-subgroup oracle)",
+      "attack_succeeded": true,
+      "disabled_control": "SEC-C01",
+      "_rel_dir": "track-d/20261218T101155Z"
+    },
+    {
+      "run_id": "D-20261218T101156Z-d54b63",
+      "track": "D",
+      "profile": "fixed",
+      "status": "completed",
+      "outcome": "blocked",
+      "sample_count": 111,
+      "controls": {
+        "disabled": []
+      },
+      "created_at": "2026-12-18T10:11:56.983639+00:00",
+      "source_type": "synthetic",
+      "curve": "toy-p256-shaped",
+      "build": "lab/track_d/target.py (receiver ECDH, small-subgroup oracle)",
+      "attack_succeeded": false,
+      "disabled_control": null,
+      "_rel_dir": "track-d/20261218T101156Z"
+    },
+    {
+      "run_id": "D-20261218T101603Z-08e5c7",
+      "track": "D",
+      "profile": "D_missing_validation",
+      "status": "completed",
+      "outcome": "recovered",
+      "sample_count": 111,
+      "controls": {
+        "disabled": [
+          "SEC-C01"
+        ]
+      },
+      "created_at": "2026-12-18T10:16:03.701924+00:00",
+      "source_type": "synthetic",
+      "curve": "toy-p256-shaped",
+      "build": "lab/track_d/target.py (receiver ECDH, small-subgroup oracle)",
+      "attack_succeeded": true,
+      "disabled_control": "SEC-C01",
+      "_rel_dir": "track-d/20261218T101603Z"
+    },
+    {
+      "run_id": "D-20261218T101604Z-37e180",
+      "track": "D",
+      "profile": "fixed",
+      "status": "completed",
+      "outcome": "blocked",
+      "sample_count": 111,
+      "controls": {
+        "disabled": []
+      },
+      "created_at": "2026-12-18T10:16:04.785905+00:00",
+      "source_type": "synthetic",
+      "curve": "toy-p256-shaped",
+      "build": "lab/track_d/target.py (receiver ECDH, small-subgroup oracle)",
+      "attack_succeeded": false,
+      "disabled_control": null,
+      "_rel_dir": "track-d/20261218T101604Z"
+    },
+    {
+      "run_id": "E-20261216T084830Z-983f94",
+      "track": "E",
+      "profile": "E_nonce_bias",
+      "status": "completed",
+      "outcome": "recovered",
+      "sample_count": 10,
+      "controls": {
+        "disabled": [
+          "SEC-N01"
+        ]
+      },
+      "created_at": "2026-12-16T08:48:30.419655+00:00",
+      "source_type": "synthetic",
+      "curve": "secp256k1/P-256",
+      "build": "lab-1.0",
+      "attack_succeeded": true,
+      "disabled_control": "SEC-N01",
+      "_rel_dir": "track-e/20261216T084830Z"
+    },
+    {
+      "run_id": "E-20261216T084830Z-0e2633",
+      "track": "E",
+      "profile": "fixed",
+      "status": "completed",
+      "outcome": "blocked",
+      "sample_count": 10,
+      "controls": {
+        "disabled": []
+      },
+      "created_at": "2026-12-16T08:48:30.439729+00:00",
+      "source_type": "synthetic",
+      "curve": "secp256k1/P-256",
+      "build": "lab-1.0",
+      "attack_succeeded": false,
+      "disabled_control": null,
+      "_rel_dir": "track-e/20261216T084830Z-2"
+    },
+    {
+      "run_id": "E-20261216T120034Z-817ff4",
+      "track": "E",
+      "profile": "E_nonce_bias",
+      "status": "completed",
+      "outcome": "recovered",
+      "sample_count": 10,
+      "controls": {
+        "disabled": [
+          "SEC-N01"
+        ]
+      },
+      "created_at": "2026-12-16T12:00:34.682924+00:00",
+      "source_type": "synthetic",
+      "curve": "lab curve toy32 (lab/common/curves.py)",
+      "build": "lab/track_e signer + HNP solver",
+      "attack_succeeded": true,
+      "disabled_control": "SEC-N01",
+      "_rel_dir": "track-e/20261216T120034Z"
+    },
+    {
+      "run_id": "E-20261216T120034Z-56544f",
+      "track": "E",
+      "profile": "fixed",
+      "status": "completed",
+      "outcome": "blocked",
+      "sample_count": 10,
+      "controls": {
+        "disabled": []
+      },
+      "created_at": "2026-12-16T12:00:34.702250+00:00",
+      "source_type": "synthetic",
+      "curve": "lab curve toy32 (lab/common/curves.py)",
+      "build": "lab/track_e signer + HNP solver",
+      "attack_succeeded": false,
+      "disabled_control": null,
+      "_rel_dir": "track-e/20261216T120034Z-2"
+    },
+    {
+      "run_id": "E-20261216T120421Z-48566c",
+      "track": "E",
+      "profile": "E_nonce_bias",
+      "status": "completed",
+      "outcome": "recovered",
+      "sample_count": 10,
+      "controls": {
+        "disabled": [
+          "SEC-N01"
+        ]
+      },
+      "created_at": "2026-12-16T12:04:21.593024+00:00",
+      "source_type": "synthetic",
+      "curve": "lab curve toy32 (lab/common/curves.py)",
+      "build": "lab/track_e signer + HNP solver",
+      "attack_succeeded": true,
+      "disabled_control": "SEC-N01",
+      "_rel_dir": "track-e/20261216T120421Z"
+    },
+    {
+      "run_id": "E-20261216T120421Z-31de98",
+      "track": "E",
+      "profile": "fixed",
+      "status": "completed",
+      "outcome": "blocked",
+      "sample_count": 10,
+      "controls": {
+        "disabled": []
+      },
+      "created_at": "2026-12-16T12:04:21.612046+00:00",
+      "source_type": "synthetic",
+      "curve": "lab curve toy32 (lab/common/curves.py)",
+      "build": "lab/track_e signer + HNP solver",
+      "attack_succeeded": false,
+      "disabled_control": null,
+      "_rel_dir": "track-e/20261216T120421Z-2"
+    },
+    {
+      "run_id": "E-20261218T101158Z-cef27f",
+      "track": "E",
+      "profile": "E_nonce_bias",
+      "status": "completed",
+      "outcome": "recovered",
+      "sample_count": 10,
+      "controls": {
+        "disabled": [
+          "SEC-N01"
+        ]
+      },
+      "created_at": "2026-12-18T10:11:58.538826+00:00",
+      "source_type": "synthetic",
+      "curve": "lab curve toy32 (lab/common/curves.py)",
+      "build": "lab/track_e signer + HNP solver",
+      "attack_succeeded": true,
+      "disabled_control": "SEC-N01",
+      "_rel_dir": "track-e/20261218T101158Z"
+    },
+    {
+      "run_id": "E-20261218T101158Z-dc5772",
+      "track": "E",
+      "profile": "fixed",
+      "status": "completed",
+      "outcome": "blocked",
+      "sample_count": 10,
+      "controls": {
+        "disabled": []
+      },
+      "created_at": "2026-12-18T10:11:58.564394+00:00",
+      "source_type": "synthetic",
+      "curve": "lab curve toy32 (lab/common/curves.py)",
+      "build": "lab/track_e signer + HNP solver",
+      "attack_succeeded": false,
+      "disabled_control": null,
+      "_rel_dir": "track-e/20261218T101158Z-2"
+    },
+    {
+      "run_id": "E-20261218T101606Z-2d8599",
+      "track": "E",
+      "profile": "E_nonce_bias",
+      "status": "completed",
+      "outcome": "recovered",
+      "sample_count": 10,
+      "controls": {
+        "disabled": [
+          "SEC-N01"
+        ]
+      },
+      "created_at": "2026-12-18T10:16:06.360852+00:00",
+      "source_type": "synthetic",
+      "curve": "lab curve toy32 (lab/common/curves.py)",
+      "build": "lab/track_e signer + HNP solver",
+      "attack_succeeded": true,
+      "disabled_control": "SEC-N01",
+      "_rel_dir": "track-e/20261218T101606Z"
+    },
+    {
+      "run_id": "E-20261218T101606Z-5d3512",
+      "track": "E",
+      "profile": "fixed",
+      "status": "completed",
+      "outcome": "blocked",
+      "sample_count": 10,
+      "controls": {
+        "disabled": []
+      },
+      "created_at": "2026-12-18T10:16:06.386992+00:00",
+      "source_type": "synthetic",
+      "curve": "lab curve toy32 (lab/common/curves.py)",
+      "build": "lab/track_e signer + HNP solver",
+      "attack_succeeded": false,
+      "disabled_control": null,
+      "_rel_dir": "track-e/20261218T101606Z-2"
+    },
+    {
+      "run_id": "F-20261216T085522Z-9e5df0",
+      "track": "F",
+      "profile": "F_vulnerable_build",
+      "status": "completed",
+      "outcome": "detected",
+      "sample_count": 400,
+      "controls": {
+        "disabled": [
+          "SEC-F01"
+        ]
+      },
+      "created_at": "2026-12-16T08:55:22.418339+00:00",
+      "source_type": "synthetic",
+      "curve": "secp256k1/P-256",
+      "build": "lab-1.0",
+      "attack_succeeded": true,
+      "disabled_control": "SEC-F01",
+      "_rel_dir": "track-f/20261216T085522Z"
+    },
+    {
+      "run_id": "F-20261216T085522Z-68c942",
+      "track": "F",
+      "profile": "fixed",
+      "status": "completed",
+      "outcome": "not_detected",
+      "sample_count": 400,
+      "controls": {
+        "disabled": []
+      },
+      "created_at": "2026-12-16T08:55:22.653160+00:00",
+      "source_type": "synthetic",
+      "curve": "secp256k1/P-256",
+      "build": "lab-1.0",
+      "attack_succeeded": false,
+      "disabled_control": null,
+      "_rel_dir": "track-f/20261216T085522Z-2"
+    },
+    {
+      "run_id": "F-20261216T120035Z-2129b1",
+      "track": "F",
+      "profile": "F_vulnerable_build",
+      "status": "completed",
+      "outcome": "detected",
+      "sample_count": 400,
+      "controls": {
+        "disabled": [
+          "SEC-F01"
+        ]
+      },
+      "created_at": "2026-12-16T12:00:35.106773+00:00",
+      "source_type": "synthetic",
+      "curve": "none (synthetic timing target, no EC arithmetic)",
+      "build": "lab/track_f/probe/probe.c timing.build=vuln",
+      "attack_succeeded": true,
+      "disabled_control": "SEC-F01",
+      "_rel_dir": "track-f/20261216T120035Z"
+    },
+    {
+      "run_id": "F-20261216T120035Z-7c36ec",
+      "track": "F",
+      "profile": "fixed",
+      "status": "completed",
+      "outcome": "not_detected",
+      "sample_count": 400,
+      "controls": {
+        "disabled": []
+      },
+      "created_at": "2026-12-16T12:00:35.345614+00:00",
+      "source_type": "synthetic",
+      "curve": "none (synthetic timing target, no EC arithmetic)",
+      "build": "lab/track_f/probe/probe.c timing.build=fixed",
+      "attack_succeeded": false,
+      "disabled_control": null,
+      "_rel_dir": "track-f/20261216T120035Z-2"
+    },
+    {
+      "run_id": "F-20261216T120422Z-1bc068",
+      "track": "F",
+      "profile": "F_vulnerable_build",
+      "status": "completed",
+      "outcome": "detected",
+      "sample_count": 400,
+      "controls": {
+        "disabled": [
+          "SEC-F01"
+        ]
+      },
+      "created_at": "2026-12-16T12:04:22.002730+00:00",
+      "source_type": "synthetic",
+      "curve": "none (synthetic timing target, no EC arithmetic)",
+      "build": "lab/track_f/probe/probe.c timing.build=vuln",
+      "attack_succeeded": true,
+      "disabled_control": "SEC-F01",
+      "_rel_dir": "track-f/20261216T120421Z"
+    },
+    {
+      "run_id": "F-20261216T120422Z-9561a9",
+      "track": "F",
+      "profile": "fixed",
+      "status": "completed",
+      "outcome": "not_detected",
+      "sample_count": 400,
+      "controls": {
+        "disabled": []
+      },
+      "created_at": "2026-12-16T12:04:22.244259+00:00",
+      "source_type": "synthetic",
+      "curve": "none (synthetic timing target, no EC arithmetic)",
+      "build": "lab/track_f/probe/probe.c timing.build=fixed",
+      "attack_succeeded": false,
+      "disabled_control": null,
+      "_rel_dir": "track-f/20261216T120422Z"
+    },
+    {
+      "run_id": "F-20261218T101200Z-61ce16",
+      "track": "F",
+      "profile": "F_vulnerable_build",
+      "status": "completed",
+      "outcome": "detected",
+      "sample_count": 400,
+      "controls": {
+        "disabled": [
+          "SEC-F01"
+        ]
+      },
+      "created_at": "2026-12-18T10:12:00.088815+00:00",
+      "source_type": "synthetic",
+      "curve": "none (synthetic timing target, no EC arithmetic)",
+      "build": "lab/track_f/probe/probe.c timing.build=vuln",
+      "attack_succeeded": true,
+      "disabled_control": "SEC-F01",
+      "_rel_dir": "track-f/20261218T101200Z"
+    },
+    {
+      "run_id": "F-20261218T101200Z-abe97b",
+      "track": "F",
+      "profile": "fixed",
+      "status": "completed",
+      "outcome": "not_detected",
+      "sample_count": 400,
+      "controls": {
+        "disabled": []
+      },
+      "created_at": "2026-12-18T10:12:00.325782+00:00",
+      "source_type": "synthetic",
+      "curve": "none (synthetic timing target, no EC arithmetic)",
+      "build": "lab/track_f/probe/probe.c timing.build=fixed",
+      "attack_succeeded": false,
+      "disabled_control": null,
+      "_rel_dir": "track-f/20261218T101200Z-2"
+    },
+    {
+      "run_id": "F-20261218T101607Z-2a8da9",
+      "track": "F",
+      "profile": "F_vulnerable_build",
+      "status": "completed",
+      "outcome": "detected",
+      "sample_count": 400,
+      "controls": {
+        "disabled": [
+          "SEC-F01"
+        ]
+      },
+      "created_at": "2026-12-18T10:16:07.907675+00:00",
+      "source_type": "synthetic",
+      "curve": "none (synthetic timing target, no EC arithmetic)",
+      "build": "lab/track_f/probe/probe.c timing.build=vuln",
+      "attack_succeeded": true,
+      "disabled_control": "SEC-F01",
+      "_rel_dir": "track-f/20261218T101607Z"
+    },
+    {
+      "run_id": "F-20261218T101608Z-e0e8b8",
+      "track": "F",
+      "profile": "fixed",
+      "status": "completed",
+      "outcome": "not_detected",
+      "sample_count": 400,
+      "controls": {
+        "disabled": []
+      },
+      "created_at": "2026-12-18T10:16:08.136673+00:00",
+      "source_type": "synthetic",
+      "curve": "none (synthetic timing target, no EC arithmetic)",
+      "build": "lab/track_f/probe/probe.c timing.build=fixed",
+      "attack_succeeded": false,
+      "disabled_control": null,
+      "_rel_dir": "track-f/20261218T101608Z"
+    },
+    {
+      "run_id": "G-20261216T084831Z-6121ab",
+      "track": "G",
+      "profile": "G_weak_policy",
+      "status": "completed",
+      "outcome": "accepted_invalid",
+      "sample_count": 6,
+      "controls": {
+        "disabled": [
+          "SEC-V01"
+        ]
+      },
+      "created_at": "2026-12-16T08:48:31.403172+00:00",
+      "source_type": "synthetic",
+      "curve": "secp256k1/P-256",
+      "build": "lab-1.0",
+      "attack_succeeded": true,
+      "disabled_control": "SEC-V01",
+      "_rel_dir": "track-g/20261216T084831Z"
+    },
+    {
+      "run_id": "G-20261216T084831Z-ef5e81",
+      "track": "G",
+      "profile": "fixed",
+      "status": "completed",
+      "outcome": "enforced",
+      "sample_count": 6,
+      "controls": {
+        "disabled": []
+      },
+      "created_at": "2026-12-16T08:48:31.473486+00:00",
+      "source_type": "synthetic",
+      "curve": "secp256k1/P-256",
+      "build": "lab-1.0",
+      "attack_succeeded": false,
+      "disabled_control": null,
+      "_rel_dir": "track-g/20261216T084831Z-2"
+    },
+    {
+      "run_id": "G-20261216T120036Z-db8963",
+      "track": "G",
+      "profile": "G_weak_policy",
+      "status": "completed",
+      "outcome": "accepted_invalid",
+      "sample_count": 6,
+      "controls": {
+        "disabled": [
+          "SEC-V01"
+        ]
+      },
+      "created_at": "2026-12-16T12:00:36.286924+00:00",
+      "source_type": "synthetic",
+      "curve": "P-256 (JWT ES256) + secp256k1 (orders)",
+      "build": "lab/track_g verifier adapters (strict/lax, jwt_es256 strict/weak; policy from the profile)",
+      "attack_succeeded": true,
+      "disabled_control": "SEC-V01",
+      "_rel_dir": "track-g/20261216T120036Z"
+    },
+    {
+      "run_id": "G-20261216T120036Z-2b5afc",
+      "track": "G",
+      "profile": "fixed",
+      "status": "completed",
+      "outcome": "enforced",
+      "sample_count": 6,
+      "controls": {
+        "disabled": []
+      },
+      "created_at": "2026-12-16T12:00:36.359478+00:00",
+      "source_type": "synthetic",
+      "curve": "P-256 (JWT ES256) + secp256k1 (orders)",
+      "build": "lab/track_g verifier adapters (strict/lax, jwt_es256 strict/weak; policy from the profile)",
+      "attack_succeeded": false,
+      "disabled_control": null,
+      "_rel_dir": "track-g/20261216T120036Z-2"
+    },
+    {
+      "run_id": "G-20261216T120423Z-dfe066",
+      "track": "G",
+      "profile": "G_weak_policy",
+      "status": "completed",
+      "outcome": "accepted_invalid",
+      "sample_count": 6,
+      "controls": {
+        "disabled": [
+          "SEC-V01"
+        ]
+      },
+      "created_at": "2026-12-16T12:04:23.165409+00:00",
+      "source_type": "synthetic",
+      "curve": "P-256 (JWT ES256) + secp256k1 (orders)",
+      "build": "lab/track_g verifier adapters (strict/lax, jwt_es256 strict/weak; policy from the profile)",
+      "attack_succeeded": true,
+      "disabled_control": "SEC-V01",
+      "_rel_dir": "track-g/20261216T120423Z"
+    },
+    {
+      "run_id": "G-20261216T120423Z-c28d01",
+      "track": "G",
+      "profile": "fixed",
+      "status": "completed",
+      "outcome": "enforced",
+      "sample_count": 6,
+      "controls": {
+        "disabled": []
+      },
+      "created_at": "2026-12-16T12:04:23.236390+00:00",
+      "source_type": "synthetic",
+      "curve": "P-256 (JWT ES256) + secp256k1 (orders)",
+      "build": "lab/track_g verifier adapters (strict/lax, jwt_es256 strict/weak; policy from the profile)",
+      "attack_succeeded": false,
+      "disabled_control": null,
+      "_rel_dir": "track-g/20261216T120423Z-2"
+    },
+    {
+      "run_id": "G-20261218T101203Z-019189",
+      "track": "G",
+      "profile": "G_weak_policy",
+      "status": "completed",
+      "outcome": "accepted_invalid",
+      "sample_count": 6,
+      "controls": {
+        "disabled": [
+          "SEC-V01"
+        ]
+      },
+      "created_at": "2026-12-18T10:12:03.005023+00:00",
+      "source_type": "synthetic",
+      "curve": "P-256 (JWT ES256) + secp256k1 (orders)",
+      "build": "lab/track_g verifier adapters (strict/lax, jwt_es256 strict/weak; policy from the profile)",
+      "attack_succeeded": true,
+      "disabled_control": "SEC-V01",
+      "_rel_dir": "track-g/20261218T101203Z"
+    },
+    {
+      "run_id": "G-20261218T101203Z-444b85",
+      "track": "G",
+      "profile": "fixed",
+      "status": "completed",
+      "outcome": "enforced",
+      "sample_count": 6,
+      "controls": {
+        "disabled": []
+      },
+      "created_at": "2026-12-18T10:12:03.085046+00:00",
+      "source_type": "synthetic",
+      "curve": "P-256 (JWT ES256) + secp256k1 (orders)",
+      "build": "lab/track_g verifier adapters (strict/lax, jwt_es256 strict/weak; policy from the profile)",
+      "attack_succeeded": false,
+      "disabled_control": null,
+      "_rel_dir": "track-g/20261218T101203Z-2"
+    },
+    {
+      "run_id": "G-20261218T101610Z-98950f",
+      "track": "G",
+      "profile": "G_weak_policy",
+      "status": "completed",
+      "outcome": "accepted_invalid",
+      "sample_count": 6,
+      "controls": {
+        "disabled": [
+          "SEC-V01"
+        ]
+      },
+      "created_at": "2026-12-18T10:16:10.680519+00:00",
+      "source_type": "synthetic",
+      "curve": "P-256 (JWT ES256) + secp256k1 (orders)",
+      "build": "lab/track_g verifier adapters (strict/lax, jwt_es256 strict/weak; policy from the profile)",
+      "attack_succeeded": true,
+      "disabled_control": "SEC-V01",
+      "_rel_dir": "track-g/20261218T101610Z"
+    },
+    {
+      "run_id": "G-20261218T101610Z-4f066f",
+      "track": "G",
+      "profile": "fixed",
+      "status": "completed",
+      "outcome": "enforced",
+      "sample_count": 6,
+      "controls": {
+        "disabled": []
+      },
+      "created_at": "2026-12-18T10:16:10.759848+00:00",
+      "source_type": "synthetic",
+      "curve": "P-256 (JWT ES256) + secp256k1 (orders)",
+      "build": "lab/track_g verifier adapters (strict/lax, jwt_es256 strict/weak; policy from the profile)",
+      "attack_succeeded": false,
+      "disabled_control": null,
+      "_rel_dir": "track-g/20261218T101610Z-2"
+    }
+  ]
+}

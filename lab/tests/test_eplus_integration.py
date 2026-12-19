@@ -20,14 +20,31 @@ def test_sweep_includes_new_models():
         assert "ci_low" in r and "ci_high" in r  # CI kept for every config
 
 
+def _keys(o):
+    if isinstance(o, dict):
+        for k, v in o.items():
+            yield k
+            yield from _keys(v)
+    elif isinstance(o, list):
+        for v in o:
+            yield from _keys(v)
+
+
 def test_ctf_corpus_has_no_secret(tmp_path):
+    """No key material in a published ctf-style file.
+
+    Checked by KEY NAME, not by substring: a provenance sentence may legitimately say "the private key
+    and the nonces are never published", and the old `"private" not in blob` / `"nonce" not in blob`
+    assertions rejected that sentence as if it were a leak. A leak is a field that carries the value —
+    `d`, `k`, `nonce(s)`, `private_key`, `secret`, `state`, `seed` — and that is what is forbidden here.
+    """
     paths = build_ctf(tmp_path)
     assert paths
     for p in paths:
         obj = json.loads(Path(p).read_text())
-        blob = json.dumps(obj)
-        assert "private" not in blob.lower()
-        assert "\"d\"" not in blob and "nonce" not in blob.lower()
+        for key in _keys(obj):
+            assert key not in {"d", "k", "nonce", "nonces", "private_key", "secret", "state", "seed"}, (p.name, key)
+            assert "private" not in key.lower() and "secret" not in key.lower(), (p.name, key)
         assert obj.get("public_key") and obj.get("signatures")
 
 

@@ -44,28 +44,49 @@ def _spawn_solver(cfg: RunConfig, run_dir: Path, req_w: int, resp_r: int, out, e
     return subprocess.Popen(cmd, cwd=run_dir, env=env, pass_fds=[req_w, resp_r], stdout=out, stderr=err)
 
 
+def _read_line(fd: int, buf: bytearray, deadline: float) -> bytes | None:
+    """Next newline-terminated line from `fd`, or None when the budget runs out.
+
+    The reads are raw (`os.read`) and buffered here, never through a `BufferedReader`: `select` reports
+    readiness of the FILE DESCRIPTOR, not of a buffered reader, so mixing the two lost lines that were
+    already in the buffer (a healthy solver was killed as `timed_out`) and let a partial line bypass the
+    budget. The deadline is checked before every read, and `select` is only asked when this buffer holds
+    no complete line.
+    """
+    while True:
+        nl = buf.find(b"\n")
+        if nl != -1:
+            line = bytes(buf[:nl])
+            del buf[: nl + 1]
+            return line
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            return None
+        if not select.select([fd], [], [], remaining)[0]:
+            return None
+        chunk = os.read(fd, 65536)
+        if not chunk:  # the solver closed the channel: hand back what is left, like readline() would
+            line, buf[:] = bytes(buf), b""
+            return line
+        buf += chunk  # keep every byte: the next line may already be in this chunk
+
+
 def _broker(proc, req_r: int, resp_w: int, oracle, run_dir: Path, *, budget: float, max_queries: int) -> tuple[str, int]:
     """Serve oracle queries until the solver exits or a budget is spent. Returns (status, queries)."""
-    rf = os.fdopen(req_r, "r")
     wf = os.fdopen(resp_w, "w")
     transcript = open(run_dir / "oracle_transcript.jsonl", "a")
+    buf = bytearray()
     queries = 0
     deadline = time.monotonic() + budget
     status = "running"
     try:
         while True:
-            remaining = deadline - time.monotonic()
-            if remaining <= 0:
+            line = _read_line(req_r, buf, deadline)
+            if line is None:
                 proc.kill()
                 status = "timed_out"
                 break
-            ready, _, _ = select.select([req_r], [], [], remaining)
-            if not ready:
-                proc.kill()
-                status = "timed_out"
-                break
-            line = rf.readline()
-            if line == "":  # solver closed the channel (done or crashed)
+            if line == b"":  # solver closed the channel (done or crashed)
                 break
             msg = json.loads(line)
             if queries >= max_queries:
@@ -82,7 +103,7 @@ def _broker(proc, req_r: int, resp_w: int, oracle, run_dir: Path, *, budget: flo
     finally:
         transcript.close()
         wf.close()
-        rf.close()
+        os.close(req_r)
     return status, queries
 
 
@@ -122,16 +143,31 @@ def run_oracle_experiment(cfg: RunConfig, adapter: Adapter, oracle_factory: Orac
         resp_r, resp_w = os.pipe() # broker -> solver
         t0 = time.monotonic()
         with open(run_dir / "stdout.log", "ab") as out, open(run_dir / "stderr.log", "ab") as err:
-            proc = _spawn_solver(cfg, run_dir, req_w, resp_r, out, err)
+            try:
+                proc = _spawn_solver(cfg, run_dir, req_w, resp_r, out, err)
+            except BaseException:
+                # nothing owns the four fds yet: close them here or they leak for the whole process
+                for fd in (req_r, req_w, resp_r, resp_w):
+                    os.close(fd)
+                raise
             os.close(req_w)
             os.close(resp_r)
-            solver_status, queries = _broker(proc, req_r, resp_w, oracle, run_dir,
-                                             budget=cfg.budget_seconds, max_queries=max_queries)
             try:
-                rc = proc.wait(timeout=5)
-            except subprocess.TimeoutExpired:
+                solver_status, queries = _broker(proc, req_r, resp_w, oracle, run_dir,
+                                                 budget=cfg.budget_seconds, max_queries=max_queries)
+                try:
+                    rc = proc.wait(timeout=5)
+                except subprocess.TimeoutExpired:
+                    proc.kill()
+                    rc = proc.wait()
+            except BaseException:
+                # A broker error (malformed request line, an oracle that raises) used to propagate straight out of
+                # the run with the solver still alive: it kept the oracle pipes open and outlived the run.
+                # kill() + wait() are idempotent — Popen.send_signal polls first and returns as soon as the child
+                # is reaped — so this is safe even when the solver had already exited on its own.
                 proc.kill()
-                rc = proc.wait()
+                proc.wait()
+                raise
         metrics["oracle_queries"] = queries
         metrics["solver_seconds"] = round(time.monotonic() - t0, 6)
         solver_metrics = scrub_solver_metrics(run_dir)

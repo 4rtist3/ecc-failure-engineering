@@ -16,7 +16,7 @@ def interpret(observed: dict) -> bool:
     return bool(observed.get("valid_accepts")) and bool(observed.get("s_plus_l_accepts"))
 
 
-def _run_version(workdir: Path, version: str, runner) -> dict:
+def _run_version(workdir: Path, version: str, runner, raw_log_dir: Path | None = None) -> dict:
     d = workdir / version.replace(".", "_")
     d.mkdir(parents=True, exist_ok=True)
     (d / "package.json").write_text('{"name":"repro","private":true}\n')
@@ -25,20 +25,26 @@ def _run_version(workdir: Path, version: str, runner) -> dict:
         return {"error": "npm install failed", "reason": (getattr(inst, "stderr", "") or "")[:400]}
     shutil.copy(_ASSET, d / "run.js")
     res = runner(["node", "run.js"], cwd=d)
-    return json.loads((getattr(res, "stdout", "") or "").strip() or "{}")
+    out = (getattr(res, "stdout", "") or "").strip()
+    if raw_log_dir is not None:  # the script's own stdout IS the evidence; the dossier only parses it
+        raw_log_dir.mkdir(parents=True, exist_ok=True)
+        (raw_log_dir / f"node-forge-{version}.stdout.json").write_text(out + "\n")
+    return json.loads(out or "{}")
 
 
-def attempt(workdir: Path, runner=default_runner, version: str = VULN_VERSION) -> dict:
+def attempt(workdir: Path, runner=default_runner, version: str = VULN_VERSION,
+            raw_log_dir: Path | None = None) -> dict:
     """Install node-forge in an isolated workdir and observe Ed25519 S+L acceptance (vuln vs fixed)."""
     try:
         workdir = Path(workdir)
-        observed = _run_version(workdir, version, runner)
+        observed = _run_version(workdir, version, runner, raw_log_dir)
         if "error" in observed:
             return {"tier": "real_build", "component": "node-forge", "version": version,
                     "error": observed["error"], "reason": observed.get("reason", "node script error")}
-        fixed = _run_version(workdir, FIXED_VERSION, runner)
+        fixed = _run_version(workdir, FIXED_VERSION, runner, raw_log_dir)
+        logs = sorted(str(p) for p in raw_log_dir.glob("node-forge-*.stdout.json")) if raw_log_dir else []
         return {"tier": "real_build", "component": "node-forge", "version": version,
-                "observed": observed, "control_fixed": fixed, "ok": interpret(observed)}
+                "observed": observed, "control_fixed": fixed, "ok": interpret(observed), "raw_logs": logs}
     except Exception as e:  # noqa: BLE001 — any toolchain failure is blocked, never reproduced
         return {"tier": "real_build", "component": "node-forge", "version": version,
                 "error": type(e).__name__, "reason": str(e)[:400]}

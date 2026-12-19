@@ -297,5 +297,8 @@
       "r": "4701954336522390766644448916462195093010950924924269428749316009975081241557",
       "s": "69208723865471525325325235188503701312551015108174811828933646796838368771231"
     }
-  ]
+  ],
+  "source_type": "ctf-style",
+  "source_label": "synthetic ctf-style challenge (lsb_known; lab/track_e/ctf_corpus.py, seed 202)",
+  "ground_truth": "withheld (the private key and the nonces are never published); the generation seeds are committed in lab/track_e/ctf_corpus.py, so these lab keys are regenerable from source - verify a claimed key by dG == Q"
 }

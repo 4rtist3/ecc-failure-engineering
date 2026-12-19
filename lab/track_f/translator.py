@@ -9,12 +9,12 @@ those (the biased subset) to the M6 HNP lattice. An unverified or inverse-k leak
 gate. Everything here is SYNTHETIC: the timing signal is a calibrated branch, not a real CVE.
 """
 
-import hashlib
 import random
 
 from lab.common.curves import Curve
 from lab.common.ec import mul
 from lab.common.ecdsa import sign
+from lab.common.hashing import message_hash
 from lab.track_e.hnp import recover_msb
 from lab.track_f.threshold import VALIDATION_THRESHOLD, unlabeled_threshold
 
@@ -23,8 +23,7 @@ _unlabeled_threshold = unlabeled_threshold
 
 
 def _msg_hash(c: Curve, i: int) -> int:
-    e = int.from_bytes(hashlib.sha256(f"track-f-sig-{i}".encode()).digest(), "big")
-    return e >> max(0, 256 - c.n.bit_length())
+    return message_hash(f"track-f-sig-{i}".encode(), c.n)
 
 
 def paired_signatures(c: Curve, msb_bits: str, zero_msb_bits: int, seed: int):
@@ -38,9 +37,11 @@ def paired_signatures(c: Curve, msb_bits: str, zero_msb_bits: int, seed: int):
         h = _msg_hash(c, i)
         while True:
             k = rng.randrange(1, band) if ch == "0" else rng.randrange(band, c.n)
-            r, s = sign(c, d, h, k)
-            if r and s:
-                break
+            try:
+                r, s = sign(c, d, h, k)
+            except ValueError:
+                continue  # degenerate nonce (r == 0 / s == 0 / k·G at infinity): draw another one
+            break
         sigs.append((h, r, s))
     return d, Q, sigs
 

@@ -13,10 +13,11 @@ family, generated independently so the four existing files keep their shape byte
     csprng_rfc6979           RFC 6979 deterministic nonces: the correct implementation
 
 Every instance publishes only what an attacker legitimately has: the public key, the signatures and
-the PUBLIC parameters of the instance (generator kind/parameters, output width). The private key d,
-the nonces and the generator-side seed NEVER leave this module; `build_instance` returns them in
-memory so a test can assert that they are absent from the file on disk, and a claimed key is checked
-the only honest way — d·G == Q.
+the PUBLIC parameters of the instance (generator kind/parameters, output width). The private key d
+and the nonces NEVER reach a published artifact; `build_instance` returns them in memory so a test can
+assert that they are absent from the file on disk, and a claimed key is checked the only honest way —
+d·G == Q. The generation seeds are NOT withheld: they are literals in `INSTANCES` below, so every
+instance is regenerable from source.
 
 Root cause differs per instance, the HNP model does not: a nonce bounded by 2^w means the top
 `bitlen(n) - w` bits are known to be zero, which is exactly `recover_msb_known(..., known_bits=bitlen(n)-w)`
@@ -33,6 +34,8 @@ from pathlib import Path
 
 from lab.common.curves import load_d1
 from lab.common.ec import mul
+from lab.common.hashing import message_hash
+from lab.common.provenance import D8_GROUND_TRUTH
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT_DIR = ROOT / "data" / "public-corpus" / "D8"
@@ -46,7 +49,8 @@ LCG_MODULUS = 1 << 64
 
 @dataclass(frozen=True)
 class Instance:
-    """One published challenge. `seed` is a generator-side input and is never written."""
+    """One published challenge. `seed` is a generator-side input: a literal here, never written to the
+    published artifact."""
 
     stem: str
     model: str
@@ -83,12 +87,6 @@ PUBLIC_PRNG: dict[str, dict[str, str]] = {
     "prng_mt19937_full_width": {"kind": "mt19937", "output": "eight_32bit_words_256bit"},
     "csprng_rfc6979": {"kind": "rfc6979_hmac_drbg", "output": "full_width"},
 }
-
-
-def _h(msg: bytes, n: int) -> int:
-    """Message hash reduced to the leftmost bitlen(n) bits — same convention as the other D8 files."""
-    e = int.from_bytes(hashlib.sha256(msg).digest(), "big")
-    return e >> max(0, 256 - n.bit_length())
 
 
 def _nonce_source(spec: Instance, rng: random.Random, d: int, n: int):
@@ -146,7 +144,7 @@ def build_instance(spec: Instance) -> tuple[dict, dict]:
     nonces: list[int] = []
     i = 0
     while len(sigs) < spec.count:
-        h = _h(f"{spec.stem}-{i}".encode(), n)
+        h = message_hash(f"{spec.stem}-{i}".encode(), n)
         i += 1
         k = next_k(h)
         R = mul(c, k, c.G)
@@ -176,8 +174,7 @@ def build_instance(spec: Instance) -> tuple[dict, dict]:
             if spec.expected == "recovered"
             else f"no_recovery (HNP bound 2^{spec.nonce_bits} = full nonce width: the leak assumption is false)"
         ),
-        "ground_truth": "withheld (private key, nonces and generation seed are not published); "
-                        "verify a claimed key by dG == Q",
+        "ground_truth": D8_GROUND_TRUTH.format(module="lab/corpus/d8_low_entropy.py"),
     }
     if spec.control:
         public["control"] = spec.control

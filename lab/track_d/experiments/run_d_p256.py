@@ -18,14 +18,15 @@ rất nhiều so với `n` ≈ 2^256 — xem docs/adr/0014-track-d-real-p256-crt
 
 from __future__ import annotations
 
-import hashlib
 import json
 import secrets
 from pathlib import Path
 
 from lab.common.adapter import AdapterInfo
 from lab.common.ec import mul
+from lab.common.hashing import key_fingerprint
 from lab.common.oracle_runner import run_oracle_experiment
+from lab.common.run_support import read_candidate, solver_detail
 from lab.common.runner import RunConfig
 from lab.evaluator.key_recovery import evaluate_key_recovery
 from lab.track_d.p256_points import load_points, points_as_tuples
@@ -56,7 +57,7 @@ class P256Target:
     def prepare(self, config: dict, truth_dir: Path) -> None:
         self.d = 1 + secrets.randbelow(P256.n - 1)
         (truth_dir / "private_key").write_text(str(self.d))
-        (truth_dir / "key_fingerprint").write_text(hashlib.sha256(str(self.d).encode()).hexdigest())
+        (truth_dir / "key_fingerprint").write_text(key_fingerprint(self.d))
         Qx, Qy = mul(P256, self.d, P256.G)
         (truth_dir / "public_key.json").write_text(
             json.dumps({"curve": P256.name, "Qx": str(Qx), "Qy": str(Qy)}))
@@ -88,10 +89,10 @@ def _run(label: str, profile: str, validate: bool, x_only: bool, runs_root: Path
         lambda td: P256EcdhOracle(_read_d(td), validate=validate, x_only=x_only),
         evaluate_key_recovery, runs_root=runs_root, truth_root=truth_root, max_queries=max_queries)
 
-    cand = json.loads((res.run_dir / "candidate.json").read_text())
+    cand = read_candidate(res.run_dir)
     metrics = json.loads((res.run_dir / "metrics.json").read_text())
     ev = json.loads((res.run_dir / "evaluation.json").read_text())
-    detail = cand.get("detail", {})
+    detail = solver_detail(res.run_dir)
     return {
         "receiver": label,
         "profile": profile,
@@ -164,9 +165,29 @@ def run_p256(runs_root: Path, truth_root: Path, *, seed: int = 1, budget: float 
     return out
 
 
-if __name__ == "__main__":
+def main(argv=None) -> int:
+    """CLI entry point: `python -m lab.track_d.experiments.run_d_p256` writes `runs/track-d/<ts>/p256_crt.json`.
+
+    `--runs-root` / `--truth-root` move every write out of the repo; `--max-queries` and `--budget`
+    exist for a quick structural run (the committed artifact used the defaults).
+    """
+    import argparse
+
     from lab.common.environment import REPO_ROOT
 
-    result = run_p256(REPO_ROOT / "runs", REPO_ROOT / "runtime" / "truth", seed=1, budget=300.0,
-                      max_queries=100000)
+    ap = argparse.ArgumentParser(prog="python -m lab.track_d.experiments.run_d_p256")
+    ap.add_argument("--runs-root", type=Path, default=REPO_ROOT / "runs", help="where evidence goes (default: <repo>/runs)")
+    ap.add_argument("--truth-root", type=Path, default=REPO_ROOT / "runtime" / "truth",
+                    help="ground truth root (0700, never committed)")
+    ap.add_argument("--seed", type=int, default=1, help="public run seed (the key itself is OS CSPRNG, EV04)")
+    ap.add_argument("--budget", type=float, default=300.0, help="solver seconds per receiver")
+    ap.add_argument("--max-queries", type=int, default=100000, help="oracle queries per receiver")
+    args = ap.parse_args(argv)
+    result = run_p256(args.runs_root, args.truth_root, seed=args.seed, budget=args.budget,
+                      max_queries=args.max_queries)
     print(json.dumps({k: v for k, v in result.items() if k != "attack_points"}, indent=2))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

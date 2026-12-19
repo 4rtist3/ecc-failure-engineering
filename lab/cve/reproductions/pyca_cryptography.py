@@ -12,7 +12,6 @@ Two layers, both honest:
     the result from their accept/reject decisions. This is CLASS-LEVEL SYNTHETIC (our toy
     receiver, not the pyca binary), so it caps at partially_reproduced.
 """
-
 import json
 from pathlib import Path
 
@@ -44,55 +43,67 @@ _PROBE = (
 
 
 def interpret(observed: dict) -> bool:
-    """Real-layer vulnerable iff the SECT curve is supported AND a small-order point is accepted."""
+    """Real-layer vulnerable iff the SECT curve is supported AND a small-order point is accepted.
+
+    The real layer never sets `small_order_point_accepted` (we do not build a GF(2^m) off-subgroup
+    witness), so `interpret` is False for every attempt this module can actually produce — the
+    class demo below is what carries the evidence. Never infer the missing field.
+    """
     return bool(observed.get("curve_supported")) and bool(observed.get("small_order_point_accepted"))
 
 
-def _receiver_accepts(order: int, main_order: int, subgroup_check: bool) -> bool:
-    """A receiver accepts a public point iff (no subgroup check) OR its order == the group order.
-
-    This is exactly the check CVE-2026-26007 omits: without it, a small-order (subgroup) point
-    is accepted; with it, the point is rejected.
-    """
-    if not subgroup_check:
-        return True
-    return order == main_order
-
-
 def _class_demo() -> dict:
-    """Run both receivers on a real small-order point; derive class_ok from their decisions."""
+    """Run BOTH real Track-D receivers on a genuine small-order point; derive class_ok from their answers.
+
+    The scalar is a synthetic constant for the toy receiver — it is never written to the dossier and
+    never a production key. The verdict is the two receivers' own accept/reject decisions, not a
+    restatement of the definition of the check.
+    """
     from lab.common.invalid_curve import small_order_points
+    from lab.track_d.oracle import EcdhOracle
 
     pts = small_order_points(60)
     if not pts:
         return {"class_ok": False, "reason": "no small-order points generated"}
-    (x, y), order, curve = pts[0]
-    main_order = curve.n
-    unchecked_accepts = _receiver_accepts(order, main_order, subgroup_check=False)
-    checked_rejects = not _receiver_accepts(order, main_order, subgroup_check=True)
-    # The failure class is shown iff the check-less receiver accepts AND the checked one rejects.
-    class_ok = unchecked_accepts and checked_rejects
-    return {"class_ok": class_ok, "unchecked_accepts": unchecked_accepts,
-            "checked_rejects": checked_rejects, "small_order": order,
-            "main_order": main_order, "point": [x, y]}
+    P, order, _curve = pts[0]
+    d = 0x5EEDC0DE  # synthetic static scalar of the toy receiver; guess is its residue mod `order`
+    guess = d % order
+    unchecked = EcdhOracle(d, validate=False)  # the missing-subgroup-check receiver
+    checked = EcdhOracle(d, validate=True)     # the fixed receiver
+    unchecked_accepts = unchecked.query(P, guess)
+    checked_accepts = checked.query(P, guess)
+    # The failure class is shown iff the check-less receiver answers AND the checked one refuses.
+    return {"class_ok": unchecked_accepts and not checked_accepts,
+            "unchecked_accepts": unchecked_accepts,
+            "checked_accepts": checked_accepts,
+            "checked_rejects": not checked_accepts,
+            "small_order": order,
+            "point": [P[0], P[1]],
+            "receivers": [repr(unchecked), repr(checked)]}
 
 
-def attempt(workdir: Path, runner=default_runner, version: str = VULN_VERSION) -> dict:
+def attempt(workdir: Path, runner=default_runner, version: str = VULN_VERSION,
+            raw_log_dir: Path | None = None) -> dict:
     try:
         workdir = Path(workdir)
         workdir.mkdir(parents=True, exist_ok=True)
         probe = runner(["uv", "run", "--isolated", "--with", f"cryptography=={version}",
                         "python", "-c", _PROBE], cwd=workdir)
-        observed = json.loads((getattr(probe, "stdout", "") or "").strip() or "{}")
+        stdout = (getattr(probe, "stdout", "") or "").strip()
+        if raw_log_dir is not None:  # the probe's own stdout IS the evidence; the dossier only parses it
+            raw_log_dir.mkdir(parents=True, exist_ok=True)
+            (raw_log_dir / f"pyca-cryptography-{version}.stdout.json").write_text(stdout + "\n")
+        observed = json.loads(stdout or "{}")
         real_curve_supported = bool(observed.get("curve_supported"))
         # We do not have a constructed off-subgroup SECT witness here, so the real layer is
-        # informational; the class demo carries the evidence.
-        observed.setdefault("small_order_point_accepted", False)
+        # informational; the class demo carries the evidence. `interpret(observed)` stays False.
         demo = _class_demo()
+        logs = sorted(str(p) for p in raw_log_dir.glob("pyca-cryptography-*.stdout.json")) if raw_log_dir else []
         return {"tier": "class_synthetic", "component": "pyca/cryptography", "version": version,
                 "real_probe": observed, "class_demo": demo,
                 "real_curve_supported": real_curve_supported,
-                "ok": bool(demo.get("class_ok"))}
+                "real_layer_vulnerable": interpret(observed),
+                "ok": bool(demo.get("class_ok")), "raw_logs": logs}
     except Exception as e:  # noqa: BLE001
         return {"tier": "class_synthetic", "component": "pyca/cryptography", "version": version,
                 "error": type(e).__name__, "reason": str(e)[:400]}

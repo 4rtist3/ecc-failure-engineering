@@ -7,28 +7,34 @@ FilterError, which restore catches and skips). restore continues past a rejected
 tampered archive cannot write outside dest and does not abort the whole restore.
 """
 
-import hashlib
 import tarfile
 from pathlib import Path
 
+from lab.common.hashing import tree_digests
+
 
 def digest_tree(root: Path) -> dict:
-    """relative-path -> sha256 for every file under root (sorted, stable)."""
-    root = Path(root)
-    out = {}
-    for p in sorted(root.rglob("*")):
-        if p.is_file() and not p.is_symlink():
-            out[str(p.relative_to(root)).replace("\\", "/")] = hashlib.sha256(p.read_bytes()).hexdigest()
-    return out
+    """relative-path -> sha256 for every file under root (sorted, stable); links are NOT followed.
+
+    restore may only write regular files, so a round trip must compare exactly what it is allowed
+    to write.
+    """
+    return tree_digests(Path(root))
 
 
 def backup(paths: list[Path], out_tar: Path, base: Path) -> Path:
     base = Path(base).resolve()
     out_tar = Path(out_tar)
+    archived = [Path(p).resolve() for p in paths]
+    # An output INSIDE an archived tree is read back into its own archive (tar reports "file changed as we read
+    # it", and the member is a truncated copy of the file still being written): refuse instead of self-swallowing.
+    target = out_tar.resolve()
+    for p in archived:
+        if target == p or p in target.parents:
+            raise ValueError(f"backup target {out_tar} is inside the archived path {p}")
     out_tar.parent.mkdir(parents=True, exist_ok=True)
     with tarfile.open(out_tar, "w:gz") as tf:
-        for p in paths:
-            p = Path(p).resolve()
+        for p in archived:
             tf.add(p, arcname=str(p.relative_to(base)))
     return out_tar
 
@@ -53,13 +59,11 @@ def restore(tar: Path, dest: Path) -> list[Path]:
             except ValueError:
                 continue  # escapes dest
             try:
-                tf.extract(member, dest, filter="data")  # safe: name validated + stdlib data filter
+                # `filter="data"` is always available (the lab requires Python >= 3.12): it refuses
+                # absolute/escaping members and links. There is deliberately NO unfiltered fallback.
+                tf.extract(member, dest, filter="data")
             except tarfile.FilterError:
-                continue  # the data filter rejected it (absolute/escaping link) — skip, keep going
-            except TypeError:  # Python < 3.12 has no filter arg
-                if member.issym() or member.islnk():
-                    continue  # no data filter available: refuse links defensively
-                tf.extract(member, dest)
+                continue  # rejected by the data filter — skip this member, keep restoring the rest
             written.append(target)
     return written
 

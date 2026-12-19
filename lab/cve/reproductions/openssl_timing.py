@@ -18,6 +18,15 @@ from pathlib import Path
 _RECORD = Path(__file__).resolve().parents[3] / "data" / "public-corpus" / "D6" / "openssl-cve-2024-13176-timing.json"
 
 
+def interpret(observed: dict) -> bool:
+    """Reproduced iff the measurement shows a detectable timing difference AND a recovered key.
+
+    A detection-level difference alone is not CVE-2024-13176 (no key was extracted), and the
+    committed record has neither — so this stays False and the dossier stays `blocked`.
+    """
+    return bool(observed.get("detectable")) and bool(observed.get("key_recovered"))
+
+
 def _load_record(path: Path | None = None) -> dict | None:
     p = path or _RECORD
     try:
@@ -46,25 +55,26 @@ def attempt(record_path: Path | None = None) -> dict:
             f"detectable={str(bool(diff.get('detectable'))).lower()}; host_suitable_for_cve_timing={str(suitable).lower()} "
             "(needs Linux x86_64, core pinning, turbo off); key extraction not attempted — blocked from reproduction."
         )
+        measurement = {
+            "level": rec.get("level"),
+            "record": "data/public-corpus/D6/openssl-cve-2024-13176-timing.json",
+            "not_rdtsc": rec.get("not_rdtsc"),
+            "counter_source": rec.get("counter_source"),
+            "iters": vuln.get("n"),
+            "vuln_median_ns": vuln.get("median_ns"),
+            "patched_median_ns": patched.get("median_ns"),
+            "median_diff_ns": diff.get("median_diff_ns"),
+            "relative_diff": diff.get("relative_diff"),
+            "detectable": diff.get("detectable"),
+            "key_extraction_attempted": rec.get("key_extraction_attempted"),
+            "key_recovered": rec.get("key_recovered"),
+        }
         return {
             "tier": "real_build",
             "component": "OpenSSL (ECDSA inversion timing)",
-            "ok": False,
+            "ok": interpret(measurement),
             "host_suitable_for_cve_timing": suitable,
-            "measurement": {
-                "level": rec.get("level"),
-                "record": "data/public-corpus/D6/openssl-cve-2024-13176-timing.json",
-                "not_rdtsc": rec.get("not_rdtsc"),
-                "counter_source": rec.get("counter_source"),
-                "iters": vuln.get("n"),
-                "vuln_median_ns": vuln.get("median_ns"),
-                "patched_median_ns": patched.get("median_ns"),
-                "median_diff_ns": diff.get("median_diff_ns"),
-                "relative_diff": diff.get("relative_diff"),
-                "detectable": diff.get("detectable"),
-                "key_extraction_attempted": rec.get("key_extraction_attempted"),
-                "key_recovered": rec.get("key_recovered"),
-            },
+            "measurement": measurement,
             "evidence_path": "data/public-corpus/D6/openssl-cve-2024-13176-timing.json",
             "reason": reason,
         }
@@ -82,7 +92,7 @@ def attempt(record_path: Path | None = None) -> dict:
     return {
         "tier": "literature_only",
         "component": "OpenSSL (ECDSA inversion timing)",
-        "ok": False,
+        "ok": False,   # no observation at all here — nothing to interpret
         "host_suitable_for_cve_timing": suitable,
         "reason": reason,
     }

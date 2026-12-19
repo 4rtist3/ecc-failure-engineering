@@ -28,7 +28,12 @@ def mann_whitney_u(a: list[float], b: list[float]) -> tuple[float, float]:
 
     Discrete timing traces (41.67 ns multiples) produce heavy ties, so the variance includes the
     Σ(t³−t) tie correction; without it p would be conservative (too large).
+
+    The p-value is the NORMAL APPROXIMATION: it is meant for the Track F sample sizes (hundreds of
+    traces per class) and is not an exact permutation test for a handful of observations.
     """
+    if not a or not b:
+        raise ValueError("mann_whitney_u needs at least one observation per sample")
     n1, n2 = len(a), len(b)
     n = n1 + n2
     combined = sorted([(v, 0) for v in a] + [(v, 1) for v in b])
@@ -58,13 +63,35 @@ def mann_whitney_u(a: list[float], b: list[float]) -> tuple[float, float]:
     return u, min(1.0, 2 * _normal_sf(z))
 
 
-def bootstrap_ci(sample: list[float], stat: str = "median", iters: int = 1000, seed: int = 0, z_level: float = 0.95) -> tuple[float, float]:
-    """Percentile bootstrap CI for a sample statistic (mean or median)."""
+def _quantile_pair(vals: list[float], z_level: float) -> tuple[float, float]:
+    """Lower/upper percentile of a SORTED bootstrap sample — the one quantile rule of the lab.
+
+    The two indices are mirror images (`hi = n - 1 - lo`), so the same number of resamples is
+    trimmed from each tail and no index can leave the sample, whatever `z_level` is.
+    """
+    if not vals:
+        raise ValueError("no bootstrap values to take quantiles of")
+    if not 0.0 < z_level < 1.0:
+        raise ValueError(f"z_level must be in (0, 1), got {z_level}")
+    n = len(vals)
+    lo = min(n - 1, max(0, int((1 - z_level) / 2 * n)))
+    return vals[lo], vals[n - 1 - lo]
+
+
+def bootstrap_diff_ci(b: list[float], a: list[float], stat: str = "median", iters: int = 1000,
+                      seed: int = 0, z_level: float = 0.95) -> tuple[float, float]:
+    """Percentile bootstrap CI for `stat(b) - stat(a)` with two independent resamples per iteration.
+
+    Track F compares two timing classes, which are independent samples, so every iteration draws one
+    resample from each (`b` first, then `a`). Quantiles come from `_quantile_pair`, the lab's only
+    quantile rule.
+    """
     import random
     import statistics as _st
 
+    if not a or not b:
+        raise ValueError("bootstrap_diff_ci needs at least one observation per sample")
     fn = {"mean": _st.mean, "median": _st.median}[stat]
     rng = random.Random(seed)
-    vals = sorted(fn(rng.choices(sample, k=len(sample))) for _ in range(iters))
-    tail = (1 - z_level) / 2
-    return vals[int(tail * iters)], vals[min(iters - 1, int((1 - tail) * iters))]
+    vals = sorted(fn(rng.choices(b, k=len(b))) - fn(rng.choices(a, k=len(a))) for _ in range(iters))
+    return _quantile_pair(vals, z_level)

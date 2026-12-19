@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { amountOut, curvePoints, fixed, lpUnderlying, poolSharePct, priceImpactPct, spotPrice } from "./poolMath.js";
+import { amountOut, curvePoints, fixed, priceImpactPct, spotPrice } from "./poolMath.js";
 
 // Reservoir: 100_000 LBA (18 dec) / 200_000 LBB (6 dec) — the seed pool.
 const R0 = 100_000n * 10n ** 18n, R1 = 200_000n * 10n ** 6n;
@@ -45,13 +45,26 @@ describe("poolMath (mirrors PoolMath.sol, display only)", () => {
     expect(curvePoints(0n, R1)).toEqual([]);
   });
 
-  it("LP share and underlying are pro-rata, integer", () => {
-    expect(poolSharePct(25n, 100n)).toBeCloseTo(25, 4);
-    expect(poolSharePct(0n, 100n)).toBe(0);
-    expect(poolSharePct(5n, 0n)).toBe(0);
-    const [u0, u1] = lpUnderlying(10n ** 18n, 10n ** 19n, 500n, 900n);
-    expect([u0, u1]).toEqual([50n, 90n]);
-    expect(lpUnderlying(0n, 10n, 1n, 1n)).toEqual([0n, 0n]);
+  it("N10: a pool of a few base units yields fewer (or no) points instead of throwing (k/x with x = 0)", () => {
+    // samples that round to x = 0 (k/x would throw) or to y = 0 are dropped; what is left may be degenerate
+    expect(curvePoints(2n, 1n, 2)).toEqual([]); // x = 0, then x = 10 → y = 2/10 = 0
+    expect(curvePoints(1n, 1n, 2)).toEqual([]);
+    expect(curvePoints(3n, 5n, 1)).toEqual([]); // n < 2
+    expect(curvePoints(0n, 0n)).toEqual([]);
+    const degenerate = curvePoints(1n, 1n); // only x = 1 survives: one vertical line, nothing to draw
+    expect(degenerate.length).toBeGreaterThan(0);
+    expect(new Set(degenerate.map((p) => p.x)).size).toBe(1);
+    const tiny = curvePoints(3n, 5n);
+    expect(tiny.length).toBeGreaterThan(0);
+    expect(tiny.length).toBeLessThan(60); // the samples that rounded to x = 0 are gone
+    for (const p of tiny) {
+      expect(p.x).toBeGreaterThan(0n);
+      expect(p.y).toBeGreaterThan(0n);
+    }
+    for (let i = 1; i < tiny.length; i++) {
+      expect(tiny[i].x).toBeGreaterThanOrEqual(tiny[i - 1].x);
+      expect(tiny[i].y).toBeLessThanOrEqual(tiny[i - 1].y);
+    }
   });
 
   it("fixed() trims trailing zeros and never throws on NaN", () => {

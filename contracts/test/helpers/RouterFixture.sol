@@ -67,7 +67,9 @@ abstract contract RouterFixture is Test {
         pure
         returns (bytes32)
     {
-        return keccak256(abi.encode(DOMAIN_TYPEHASH, keccak256(bytes(name)), keccak256(bytes(version)), chainId, verifying));
+        return keccak256(
+            abi.encode(DOMAIN_TYPEHASH, keccak256(bytes(name)), keccak256(bytes(version)), chainId, verifying)
+        );
     }
 
     function _sign(uint256 pk, SwapOrderLib.SwapOrder memory o, bytes32 ds) internal pure returns (bytes memory) {

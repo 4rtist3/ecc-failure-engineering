@@ -29,7 +29,7 @@ def _jar(workdir: Path, version: str, runner) -> Path:
     return jar
 
 
-def _run_version(workdir: Path, version: str, runner) -> dict:
+def _run_version(workdir: Path, version: str, runner, raw_log_dir: Path | None = None) -> dict:
     jar = _jar(workdir, version, runner)
     if not jar.exists() or jar.stat().st_size == 0:
         return {"error": "jar download failed", "version": version}
@@ -38,21 +38,26 @@ def _run_version(workdir: Path, version: str, runner) -> dict:
     if getattr(comp, "returncode", 1) != 0:
         return {"error": "javac failed", "version": version, "reason": (getattr(comp, "stderr", "") or "")[:300]}
     res = runner(["java", "-cp", f"{jar}{sep}{workdir}", "BcInvalidCurve"])
-    return json.loads((getattr(res, "stdout", "") or "").strip() or "{}")
+    stdout = (getattr(res, "stdout", "") or "").strip()
+    if raw_log_dir is not None:  # the tool's own stdout IS the evidence; the dossier only parses it
+        raw_log_dir.mkdir(parents=True, exist_ok=True)
+        (raw_log_dir / f"bcprov-{version}.stdout.json").write_text(stdout + "\n")
+    return json.loads(stdout or "{}")
 
 
-def attempt(workdir: Path, runner=default_runner) -> dict:
+def attempt(workdir: Path, runner=default_runner, raw_log_dir: Path | None = None) -> dict:
     try:
         workdir = Path(workdir)
         workdir.mkdir(parents=True, exist_ok=True)
         (workdir / "BcInvalidCurve.java").write_text(_ASSET.read_text())
-        vuln = _run_version(workdir, VULN_VERSION, runner)
+        vuln = _run_version(workdir, VULN_VERSION, runner, raw_log_dir)
         if vuln.get("error"):
             return {"tier": "real_build", "component": "bouncycastle", "version": VULN_VERSION,
                     "error": vuln["error"], "reason": vuln.get("reason", "")}
-        fixed = _run_version(workdir, FIXED_VERSION, runner)
+        fixed = _run_version(workdir, FIXED_VERSION, runner, raw_log_dir)
+        logs = sorted(str(p) for p in raw_log_dir.glob("bcprov-*.stdout.json")) if raw_log_dir else []
         return {"tier": "real_build", "component": "bouncycastle", "version": VULN_VERSION,
-                "observed": vuln, "control_fixed": fixed, "ok": interpret(vuln)}
+                "observed": vuln, "control_fixed": fixed, "ok": interpret(vuln), "raw_logs": logs}
     except Exception as e:  # noqa: BLE001
         return {"tier": "real_build", "component": "bouncycastle", "version": VULN_VERSION,
                 "error": type(e).__name__, "reason": str(e)[:400]}

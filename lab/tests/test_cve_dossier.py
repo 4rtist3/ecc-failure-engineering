@@ -1,7 +1,7 @@
 import pytest
 
 from lab.cve.catalog import CATALOG, CveMeta
-from lab.cve.dossier import STATUS, make_dossier, validate_dossier
+from lab.cve.dossier import SPEC_FIELD_MAPPING, STATUS, make_dossier, missing_spec_fields, validate_dossier
 
 
 def _meta():
@@ -86,3 +86,103 @@ def test_real_build_partial_flag_is_partially_reproduced():
         evidence={"kind": "real_build", "notes": "missing check confirmed; stdlib backstop prevents silent exploit"},
     )
     assert d["status"] == "partially_reproduced"
+
+
+def test_committed_dossiers_point_at_real_evidence():
+    """A `real_build` dossier must point at a committed raw log, never at itself.
+
+    Before this guard every dossier's `evidence.relative_path` was `data/public-corpus/D7/<cve>.json` —
+    the dossier pointing at itself, which proves nothing about whether the tool was ever run.
+    `class_synthetic` / `none` dossiers are exempt: there is no external tool whose stdout could be kept
+    (PuTTY's signatures are generated in-process), and the attempt itself is the record.
+    """
+    import json
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[2]
+    d7 = root / "data" / "public-corpus" / "D7"
+    seen_real_build = 0
+    for path in sorted(d7.glob("CVE-*.json")):
+        d = json.loads(path.read_text())
+        rel = d["evidence"].get("relative_path")
+        if d["evidence"]["kind"] != "real_build":
+            continue
+        seen_real_build += 1
+        assert rel, f"{path.name}: real_build dossier without evidence.relative_path"
+        assert not rel.startswith("data/public-corpus/D7/"), f"{path.name}: evidence points at the dossier itself"
+        assert (root / rel).is_file(), f"{path.name}: evidence.relative_path does not exist: {rel}"
+        for log in d["attempt"].get("raw_logs", []):
+            assert (root / log).is_file(), f"{path.name}: raw log missing: {log}"
+    assert seen_real_build >= 2, "expected at least the two reproduced dossiers to be real_build"
+
+
+def test_validate_rejects_absolute_evidence_path():
+    """The shared schema forbids a leading `/`: a dossier may not point at a path that only exists on
+    the machine that ran the reproduction."""
+    d = make_dossier(_meta(), attempt={"tier": "real_build", "ok": True},
+                     evidence={"kind": "real_build", "notes": "x", "relative_path": "/home/me/log.json"})
+    with pytest.raises(ValueError):
+        validate_dossier(d)
+
+
+def test_committed_dossiers_validate_against_the_shared_schema():
+    """Every committed dossier is valid against packages/schemas/cve/cve-dossier.schema.json — the same
+    schema the backend and the evidence tooling validate against."""
+    import json
+    from pathlib import Path
+
+    from lab.common.schemas import validate
+
+    root = Path(__file__).resolve().parents[2]
+    paths = sorted((root / "data" / "public-corpus" / "D7").glob("CVE-*.json"))
+    assert len(paths) == 7
+    for path in paths:
+        assert validate("cve-dossier", json.loads(path.read_text())) == [], path.name
+
+
+def test_catalog_cwe_and_versions_match_the_primary_source():
+    """The two entries whose CWE/versions were re-read from the NVD API on 18/12/2026.
+
+    NVD is the primary source for `cwe`; where the report's failure-class taxonomy uses another CWE for
+    the same class, `note` says so instead of leaving the two to be read as a contradiction.
+    """
+    by = {m.cve: m for m in CATALOG}
+    putty, ossl = by["CVE-2024-31497"], by["CVE-2024-13176"]
+    assert (putty.cwe, ossl.cwe) == ("CWE-338", "CWE-385")
+    assert putty.note and ossl.note
+    assert putty.affected == "0.68-0.80" and putty.fixed == "0.81"
+    for branch in ("1.0.2-<1.0.2zl", "1.1.1-<1.1.1zb", "3.0.0-<3.0.16", "3.1.0-<3.1.8",
+                   "3.2.0-<3.2.4", "3.3.0-<3.3.3", "3.4.0-<3.4.1"):
+        assert branch in ossl.affected, branch
+    for fix in ("1.0.2zl", "1.1.1zb", "3.0.16", "3.1.8", "3.2.4", "3.3.3", "3.4.1"):
+        assert fix in ossl.fixed, fix
+    assert any("secadv/20250120" in s for s in ossl.sources)  # the vendor advisory, not only the list post
+    attempt = {"tier": "literature_only"}
+    evidence = {"kind": "none", "notes": "x"}
+    assert make_dossier(ossl, attempt=attempt, evidence=evidence)["provenance"]["note"] == ossl.note
+    assert "note" not in make_dossier(by["CVE-2019-9155"], attempt=attempt, evidence=evidence)["provenance"]
+
+
+def test_every_dossier_carries_the_spec_d7_minimum_fields():
+    """Revised spec §12 lists nine minimum fields for D7; the dossier names four of them differently,
+    so the mapping must stay complete and every dossier must still carry all nine."""
+    assert set(SPEC_FIELD_MAPPING) == {"CVE", "product", "affected_version", "fixed_version", "precondition",
+                                       "root_cause", "impact", "CWE", "source"}
+    for m in CATALOG:
+        d = make_dossier(m, attempt={"tier": "literature_only"}, evidence={"kind": "none", "notes": "x"})
+        assert missing_spec_fields(d) == [], m.cve
+        validate_dossier(d)
+
+
+def test_a_dossier_missing_a_spec_field_is_refused():
+    d = make_dossier(_meta(), attempt={"tier": "real_build", "ok": True},
+                     evidence={"kind": "real_build", "notes": "x"})
+    d["provenance"]["sources"] = []
+    assert missing_spec_fields(d) == ["source"]
+    with pytest.raises(ValueError, match="provenance.sources"):  # the older, more specific check wins
+        validate_dossier(d)
+    d["provenance"]["sources"] = ["https://example.invalid/advisory"]
+    d.pop("fixed")
+    assert missing_spec_fields(d) == ["fixed_version"]
+    with pytest.raises(ValueError, match="minimum fields"):
+        validate_dossier(d)

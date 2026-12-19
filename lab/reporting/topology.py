@@ -43,7 +43,6 @@ from lab.reporting.architecture import (  # noqa: E402
 )
 
 ROOT = Path(__file__).resolve().parents[2]
-COMPOSE_DIR = ROOT / "deploy" / "compose"
 FIG_DIR = ROOT / "docs" / "report" / "figures"
 MAKEFILE = ROOT / "Makefile"
 

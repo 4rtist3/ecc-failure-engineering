@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { WagmiProvider } from "wagmi";
 import { mock } from "wagmi/connectors";
@@ -18,11 +18,12 @@ const CONFIG = {
 function renderApp() {
   const config = createAppConfig([mock({ accounts: ["0x70997970C51812dc3A010C7d01b50e0d17dc79C8"] })], null);
   const qc = new QueryClient();
-  return render(
+  const view = render(
     <WagmiProvider config={config}>
       <QueryClientProvider client={qc}><App /></QueryClientProvider>
     </WagmiProvider>,
   );
+  return { config, ...view };
 }
 /** The sidebar is the primary navigation; use it so the in-page shortcuts don't make names ambiguous. */
 const nav = (name: RegExp) => within(screen.getByRole("navigation", { name: "chế độ xem" })).getByRole("button", { name });
@@ -56,11 +57,27 @@ describe("App", () => {
     expect(screen.getByLabelText("chart")).toBeInTheDocument(); // curve column
     expect(screen.getByTestId("chain-id").textContent).toMatch(/31337/);
     expect(screen.getByTestId("profile")).toHaveTextContent("standard");
-    expect(screen.getByTestId("demo-progress")).toHaveTextContent("1/7"); // connected = step 1 done
+    expect(screen.getByTestId("demo-progress")).toHaveTextContent("1/8"); // connected = step 1 done
     fireEvent.click(nav(/^thanh khoản/i));
     expect(screen.getByLabelText("liquidity")).toBeInTheDocument(); // LiquidityPanel
     expect(screen.getByLabelText("liquidity-view")).toBeInTheDocument();
     expect(screen.queryByTestId("product-flow")).toBeNull();
+  });
+
+  it("M07: gates the product flow on the WALLET's chain, not on the config's last-used chain", async () => {
+    stub(() => new Response(JSON.stringify(CONFIG), { status: 200 }));
+    const { config } = renderApp();
+    fireEvent.click(screen.getByRole("button", { name: /^giao dịch/i }));
+    fireEvent.click(screen.getByRole("button", { name: /kết nối ví/i }));
+    await waitFor(() => expect(screen.getByTestId("product-flow")).toBeInTheDocument());
+    // The wallet moves to a chain this app does not serve. `useChainId()` would still answer 31337 (it only ever
+    // reports a CONFIGURED chain), so the gate has to read the connection's chain.
+    await act(async () => { config.connectors[0].onChainChanged("1"); });
+    expect(await screen.findByTestId("wrong-network")).toHaveTextContent(/chain 1\b/);
+    expect(screen.queryByTestId("product-flow")).toBeNull();
+    await act(async () => { config.connectors[0].onChainChanged("31337"); });
+    await waitFor(() => expect(screen.getByTestId("product-flow")).toBeInTheDocument());
+    expect(screen.queryByTestId("wrong-network")).toBeNull();
   });
 
   it("has a market page (read-only chain data) and a history page", async () => {
@@ -87,25 +104,25 @@ describe("App", () => {
       ] }
       : CONFIG), { status: 200 }));
     renderApp();
-    await screen.findByTestId("nav-lab-count"); // evidence bundle loaded → steps 6–7 are already proven
+    await screen.findByTestId("nav-lab-count"); // evidence bundle loaded → the last two steps are already proven
     expect(screen.getByLabelText("demo-card")).toBeInTheDocument();
     fireEvent.click(screen.getByTestId("demo-open"));
     const drawer = screen.getByTestId("demo-drawer");
-    expect(drawer).toHaveTextContent("2/7");
+    expect(drawer).toHaveTextContent("2/8");
     expect(screen.getByTestId("demo-narrator")).toHaveTextContent("sàn swap Web3");
-    // steps 6–7 are done by the evidence bundle alone
+    // the last two steps are done by the evidence bundle alone
     fireEvent.click(screen.getByTestId("demo-step-fixed"));
     expect(screen.getByTestId("demo-step-fixed")).toHaveAttribute("data-state", "done");
-    expect(screen.getByTestId("demo-progress-drawer")).toHaveTextContent("2/7");
+    expect(screen.getByTestId("demo-progress-drawer")).toHaveTextContent("2/8");
     fireEvent.click(screen.getByRole("button", { name: /đến trang/i }));
     expect(screen.queryByTestId("demo-drawer")).toBeNull();
     expect(within(screen.getByRole("navigation", { name: "chế độ xem" })).getByRole("button", { name: /kết quả lab/i })).toHaveAttribute("aria-current", "page");
-    expect(screen.getByTestId("demo-progress")).toHaveTextContent("2/7"); // opening the lab alone proves nothing
+    expect(screen.getByTestId("demo-progress")).toHaveTextContent("2/8"); // opening the lab alone proves nothing
     fireEvent.click(screen.getByRole("button", { name: /^kết nối ví/i }));
-    await waitFor(() => expect(screen.getByTestId("demo-progress")).toHaveTextContent("3/7")); // + connected
+    await waitFor(() => expect(screen.getByTestId("demo-progress")).toHaveTextContent("3/8")); // + connected
     fireEvent.click(screen.getByTestId("demo-open"));
     fireEvent.click(screen.getByRole("button", { name: /bắt đầu lại/i }));
-    expect(screen.getByTestId("demo-progress-drawer")).toHaveTextContent("0/7");
+    expect(screen.getByTestId("demo-progress-drawer")).toHaveTextContent("0/8");
     expect(screen.getByTestId("demo-step-connect")).toHaveAttribute("data-state", "todo");
   });
 

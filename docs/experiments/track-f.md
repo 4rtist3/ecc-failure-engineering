@@ -27,8 +27,11 @@ Bản ghi OpenSSL 3.0.15/3.0.16 đo ở mức detection (null) được trình b
 
 Artifact: `runs/track-f/20261218T091340Z/` (`collection.json`, `analysis.json`,
 `collection_ct.json`, `analysis_ct.json`, `fixed_retest.json`, `holdout.json`, `probe.json`,
-`environment.json`, `p256_control.json`). Thư mục `runs/` nằm trong `.gitignore` ⇒ bằng chứng chỉ
-có trên host đo, không commit. Tái lập bằng một lệnh (trong container `ecclab/lab`):
+`environment.json`, `p256_control.json`). Thư mục `runs/` nằm trong `.gitignore`, nhưng **8/9 file đó
+đã được commit** tại `evidence/track-f/20261218T091340Z/` (`kind = track-f-evidence`, 8 mục trong
+`evidence/index.json`): 6 file nguyên byte, `probe.json` và `p256_control.json` được viết lại đường dẫn tuyệt đối;
+riêng `environment.json` không được sao chép (không `environment.json` nào nằm trong `evidence/` — xem §2 của
+`evidence/README.md`). Tái lập bằng một lệnh (trong container `ecclab/lab`):
 
 ```
 python -m lab.track_f.experiments.evidence_run --extra-probe-json /w/runtime/track_f/host-native-probe.json
@@ -47,7 +50,8 @@ Mọi số dưới đây đọc được từ artifact trên.
 
 | Trường | Giá trị đo được | Nguồn |
 |---|---|---|
-| Nguồn probe | `lab/track_f/probe/probe.c` (sha256 `ac3525de…fdb169`) | `probe.json` |
+| Nguồn probe | `lab/track_f/probe/probe.c` (trường `probe_source`) | `probe.json` |
+| Binary đã biên dịch | `runtime/track_f/probe` — `probe_sha256` là sha256 của **binary** (`probe_binary`), không phải của `probe.c`, nên đổi mỗi lần biên dịch lại và không được trích dẫn như hash của mã nguồn | `probe.json` |
 | Trình biên dịch (pipeline lab) | `gcc (Debian 12.2.0-14+deb12u1) 12.2.0` (trong container `ecclab/lab`) | `probe.json` |
 | Backend timer | `clock_gettime(CLOCK_MONOTONIC)` — **không phải RDTSC** (`timer_backend_is_rdtsc=false`) | `probe.json` |
 | Độ phân giải đo được | **40,00 ns** ("measured in C: median of smallest observed increments") | `probe.json` |
@@ -219,5 +223,6 @@ re-attack đóng lại bằng cùng một tấn công; manifest ghi đúng như 
 * Spike M1 trước đây (Apple M1, `mach_absolute_time`): số của lần đo cũ **không có artifact trong
   repo** (không commit) nên không kiểm chứng lại được; tài liệu này không dùng lại các số đó — mọi
   số ở trên là đo lại trên host aarch64 ngày 18/12/2026.
-* Bằng chứng `runs/track-f/**` chỉ có trên host đo (`.gitignore`); xem mục D4 của
-  `docs/report/independent-review.md`.
+* Bằng chứng `runs/track-f/**` chỉ có trên host đo (`.gitignore`); bản sao đã biên tập của run
+  `20261218T091340Z` (8 file, không gồm `environment.json`) nằm ở `evidence/track-f/20261218T091340Z/` —
+  xem mục D4 của `docs/report/independent-review.md`.

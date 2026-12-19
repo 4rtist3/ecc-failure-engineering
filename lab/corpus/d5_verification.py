@@ -3,18 +3,19 @@
 Combines the Track G secp256k1/EVM mutation fixtures with two Ed25519 fixtures (a valid
 signature and the non-canonical S+L variant from CVE-2026-33895's class). Every row carries
 scheme, library/version, encoding_class, canonical, expected, actual and CVE tag, so the
-accept/reject matrix is data — not prose.
+accept/reject matrix is data — not prose. The CVE tag is set only where a real CVE reproduces
+the behaviour (the Ed25519 non-canonical fixture); it stays null everywhere else.
 """
 
 import argparse
 import base64
-import hashlib
 import json
 from pathlib import Path
 
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec, utils
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+from lab.common.hashing import sha256_bytes
 from lab.track_g.adapters import (ed25519_na, ed25519_strict, jwt_es256_strict, jwt_es256_weak, lax_evm,
                                   strict_evm)
 from lab.track_g.adapters.differential import (LIBRARIES, NA, bouncycastle_version, differential,
@@ -27,7 +28,7 @@ _CRYPTO_VERSION = cryptography.__version__
 ROOT = Path(__file__).resolve().parents[2]
 OUT_PATH = ROOT / "data" / "public-corpus" / "D5" / "verification.json"
 
-_ED_SEED = hashlib.sha256(b"D5-ed25519-seed").digest()[:32]
+_ED_SEED = sha256_bytes(b"D5-ed25519-seed")[:32]
 _ED_MSG = b"ecclab D5 ed25519 message"
 
 
@@ -50,7 +51,7 @@ def _ed25519_fixtures() -> list[dict]:
     ]
 
 
-_JWT_SEED = hashlib.sha256(b"D5-jwt-es256-seed").digest()
+_JWT_SEED = sha256_bytes(b"D5-jwt-es256-seed")
 _JWT_NOW = 1_800_000_000  # fixed evaluation time so expiry cases are deterministic
 
 
@@ -113,7 +114,11 @@ def build_d5_fixtures() -> list[dict]:
             "message_hex": f["message_hex"], "pubkey": f.get("pubkey"),
             "encoding_class": _encoding(f), "canonical": _canonical(f),
             "expected_policy": f["expected_policy"],
-            "cve_tag": "CVE-2026-33895" if f["class"] == "malleable" else None,
+            # No CVE tag on the secp256k1/EVM fixtures: CVE-2026-33895 is node-forge's Ed25519
+            # missing S<L check and belongs only to G-ed25519-noncanon-0 (which is Ed25519, and
+            # whose node-forge rows are real verdicts). secp256k1 high-s malleability is a class
+            # of its own, not that CVE.
+            "cve_tag": None,
             "provenance": f["provenance"],
             "library": "lab.common.secp256k1", "version": "reference",
         }

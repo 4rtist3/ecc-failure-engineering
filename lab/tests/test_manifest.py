@@ -2,7 +2,8 @@ import json
 import os
 from pathlib import Path
 
-from lab.common.manifest import MANIFEST_NAME, RunMeta, sha256_file, verify_manifest, write_manifest
+from lab.common.hashing import sha256_file
+from lab.common.manifest import MANIFEST_NAME, RunMeta, verify_manifest, write_manifest
 from lab.common.schemas import validate
 
 
@@ -100,6 +101,14 @@ def test_manifest_records_image_digests(tmp_path, monkeypatch):
     assert verify_manifest(run_dir) == []
 
 
+def test_runner_manifest_records_git_commit(tmp_path, monkeypatch):
+    """The runner's own manifest used to omit `git_commit`, so a run directory was not self-describing."""
+    monkeypatch.setenv("GIT_COMMIT", "0" * 40)
+    manifest = json.loads(write_manifest(_run(tmp_path), _meta()).read_text())
+    assert manifest["git_commit"] == "0" * 40
+    assert validate("run-manifest", manifest) == []
+
+
 def test_manifest_without_digest_env_omits_images(tmp_path, monkeypatch):
     for k in [k for k in os.environ if k.startswith("DOCKER_IMAGE_DIGEST_")]:
         monkeypatch.delenv(k)
@@ -114,12 +123,14 @@ def test_aggregate_manifest_records_image_digests(tmp_path, monkeypatch):
     d = tmp_path / "r"
     d.mkdir()
     mf = write_aggregate_manifest(d, tmp_path, track="D", profile="standard", status="completed",
-                                  outcome="blocked", sample_count=1, curve="toy", build="lab")
+                                  outcome="blocked", sample_count=1, seed=1, seed_policy="solver_only",
+                                  budget_seconds=60.0, curve="toy", build="lab")
     assert json.loads(mf.read_text())["images"] == {"api": DIGEST_A}
 
 
 EVIDENCE = Path(__file__).resolve().parents[2] / "evidence"
-_EVIDENCE_NOT_LISTED = {"README.md", "index.json", "extract_evidence.py"}
+# index.json = chỉ mục bằng chứng; run-index.json = phép chiếu runs/ cho báo cáo; README/extract = meta.
+_EVIDENCE_NOT_LISTED = {"README.md", "index.json", "run-index.json", "extract_evidence.py"}
 _EVIDENCE_SECRET_KEYS = {"private_key", "private_scalar", "secret", "secret_key", "seed_secret", "truth",
                          "nonces", "nonce_values", "d_values", "k_values", "d", "k"}
 
@@ -178,3 +189,36 @@ def test_committed_evidence_bundle_is_self_consistent():
     for path in sorted(EVIDENCE.rglob("*.json")):
         assert not _secret_keys(json.loads(path.read_text())), f"{path}: có khoá bí mật"
         assert "/home/" not in path.read_text(), f"{path}: còn đường dẫn tuyệt đối của host"
+
+
+def _extractor():
+    """`evidence/extract_evidence.py` itself, so the bundle is checked with the rule set that wrote it."""
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location("extract_evidence", EVIDENCE / "extract_evidence.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def test_committed_evidence_passes_the_extractor_scan():
+    """REQ-31: every committed file must pass the extractor's OWN `scan` (secret keys, scalar secrets,
+    nonce values, absolute paths) — the key list above is narrower: it never looked at `nonce`, and it
+    let a secret key through when its value was null.
+
+    `evidence/index.json` is excluded because the extractor never scans its own index, and `rewritten[]`
+    deliberately stores FIELD paths (`/D_missing_validation/run_dir`) that `scan` would read as absolute.
+    """
+    scan = _extractor().scan
+    # the rules the narrower list misses — without these the loop below could pass vacuously
+    assert scan({"nonce": 5}, "x") and scan({"private_key": None}, "x") and scan({"k": 1}, "x")
+    assert not scan({"nonce": "msb_zero"}, "x")  # a policy NAME is not a nonce value
+
+    checked = 0
+    for path in sorted(EVIDENCE.rglob("*.json")):
+        if path.name == "index.json":
+            continue
+        bad = scan(json.loads(path.read_text()), path.name)
+        assert bad == [], f"{path}: bản sao vi phạm quy tắc của extractor: {bad}"
+        checked += 1
+    assert checked > 0, "không có file bằng chứng nào để quét"

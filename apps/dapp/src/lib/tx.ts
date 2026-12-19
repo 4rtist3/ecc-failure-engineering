@@ -1,7 +1,19 @@
 /** Transaction outcome + a short, user-facing error (never a stack trace). */
 import type { Hash } from "viem";
 
-export type TxResult = { ok: true; hash: Hash } | { ok: false; message: string };
+/**
+ * What is known about a broadcast transaction:
+ * - `success`  — a receipt exists and `status === "success"` (the ONLY outcome that may be called "done");
+ * - `reverted` — a receipt exists and `status === "reverted"`;
+ * - `unknown`  — the transaction was broadcast (a hash exists) but no receipt could be read;
+ * - `none`     — nothing was broadcast (the wallet/RPC refused the write).
+ */
+export type TxReceipt = "success" | "reverted" | "unknown" | "none";
+
+export type TxResult =
+  | { ok: true; hash: Hash; receipt: "success" }
+  | { ok: false; message: string; hash: null; receipt: "none" }
+  | { ok: false; message: string; hash: Hash; receipt: "reverted" | "unknown" };
 
 export function shortError(e: unknown): string {
   const x = e as { shortMessage?: string; message?: string } | null;

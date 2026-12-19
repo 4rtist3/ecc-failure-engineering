@@ -22,23 +22,28 @@ def _cpu_model() -> str:
     return platform.processor() or "unknown"
 
 
-def _git_commit() -> str:
-    """`$GIT_COMMIT` nếu có, else `git rev-parse HEAD`, else `"unknown"` — never guessed.
+def git_commit() -> tuple[str, str]:
+    """(commit, nguồn) — `$GIT_COMMIT`, else `git rev-parse HEAD`, else `"unknown"` — không bao giờ bịa.
 
-    Cùng chính sách với `lab.run_track.git_commit()` và `evidence/extract_evidence.py`: biến môi trường
-    thắng vì container `ecclab/lab` chỉ mount worktree (`.git` trỏ tới đường dẫn host mà `git` trong
-    container không giải được), và `make` đã export `GIT_COMMIT` với đúng fallback đó. Trước đây hàm này
-    bỏ qua biến môi trường nên mọi run sinh trong container ghi `git_commit: "unknown"` vào
-    `environment.json` trong khi manifest của cùng run lại ghi commit thật.
+    Một định nghĩa cho mọi nơi ghi commit của run: `environment.json`, manifest của runner
+    (`lab.common.manifest`), manifest tổng hợp (`lab.run_track`) và `evidence/extract_evidence.py`.
+    Biến môi trường thắng vì container `ecclab/lab` chỉ mount worktree (`.git` trỏ tới đường dẫn host mà
+    `git` trong container không giải được), và `make` đã export `GIT_COMMIT` với đúng fallback này.
+    Giá trị KHÔNG được làm sạch: thứ không phải id 40-hex hay `"unknown"` bị schema từ chối thay vì bị
+    viết lại âm thầm.
     """
     env = os.environ.get("GIT_COMMIT", "").strip()
     if env:
-        return env
+        return env, "env GIT_COMMIT"
     try:
-        out = subprocess.run(["git", "rev-parse", "HEAD"], cwd=REPO_ROOT, capture_output=True, text=True, timeout=5)
-        return out.stdout.strip() or "unknown"
-    except (OSError, subprocess.SubprocessError):
-        return "unknown"
+        proc = subprocess.run(["git", "rev-parse", "HEAD"], cwd=REPO_ROOT, capture_output=True, text=True,
+                              timeout=5, check=False)
+    except (OSError, subprocess.SubprocessError) as exc:
+        return "unknown", f"git không chạy được ({type(exc).__name__})"
+    out = proc.stdout.strip()
+    if proc.returncode == 0 and out:
+        return out, "git rev-parse HEAD"
+    return "unknown", "git rev-parse HEAD thất bại"
 
 
 def describe_environment(seed: int) -> dict:
@@ -48,6 +53,6 @@ def describe_environment(seed: int) -> dict:
         "system": platform.system(),
         "release": platform.release(),
         "cpu_model": _cpu_model(),
-        "git_commit": _git_commit(),
+        "git_commit": git_commit()[0],
         "seed": seed,
     }

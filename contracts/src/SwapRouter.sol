@@ -23,6 +23,7 @@ contract SwapRouter is EIP712, ReentrancyGuard {
     error InvalidPair();
     error InvalidNonce();
     error InvalidSignature();
+    error PoolRouterMismatch();
 
     event Initialized(address indexed pool);
     event SwapExecuted(
@@ -49,6 +50,10 @@ contract SwapRouter is EIP712, ReentrancyGuard {
         if (msg.sender != deployer) revert NotDeployer();
         if (address(_pool) != address(0)) revert AlreadyInitialized();
         if (pool_ == address(0)) revert InvalidPair();
+        // The pool only accepts `swap` from the router it was constructed with: wiring a pool that
+        // trusts somebody else would leave this Router unable to settle, and only a deployment-time
+        // check can catch it. A pool that is not a ConstantProductPool reverts here as well.
+        if (ConstantProductPool(pool_).router() != address(this)) revert PoolRouterMismatch();
         _pool = ConstantProductPool(pool_);
         emit Initialized(pool_);
     }

@@ -5,13 +5,20 @@ ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 OUT="${1:-$ROOT/runtime/backup/evidence-$(date -u +%Y%m%dT%H%M%SZ).tar.gz}"
 mkdir -p "$(dirname "$OUT")"
 uv run python -m lab.ops.backup "$OUT"
-# Optional DB dump (only if the lab postgres is running on 55432)
-if pg_isready -h 127.0.0.1 -p 55432 >/dev/null 2>&1; then
-  SQL="${OUT%.tar.gz}.sql"
-  if ! PGPASSWORD=ecclab pg_dump -h 127.0.0.1 -p 55432 -U ecclab ecclab > "$SQL"; then
+# Optional DB dump. The probe and the dump MUST look at the same server, so one set of values feeds both — a
+# hardcoded probe next to a parameterised dump drifts silently — and a probe that fails NAMES itself instead of
+# dropping the dump without a word.
+DB_HOST="${DB_HOST:-127.0.0.1}" DB_PORT="${DB_PORT:-55432}" DB_USER="${DB_USER:-ecclab}" DB_NAME="${DB_NAME:-ecclab}"
+PROBE="pg_isready -h $DB_HOST -p $DB_PORT -U $DB_USER -d $DB_NAME"
+SQL="${OUT%.tar.gz}.sql"
+if $PROBE >/dev/null 2>&1; then
+  if ! PGPASSWORD="${PGPASSWORD:-ecclab}" pg_dump -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" "$DB_NAME" > "$SQL"; then
     rm -f "$SQL"
     echo "ERROR: pg_dump failed; evidence tarball kept at $OUT" >&2
     exit 1
   fi
+  echo "db dump -> $SQL"
+else
+  echo "WARNING: no DB dump — probe failed: $PROBE" >&2
 fi
 echo "backup -> $OUT"

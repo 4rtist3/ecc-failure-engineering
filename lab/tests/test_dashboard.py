@@ -58,6 +58,27 @@ def test_dashboard_lists_timed_out_run(tmp_path):
     assert "A-1" in html
 
 
+def test_dashboard_applies_the_failure_status_class(tmp_path):
+    """The `.s-timed_out/.s-failed/.s-cancelled` CSS rules only fire if the status cell carries the class."""
+    runs = tmp_path / "runs"
+    _mk_run(runs, "A-1", "completed")
+    _mk_run(runs, "F-2", "timed_out")
+    _mk_run(runs, "F-3", "failed")
+    html = build_dashboard(runs)
+    body = html.split("<tbody>", 1)[1]
+    assert '<td class="s-timed_out">timed_out</td>' in body
+    assert '<td class="s-failed">failed</td>' in body
+    assert '<td class="s-completed">completed</td>' in body
+
+
+def test_dashboard_status_class_cannot_break_out_of_the_attribute(tmp_path):
+    runs = tmp_path / "runs"
+    _mk_run(runs, "A-1", 'completed" onmouseover="x')
+    html = build_dashboard(runs)
+    assert 'onmouseover="x"' not in html
+    assert '<td class="s-completed&quot; onmouseover=&quot;x">completed&quot; onmouseover=&quot;x</td>' in html
+
+
 def test_dashboard_escapes_html(tmp_path):
     runs = tmp_path / "runs"
     _mk_run(runs, "A-1", "completed")

@@ -20,7 +20,6 @@ export const ANVIL_DEV_ACCOUNT = "0x70997970C51812dc3A010C7d01b50e0d17dc79C8" as
  * ./anvilDevKey.ts and is imported dynamically, at the one call site that signs with it, so the
  * entry chunk does not carry it (review L11). */
 
-const DETERMINISTIC: SignerFault = { nonce: "deterministic", zero_msb_bits: 0 };
 let policy: SignerFault | null = null;
 let inflight: Promise<SignerFault> | null = null;
 
@@ -28,13 +27,24 @@ let inflight: Promise<SignerFault> | null = null;
  * Nonce policy of the deployed lab wallet, read once from the backend's /config
  * (`faults.signer`, i.e. deploy/profiles/<profile>.yaml). An unreachable or old backend means
  * the safe default; nothing in the app can set it.
+ *
+ * A REACHABLE backend that declares a bias this wallet cannot honour is an error, not a fallback:
+ * signing deterministically under a profile that claims SEC-N01 is off would misreport the deployed
+ * control (the backend refuses such a profile at load time, so this should never fire).
  */
 export function labSignerPolicy(baseUrl: string = BACKEND_URL): Promise<SignerFault> {
   if (policy) return Promise.resolve(policy);
-  inflight ??= fetch(`${baseUrl}/config`)
-    .then((r) => (r.ok ? r.json() : null))
-    .then((conf) => (policy = signerPolicyOf(conf?.faults)))
-    .catch(() => DETERMINISTIC);
+  inflight ??= (async () => {
+    let conf: { faults?: unknown } | null = null;
+    try {
+      const r = await fetch(`${baseUrl}/config`);
+      conf = r.ok ? ((await r.json()) as { faults?: unknown }) : null;
+    } catch {
+      // unreachable backend: keep conf null → the safe default
+    }
+    policy = signerPolicyOf(conf?.faults);
+    return policy;
+  })();
   return inflight;
 }
 /** Test hook: forget the cached policy. */

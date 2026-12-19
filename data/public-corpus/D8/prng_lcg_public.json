@@ -78,5 +78,5 @@
     }
   ],
   "expected_solver_outcome": "recovered by HNP with bound 2^64 (lab.track_e.leak_models.recover_msb_known, known_bits=192, known_vals all zero)",
-  "ground_truth": "withheld (private key, nonces and generation seed are not published); verify a claimed key by dG == Q"
+  "ground_truth": "withheld (the private key and the nonces are never published); the generation seeds are committed in lab/corpus/d8_low_entropy.py, so these lab keys are regenerable from source - verify a claimed key by dG == Q"
 }

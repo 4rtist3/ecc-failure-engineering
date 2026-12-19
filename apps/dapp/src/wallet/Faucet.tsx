@@ -8,7 +8,13 @@ import { Card, Icon, shortAddr } from "../ui.js";
 
 export interface FaucetProps { faucet: Hash; owner: Hex; tokens: [TokenInfo, TokenInfo]; onDripped?: () => void; /** no card chrome: the caller already provides the card */ embedded?: boolean }
 
-type State = { kind: "idle" } | { kind: "pending" } | { kind: "done"; hash: Hash } | { kind: "error"; message: string };
+type State =
+  | { kind: "idle" }
+  | { kind: "pending" }
+  | { kind: "done"; hash: Hash }
+  /** Broadcast, but no receipt could be read: the drip may or may not have happened — never say "done". */
+  | { kind: "unknown"; message: string }
+  | { kind: "error"; message: string };
 
 /** Lab faucet: mints a fixed drip of both lab tokens. Only exists on the lab chain. */
 export function Faucet({ faucet, owner, tokens, onDripped, embedded }: FaucetProps) {
@@ -19,6 +25,7 @@ export function Faucet({ faucet, owner, tokens, onDripped, embedded }: FaucetPro
     setState({ kind: "pending" });
     const r = await run({ address: faucet, abi: faucetAbi, functionName: "drip", args: [owner] });
     if (r.ok) { setState({ kind: "done", hash: r.hash }); onDripped?.(); }
+    else if (r.receipt === "unknown") setState({ kind: "unknown", message: r.message });
     else setState({ kind: "error", message: r.message });
   }
 
@@ -30,6 +37,7 @@ export function Faucet({ faucet, owner, tokens, onDripped, embedded }: FaucetPro
         {state.kind === "pending" ? "Đang chờ receipt…" : "Nhận token lab"}
       </button>
       {state.kind === "done" && <p className="ok" data-testid="faucet-done">Đã nhận token. Tx: <code className="mono wrap">{state.hash}</code></p>}
+      {state.kind === "unknown" && <p className="alert" role="alert" data-testid="faucet-unknown">{state.message}</p>}
       {state.kind === "error" && <p className="alert" role="alert" data-testid="faucet-error">{shortError(state.message)}</p>}
     </>
   );

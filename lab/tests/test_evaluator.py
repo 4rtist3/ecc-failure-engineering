@@ -1,10 +1,10 @@
-import hashlib
 import json
 
 import pytest
 
 from lab.common.curves import TOY17
 from lab.common.ec import mul
+from lab.common.hashing import key_fingerprint
 from lab.common.runner import RunConfig
 from lab.evaluator.key_recovery import evaluate_key_recovery
 
@@ -21,7 +21,7 @@ def dirs(tmp_path):
     (pub / "observations.jsonl").write_text(
         json.dumps({"type": "public_key", "curve": "toy17", "Qx": str(Qx), "Qy": str(Qy)}) + "\n"
     )
-    (truth / "key_fingerprint").write_text(hashlib.sha256(str(D).encode()).hexdigest())
+    (truth / "key_fingerprint").write_text(key_fingerprint(D))
     (truth / "public_key.json").write_text(json.dumps({"curve": "toy17", "Qx": str(Qx), "Qy": str(Qy)}))
     return pub, truth
 
@@ -66,7 +66,7 @@ def test_missing_candidate(dirs):
 
 def test_candidate_matches_Q_but_not_truth(dirs):
     pub, truth = dirs
-    (truth / "key_fingerprint").write_text(hashlib.sha256(b"999").hexdigest())
+    (truth / "key_fingerprint").write_text(key_fingerprint(999))
     _cand(pub, {"d": str(D)})
     ev = evaluate_key_recovery(pub, truth, CFG)
     assert ev.outcome == "inconclusive" and ev.detail["reason"] == "truth_mismatch"

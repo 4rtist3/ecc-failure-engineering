@@ -1,5 +1,4 @@
 import json
-import os
 import re
 import subprocess
 import time
@@ -93,21 +92,21 @@ def test_environment_json(tmp_path):
 def test_environment_git_commit_prefers_env_then_git_then_unknown(monkeypatch):
     """`environment.json` phải ghi đúng commit như manifest: `$GIT_COMMIT` thắng (container `ecclab/lab`
     không giải được `.git` của host), không có biến thì hỏi `git`, hỏng thì `"unknown"` — không bịa."""
-    from lab.common.environment import _git_commit
+    from lab.common.environment import git_commit
 
     monkeypatch.setenv("GIT_COMMIT", "a" * 40)
-    assert _git_commit() == "a" * 40
+    assert git_commit() == ("a" * 40, "env GIT_COMMIT")
 
     monkeypatch.delenv("GIT_COMMIT")
     monkeypatch.setattr("lab.common.environment.subprocess.run",
                         lambda *a, **k: subprocess.CompletedProcess(a[0], 0, stdout="b" * 40 + "\n", stderr=""))
-    assert _git_commit() == "b" * 40
+    assert git_commit() == ("b" * 40, "git rev-parse HEAD")
 
     def _no_git(*a, **k):
         raise OSError("git not found")
 
     monkeypatch.setattr("lab.common.environment.subprocess.run", _no_git)
-    assert _git_commit() == "unknown"
+    assert git_commit()[0] == "unknown"
 
 
 def test_rerun_same_config_gets_new_run(tmp_path):

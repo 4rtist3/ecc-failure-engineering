@@ -1,0 +1,92 @@
+# Mutation check — hai thay đổi hợp đồng của nhánh `polish-2026-12-18` (19/12/2026)
+
+Mục đích: chứng minh hai test dưới đây **không rỗng** — mỗi test phải đỏ khi hành vi mà nó khẳng định bị gỡ khỏi
+`contracts/src/SwapRouter.sol`. Chỉ test đích danh được chạy trong lúc mutation đang áp dụng; file nguồn được khôi
+phục nguyên byte sau từng bước (sha256 `d6ed13aef3b21a859acf42c47b82db45658106e21db15b7256197507c2dc592e` trước và
+sau, `git diff` của file không đổi).
+
+| Bước | Mutation áp dụng | Test đích | Kết quả mong đợi | Kết quả đo |
+|---|---|---|---|---|
+| M1 | Gỡ `if (ConstantProductPool(pool_).router() != address(this)) revert PoolRouterMismatch();` trong `initialize` | `test_initialize_rejects_a_pool_wired_to_another_router` | FAIL | FAIL — `next call did not revert as expected` |
+| M2 | Thay kiểm tra chữ ký bằng điều kiện không bao giờ đúng (chấp nhận mọi chữ ký) | `test_replay_with_mutated_signature_bytes` | FAIL | FAIL — `next call did not revert as expected` |
+| Khôi phục | không | cả hai test | PASS | PASS (2/2) |
+
+Lệnh (Foundry 1.11.0 native, `contracts/`):
+
+```bash
+forge test --match-path 'test/router/Router.t.sol'         --match-test 'test_initialize_rejects_a_pool_wired_to_another_router'
+forge test --match-path 'test/router/RouterSecurity.t.sol' --match-test 'test_replay_with_mutated_signature_bytes'
+```
+
+## M1 — gỡ kiểm tra pool/router trong `initialize`
+
+```
+Compiling 1 files with Solc 0.8.28
+Solc 0.8.28 finished in 106.44ms
+Compiler run successful!
+
+Ran 1 test for test/router/Router.t.sol:RouterTest
+[FAIL: next call did not revert as expected] test_initialize_rejects_a_pool_wired_to_another_router() (gas: 115257)
+Suite result: FAILED. 0 passed; 1 failed; 0 skipped; finished in 3.08ms (395.88µs CPU time)
+
+Ran 1 test suite in 10.79ms (3.08ms CPU time): 0 tests passed, 1 failed, 0 skipped (1 total tests)
+
+Failing tests:
+Encountered 1 failing test in test/router/Router.t.sol:RouterTest
+[FAIL: next call did not revert as expected] test_initialize_rejects_a_pool_wired_to_another_router() (gas: 115257)
+
+Encountered a total of 1 failing tests, 0 tests succeeded
+
+Tip: Run `forge test --rerun` to retry only the 1 failed test
+Tip: Run `forge test --debug --match-test <TEST_NAME>` to inspect one failing test in the debugger
+```
+
+## M2 — chấp nhận mọi chữ ký
+
+```
+Compiling 1 files with Solc 0.8.28
+Solc 0.8.28 finished in 108.08ms
+Compiler run successful!
+
+Ran 1 test for test/router/RouterSecurity.t.sol:RouterSecurityTest
+[FAIL: next call did not revert as expected] test_replay_with_mutated_signature_bytes() (gas: 672782)
+Suite result: FAILED. 0 passed; 1 failed; 0 skipped; finished in 4.23ms (1.59ms CPU time)
+
+Ran 1 test suite in 10.47ms (4.23ms CPU time): 0 tests passed, 1 failed, 0 skipped (1 total tests)
+
+Failing tests:
+Encountered 1 failing test in test/router/RouterSecurity.t.sol:RouterSecurityTest
+[FAIL: next call did not revert as expected] test_replay_with_mutated_signature_bytes() (gas: 672782)
+
+Encountered a total of 1 failing tests, 0 tests succeeded
+
+Tip: Run `forge test --rerun` to retry only the 1 failed test
+Tip: Run `forge test --debug --match-test <TEST_NAME>` to inspect one failing test in the debugger
+```
+
+## Sau khi khôi phục — test 1
+
+```
+Compiling 1 files with Solc 0.8.28
+Solc 0.8.28 finished in 109.82ms
+Compiler run successful!
+
+Ran 1 test for test/router/Router.t.sol:RouterTest
+[PASS] test_initialize_rejects_a_pool_wired_to_another_router() (gas: 2485602)
+Suite result: ok. 1 passed; 0 failed; 0 skipped; finished in 3.65ms (618.72µs CPU time)
+
+Ran 1 test suite in 11.06ms (3.65ms CPU time): 1 tests passed, 0 failed, 0 skipped (1 total tests)
+```
+
+## Sau khi khôi phục — test 2
+
+```
+No files changed, compilation skipped
+
+Ran 1 test for test/router/RouterSecurity.t.sol:RouterSecurityTest
+[PASS] test_replay_with_mutated_signature_bytes() (gas: 1067428)
+Suite result: ok. 1 passed; 0 failed; 0 skipped; finished in 5.23ms (2.39ms CPU time)
+
+Ran 1 test suite in 10.95ms (5.23ms CPU time): 1 tests passed, 0 failed, 0 skipped (1 total tests)
+```
+

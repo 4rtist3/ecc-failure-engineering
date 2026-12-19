@@ -68,6 +68,21 @@ describe("relay worker", () => {
     expect((await fx.order(o.orderHash)).txHash).toBe(a.tx_hash);
   });
 
+  test("OPS03b_kill_between_the_two_persist_writes_leaves_neither", async () => {
+    const o = await fx.submit();
+    // The attempt INSERT and the orders.tx_hash UPDATE are one transaction: dying between them rolls
+    // BOTH back, so no half-persisted attempt can be picked up by the next worker.
+    await expect(runOnce(deps({ crashAt: "mid_persist" }))).rejects.toThrow(/injected crash/);
+    expect(await attempts()).toHaveLength(0);
+    expect((await fx.order(o.orderHash)).txHash).toBeNull();
+    await fx.db.pool.query("UPDATE relay_jobs SET lease_expires_at = now() - interval '1 second'");
+    expect(await runOnce(deps({ workerId: "w2" }))).toBe("submitted");
+    const all = await attempts();
+    expect(all).toHaveLength(1);
+    expect((await fx.order(o.orderHash)).txHash).toBe(all[0].tx_hash);
+    expect((await fx.order(o.orderHash)).status).toBe("submitted");
+  });
+
   test("OPS10_second_relayer_cannot_acquire_lock", async () => {
     const c1 = await fx.db.pool.connect();
     const c2 = await fx.db.pool.connect();

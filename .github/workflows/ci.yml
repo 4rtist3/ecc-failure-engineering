@@ -43,10 +43,14 @@ jobs:
           # Bản sao `make test` (test-py-c) với bind mount hẹp.
           W="$RUNNER_TEMP/ecclab-w"; rm -rf "$W"; mkdir -p "$W"
           M=(--mount "type=bind,src=$W,dst=/w")
-          # Không mount .git: lab/common/environment.py ghi git_commit="unknown" và không test nào đòi commit thật
-          # (đã chạy đủ bộ test với đúng mount list này). .git cũng không cần đưa vào container test.
+          # Không mount .git: lab/common/environment.py ghi git_commit="unknown" và không test nào đòi commit thật.
+          # Bộ pytest (fast + slow) đã được chạy lại trên host lab ngày 19/12/2026 với đúng mount list này
+          # (số liệu hiện hành ở docs/report/README.md). .git cũng không cần đưa vào container test.
+          # `evidence` + `deploy/postgres` are read by test_thesis/test_manifest (evidence/index.json) and
+          # test_ops_config (deploy/postgres/init-roles.sql); without them the job dies on a clean runner.
+          # lab/tests/test_ops_config.py::test_ci_mount_list_covers_every_path_the_tests_read keeps this list honest.
           for e in lab tests data docs scripts apps services packages ontology contracts .github deployments \
-                   deploy/compose deploy/profiles deploy/nginx; do
+                   deploy/compose deploy/profiles deploy/nginx deploy/postgres evidence; do
             M+=(--mount "type=bind,src=$PWD/$e,dst=/w/$e,readonly")
           done
           for f in Makefile pyproject.toml uv.lock README.md .gitignore; do

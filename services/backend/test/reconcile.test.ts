@@ -79,6 +79,50 @@ describe("reconcile", () => {
     expect(rows[1].tx_hash).toBe(after.txHash);
   });
 
+  test("M4_a_replaced_attempt_that_mines_later_still_settles_the_order", async () => {
+    // The node lost the first tx, so a replacement was written at the same gas nonce — and then the node
+    // re-learned the ORIGINAL (or a reorg brought its block back) and mined it. The order must settle from
+    // the attempt that actually mined, not be called "dropped: the nonce was used by another transaction".
+    const o = await fx.submit();
+    expect(await runOnce(deps(faultyRpc(fx.rpc, { sendDrops: true })))).toBe("submitted");
+    const [{ raw_tx: raw, tx_hash: firstHash }] = (await fx.db.pool.query("SELECT raw_tx, tx_hash FROM transaction_attempts ORDER BY id LIMIT 1")).rows;
+    await reconcile(deps(faultyRpc(fx.rpc, { sendDrops: true }))); // writes + "sends" a replacement the node never sees
+    const before = await fx.order(o.orderHash);
+    expect(before.status).toBe("submitted");
+    expect(before.txHash).not.toBe(firstHash);
+
+    await fx.client.sendRawTransaction({ serializedTransaction: raw }); // the original lands after all
+    await reconcile(deps());
+    const row = await fx.order(o.orderHash);
+    expect(row.status).toBe("confirmed");
+    expect(row.txHash).toBe(firstHash);
+    expect(BigInt(row.amountOut)).toBeGreaterThan(0n);
+    const attempts = (await fx.db.pool.query("SELECT tx_hash, status FROM transaction_attempts ORDER BY id")).rows;
+    expect(attempts).toEqual([{ tx_hash: firstHash, status: "mined" }, { tx_hash: before.txHash, status: "dropped" }]);
+  });
+
+  test("M4_a_given_up_order_frees_its_gas_nonce_for_the_next_order", async () => {
+    // The node never saw any of this order's transactions, so its gas nonce is still free when the
+    // order is given up. The NEXT order must be able to use that nonce: a relayer that could not
+    // would stay stuck at it until the 7-day prune deleted the rejected order's attempts.
+    const o = await fx.submit();
+    expect(await runOnce(deps(faultyRpc(fx.rpc, { sendDrops: true })))).toBe("submitted");
+    const [{ n: firstNonce }] = (await fx.db.pool.query("SELECT gas_nonce::int AS n FROM transaction_attempts ORDER BY id LIMIT 1")).rows;
+    const drop = deps(faultyRpc(fx.rpc, { sendDrops: true }));
+    for (let i = 0; i <= MAX_REBROADCASTS; i++) await reconcile(drop);
+    expect((await fx.order(o.orderHash)).status).toBe("rejected");
+
+    const next = await fx.submit({ amountIn: (2n * 10n ** 18n).toString() }); // same owner, same order nonce
+    expect(await runOnce(deps())).toBe("submitted");
+    const rows = (await fx.db.pool.query(
+      "SELECT gas_nonce::int AS n FROM transaction_attempts WHERE order_id = (SELECT id FROM orders WHERE order_hash = $1)",
+      [next.orderHash.toLowerCase()],
+    )).rows;
+    expect(rows).toEqual([{ n: firstNonce }]); // reused because it was never spent
+    await reconcile(deps());
+    expect((await fx.order(next.orderHash)).status).toBe("confirmed");
+  });
+
   test("M4_rebroadcasts_are_capped_then_the_order_is_rejected", async () => {
     const o = await fx.submit();
     expect(await runOnce(deps(faultyRpc(fx.rpc, { sendDrops: true })))).toBe("submitted");

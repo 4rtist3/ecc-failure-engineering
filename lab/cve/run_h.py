@@ -10,13 +10,13 @@ import json
 from pathlib import Path
 
 from lab.cve.catalog import CATALOG
-from lab.cve.dossier import STATUS, make_dossier, validate_dossier
+from lab.cve.dossier import SPEC_FIELD_MAPPING, STATUS, make_dossier, validate_dossier
 from lab.corpus.registry import write_registry
 
 _TIER_TO_EVIDENCE = {"real_build": "real_build", "class_synthetic": "class_synthetic", "literature_only": "none"}
 
 
-_NOTE_SKIP = {"tier", "ok", "partial", "error", "component", "version"}
+_NOTE_SKIP = {"tier", "ok", "partial", "error", "component", "version", "raw_logs", "evidence_path"}
 
 
 def _evidence_for(cve: str, attempt: dict) -> dict:
@@ -32,8 +32,11 @@ def _evidence_for(cve: str, attempt: dict) -> dict:
         payload = {k: v for k, v in attempt.items() if k not in _NOTE_SKIP}
         notes = json.dumps(payload, ensure_ascii=False) if payload else "{}"
     ev = {"kind": kind, "notes": notes[:400]}
-    if kind != "none":
-        ev["relative_path"] = attempt.get("evidence_path") or f"data/public-corpus/D7/{cve}.json"
+    # Only a real artifact is pointed at. A dossier with no artifact (a class-level synthetic attempt
+    # runs in-process, so there is no external tool stdout to keep) carries NO `relative_path`: pointing
+    # at itself would claim evidence that does not exist.
+    if kind != "none" and attempt.get("evidence_path"):
+        ev["relative_path"] = attempt["evidence_path"]
     return ev
 
 
@@ -55,31 +58,79 @@ def summarize_status(dossiers: list[dict]) -> dict:
     return counts
 
 
+def _repo_relative(p: str, root: Path) -> str:
+    """Repo-relative spelling of a captured path, whatever host or container it was captured on.
+
+    Each reproduction runs in its own toolchain container (a JDK for Bouncy Castle, `golang` for
+    go-jose, npm for node-forge), so a captured path may be spelled `/w/...` or with the absolute
+    path of whatever checkout ran it. Only a path that is a REAL FILE in this repo is rewritten;
+    anything else is returned unchanged so the committed-dossier guard can fail loudly on it.
+    """
+    p = str(p)
+    for prefix in (str(root), "/w"):
+        if p.startswith(prefix + "/"):
+            return p[len(prefix) + 1:]
+    if p.startswith("/"):
+        parts = p.split("/")
+        for i in range(1, len(parts) - 1):  # longest suffix first; at least two components
+            cand = "/".join(parts[i:])
+            if (root / cand).is_file():
+                return cand
+    return p
+
+
+def _with_logs(attempt: dict, root: Path) -> dict:
+    """Make `raw_logs` repo-relative and point `evidence.relative_path` at the vulnerable-side log.
+
+    Without this the dossier pointed at ITSELF (`data/public-corpus/D7/<cve>.json`), so a reader had
+    no committed artifact proving the tool was ever run. The raw stdout of the tool now is that artifact.
+    """
+    logs = [_repo_relative(p, root) for p in attempt.get("raw_logs", [])]
+    if not logs:
+        return attempt
+    attempt["raw_logs"] = logs
+    attempt["evidence_path"] = logs[0]
+    return attempt
+
+
 def _live_attempts(root: Path) -> dict[str, dict]:
     from lab.cve.reproductions import (
         bouncy_castle, go_jose, node_forge, openssl_timing, pyca_cryptography, putty_p521,
     )
     rt = root / "runtime" / "cve"
+    ev = root / "evidence" / "cve"
+
+    def raw(cve: str) -> Path:
+        return ev / cve
+
     return {
-        "CVE-2026-33895": node_forge.attempt(rt / "node_forge"),
-        "CVE-2016-9121": go_jose.attempt(rt / "go_jose"),
-        "CVE-2015-7940": bouncy_castle.attempt(rt / "bouncy_castle"),
-        "CVE-2026-26007": pyca_cryptography.attempt(rt / "pyca"),
+        "CVE-2026-33895": _with_logs(node_forge.attempt(rt / "node_forge", raw_log_dir=raw("CVE-2026-33895")), root),
+        "CVE-2016-9121": _with_logs(go_jose.attempt(rt / "go_jose", raw_log_dir=raw("CVE-2016-9121")), root),
+        "CVE-2015-7940": _with_logs(bouncy_castle.attempt(rt / "bouncy_castle", raw_log_dir=raw("CVE-2015-7940")), root),
+        "CVE-2026-26007": _with_logs(pyca_cryptography.attempt(rt / "pyca", raw_log_dir=raw("CVE-2026-26007")), root),
         "CVE-2024-31497": putty_p521.attempt(),
         "CVE-2024-13176": openssl_timing.attempt(),
         "CVE-2019-9155": {"tier": "literature_only",
-                          "reason": "documented from the Revised spec table and public advisories (OSV/GitLab/Snyk; OSV ties the fix to 4.3.0); "
+                          "reason": "documented from the Revised spec table and public advisories (OSV/GitLab/Snyk; OSV lists "
+                                    "v4.2.0 as the last affected release and ties the fix to the v4.3.0 tag); "
                                     "no OpenPGP.js build or oracle was run in this lab"},
     }
 
 
-def run(live: bool, out: Path, root: Path | None = None) -> dict:
-    """Write the seven dossiers, summary.json and the registry. live => run real reproductions."""
+def run(live: bool, out: Path, root: Path | None = None, attempts: dict[str, dict] | None = None) -> dict:
+    """Write the seven dossiers, summary.json and the registry.
+
+    `attempts` overrides both modes: it is how a reproduction captured elsewhere (each toolchain lives
+    in its own container — Bouncy Castle needs a JDK, go-jose needs `docker run golang`) is folded back
+    in without pretending the whole chain ran in one process.
+    """
     root = root or Path(__file__).resolve().parents[2]
     out = Path(out)
     d7 = out / "D7"
     d7.mkdir(parents=True, exist_ok=True)
-    if live:
+    if attempts is not None:
+        attempts = {cve: _with_logs(dict(a), root) for cve, a in attempts.items()}
+    elif live:
         attempts = _live_attempts(root)
     else:
         attempts = {}
@@ -90,8 +141,12 @@ def run(live: bool, out: Path, root: Path | None = None) -> dict:
     dossiers = build_dossiers(attempts)
     for d in dossiers:
         (d7 / f"{d['cve']}.json").write_text(json.dumps(d, indent=2, ensure_ascii=False) + "\n")
-    summary = {"generated_from": "live" if live else "committed", "counts": summarize_status(dossiers),
-               "cves": [d["cve"] for d in dossiers]}
+    summary = {"generated_from": ("captured" if attempts is not None and not live else
+                                  "live" if live else "committed"),
+               "counts": summarize_status(dossiers), "cves": [d["cve"] for d in dossiers],
+               # The dossiers use the repo's key names; this says which key carries each minimum field
+               # of the Revised spec §12 (row D7), exactly as D6 metadata does for its own columns.
+               "spec_field_mapping": dict(SPEC_FIELD_MAPPING)}
     (out / "D7" / "summary.json").write_text(json.dumps(summary, indent=2, ensure_ascii=False) + "\n")
     write_registry(root)
     return summary
@@ -102,6 +157,9 @@ if __name__ == "__main__":
 
     ap = argparse.ArgumentParser()
     ap.add_argument("--live", action="store_true")
+    ap.add_argument("--attempts-from", type=Path, default=None,
+                    help="JSON {cve: attempt} captured by running each reproduction in its own toolchain container")
     ap.add_argument("--out", default="data/public-corpus")
     args = ap.parse_args()
-    print(json.dumps(run(args.live, Path(args.out)), indent=2, ensure_ascii=False))
+    captured = json.loads(args.attempts_from.read_text()) if args.attempts_from else None
+    print(json.dumps(run(args.live, Path(args.out), attempts=captured), indent=2, ensure_ascii=False))

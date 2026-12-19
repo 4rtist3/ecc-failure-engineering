@@ -1,8 +1,14 @@
 """Task 4 — Track D ECDH validation oracle (vulnerable vs fixed)."""
 
+import json
+from pathlib import Path
+
 from lab.common.ec import mul
 from lab.common.invalid_curve import TARGET, small_order_points
-from lab.track_d.oracle import EcdhOracle
+from lab.track_d.oracle import _CACHE_LIMIT, EcdhOracle
+
+ROOT = Path(__file__).resolve().parents[2]
+D4 = json.loads((ROOT / "data" / "public-corpus" / "D4" / "points.json").read_text())
 
 
 def test_vulnerable_leaks_residue_for_small_order_point():
@@ -36,3 +42,38 @@ def test_oracle_query_returns_only_bool():
 
 def test_oracle_repr_hides_secret():
     assert "777" not in repr(EcdhOracle(777, validate=False))
+
+
+def test_every_d4_point_behaves_as_the_corpus_declares():
+    """D4 records, per fixture, what the vulnerable receiver does (`vulnerable_behavior`) and what a
+    correct validator does (`validator_result`). The oracle IS the receiver, so both builds must
+    match the corpus — otherwise the corpus describes a target the lab does not run."""
+    d = 777
+    for p in D4["points"]:
+        P = None if p["x"] is None else (int(p["x"]), int(p["y"]))
+        vulnerable = EcdhOracle(d, validate=False).query(P, d)
+        fixed = EcdhOracle(d, validate=True).query(P, d)
+        assert vulnerable is (p["vulnerable_behavior"] == "accept"), p["id"]
+        assert fixed is (p["validator_result"] == "accept"), p["id"]
+
+
+def test_infinity_and_out_of_range_are_refused_by_both_builds():
+    """Decoder-level rejection: no crash, no accept, in the vulnerable build either."""
+    for validate in (False, True):
+        orc = EcdhOracle(777, validate=validate)
+        assert orc.query(None, 777) is False
+        assert orc.query((TARGET.p, 0), 777) is False  # x == p is out of range, not the residue 0
+
+
+def test_x_only_receiver_accepts_both_signs():
+    d = 777
+    P, r, _ = small_order_points(50)[0]
+    orc = EcdhOracle(d, validate=False, x_only=True)
+    assert sorted(g for g in range(r) if orc.query(P, g)) == sorted({d % r, (-d) % r})
+
+
+def test_shared_point_cache_never_grows_past_its_limit():
+    orc = EcdhOracle(777, validate=False)
+    for k in range(1, _CACHE_LIMIT + 3):
+        orc.query(mul(TARGET, k, TARGET.G), 1)
+        assert len(orc._shared) <= _CACHE_LIMIT  # the attacker-supplied key cannot grow the map

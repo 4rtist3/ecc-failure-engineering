@@ -13,8 +13,15 @@ contract RouterSecurityTest is RouterFixture {
         (uint112 r0, uint112 r1) = pool.getReserves();
         return keccak256(
             abi.encode(
-                a.balanceOf(owner), b.balanceOf(owner), a.balanceOf(recipient), b.balanceOf(recipient),
-                a.balanceOf(address(pool)), b.balanceOf(address(pool)), r0, r1, pool.totalSupply(),
+                a.balanceOf(owner),
+                b.balanceOf(owner),
+                a.balanceOf(recipient),
+                b.balanceOf(recipient),
+                a.balanceOf(address(pool)),
+                b.balanceOf(address(pool)),
+                r0,
+                r1,
+                pool.totalSupply(),
                 router.nonces(owner)
             )
         );
@@ -30,7 +37,9 @@ contract RouterSecurityTest is RouterFixture {
     }
 
     function _copy(SwapOrderLib.SwapOrder memory o) internal pure returns (SwapOrderLib.SwapOrder memory) {
-        return SwapOrderLib.SwapOrder(o.owner, o.tokenIn, o.tokenOut, o.amountIn, o.minAmountOut, o.recipient, o.nonce, o.deadline);
+        return SwapOrderLib.SwapOrder(
+            o.owner, o.tokenIn, o.tokenOut, o.amountIn, o.minAmountOut, o.recipient, o.nonce, o.deadline
+        );
     }
 
     function _ok(SwapOrderLib.SwapOrder memory o, bytes memory sig) internal returns (uint256) {
@@ -48,8 +57,19 @@ contract RouterSecurityTest is RouterFixture {
     function test_replay_with_mutated_signature_bytes() public {
         SwapOrderLib.SwapOrder memory o = _order(1e18);
         bytes memory sig = _sign(o);
-        _ok(o, sig);
-        _expectRejected(o, _highS(sig), bytes4(0));
+        _ok(o, sig); // nonce 0 is spent
+        // The replay itself: the spent nonce is what rejects it, mutated signature or not.
+        _expectRejected(o, _highS(sig), SwapRouter.InvalidNonce.selector);
+        // The mutation is not hidden behind that nonce check: on the next (still unspent) nonce the
+        // same kind of mutated signature is rejected by the SIGNATURE check, and the nonce stays unspent.
+        SwapOrderLib.SwapOrder memory next = _order(1e18); // nonce 1
+        bytes memory good = _sign(next);
+        _expectRejected(next, _highS(good), SwapRouter.InvalidSignature.selector);
+        bytes memory flipped = bytes.concat(good);
+        flipped[0] = bytes1(uint8(flipped[0]) ^ 0x01); // one bit of r
+        _expectRejected(next, flipped, SwapRouter.InvalidSignature.selector);
+        assertEq(router.nonces(owner), 1);
+        _ok(next, good); // the untouched signature for the next nonce still works
     }
 
     function test_SC03_two_orders_same_nonce() public {
@@ -94,8 +114,16 @@ contract RouterSecurityTest is RouterFixture {
 
     function test_SC07_wrong_name_or_version() public {
         SwapOrderLib.SwapOrder memory o = _order(1e18);
-        _expectRejected(o, _sign(OWNER_PK, o, _domain("OtherRouter", "1", 31337, address(router))), SwapRouter.InvalidSignature.selector);
-        _expectRejected(o, _sign(OWNER_PK, o, _domain("ECCLabSwapRouter", "2", 31337, address(router))), SwapRouter.InvalidSignature.selector);
+        _expectRejected(
+            o,
+            _sign(OWNER_PK, o, _domain("OtherRouter", "1", 31337, address(router))),
+            SwapRouter.InvalidSignature.selector
+        );
+        _expectRejected(
+            o,
+            _sign(OWNER_PK, o, _domain("ECCLabSwapRouter", "2", 31337, address(router))),
+            SwapRouter.InvalidSignature.selector
+        );
     }
 
     function test_SC08_deadline_boundaries() public {
@@ -166,7 +194,8 @@ contract RouterSecurityTest is RouterFixture {
         a.mint(other, 1e22);
         vm.prank(other);
         a.approve(address(router), type(uint256).max);
-        SwapOrderLib.SwapOrder memory p = SwapOrderLib.SwapOrder(other, address(a), address(b), 1e22, 1, other, 0, block.timestamp + 600);
+        SwapOrderLib.SwapOrder memory p =
+            SwapOrderLib.SwapOrder(other, address(a), address(b), 1e22, 1, other, 0, block.timestamp + 600);
         _ok(p, _sign(otherPk, p, router.domainSeparator()));
         _expectRejected(o, sig, ConstantProductPool.InsufficientOutput.selector);
     }

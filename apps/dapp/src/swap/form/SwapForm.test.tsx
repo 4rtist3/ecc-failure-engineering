@@ -88,4 +88,62 @@ describe("SwapForm", () => {
     fireEvent.change(screen.getByLabelText("amount"), { target: { value: "1" } });
     expect(await screen.findByTestId("quote-block-number")).toHaveTextContent("42");
   });
+
+  it("N03: reads the balance of the token actually being spent, in that token's decimals", async () => {
+    const onQuote = vi.fn(async () => ({ amountOut: 2_000_000n, blockNumber: 1n }));
+    const balances = { "0xa": 10n * 10n ** 18n, "0xb": 5_000_000n }; // 10 LBA (18 dec) / 5 LBB (6 dec)
+    render(<SwapForm tokens={tokens} balances={balances} onQuote={onQuote} onReview={vi.fn()} />);
+    expect(screen.getByTestId("balance-in")).toHaveTextContent("10");
+    fireEvent.click(screen.getByRole("button", { name: /đổi chiều/i }));
+    expect(screen.getByTestId("balance-in")).toHaveTextContent("5"); // 5 LBB, not "5 000 000"
+  });
+
+  it("N03: flags an amount above the balance of the token being spent", async () => {
+    const onQuote = vi.fn(async () => ({ amountOut: 2_000_000n, blockNumber: 1n }));
+    const balances = { "0xa": 10n ** 18n, "0xb": 2_000_000n }; // 1 LBA / 2 LBB
+    render(<SwapForm tokens={tokens} balances={balances} onQuote={onQuote} onReview={vi.fn()} />);
+    fireEvent.change(screen.getByLabelText("amount"), { target: { value: "2" } }); // 2 LBA > 1 LBA
+    expect(await screen.findByTestId("amount-exceeds-balance")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /đổi chiều/i })); // now spending LBB: 2 LBB ≤ 2 LBB
+    await waitFor(() => expect(screen.queryByTestId("amount-exceeds-balance")).toBeNull());
+  });
+
+  it("N04: locks every control while a review is open — nothing may change what is about to be signed", async () => {
+    const onQuote = vi.fn(async () => ({ amountOut: 2_000_000n, blockNumber: 1n }));
+    render(<SwapForm tokens={tokens} balances={{ "0xa": 10n ** 18n }} disabled onQuote={onQuote} onReview={vi.fn()} />);
+    expect(screen.getByLabelText("amount")).toBeDisabled();
+    expect(screen.getByRole("button", { name: /tối đa/i })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /đổi chiều/i })).toBeDisabled();
+    expect(screen.getByLabelText("slippage-bps")).toBeDisabled();
+    for (const preset of screen.getAllByRole("button", { name: /^(0\.1%|0\.5%|1%)$/ })) expect(preset).toBeDisabled();
+    fireEvent.change(screen.getByLabelText("amount"), { target: { value: "1" } });
+    fireEvent.click(screen.getByRole("button", { name: /đổi chiều/i }));
+    expect(onQuote).not.toHaveBeenCalled();
+  });
+
+  it("M05: restores the reviewed draft after a remount instead of showing an empty form", () => {
+    const onQuote = vi.fn();
+    const initial = {
+      amountIn: 1_500_000_000_000_000_000n, amountOut: 2_000_000n, minOut: 1_990_000n, slippageBps: 50,
+      tokenIn: tokens[0], tokenOut: tokens[1], quoteBlock: 42n,
+    };
+    render(<SwapForm tokens={tokens} initial={initial} disabled onQuote={onQuote} onReview={vi.fn()} />);
+    expect(screen.getByLabelText("amount")).toHaveValue("1.5");
+    expect(screen.getByTestId("token-in")).toHaveTextContent("LBA");
+    expect(screen.getByTestId("quote-out")).toHaveTextContent("2");
+    expect(screen.getByTestId("quote-block-number")).toHaveTextContent("42");
+    expect(onQuote).not.toHaveBeenCalled(); // the draft is restored from the session, never re-quoted
+  });
+
+  it("hands the review everything the panel and a later restore need", async () => {
+    const onReview = vi.fn();
+    render(<SwapForm tokens={tokens} onQuote={async () => ({ amountOut: 2_000_000n, blockNumber: 7n })} onReview={onReview} />);
+    fireEvent.change(screen.getByLabelText("amount"), { target: { value: "1.5" } });
+    await waitFor(() => expect(screen.getByTestId("quote-block")).toBeInTheDocument());
+    fireEvent.click(screen.getByRole("button", { name: /xem lại/i }));
+    expect(onReview).toHaveBeenCalledWith({
+      amountIn: 1_500_000_000_000_000_000n, amountOut: 2_000_000n, minOut: 1_990_000n, slippageBps: 50,
+      tokenIn: tokens[0], tokenOut: tokens[1], quoteBlock: 7n,
+    });
+  });
 });

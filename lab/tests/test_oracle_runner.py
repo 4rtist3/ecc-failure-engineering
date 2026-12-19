@@ -1,8 +1,12 @@
 """Task 5 — interactive oracle_runner plumbing (query count, budget, transcript, isolation)."""
 
 import json
+import os
+import time
 
-from lab.common.oracle_runner import run_oracle_experiment
+import pytest
+
+from lab.common.oracle_runner import _read_line, run_oracle_experiment
 from lab.common.runner import RunConfig
 from lab.evaluator.key_recovery import evaluate_key_recovery
 from lab.tests.fakes.d_probe_target import DProbeTarget
@@ -77,3 +81,89 @@ def test_truth_dir_is_private_and_run_completes(tmp_path):
                                 runs_root=tmp_path / "runs", truth_root=tmp_path / "truth", max_queries=100000)
     assert res.status == "completed"
     assert (tmp_path / "truth" / res.run_dir.name).stat().st_mode & 0o777 == 0o700
+
+
+# --- the broker's line reader (raw fd + own buffer, never a BufferedReader under select) ---
+
+def _pipe_with(data: bytes):
+    r, w = os.pipe()
+    if data:
+        os.write(w, data)
+    return r, w
+
+
+def test_read_line_serves_every_line_of_a_single_chunk():
+    """`select` reports the FD, not a buffered reader: two lines arriving in one read must both be
+    served, in order, or a healthy solver is killed as `timed_out`."""
+    r, w = _pipe_with(b'{"a": 1}\n{"b": 2}\n')
+    try:
+        buf, deadline = bytearray(), time.monotonic() + 5
+        assert _read_line(r, buf, deadline) == b'{"a": 1}'
+        assert _read_line(r, buf, deadline) == b'{"b": 2}'
+        assert bytes(buf) == b""
+    finally:
+        os.close(r)
+        os.close(w)
+
+
+def test_read_line_assembles_a_line_split_across_writes():
+    r, w = _pipe_with(b'{"a": ')
+    try:
+        os.write(w, b'1}\n')
+        assert _read_line(r, bytearray(), time.monotonic() + 5) == b'{"a": 1}'
+    finally:
+        os.close(r)
+        os.close(w)
+
+
+def test_read_line_hands_back_a_partial_line_once_at_eof():
+    """A solver that dies mid-write must not be mistaken for a full line, and must not be re-served."""
+    r, w = _pipe_with(b'{"partial": true}')
+    try:
+        buf, deadline = bytearray(), time.monotonic() + 5
+        os.close(w)
+        w = -1
+        assert _read_line(r, buf, deadline) == b'{"partial": true}'
+        assert _read_line(r, buf, deadline) == b""  # EOF: the broker stops instead of looping
+    finally:
+        os.close(r)
+        if w >= 0:
+            os.close(w)
+
+
+def test_read_line_returns_none_when_the_budget_is_spent():
+    r, w = _pipe_with(b"")
+    try:
+        t0 = time.monotonic()
+        assert _read_line(r, bytearray(), time.monotonic() + 0.2) is None
+        assert 0.1 < time.monotonic() - t0 < 5  # it waited, and it did not wait past the deadline
+    finally:
+        os.close(r)
+        os.close(w)
+
+
+def _open_pipes() -> int:
+    n = 0
+    for fd in os.listdir("/proc/self/fd"):
+        try:
+            n += os.readlink(f"/proc/self/fd/{fd}").startswith("pipe:")
+        except OSError:
+            pass
+    return n
+
+
+@pytest.mark.skipif(not os.path.isdir("/proc/self/fd"), reason="needs /proc to count pipe fds")
+def test_solver_spawn_failure_leaks_no_pipe_fd(tmp_path, monkeypatch):
+    """If the solver cannot be spawned nothing owns the four pipe fds: they must be closed."""
+    import lab.common.oracle_runner as m
+
+    def boom(*_a, **_k):
+        raise OSError("no solver here")
+
+    monkeypatch.setattr(m, "_spawn_solver", boom)
+    before = _open_pipes()
+    res = run_oracle_experiment(_cfg(), DProbeTarget(), _oracle, evaluate_key_recovery,
+                                runs_root=tmp_path / "runs", truth_root=tmp_path / "truth",
+                                max_queries=10)
+    assert res.status == "failed"
+    assert _open_pipes() == before

@@ -11,6 +11,40 @@ STATUS = ("reproduced", "partially_reproduced", "literature_only", "blocked")
 _EVIDENCE_KINDS = ("real_build", "class_synthetic", "none")
 _TRACKS = ("D", "E", "F", "G")
 
+#: The Revised spec (§12, row "D7 - CVE evidence corpus") names nine minimum fields. The dossier keeps
+#: the repo's own key names — they are what `catalog.py`, `packages/schemas/cve/cve-dossier.schema.json`
+#: and the report already speak — so this map is the ONE place that says which dossier key carries each
+#: spec field. A trailing `[]` means "a non-empty array". `validate_dossier` refuses a dossier that
+#: stops carrying one of them, so the corpus cannot silently drift below the spec's minimum.
+SPEC_FIELD_MAPPING = {
+    "CVE": "cve",
+    "product": "component",
+    "affected_version": "affected",
+    "fixed_version": "fixed",
+    "precondition": "precondition",
+    "root_cause": "root_cause",
+    "impact": "impact",
+    "CWE": "cwe",
+    "source": "provenance.sources[]",
+}
+
+
+def _carries(dossier: dict, path: str) -> bool:
+    cur: object = dossier
+    for part in path.split("."):
+        key, wants_list = (part[:-2], True) if part.endswith("[]") else (part, False)
+        if not isinstance(cur, dict) or key not in cur:
+            return False
+        cur = cur[key]
+        if wants_list and not (isinstance(cur, list) and cur):
+            return False
+    return bool(cur)
+
+
+def missing_spec_fields(dossier: dict) -> list[str]:
+    """Spec §12 D7 minimum fields this dossier does not carry (empty list = conformant)."""
+    return [spec for spec, path in SPEC_FIELD_MAPPING.items() if not _carries(dossier, path)]
+
 
 def _derive_status(attempt: dict, evidence: dict) -> str:
     # 1. A broken/absent attempt is blocked, whatever else is claimed.
@@ -36,6 +70,9 @@ def make_dossier(meta: CveMeta, attempt: dict, evidence: dict) -> dict:
     if evidence.get("kind") not in _EVIDENCE_KINDS:
         raise ValueError(f"bad evidence kind: {evidence.get('kind')!r}")
     status = _derive_status(attempt, evidence)
+    provenance = {"sources": list(meta.sources)}
+    if meta.note:
+        provenance["note"] = meta.note
     return {
         "cve": meta.cve,
         "component": meta.component,
@@ -49,7 +86,7 @@ def make_dossier(meta: CveMeta, attempt: dict, evidence: dict) -> dict:
         "impact": meta.impact,
         "track": meta.track,
         "status": status,
-        "provenance": {"sources": list(meta.sources)},
+        "provenance": provenance,
         "attempt": dict(attempt),
         "evidence": dict(evidence),
     }
@@ -64,3 +101,14 @@ def validate_dossier(d: dict) -> None:
         raise ValueError(f"bad evidence kind: {d.get('evidence', {}).get('kind')!r}")
     if not d.get("provenance", {}).get("sources"):
         raise ValueError("dossier missing provenance.sources")
+    missing = missing_spec_fields(d)
+    if missing:
+        raise ValueError(f"dossier misses the spec §12 D7 minimum fields: {missing}")
+    # The four checks above give readable messages; the shared JSON schema is what the backend and the
+    # evidence tooling also validate against, so a dossier that only passes the local checks (an
+    # absolute `evidence.relative_path`, a malformed CWE, an unknown top-level key) must not be written.
+    from lab.common.schemas import validate
+
+    errors = validate("cve-dossier", d)
+    if errors:
+        raise ValueError("dossier violates packages/schemas/cve/cve-dossier.schema.json: " + "; ".join(errors))

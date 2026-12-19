@@ -250,17 +250,31 @@ def verdict_legacy(k: bytes, u: bytes) -> str:
 
 
 def differential(k: bytes, u: bytes) -> dict[str, object]:
-    """Kết quả so sánh strict vs legacy cho một cặp (k, u) — dùng cho bảng thí nghiệm."""
-    _, reason = validate_u(u)
+    """Kết quả so sánh strict vs legacy cho một cặp (k, u) — dùng cho bảng thí nghiệm.
+
+    Cả hai phía chạy CÙNG một ladder trên cùng (k, u), nên ở đây nó chỉ chạy MỘT lần: verdict
+    strict được suy ra từ `validate_u` và kết quả của phía legacy. Ngữ nghĩa giữ nguyên — strict
+    từ chối u không hợp lệ mà không chạy ladder, còn ladder hỏng là `error` ở cả hai phía; test
+    `test_differential_agrees_with_the_reference_verdicts` chứng minh hai đường cho cùng kết quả.
+    """
+    ok, reason = validate_u(u)
     try:
         secret = shared_secret_legacy(k, u)
         legacy_all_zero: bool | None = is_all_zero(secret)
+        legacy = "accept"
     except Exception:
         legacy_all_zero = None
+        legacy = "error"
+    if not ok:
+        strict = "reject"     # strict chặn u sai độ dài / bậc thấp trước khi chạy ladder
+    elif legacy_all_zero is None:
+        strict = "error"      # ladder hỏng: phía strict hỏng y hệt (cùng hàm, cùng đầu vào)
+    else:
+        strict = "reject" if legacy_all_zero else "accept"
     return {
         "validate_u": reason,
-        "strict": verdict_strict(k, u),
-        "legacy": verdict_legacy(k, u),
+        "strict": strict,
+        "legacy": legacy,
         "legacy_all_zero": legacy_all_zero,
     }
 

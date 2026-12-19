@@ -65,8 +65,6 @@ def point_on_curve(p: int, a: int, b: int, x: int, y: int) -> bool:
     return (y * y - (x * x * x + a * x + b)) % p == 0
 
 
-CATEGORIES = ("toy", "standard", "smooth", "anomalous", "singular", "supersingular")
-
 # Unsafe TOY teaching curves (Revised §12 D1 / §5). Classification + why it is unsafe only:
 # anomalous and supersingular stay ANALYSIS-ONLY (no Smart / MOV implementation here). Every entry
 # is checked independently in lab/tests/test_corpus_d1_d6.py (brute-force #E, discriminant, p+1).

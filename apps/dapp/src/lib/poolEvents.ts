@@ -25,8 +25,6 @@ export interface PoolEvent {
   liquidity?: bigint;
 }
 
-export interface FeedSummary { swaps: number; adds: number; removes: number; volume: Record<string, bigint> }
-
 type Client = Pick<PublicClient, "getLogs" | "getBlock">;
 
 /** Every pool log from `fromBlock` to the head, newest first. One eth_getLogs per event type. */
@@ -61,20 +59,6 @@ export async function loadPoolEvents(client: Client, pool: Address, fromBlock = 
     })),
   ];
   return events.sort((a, b) => (a.blockNumber === b.blockNumber ? b.logIndex - a.logIndex : Number(b.blockNumber - a.blockNumber)));
-}
-
-/** Counts and per-token swapped volume — all from the logs, so "volume" means exactly what the chain shows. */
-export function summarize(events: PoolEvent[]): FeedSummary {
-  const s: FeedSummary = { swaps: 0, adds: 0, removes: 0, volume: {} };
-  for (const e of events) {
-    if (e.kind === "swap") {
-      s.swaps += 1;
-      const t = (e.tokenIn ?? "").toLowerCase();
-      s.volume[t] = (s.volume[t] ?? 0n) + (e.amountIn ?? 0n);
-    } else if (e.kind === "add") s.adds += 1;
-    else s.removes += 1;
-  }
-  return s;
 }
 
 /** Which of the two tokens was sold; null for a mint/burn or an unknown address. */

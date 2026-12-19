@@ -7,14 +7,14 @@
 verdict = fixed_verified      attack worked before, is blocked after  → the fix is proven
           not_fixed           attack still works after               → parameter change is insufficient
           attack_never_worked attack failed even before             → no evidence of the fault
-Everything is kept: runs/cycles/<track>-<ts>/cycle.json + both run manifests.
+Everything is kept: runs/cycles/<track>-<ts>/cycle.json + both run manifests. `attack_unchanged` is MEASURED
+from those two manifests (null when they record too little to tell), never asserted.
 """
 
 from __future__ import annotations
 
 import argparse
 import json
-from datetime import UTC, datetime
 from pathlib import Path
 
 from lab.common.environment import REPO_ROOT
@@ -39,6 +39,11 @@ def run_cycle(track: str, runs_root: Path, truth_root: Path) -> dict:
     before = run_track(track, fault_profile, runs_root, truth_root)
     after = run_track(track, "fixed", runs_root, truth_root)
     sides = (before, after)
+    # The cycle's whole claim is "the SAME attack, one parameter changed", so the two sides must have run
+    # with the same seed / seed policy / budget. The cycle manifest records what the sides recorded — never
+    # a default of its own — and a disagreement is loud instead of a silently wrong verdict.
+    seed, seed_policy, budget_seconds = _attack_identity(before, after)
+    unchanged = _attack_unchanged(before, after)
     if any(side.get("status", "completed") != "completed" or side.get("outcome") == "inconclusive" for side in sides):
         verdict = "inconclusive"
     elif not before["attack_succeeded"]:
@@ -55,14 +60,56 @@ def run_cycle(track: str, runs_root: Path, truth_root: Path) -> dict:
         "track": track, "verdict": verdict, "verdict_vi": VERDICT_VI[verdict],
         "before": {**before, "profile": fault_profile},
         "after": {**after, "profile": "fixed"},
-        "attack_unchanged": True,
+        "attack_unchanged": unchanged,
         "parameter_changed": f"deploy/profiles/{fault_profile}.yaml → deploy/profiles/fixed.yaml",
     }
     (out_dir / "cycle.json").write_text(json.dumps(out, indent=2) + "\n")
     mf = write_aggregate_manifest(out_dir, _repo_root(runs_root), track=track, profile="cycle",
                                   status="completed", outcome=verdict, sample_count=2,
+                                  seed=seed, seed_policy=seed_policy, budget_seconds=budget_seconds,
                                   curve=_attacked("curve", before, after), build=_attacked("build", before, after))
     return {**out, "manifest": str(mf)}
+
+
+def _attack_identity(before: dict, after: dict) -> tuple[int | None, str, float | None]:
+    """`(seed, seed_policy, budget_seconds)` of the two sides, read from THEIR manifests.
+
+    Raises when the sides disagree: a cycle whose attack parameters differ cannot support a
+    before/after verdict, so it must not be written as one.
+    """
+    def identity(side: dict) -> tuple:
+        m = json.loads(Path(side["manifest"]).read_text())
+        return m["seed"], m["seed_policy"], m["budget_seconds"]
+
+    b, a = identity(before), identity(after)
+    if b != a:
+        raise ValueError(f"cycle sides disagree on the attack identity (seed, seed_policy, budget): {b} vs {a}")
+    return b
+
+
+#: What makes two runs "the same attack": everything the side manifests recorded about HOW they attacked.
+#: `build` is deliberately absent — that is the one parameter the cycle changes (see _attacked).
+ATTACK_KEYS = ("track", "source_type", "curve", "seed", "seed_policy", "budget_seconds")
+
+
+def _attack_unchanged(before: dict, after: dict) -> bool | None:
+    """Whether both sides recorded the SAME attack — measured from their manifests, never asserted.
+
+    `None` when a side recorded too little to tell (an unreadable manifest, or one without the attack fields):
+    an unrecorded identity is unknown, and unknown must not be written as "unchanged". The seed / seed policy /
+    budget the aggregate manifest needs are read by `_attack_identity`, which still fails loudly when they are
+    missing or disagree.
+    """
+    recorded = []
+    for side in (before, after):
+        try:
+            manifest = json.loads(Path(side["manifest"]).read_text())
+        except (OSError, ValueError, KeyError, TypeError):
+            return None
+        if any(key not in manifest for key in ATTACK_KEYS):
+            return None
+        recorded.append(tuple(manifest[key] for key in ATTACK_KEYS))
+    return recorded[0] == recorded[1]
 
 
 def _attacked(key: str, before: dict, after: dict) -> str:

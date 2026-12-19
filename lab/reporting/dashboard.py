@@ -1,13 +1,24 @@
-"""V01/V02 — read-only static dashboard over runs/. Shows every run (incl failed/timed_out),
+"""V01/V02 — read-only static dashboard over the runs. Shows every run (incl failed/timed_out),
 links to each run's report, embeds the charts generated from artifacts, and HTML-escapes all
 run-supplied values.
+
+Live `runs/` when the measuring host still has it; otherwise the committed `evidence/run-index.json`,
+so a clean clone still renders the runs that produced the committed report.
 """
 
 from html import escape
 import json
 from pathlib import Path
 
-from lab.reporting.portfolio import scan_runs
+from lab.reporting.portfolio import RUN_INDEX, load_run_index, scan_runs
+
+
+def _rows(runs_root: Path) -> tuple[list[dict], str]:
+    """(rows, nguồn) — live manifests if there are any, else the committed index (a clean clone has no `runs/`)."""
+    rows = scan_runs(runs_root)
+    if rows:
+        return rows, "runs"
+    return load_run_index(Path(runs_root).resolve().parent / RUN_INDEX) or [], "evidence"
 
 
 def _figures(dash_fig: Path) -> str:
@@ -21,18 +32,25 @@ def _figures(dash_fig: Path) -> str:
     return '<section id="charts"><h2>Biểu đồ từ artifact</h2><div class="grid">' + "".join(items) + "</div></section>"
 
 
+def _cell(value: str, cls: str = "") -> str:
+    """One table cell; `cls` is an optional CSS class (the caller passes it already escaped)."""
+    return f'<td class="{cls}">{value}</td>' if cls else f"<td>{value}</td>"
+
+
 def build_dashboard(runs_root: Path, dash_fig: Path | None = None) -> str:
-    runs = scan_runs(runs_root)
+    runs, base = _rows(runs_root)
     rows = []
     for r in runs:
         rid = escape(str(r["run_id"]))
         rel = escape(str(r.get("_rel_dir", rid)))
         hit = r.get("attack_succeeded")
         hit_cell = "—" if hit in ("", None) else ("có" if hit else "không")
-        cells = [rid, escape(str(r["track"])), escape(str(r["profile"])),
-                 escape(str(r["status"])), escape(str(r["outcome"])), hit_cell,
-                 f'<a href="../../runs/{rel}/">evidence</a>']
-        rows.append("<tr>" + "".join(f"<td>{c}</td>" for c in cells) + "</tr>")
+        status = escape(str(r["status"]))
+        # the `.s-timed_out/.s-failed/.s-cancelled` rules above style this cell — the class has to be on the element
+        cells = [_cell(rid), _cell(escape(str(r["track"]))), _cell(escape(str(r["profile"]))),
+                 _cell(status, f"s-{status}"), _cell(escape(str(r["outcome"]))), _cell(hit_cell),
+                 _cell(f'<a href="../../{base}/{rel}/">evidence</a>')]
+        rows.append("<tr>" + "".join(cells) + "</tr>")
     body = "\n".join(rows) or '<tr><td colspan="7">no runs</td></tr>'
     charts = _figures(dash_fig) if dash_fig else ""
     return f"""<!doctype html>
@@ -82,7 +100,8 @@ def write_lab_bundle(runs_root: Path, out_dir: Path) -> Path:
     from datetime import UTC, datetime
 
     out_dir.mkdir(parents=True, exist_ok=True)
-    rows = [{k: r.get(k) for k in RUN_FIELDS} for r in scan_runs(runs_root)]
+    indexed, base = _rows(runs_root)
+    rows = [{k: r.get(k) for k in RUN_FIELDS} for r in indexed]
     from lab.reporting.charts import DASH_FIGURES, DOC_FIGURES
 
     figures = []
@@ -93,7 +112,8 @@ def write_lab_bundle(runs_root: Path, out_dir: Path) -> Path:
         (fig_dir / p.name).write_bytes(p.read_bytes())
         figures.append(p.name)
     out = out_dir / "lab-runs.json"
-    out.write_text(json.dumps({"generated_at": datetime.now(UTC).isoformat(), "source": "runs/**/manifest.json (read-only)",
+    source = "runs/**/manifest.json (read-only)" if base == "runs" else "evidence/run-index.json (read-only)"
+    out.write_text(json.dumps({"generated_at": datetime.now(UTC).isoformat(), "source": source,
                                "runs": rows, "figures": figures}, indent=1) + "\n")
     return out
 

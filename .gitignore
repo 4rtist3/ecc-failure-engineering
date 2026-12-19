@@ -10,7 +10,11 @@ cache/
 .venv/
 __pycache__/
 .pytest_cache/
-runs/
+# `runs/*` (not `runs/`): git never descends into an ignored DIRECTORY, so `runs/` + `!runs/.gitkeep` could not
+# re-include the placeholder. The negation only UN-IGNORES the path: no file under runs/ is tracked, so a fresh
+# clone has no runs/ at all — `make lab-up` creates it (`mkdir -p runs && $(OWN) runs`) before compose mounts it
+# into lab-runner (stack.yml). Every real run artifact stays ignored.
+runs/*
 !runs/.gitkeep
 # REQ-31: bộ bằng chứng ĐÃ BIÊN TẬP để commit (manifest + artifact công khai, đường dẫn tương đối so với
 # thư mục run, không có truth). `runs/` nguyên bản vẫn bị ignore — chỉ thư mục này được track.
@@ -25,3 +29,7 @@ apps/dapp/public/lab/
 # build output (nginx serves apps/dapp/dist at deploy time; never commit it)
 apps/dapp/dist/
 services/backend/dist/
+
+# `!evidence/**` ở trên kéo theo cả bytecode mà `python evidence/extract_evidence.py` sinh ra trong
+# `evidence/__pycache__/` (git lấy luật khớp CUỐI CÙNG) — chặn lại để không commit file nhị phân.
+evidence/__pycache__/

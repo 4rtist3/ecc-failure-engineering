@@ -144,6 +144,7 @@ def profile_case(curve: str, model: str, count: int, params: dict, seed: int,
         "curve": curve,
         "curve_bits": c.n.bit_length(),
         "model": model,
+        "leak_params": dict(params),     # e.g. {"high_bits": 4, "low_bits": 4} — the table prints the split from here
         "n_signatures": m,
         "leaked_bits": leaked,
         "seed": seed,

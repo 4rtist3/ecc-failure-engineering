@@ -4,7 +4,6 @@ The key comes from the OS CSPRNG, not from the public run seed (EV04): the seed 
 solver randomness, so publishing it does not reveal the key.
 """
 
-import hashlib
 import json
 import secrets
 from pathlib import Path
@@ -12,6 +11,7 @@ from pathlib import Path
 from lab.common.adapter import AdapterInfo
 from lab.common.curves import TOY17, load_d1
 from lab.common.ec import mul
+from lab.common.hashing import key_fingerprint
 
 
 class EcdlpToyTarget:
@@ -27,7 +27,7 @@ class EcdlpToyTarget:
         self.curve = curves[config["curve"]]
         self.d = 1 + secrets.randbelow(self.curve.n - 1)
         (truth_dir / "private_key").write_text(str(self.d))
-        (truth_dir / "key_fingerprint").write_text(hashlib.sha256(str(self.d).encode()).hexdigest())
+        (truth_dir / "key_fingerprint").write_text(key_fingerprint(self.d))
         Qx, Qy = mul(self.curve, self.d, self.curve.G)
         # Target-side record of the public key: the evaluator trusts this, never the public dir.
         (truth_dir / "public_key.json").write_text(json.dumps({"curve": self.curve.name, "Qx": str(Qx), "Qy": str(Qy)}))

@@ -7,9 +7,19 @@ from lab.common.ec import Curve, Point, add, mul
 
 
 def sign(c: Curve, d: int, z: int, k: int) -> tuple[int, int]:
+    """ECDSA sign. Raises ValueError on a degenerate nonce, exactly like `secp256k1.sign`: k·G at
+    infinity, r == 0 or s == 0 are not signatures, and returning them would put an invalid (r, s) into
+    a corpus or a holdout check."""
     n = c.n
-    r = mul(c, k, c.G)[0] % n
+    R = mul(c, k, c.G)
+    if R is None:
+        raise ValueError("k·G is infinity")
+    r = R[0] % n
+    if r == 0:
+        raise ValueError("r == 0")
     s = pow(k, -1, n) * (z + r * d) % n
+    if s == 0:
+        raise ValueError("s == 0")
     return r, s
 
 

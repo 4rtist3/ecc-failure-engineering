@@ -19,7 +19,6 @@ KHÔNG phải tái hiện CVE-2024-13176: không có build OpenSSL 3.0.15/3.0.16
 và vùng đo chỉ là phép nhân vô hướng (phần ghép r, s nằm ngoài vùng đo).
 """
 
-import hashlib
 import json
 import random
 import subprocess
@@ -29,6 +28,7 @@ from lab.common.curves import Curve, load_d1
 from lab.common.ec import mul
 from lab.common.ecdsa import verify
 from lab.common.environment import REPO_ROOT
+from lab.common.hashing import message_hash, sha256_file
 from lab.track_f.analysis import analyze
 from lab.track_f.environment import calibrated_timer, compiler_command, set_calibrated_timer
 from lab.track_f.experiments.collect_run import _balanced_bits
@@ -45,7 +45,7 @@ def compile_bench(src: Path = BENCH_SRC, out: Path = BENCH_BIN) -> Path:
     """Build the P-256 bench against the system libcrypto (same toolchain as the probe)."""
     out.parent.mkdir(parents=True, exist_ok=True)
     subprocess.run(compiler_command().split() + ["-O2", "-o", str(out), str(src), "-lcrypto"],
-                   check=True, capture_output=True)
+                   check=True, capture_output=True, timeout=300)
     return out
 
 
@@ -88,7 +88,8 @@ def collect_p256(mode: str, bits: str, nonces: list[int], *, trials: int = 30,
     if cal:
         set_calibrated_timer(cal)
     path = write_nonces(nonce_path or NONCE_DIR / f"nonces-{mode}.hex", nonces)
-    proc = subprocess.run([str(exe), mode, str(trials), str(path)], check=True, capture_output=True, text=True)
+    proc = subprocess.run([str(exe), mode, str(trials), str(path)], check=True, capture_output=True, text=True,
+                          timeout=1800)
     rows = []
     for line in proc.stdout.splitlines():
         r = json.loads(line)
@@ -102,13 +103,20 @@ def collect_p256(mode: str, bits: str, nonces: list[int], *, trials: int = 30,
 
 
 def _msg_hash(c: Curve, i: int) -> int:
-    e = int.from_bytes(hashlib.sha256(f"track-f-p256-sig-{i}".encode()).digest(), "big")
-    return e >> max(0, 256 - c.n.bit_length())
+    return message_hash(f"track-f-p256-sig-{i}".encode(), c.n)
 
 
 def verify_points(curve: Curve, nonces: list[int], rows: list[dict]) -> dict:
-    """Independent check: every measured x(k*G) must equal lab/common/ec.py's affine k*G."""
-    bad = [r["trace_id"] for r in rows if mul(curve, nonces[r["trace_id"]], curve.G)[0] != r["x"]]
+    """Independent check: every measured x(k*G) must equal lab/common/ec.py's affine k*G.
+
+    A nonce whose k*G is the point at infinity has no affine x to compare (k ≡ 0 mod n): that row is
+    counted as a mismatch — the check cannot pass for it — never skipped silently.
+    """
+    bad = []
+    for r in rows:
+        ref = mul(curve, nonces[r["trace_id"]], curve.G)
+        if ref is None or ref[0] != r["x"]:
+            bad.append(r["trace_id"])
     return {"checked": len(rows), "mismatches": len(bad), "ok": not bad,
             "reference": "lab/common/ec.py::mul (affine, independent of libcrypto)"}
 
@@ -122,10 +130,14 @@ def verify_signatures(curve: Curve, nonces: list[int], rows: list[dict], *, seed
     idx = [int(i * (len(rows) - 1) / max(1, sample - 1)) for i in range(min(sample, len(rows)))]
     ok = 0
     for i in idx:
-        k = nonces[i]
-        r = rows[i]["x"] % curve.n
+        row = rows[i]
+        k = nonces[row["trace_id"]]  # the nonce of THIS row, not of row number i
+        r = row["x"] % curve.n
         z = _msg_hash(curve, i)
-        s = pow(k, -1, curve.n) * (z + r * d) % curve.n
+        try:
+            s = pow(k, -1, curve.n) * (z + r * d) % curve.n
+        except ValueError:
+            continue  # k ≡ 0 (mod n): no inverse, so no signature exists — counted as not verified
         ok += bool(r and s and verify(curve, Q, z, r, s))
     return {"checked": len(idx), "verified": ok, "ok": ok == len(idx),
             "note": "lab key d (never written to any artifact); r comes from the MEASURED k*G"}
@@ -158,7 +170,7 @@ def run_control(*, n_per_class: int = 100, trials: int = 30, seed: int = 1,
             "zero_msb_bits": zmb,
             "class_definition": (f"class 0 = nonce with its top {zmb} bit(s) zero; class 1 = otherwise"
                                  + (" (exactly the nonce MSB)" if zmb == 1 else "")),
-            "nonces_sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
+            "nonces_sha256": sha256_file(path),
             "backends": {},
         }
         per_mode_rows = {}

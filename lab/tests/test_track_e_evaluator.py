@@ -1,10 +1,10 @@
 """Task 5 — Track E evaluator: dG==Q, fingerprint, and a holdout signature cross-check."""
 
-import hashlib
 import json
 
 from lab.common.curves import load_d1
 from lab.common.ec import mul
+from lab.common.hashing import key_fingerprint
 from lab.common.runner import RunConfig
 from lab.track_e.evaluator.hnp_eval import evaluate_hnp
 
@@ -18,7 +18,7 @@ def _setup(tmp_path, truth_d, cand_d):
     pub.mkdir()
     Q = mul(C, truth_d, C.G)
     (truth / "public_key.json").write_text(json.dumps({"curve": C.name, "Qx": str(Q[0]), "Qy": str(Q[1])}))
-    (truth / "key_fingerprint").write_text(hashlib.sha256(str(truth_d).encode()).hexdigest())
+    (truth / "key_fingerprint").write_text(key_fingerprint(truth_d))
     (pub / "candidate.json").write_text(json.dumps({"d": None if cand_d is None else str(cand_d)}))
     cfg = RunConfig("E", "biased", "synthetic", "toy32", 1, 20, 60.0, "x")
     return pub, truth, cfg

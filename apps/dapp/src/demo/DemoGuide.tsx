@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Card, Icon, type IconName } from "../ui.js";
 import type { View } from "../overview/Overview.js";
-import { DEMO_STEPS, doneCount, type DemoState, type DemoStep } from "./demoScenario.js";
+import { DEMO_STEPS, currentStep, doneCount, isDone, type DemoState, type DemoStep } from "./demoScenario.js";
 
 export interface DemoGuideProps {
   state: DemoState;
@@ -26,7 +26,8 @@ export function DemoGuideButton({ state, onOpen }: { state: DemoState; onOpen: (
   );
 }
 
-/** Side drawer with the scripted steps. It only navigates and explains; every "done" comes from the session. */
+/** Side drawer with the scripted steps. It only navigates and explains; a step is "done" when the session
+ *  observed it, and "presented" when the presenter says they already showed it. */
 export function DemoGuide({ state, open, onClose, onNavigate, onMarkDone, onRestart }: DemoGuideProps) {
   const [active, setActive] = useState(0);
   const done = doneCount(state);
@@ -34,8 +35,8 @@ export function DemoGuide({ state, open, onClose, onNavigate, onMarkDone, onRest
 
   useEffect(() => {
     if (!open) return;
-    const first = DEMO_STEPS.findIndex((st) => !st.done(state));
-    setActive(first === -1 ? DEMO_STEPS.length - 1 : first);
+    const { index } = currentStep(state); // first step that is neither observed nor presented
+    setActive(index === -1 ? DEMO_STEPS.length - 1 : index);
   }, [open]); // eslint-disable-line react-hooks/exhaustive-deps -- only when the drawer opens
 
   useEffect(() => {
@@ -47,8 +48,9 @@ export function DemoGuide({ state, open, onClose, onNavigate, onMarkDone, onRest
 
   if (!open) return null;
   const step = DEMO_STEPS[active];
-  const state_ = (s: DemoStep) => (s.done(state) ? "done" : "todo");
-  const next = DEMO_STEPS.slice(active + 1).find((s) => !s.done(state)) ?? null;
+  const stateOf = (s: DemoStep): "done" | "presented" | "todo" =>
+    s.done(state) ? "done" : state.presented.includes(s.id) ? "presented" : "todo";
+  const next = DEMO_STEPS.slice(active + 1).find((s) => !isDone(state, s)) ?? null;
 
   return (
     <div className="drawer-root" role="dialog" aria-modal="true" aria-label="Kịch bản demo" data-testid="demo-drawer">
@@ -58,23 +60,23 @@ export function DemoGuide({ state, open, onClose, onNavigate, onMarkDone, onRest
           <div>
             <div className="eyebrow">Kịch bản demo · 15–20 phút</div>
             <h2>Kịch bản demo <span className="mono" data-testid="demo-progress-drawer">{done}/{total}</span></h2>
-            <p className="muted small">Mỗi bước tự đánh dấu xong khi phiên làm việc thật sự đạt được nó.</p>
+            <p className="muted small">Mỗi bước tự đánh dấu xong khi phiên làm việc thật sự đạt được nó; “Đánh dấu đã trình bày” chỉ ghi nhận người trình bày đã nói tới bước đó, không thay thế bằng chứng.</p>
           </div>
           <button type="button" className="icon-btn" onClick={onClose} aria-label="Đóng kịch bản"><Icon name="x" size={16} /></button>
         </header>
 
         <div className="guide-progress" aria-hidden="true">
           {DEMO_STEPS.map((s, i) => (
-            <span key={s.id} className={`guide-seg ${s.done(state) ? "done" : ""} ${i === active ? "active" : ""}`} />
+            <span key={s.id} className={`guide-seg ${stateOf(s) === "done" ? "done" : stateOf(s) === "presented" ? "presented" : ""} ${i === active ? "active" : ""}`} />
           ))}
         </div>
 
         <ol className="guide-list">
           {DEMO_STEPS.map((s, i) => (
             <li key={s.id}>
-              <button type="button" className={`guide-step ${i === active ? "active" : ""}`} data-state={state_(s)}
+              <button type="button" className={`guide-step ${i === active ? "active" : ""}`} data-state={stateOf(s)}
                       aria-current={i === active ? "step" : undefined} onClick={() => setActive(i)} data-testid={`demo-step-${s.id}`}>
-                <span className="guide-num">{s.done(state) ? "✓" : i + 1}</span>
+                <span className="guide-num">{stateOf(s) === "todo" ? i + 1 : "✓"}</span>
                 <span className="guide-text"><b>{s.title}</b><small>{s.line}</small></span>
               </button>
             </li>
@@ -94,8 +96,8 @@ export function DemoGuide({ state, open, onClose, onNavigate, onMarkDone, onRest
               <button type="button" className="btn btn-primary btn-sm" onClick={() => { onNavigate(step.view); onClose(); }}>
                 <Icon name="arrow" size={14} /> Đến trang
               </button>
-              {!step.done(state) && (
-                <button type="button" className="btn btn-sm" onClick={() => onMarkDone(step.id)}>Đánh dấu đã xong</button>
+              {!isDone(state, step) && (
+                <button type="button" className="btn btn-sm" onClick={() => onMarkDone(step.id)}>Đánh dấu đã trình bày</button>
               )}
               {next && (
                 <button type="button" className="btn btn-ghost btn-sm" onClick={() => setActive(DEMO_STEPS.indexOf(next))}>
@@ -119,14 +121,14 @@ const VIEWS: Record<View, string> = {
   overview: "Tổng quan", market: "Thị trường", swap: "Giao dịch", liquidity: "Thanh khoản", history: "Lịch sử lệnh", lab: "Kết quả lab",
 };
 
-/** Small inline card for the overview: "the script exists, open it". */
+/** Small inline card for the overview: "the script exists, open it". The count and the list come from DEMO_STEPS. */
 export function DemoCard({ state, onOpen }: { state: DemoState; onOpen: () => void }) {
   const done = doneCount(state);
   return (
     <Card label="demo-card" title={<><Icon name="play" size={16} /> Kịch bản demo có sẵn</>}
-          description="Bảy bước: kết nối ví → token lab → quote → ký & gửi → xác nhận → tấn công bản lỗi → đổi parameter, tấn công lại thất bại. Mỗi bước có lời dẫn và trang cần mở.">
+          description={`${DEMO_STEPS.length} bước: ${DEMO_STEPS.map((s) => s.title).join(" → ")}. Mỗi bước có lời dẫn và trang cần mở.`}>
       <div className="demo-strip" aria-hidden="true">
-        {DEMO_STEPS.map((s) => <span key={s.id} className={`guide-seg ${s.done(state) ? "done" : ""}`} title={s.title} />)}
+        {DEMO_STEPS.map((s) => <span key={s.id} className={`guide-seg ${s.done(state) ? "done" : state.presented.includes(s.id) ? "presented" : ""}`} title={s.title} />)}
       </div>
       <div className="row" style={{ marginBottom: 0 }}>
         <button type="button" className="btn btn-primary" onClick={onOpen}><Icon name="play" size={16} /> Mở kịch bản</button>
@@ -135,4 +137,3 @@ export function DemoCard({ state, onOpen }: { state: DemoState; onOpen: () => vo
     </Card>
   );
 }
-

@@ -47,4 +47,20 @@ describe("useOrderPoll (UI05/UI06)", () => {
     await act(async () => { await result.current.refresh(); });
     expect(fetchMock.mock.calls.every((c) => c[0] === `http://api/orders/${H}`)).toBe(true);
   });
+
+  it("N02: seeds the status the backend already reported, and a new hash never inherits the old order's state", async () => {
+    const fetchMock = vi.fn(async (url: string) => res(url.endsWith(H) ? "submitted" : "confirmed"));
+    vi.stubGlobal("fetch", fetchMock);
+    const { result, rerender } = renderHook(
+      ({ hash, initial }: { hash: string; initial?: string }) =>
+        useOrderPoll(hash, "http://api", { baseMs: 5, maxMs: 10, initialStatus: initial }),
+      { initialProps: { hash: H, initial: "validated" } as { hash: string; initial?: string } },
+    );
+    expect(result.current.status).toBe("validated"); // what the 202 said — not "received"
+    await waitFor(() => expect(result.current.status).toBe("submitted"));
+    rerender({ hash: T, initial: "received" });
+    await waitFor(() => expect(result.current.status).toBe("confirmed"));
+    expect(result.current.txHash).toBeNull();
+    expect(result.current.offline).toBe(false);
+  });
 });

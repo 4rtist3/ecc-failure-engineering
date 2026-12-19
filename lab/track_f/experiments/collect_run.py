@@ -5,12 +5,11 @@ CSPRNG; the seed is public reproducibility provenance) and is recorded in truth;
 fixed before the run and stored in the manifest.
 """
 
-import hashlib
-import json
 import random
 from datetime import UTC, datetime
 from pathlib import Path
 
+from lab.common.hashing import sha256_file
 from lab.track_f.collector import collect
 from lab.track_f.environment import describe_timing_host
 
@@ -34,7 +33,7 @@ def collect_dataset(target: str, n_per_class: int, scale: int, seed: int, truth_
 
     host = describe_timing_host()
     manifest = {
-        "build": hashlib.sha256((truth_dir / "class_bits").read_bytes()).hexdigest()[:12] + "+" + host["compiler"],
+        "build": sha256_file(truth_dir / "class_bits")[:12] + "+" + host["compiler"],
         "host": host["host"],
         "time": datetime.now(UTC).isoformat(),
         "source": target,

@@ -1,9 +1,10 @@
 """L06 (full) — portfolio reproducibility report, aggregated only from real artifacts.
 
-Reads run manifests under runs/, the CVE dossiers under data/public-corpus/D7/, and the
-corpus registry. It surfaces only whitelisted manifest fields (run_id/track/profile/status/
-outcome) — never raw observation payloads — so no private key can leak (same invariant as
-lab/reporting/report.py). Runs with status failed/timed_out/cancelled are shown, not hidden.
+Reads the committed run index (`evidence/run-index.json`, written by `evidence/extract_evidence.py`
+from `runs/**/manifest.json`), the CVE dossiers under data/public-corpus/D7/, and the corpus registry.
+It surfaces only whitelisted manifest fields (run_id/track/profile/status/outcome) — never raw
+observation payloads — so no private key can leak (same invariant as lab/reporting/report.py). Runs
+with status failed/timed_out/cancelled are shown, not hidden.
 """
 
 import json
@@ -12,6 +13,10 @@ from pathlib import Path
 
 _RUN_FIELDS = ("run_id", "track", "profile", "status", "outcome", "sample_count", "controls", "created_at",
                "source_type", "curve", "build", "attack_succeeded")
+
+
+#: Committed projection of `runs/**/manifest.json` — the report reads this, never `runs/` itself.
+RUN_INDEX = Path("evidence") / "run-index.json"
 
 
 def scan_runs(runs_root: Path) -> list[dict]:
@@ -43,6 +48,36 @@ def scan_runs(runs_root: Path) -> list[dict]:
 
 _ATTACK_PASSED = frozenset({"recovered", "bypassed", "accepted_invalid", "detected"})
 _ATTACK_FAILED = frozenset({"not_recovered", "blocked", "enforced", "not_detected"})
+
+
+def write_run_index(runs_root: Path, out: Path, git_commit: str = "unknown") -> dict:
+    """Write the committed run index: one whitelisted row per run, failures included.
+
+    `runs/` is gitignored, so the report cannot depend on it and still be reproducible from a clean
+    clone. This file is the bridge: `evidence/extract_evidence.py` writes it from the live runs, and
+    `lab.reporting.thesis` / `portfolio` read it. Rows are exactly what `scan_runs` returns, so both
+    paths agree by construction and no observation payload (let alone a key) can reach the index.
+    """
+    rows = scan_runs(runs_root)
+    doc = {"schema": "ecc-ra/run-index/1",
+           "source": "runs/**/manifest.json — chỉ trường được phép (không payload quan sát)",
+           "git_commit": git_commit,
+           "count": len(rows),
+           "runs": rows}
+    out = Path(out)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(doc, indent=2, ensure_ascii=False) + "\n")
+    return doc
+
+
+def load_run_index(path: Path) -> list[dict] | None:
+    """Rows of the committed run index, or None when it has not been extracted yet."""
+    try:
+        doc = json.loads(Path(path).read_text())
+    except (OSError, ValueError):
+        return None
+    rows = doc.get("runs") if isinstance(doc, dict) else None
+    return rows if isinstance(rows, list) else None
 
 
 def _attack_succeeded_from_outcome(m: dict) -> bool | None:
@@ -81,12 +116,12 @@ def _table(headers: list[str], rows: list[list[str]]) -> str:
     return head + body
 
 
-def build_report(runs_root: Path, d7_dir: Path, registry_path: Path) -> str:
-    runs = scan_runs(runs_root)
+def build_report(runs: list[dict], d7_dir: Path, registry_path: Path) -> str:
+    """`runs` = rows from `scan_runs` (live) or `load_run_index` (committed) — same shape either way."""
     tsum = track_summary(runs)
     csum = cve_summary(d7_dir)
     parts = ["# Portfolio reproducibility report (L06)",
-             "\nTổng hợp **chỉ từ artifact thật** (`runs/`, `data/public-corpus/`). Hiện cả run "
+             "\nTổng hợp **chỉ từ artifact thật** (`evidence/run-index.json`, `data/public-corpus/`). Hiện cả run "
              "failed/timed_out. Không chứa private key — chỉ trạng thái/fingerprint."]
     # Runs by track (includes non-completed)
     parts.append("\n## Runs theo track\n")
@@ -114,12 +149,23 @@ def _figures_markdown(fig_dir: Path) -> str:
     return "\n\n".join(f"![{p.stem}](figures/{p.name})" for p in sorted(fig_dir.glob("*.png")))
 
 
+def committed_runs(root: Path) -> list[dict]:
+    """The committed run index — the only run source the generated documents may use.
+
+    `runs/` is gitignored, so a document that scanned it could not be rebuilt from a clean clone.
+    """
+    rows = load_run_index(Path(root) / RUN_INDEX)
+    if rows is None:
+        raise FileNotFoundError(f"chưa có {Path(root) / RUN_INDEX} — chạy `python evidence/extract_evidence.py`")
+    return rows
+
+
 def write_report(root: Path, out: Path | None = None) -> Path:
     out = out or root / "docs" / "report" / "portfolio.md"
     out.parent.mkdir(parents=True, exist_ok=True)
     from lab.reporting.charts import write_charts
     write_charts(root)
-    text = build_report(root / "runs", root / "data" / "public-corpus" / "D7",
+    text = build_report(committed_runs(root), root / "data" / "public-corpus" / "D7",
                         root / "data" / "public-corpus" / "registry.json")
     figs = _figures_markdown(root / "docs" / "report" / "figures")
     if figs:

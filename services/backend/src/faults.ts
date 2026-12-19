@@ -17,6 +17,7 @@ export type TimingBuild = "vuln" | "fixed";
 
 export interface ReceiverFault { validate_point: boolean }
 export interface SignerFault { nonce: NonceMode; zero_msb_bits: number; curve: string; samples: number }
+/** `check_range` is always true in a loaded profile: the recovery routine enforces the range itself. */
 export interface VerifierFault { enforce_low_s: boolean; check_range: boolean }
 export interface TimingFault { build: TimingBuild }
 
@@ -38,7 +39,11 @@ export function controlsOff(f: Omit<FaultParams, "disabled_controls" | "profile"
   const off = new Set<string>();
   if (!f.receiver.validate_point) off.add("SEC-C01");
   if (f.signer.nonce !== "deterministic") off.add("SEC-N01");
-  if (!(f.verifier.enforce_low_s && f.verifier.check_range)) off.add("SEC-V01");
+  // SEC-V01 follows `enforce_low_s` ONLY. `check_range` cannot switch anything off: the signature
+  // recovery routine rejects r, s ∉ [1, n−1] unconditionally (recoverWithPolicy refuses a policy
+  // that claims otherwise), so deriving "off" from it would let a profile claim a control the code
+  // still enforces. parseProfile refuses `check_range: false` outright for the same reason.
+  if (!f.verifier.enforce_low_s) off.add("SEC-V01");
   if (f.timing.build !== "fixed") off.add("SEC-F01");
   return off;
 }
@@ -122,6 +127,9 @@ export function parseProfile(text: string, name: Profile): FaultParams {
   const zero = int(signer, "zero_msb_bits", "signer");
   if (nonce === "deterministic" && zero !== 0) throw new Error("deploy/profiles: a deterministic nonce cannot declare zero_msb_bits > 0");
   if (!(zero >= 0 && zero <= 32)) throw new Error("deploy/profiles: signer.zero_msb_bits must be in [0, 32]");
+  // SEC-N01 off must be a real bias: with 0 bits the lab wallet would sign deterministically
+  // (signerPolicyOf refuses that combination too) while the profile still declares the control off.
+  if (nonce === "msb_zero" && zero < 1) throw new Error("deploy/profiles: signer.nonce msb_zero needs zero_msb_bits >= 1");
   const samples = int(signer, "samples", "signer");
   const curve = signer.curve;
   if (samples <= 0 || typeof curve !== "string" || !curve) throw new Error("deploy/profiles: signer.samples > 0 and signer.curve are required");
@@ -131,11 +139,21 @@ export function parseProfile(text: string, name: Profile): FaultParams {
   if (!Array.isArray(declared) || !declared.every((c) => typeof c === "string")) {
     throw new Error("deploy/profiles: disabled_controls must be a list of control IDs");
   }
+  const verifierFault = {
+    enforce_low_s: bool(verifier, "enforce_low_s", "verifier"),
+    check_range: bool(verifier, "check_range", "verifier"),
+  };
+  // SEC-V01: the range check cannot be switched off — the recovery routine rejects r, s ∉ [1, n−1]
+  // unconditionally (recoverWithPolicy refuses such a policy), so a profile declaring it off would
+  // claim a control the code still enforces. Refuse the profile instead of publishing the lie.
+  if (!verifierFault.check_range) {
+    throw new Error("deploy/profiles: verifier.check_range cannot be false — the signature recovery routine rejects out-of-range r/s unconditionally");
+  }
   const f: FaultParams = {
     profile: name,
     receiver: { validate_point: bool(receiver, "validate_point", "receiver") },
     signer: { nonce: nonce as NonceMode, zero_msb_bits: zero, curve, samples },
-    verifier: { enforce_low_s: bool(verifier, "enforce_low_s", "verifier"), check_range: bool(verifier, "check_range", "verifier") },
+    verifier: verifierFault,
     timing: { build: build as TimingBuild },
     disabled_controls: [...new Set(declared)].sort(),
   };
@@ -154,6 +172,9 @@ export function loadFaults(profile: Profile, dir: string = process.env.PROFILES_
  * SEC-V01 (verifier policy) is ONE control with two enforcement points, both driven by the same
  * `verifier.*` section: the order-signature verifier (low-s + range) and the JWT ES256 verifier
  * (canonical signature). No separate control ID exists for JWT (R4).
+ *
+ * `orderRange` is true for every loaded profile — the range check cannot be switched off (see
+ * controlsOff), so it can never report a control as off that the code still enforces.
  */
 export interface VerifierPolicy { orderLowS: boolean; orderRange: boolean; jwtCanonical: boolean }
 export const verifierPolicy = (f: Pick<FaultParams, "verifier">): VerifierPolicy => ({

@@ -5,11 +5,9 @@ order nonce / orderHash on-chain (see contracts/test/trackg/Replay.t.sol).
 """
 
 import json
-
-from lab.common.paths import new_run_dir
-from datetime import UTC, datetime
 from pathlib import Path
 
+from lab.common.paths import new_run_dir
 from lab.track_g.adapters import lax_evm, profile_evm, strict_evm
 from lab.track_g.evaluator.acceptance import matrix
 from lab.track_g.mutations.gen_mutations import generate
@@ -22,7 +20,7 @@ def run_policy(profile: str, runs_root: Path | None = None) -> dict:
 
     par = load_profile(profile)
     fx = generate()
-    rows = matrix(fx, {profile: (lambda f, _p=par: profile_evm(f, enforce_low_s=_p.verifier.enforce_low_s, check_range=_p.verifier.check_range))})
+    rows = matrix(fx, {profile: (lambda f, _p=par: profile_evm(f, enforce_low_s=_p.verifier.enforce_low_s))})
     expected = {f["id"]: f["expected_policy"] for f in fx}
     accepted_invalid = sorted(r["fixture_id"] for r in rows if expected[r["fixture_id"]] == "reject" and r["verdict"] == "accept")
     regressed = sorted(r["fixture_id"] for r in rows if expected[r["fixture_id"]] == "accept" and r["verdict"] != "accept")

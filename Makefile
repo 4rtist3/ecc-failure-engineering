@@ -1,4 +1,4 @@
-.PHONY: images image-lab image-foundry image-backend image-edge image-openssl images-ensure track-f-openssl sol-libs test test-py-c test-sol-c test-ts-c test-host doctor test-ts test-py test-sol test-slow test-m5 test-m6 test-dapp test-m7 test-m8 test-m9 test-eplus test-dapp-e2e chain-down chain-reset test-chain db-up db-down test-backend test-backend-smoke chain-up seed-secrets compose-env print-compose lab-config lab-down lab-logs verify-images seed-demo smoke lab-switch cycle run-track report reset-demo dashboard
+.PHONY: images image-lab image-foundry image-backend image-edge image-openssl images-ensure track-f-openssl sol-libs test test-py-c test-sol-c test-ts-c test-host doctor test-ts test-py test-sol test-slow test-m4 test-m5 test-m6 test-dapp test-m7 test-m8 test-m9 test-eplus test-dapp-e2e test-all chain-down chain-reset test-chain db-up db-down test-backend test-backend-smoke chain-up seed-secrets compose-env print-compose lab-config lab-up lab-down lab-logs verify-images seed-demo smoke lab-switch cycle run-track report reset-demo dashboard
 
 doctor:
 	@bash scripts/doctor/doctor.sh
@@ -155,6 +155,10 @@ export SWAP_PROFILE = $(PROFILE)
 export COMPOSE_PROJECT_NAME = ecclab-$(shell echo $(PROFILE) | tr A-Z a-z)
 export UIDGID
 export GIT_COMMIT ?= $(shell git rev-parse HEAD 2>/dev/null || echo unknown)
+# EDGE_PORT is read by a RECIPE, not by make: scripts/ops/lab-switch.sh healthchecks
+# https://127.0.0.1:${EDGE_PORT:-8443}, so `make lab-switch EDGE_PORT=9443` would probe the wrong port unless the
+# variable is exported into the recipe environment (an unset port exports empty → the `:-8443` default applies).
+export EDGE_PORT
 # sudo resets the environment, so nothing reaches compose through it when DOCKER falls back to `sudo docker`:
 # the project name goes on the command line and the interpolation values through an env file (compose-env,
 # refreshed before every compose call). Same values on the `docker` path (the shell env wins, and agrees).
@@ -184,6 +188,11 @@ lab-config: compose-env
 lab-up: seed-secrets sol-libs lab-config
 	# the lab evidence bundle directory must exist and belong to the operator BEFORE compose mounts it (see edge.yml)
 	@mkdir -p apps/dapp/public/lab && $(OWN) apps/dapp/public/lab
+	# runs/ is bind-mounted read-write into lab-runner (stack.yml) and read-only into dashboard: Docker would create a
+	# missing source as root:root, and the non-root lab-runner could then not write a single run. Nothing under runs/
+	# is in git (`runs/*` is ignored; `!runs/.gitkeep` only un-ignores the placeholder, it was never added), so a
+	# fresh clone has NO runs/ — this mkdir is what creates it, and it repairs ownership after a `sudo make lab-up`.
+	@mkdir -p runs && $(OWN) runs
 	# build FIRST, then read image ids: the manifest must attest to the image that actually runs, not a previous build
 	$(COMPOSE) build
 	# The digests must reach compose through the env FILE: when DOCKER falls back to `sudo docker`, sudo resets the

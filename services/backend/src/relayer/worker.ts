@@ -2,7 +2,7 @@ import type { Hex } from "viem";
 import type { AppConfig } from "../config.js";
 import { claim, complete, fail } from "../db/jobs.js";
 import { getOrderById, transition } from "../db/orders.js";
-import type { Db } from "../db/pool.js";
+import { withTransaction, type Db } from "../db/pool.js";
 import type { SignedOrder } from "../orders/validate.js";
 import type { RelayRpc } from "./rpc.js";
 
@@ -13,7 +13,7 @@ export interface WorkerDeps {
   workerId: string;
   leaseMs: number;
   /** test-only crash injection points */
-  crashAt?: "after_claim" | "after_persist";
+  crashAt?: "after_claim" | "mid_persist" | "after_persist";
 }
 
 export const RELAYER_LOCK_ID = 42001;
@@ -63,7 +63,8 @@ async function allocateGasNonce(deps: WorkerDeps): Promise<number> {
 
 /**
  * One relay step: chain guard → claim → retry cap → (reuse persisted attempt | simulate → sign → persist) → broadcast.
- * The signed raw tx is stored before broadcast so a restart re-sends the same tx, same gasNonce.
+ * The signed raw tx is stored before broadcast (attempt row + orders.tx_hash in ONE transaction) so a
+ * restart re-sends the same tx, same gasNonce.
  */
 export async function runOnce(deps: WorkerDeps): Promise<"idle" | "submitted" | "rejected" | "pending_unknown" | "wrong_chain"> {
   const { db, rpc, cfg } = deps;
@@ -76,17 +77,26 @@ export async function runOnce(deps: WorkerDeps): Promise<"idle" | "submitted" | 
     await complete(db, job.id);
     return "idle";
   }
+  const existing = await db.query(
+    "SELECT tx_hash, raw_tx FROM transaction_attempts WHERE order_id = $1 AND genesis_hash = $2 ORDER BY id DESC LIMIT 1",
+    [row.id, cfg.genesisHash.toLowerCase()],
+  );
   if (job.retries >= MAX_RETRIES) {
+    if (existing.rowCount) {
+      // A job counter can only give up on an order that never reached the signing step. Once an attempt
+      // exists its transaction may be in flight, so the order goes to `pending_unknown` and reconcile
+      // settles it from chain facts (receipt, fee-bumped replacement, or `dropped`) — instead of calling
+      // it `rejected` while the swap can still land, and instead of leaking the gas nonce the attempt holds.
+      await transition(db, row.id, ["validated"], "pending_unknown", "relay retries exhausted after a signed attempt; settled from the chain");
+      await complete(db, job.id);
+      return "pending_unknown";
+    }
     await transition(db, row.id, ["validated"], "rejected", `relay retries exhausted (${job.retries})`);
     await fail(db, job.id, "retries exhausted");
     return "rejected";
   }
   const { order, signature } = toSignedOrder(row.payload);
 
-  const existing = await db.query(
-    "SELECT tx_hash, raw_tx FROM transaction_attempts WHERE order_id = $1 AND genesis_hash = $2 ORDER BY id DESC LIMIT 1",
-    [row.id, cfg.genesisHash.toLowerCase()],
-  );
   let raw: Hex;
   let hash: Hex;
   if (existing.rowCount) {
@@ -102,12 +112,18 @@ export async function runOnce(deps: WorkerDeps): Promise<"idle" | "submitted" | 
     const signed = await rpc.signTransaction(order, signature, gasNonce);
     raw = signed.raw;
     hash = signed.hash;
-    await db.query(
-      `INSERT INTO transaction_attempts (order_id, chain_id, genesis_hash, tx_hash, gas_nonce, sender, raw_tx, gas_price)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
-      [row.id, cfg.chainId, cfg.genesisHash.toLowerCase(), hash, gasNonce, rpc.sender.toLowerCase(), raw, signed.gasPrice.toString()],
-    );
-    await db.query("UPDATE orders SET tx_hash = $2, updated_at = now() WHERE id = $1", [row.id, hash]);
+    // One transaction: the attempt row and the order's tx_hash must appear together or not at all.
+    // A crash between the two writes (mid_persist) rolls both back, so a restart re-signs instead of
+    // broadcasting a tx the order row does not know about.
+    await withTransaction(db, async (tx) => {
+      await tx.query(
+        `INSERT INTO transaction_attempts (order_id, chain_id, genesis_hash, tx_hash, gas_nonce, sender, raw_tx, gas_price)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+        [row.id, cfg.chainId, cfg.genesisHash.toLowerCase(), hash, gasNonce, rpc.sender.toLowerCase(), raw, signed.gasPrice.toString()],
+      );
+      if (deps.crashAt === "mid_persist") crash();
+      await tx.query("UPDATE orders SET tx_hash = $2, updated_at = now() WHERE id = $1", [row.id, hash]);
+    });
     if (deps.crashAt === "after_persist") crash();
   }
 

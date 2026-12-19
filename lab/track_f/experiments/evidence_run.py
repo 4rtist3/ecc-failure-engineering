@@ -14,7 +14,6 @@ Raw trace KHÔNG được ghi vào `runs/`: chúng chứa bit lớp (truth). Tru
 """
 
 import argparse
-import hashlib
 import json
 import math
 from pathlib import Path
@@ -26,13 +25,14 @@ from lab.track_f.collector import compile_probe
 from lab.track_f.environment import calibrated_timer, describe_timing_host, set_calibrated_timer
 from lab.track_f.experiments.collect_run import collect_dataset
 from lab.track_f.experiments.fixed.run_fixed import retest
+from lab.common.hashing import sha256_file
 from lab.track_f.holdout import heldout_report
 from lab.track_f.p256_control import run_control
 from lab.track_f.translator import identify_leak
 
 
 def _sha(path: Path) -> str:
-    return hashlib.sha256(path.read_bytes()).hexdigest()
+    return sha256_file(path)
 
 
 def quantization(traces: list[dict], tick_ns: int) -> dict:

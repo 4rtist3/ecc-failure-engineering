@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import Fastify, { type FastifyInstance } from "fastify";
+import Fastify, { LogController, type FastifyInstance } from "fastify";
 import type { Logger } from "pino";
 import type { PublicClient } from "viem";
 import type { AppConfig } from "../config.js";
@@ -15,7 +15,7 @@ import { rateLimitOrders, type RateLimit } from "./limits.js";
 import { corsLocal } from "./cors.js";
 import { configRoutes } from "./routes/config.js";
 import { healthRoutes } from "./routes/health.js";
-import type { Telemetry } from "../telemetry.js";
+import { redactSecrets, type Telemetry } from "../telemetry.js";
 import { quoteRoutes } from "./routes/quote.js";
 
 export interface AppDeps {
@@ -44,6 +44,11 @@ export function buildApp(deps: AppDeps): FastifyInstance {
     ...(deps.logger ? { loggerInstance: deps.logger } : { logger: false }),
     genReqId: () => randomUUID(),
     bodyLimit: BODY_LIMIT_BYTES,
+    // Fastify's own request log writes `{ req }` — the raw URL with its query string, and whatever the
+    // logger's serializer keeps of the request. The one-event-per-response telemetry record below (route
+    // template, never the raw URL) is the request log, so the default one is off: no query string,
+    // header or body can reach the log through it.
+    logController: new LogController({ disableRequestLogging: true }),
     // Exactly ONE trusted hop (the nginx edge, which sets X-Forwarded-For to the real peer). Never `true`: that trusts
     // a client-forged left-most chain and lets an attacker pick its own rate-limit bucket.
     trustProxy: trustOneHop,
@@ -60,7 +65,22 @@ export function buildApp(deps: AppDeps): FastifyInstance {
   app.setNotFoundHandler((req, reply) => sendError(req, reply, 404, "NOT_FOUND", "route not found"));
   app.setErrorHandler((err: any, req, reply) => {
     const status = typeof err.statusCode === "number" && err.statusCode >= 400 && err.statusCode < 500 ? err.statusCode : 500;
-    if (status === 500) return sendError(req, reply, 500, "TEMPORARILY_UNAVAILABLE", "internal error");
+    if (status === 500) {
+      // An unhandled error is logged before the response goes out. Never the body or the headers: the
+      // routed path, the request id and the error, scrubbed by the telemetry redactor (a message can
+      // quote a DSN or a hex blob).
+      req.log.error(
+        {
+          request_id: req.id,
+          method: req.method,
+          route: req.routeOptions?.url ?? "unmatched",
+          status,
+          err: redactSecrets({ name: err?.name, message: err?.message, code: err?.code }),
+        },
+        "unhandled error",
+      );
+      return sendError(req, reply, 500, "TEMPORARILY_UNAVAILABLE", "internal error");
+    }
     return sendError(req, reply, status, "INVALID_REQUEST", "invalid request");
   });
   configRoutes(app, deps.cfg);

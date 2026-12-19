@@ -14,11 +14,15 @@ export interface ReviewPanelProps {
   onApprove: () => void;
   onSign: () => void;
   onReject: () => void;
+  /** After signing: start a fresh order (the signed one can no longer be edited, only re-sent). */
+  onNewOrder?: () => void;
 }
 
 /** U03/UI03/UI04: show order details, approve as a SEPARATE step (only if allowance is short),
- * sign typed-data, and handle user reject without ever showing "submitted". */
+ * sign typed-data, and handle user reject without ever showing "submitted".
+ * Once signed, the panel is read-only: it renders the signed snapshot and offers only "Lệnh mới". */
 export function ReviewPanel(p: ReviewPanelProps) {
+  const signed = p.signState === "signed";
   const needsApprove = p.allowance !== null && p.allowance < p.order.amountIn && p.approveState !== "done";
   const checking = p.allowance === null;
   const minOut = p.minOutLabel ?? p.order.minOut;
@@ -32,22 +36,31 @@ export function ReviewPanel(p: ReviewPanelProps) {
         <dt>Tối thiểu nhận</dt><dd className="mono" data-testid="min-out">{minOut}</dd>
         <dt>Hạn</dt><dd className="mono" data-testid="deadline">{p.order.deadline}</dd>
       </dl>
-      {checking && <p className="muted" data-testid="allowance-loading">Đang đọc allowance trên chain…</p>}
-      {needsApprove ? (
-        <>
-          <button type="button" className="btn btn-primary" onClick={p.onApprove} disabled={p.approveState === "pending"}>
-            {p.approveState === "pending" ? "Đang chờ receipt approve…" : "Approve Router"}
-          </button>
-          <p className="muted">Approve đúng lượng {p.amountInLabel ?? p.order.amountIn.toString()} cho Router, không cấp max.</p>
-        </>
+      {signed && <p className="muted" data-testid="signed-snapshot">Các giá trị trên là snapshot đã ký — không thể sửa; gửi lại chính lệnh này là idempotent.</p>}
+      {!signed && checking && <p className="muted" data-testid="allowance-loading">Đang đọc allowance trên chain…</p>}
+      {signed ? (
+        <div className="row" style={{ marginBottom: 0 }}>
+          {p.onNewOrder && <button type="button" className="btn btn-ghost" onClick={p.onNewOrder}>Lệnh mới</button>}
+        </div>
       ) : (
-        <button type="button" className="btn btn-primary" onClick={p.onSign} disabled={p.signState === "pending" || checking}>
-          {p.signState === "pending" ? "Đang chờ ký trong ví…" : "Ký lệnh"}
-        </button>
+        <>
+          {needsApprove ? (
+            <>
+              <button type="button" className="btn btn-primary" onClick={p.onApprove} disabled={p.approveState === "pending"}>
+                {p.approveState === "pending" ? "Đang chờ receipt approve…" : "Approve Router"}
+              </button>
+              <p className="muted">Approve đúng lượng {p.amountInLabel ?? p.order.amountIn.toString()} cho Router, không cấp max.</p>
+            </>
+          ) : (
+            <button type="button" className="btn btn-primary" onClick={p.onSign} disabled={p.signState === "pending" || checking}>
+              {p.signState === "pending" ? "Đang chờ ký trong ví…" : "Ký lệnh"}
+            </button>
+          )}
+          <div className="row" style={{ marginBottom: 0 }}>
+            <button type="button" className="btn btn-ghost" onClick={p.onReject}>Hủy</button>
+          </div>
+        </>
       )}
-      <div className="row" style={{ marginBottom: 0 }}>
-        <button type="button" className="btn btn-ghost" onClick={p.onReject}>Hủy</button>
-      </div>
       {p.error && <p className="alert" role="alert" data-testid="review-error">{p.error}</p>}
       {p.signState === "rejected" && <p className="alert" role="alert" data-testid="sign-rejected">Bạn đã hủy ký — chưa gửi lệnh.</p>}
     </section>

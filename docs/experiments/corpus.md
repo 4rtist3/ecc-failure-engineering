@@ -1,6 +1,6 @@
 # Corpus công khai D1–D8 — phép đo và trạng thái (18/12/2026)
 
-> Bản ghi của phiên 18/12/2026 (nhánh `revised-alignment`, chưa commit). Tài liệu này chỉ nói về
+> Bản ghi của phiên 18/12/2026 (nhánh `polish-2026-12-18`). Tài liệu này chỉ nói về
 > **D8 (low-entropy/PRNG)**, **D6 (timestamp + đo xen kẽ)** và **D2 (`cpu_cycles`/`cpu_seconds`/`memory_bytes`)**;
 > các corpus còn lại giữ nguyên như `docs/spec/README.md` mô tả.
 
@@ -40,7 +40,7 @@ quy ước `h/r/s` dạng chuỗi thập phân:
   dùng đúng bộ sinh yếu đó nhưng đầu ra đủ 256 bit, và `csprng_rfc6979` là bản cài đặt đúng; cả hai đều không
   thu hồi được khóa.
 - Việc khôi phục **state** của MT19937 là một đường tấn công khác và **không** được tuyên bố ở đây.
-- Kích thước file: 4 337 / 3 089 / 3 081 / 4 256 / 4 231 byte (theo thứ tự bảng trên).
+- Kích thước file: 4 446 / 3 198 / 3 190 / 4 365 / 4 340 byte (theo thứ tự bảng trên).
 
 Tái sinh: `python -m lab.corpus.d8_low_entropy` (trong container `ecclab/lab`).
 

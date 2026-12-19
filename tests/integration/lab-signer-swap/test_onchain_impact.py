@@ -26,8 +26,7 @@ from lab.common.curves import load_d1
 from lab.common.eip712 import swap_order_digest
 from lab.track_e.hnp import biased_signatures, recover_msb
 
-# anvil's well-known PUBLIC dev keys (same ones scripts/chain/{reset,smoke}.sh use).
-PK_DEPLOYER = "0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80"
+# anvil's well-known PUBLIC dev key (the same one scripts/chain/{reset,smoke}.sh use).
 PK_RELAYER = "0x5de4111afa1a4b94908f83103eb1f1706367c2e68ca870fc3fb9a804cdab365a"
 ONE_ETH = 10**18
 AMOUNT_IN = 10**18  # 1 LBA (tokenA has 18 decimals)

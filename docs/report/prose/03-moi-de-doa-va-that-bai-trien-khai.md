@@ -38,11 +38,11 @@ Một profile là **một file tham số** duy nhất mà operator chỉnh để
 | `D_missing_validation` | `SEC-C01` — kiểm tra điểm đầu vào của receiver ECDH | D | `recovered` | `blocked` |
 | `E_nonce_bias` | `SEC-N01` — nonce ký xác định, không thiên lệch | E | `recovered` | `blocked` |
 | `F_vulnerable_build` | `SEC-F01` — bản dựng constant-time | F | `detected` | `not_detected` |
-| `G_weak_policy` | `SEC-V01` — chính sách verifier (low-s + kiểm tra miền) | G | `accepted_invalid` | `enforced` |
+| `G_weak_policy` | `SEC-V01` — chính sách verifier (low-s theo profile; kiểm tra miền `r, s` luôn bật) | G | `accepted_invalid` | `enforced` |
 
 Ba control **không bao giờ** được tắt bởi bất kỳ profile nào: `SEC-L01` (nonce đơn hàng theo owner và domain EIP-712 ở hợp đồng Router), `SEC-E01` (toàn vẹn bằng chứng: manifest có băm SHA-256, phát hiện can thiệp, thư mục ground truth quyền 0700) và `SEC-S01` (bí mật mount theo service; relayer chỉ có một tệp khoá gas chỉ đọc).
 
-Một chi tiết thiết kế đáng nêu là cơ chế **kiểm chéo**: mỗi file profile khai báo danh sách `disabled_controls`, và cả backend lẫn lab đều kiểm tra rằng danh sách khai báo khớp với giá trị suy ra từ các tham số thực tế. Nếu không khớp, tiến trình không khởi động. Nói cách khác, file profile không thể "nói dối" về việc control nào đang tắt. Ngoài ra, profile được cố định lúc khởi động: không header hay tham số truy vấn nào đổi được profile, và ứng dụng web chỉ hiển thị trạng thái lỗi ở chế độ chỉ đọc.
+Một chi tiết thiết kế đáng nêu là cơ chế **kiểm chéo**: mỗi file profile khai báo danh sách `disabled_controls`, và cả backend lẫn lab đều kiểm tra rằng danh sách khai báo khớp với giá trị suy ra từ các tham số thực tế. Nếu không khớp, tiến trình không khởi động. Nói cách khác, file profile không thể "nói dối" về việc control nào đang tắt. Kiểm chéo còn từ chối hẳn hai profile "nói dối" mà mã không thể thực hiện: `verifier.check_range: false` (primitive khôi phục chữ ký luôn từ chối `r, s` ngoài `[1, n−1]`, nên knob này không tắt được gì) và `signer.nonce: msb_zero` với `zero_msb_bits: 0` (0 bit thiên lệch là nonce tất định, tức `SEC-N01` vẫn bật). Ngoài ra, profile được cố định lúc khởi động: không header hay tham số truy vấn nào đổi được profile, và ứng dụng web chỉ hiển thị trạng thái lỗi ở chế độ chỉ đọc.
 
 Cần ghi nhận trung thực một điểm: `SEC-N01` và `SEC-F01` không được thực thi ở tầng backend hay hợp đồng — backend chỉ **công bố** cấu hình lỗi qua `GET /config`, còn signer bị tấn công và probe đo thời gian nằm trong lab (và ví dev của ứng dụng web đối với Track E). Điều này phù hợp với mô hình "lab nghiên cứu, không phải sản phẩm mật mã thương mại", và nó cũng giải thích vì sao vòng lặp đề bài đo được trên lab mà không cần dựng lại toàn bộ stack cho mọi lần chạy.
 

@@ -1,0 +1,37 @@
+# docs/spec/checklist.md — bảng đối chiếu checklist nghiệm thu của đề bài
+
+Nguồn: `Topic_14_ECC_Cryptanalysis_Work_Factor_Invalid_Curve_CVE_Revised.docx`, **mục 17 "Final Checklist"**
+(12 mục, đánh số 17 vì là mục thứ 17 của tài liệu — không phải 17 mục). Đề bài là **đầu vào, không sửa**;
+bảng này chỉ ghi lại mỗi mục được hiện thực ở đâu và kiểm bằng gì.
+
+Quy ước trạng thái:
+
+- `met` — có hiện thực và có test/artifact kiểm được trong repo.
+- `met (giới hạn)` — có hiện thực, nhưng phạm vi bằng chứng nhỏ hơn mục đó (ghi rõ ở cột cuối).
+
+| # | Mục checklist (nguyên văn đề bài) | Nơi hiện thực | Kiểm bằng | Trạng thái |
+|---|---|---|---|---|
+| 1 | System assets, trust boundaries and cryptographic functions are explicitly identified. | `ontology/system.yaml` (thực thể/quan hệ/ràng buộc); `docs/report/security-architecture.md` (5 vùng tin cậy + control map); `lab/reporting/topology.py` (hình topology); `docs/report/prose/03-moi-de-doa-va-that-bai-trien-khai.md` | `lab/tests/test_ontology.py`, `lab/tests/test_topology_figure.py`, `lab/tests/test_control_map.py` | met |
+| 2 | Brute force, generic ECDLP and implementation work-factor collapse are clearly distinguished. | `lab/work_factor.py` (`W_eff` = min các thành phần, tách `W_ECDLP`/`W_curve`/`W_nonce`/`W_oracle`/`W_side-channel`/`W_verifier`); `lab/baselines/ecdlp/` (A); `docs/report/prose/02-co-so-ly-thuyet.md` §2.7 | `lab/tests/test_work_factor.py`, `lab/tests/test_ecdlp.py` | met |
+| 3 | Full-strength standard curves are not claimed broken based on toy/reduced experiments. | `lab/track_d/experiments/run_d_p256.py` (solver báo `d = null` khi modulus ≪ `n`); `docs/report/prose/04-bon-track-tan-cong.md` §4.1.4; `docs/report/responsible-use.md`; `lab/tests/test_corpus_labels.py` (không dán nhãn sai cho corpus toy) | `lab/tests/test_track_d_p256.py` (`out["d"] is None`), `lab/tests/test_corpus_labels.py` | met |
+| 4 | Unsafe-curve analysis includes group order, largest prime factor/cofactor and relevant structure. | `data/public-corpus/D1/curves.json` (`#E`, `subgroup_n`, `cofactor_h`, `largest_prime_factor`, `category`, `anomalous`, `embedding_degree`); `lab/corpus/d1_enrich.py`; `lab/baselines/invalid_curve/pohlig_hellman.py` | `lab/tests/test_corpus_d1_d6.py`, `lab/tests/test_baseline_b.py` | met |
+| 5 | Invalid-curve is separated from weak-curve selection; point/subgroup validation rules are justified per protocol. | `docs/adr/0007-track-d-oracle-model.md`, `docs/adr/0013-x25519-validation-rules.md`; `lab/common/invalid_curve.py` (`classify_point`); `lab/common/x25519_rules.py` (strict vs legacy); `data/public-corpus/D4/points.json` (`point_class`, `validator_result`, `protocol_result`) | `lab/tests/test_invalid_curve.py`, `lab/tests/test_x25519_rules.py`, `lab/tests/test_track_d_generator.py` | met |
+| 6 | ECDSA nonce reuse/bias/partial leakage is analyzed mathematically and tied to a real system scenario. | `lab/track_e/hnp.py`, `lab/track_e/lattice.py`, `lab/track_e/leak_models.py`, `lab/track_e/linear_nonce.py`; `lab/baselines/nonce_reuse/recover.py`; `docs/adr/0009-track-e-hnp.md`; `data/public-corpus/D3`, `data/public-corpus/D8`; kịch bản hệ thống: chữ ký EIP-712 của lệnh swap (`docs/experiments/track-e.md`) | `lab/tests/test_hnp_core.py`, `lab/tests/test_leak_models.py`, `lab/tests/test_linear_nonce.py`, `lab/tests/test_baseline_c.py`, `lab/tests/test_track_e_*.py` | met |
+| 7 | At least one CVE-based case is reproduced or modeled with correct affected/fixed versions and preconditions. | `data/public-corpus/D7/*.json` (7 dossier + `summary.json`); `lab/cve/catalog.py`; `lab/cve/dossier.py` (status guard); `docs/report/prose/06-cve-historical.md` | `lab/tests/test_cve_dossier.py` (`test_catalog_cwe_and_versions_match_the_primary_source`, `test_every_dossier_carries_the_spec_d7_minimum_fields`), `lab/tests/test_cve_run_h.py`, `lab/tests/test_cve_repro_logic.py` | met (2 `reproduced`, 3 `partially_reproduced`, 1 `literature_only`, 1 `blocked`) |
+| 8 | JWT/token/signature verification tests include strict algorithm/key/curve and canonical encoding checks where relevant. | `lab/track_g/adapters/`, `lab/track_g/mutations/gen_mutations.py`; `data/public-corpus/D5/verification.json` (12 fixture, 28 dòng ma trận, 6 adapter, 5 thư viện); `services/backend/src/auth/` (JWT pin `alg`/`kid`/`iss`/`aud`/`exp`) | `lab/tests/test_track_g_adapters.py`, `lab/tests/test_track_g_mutations.py`, `lab/tests/test_corpus_d1_d6.py` (D5), `services/backend/test/unit/*.test.ts` | met |
+| 9 | All experiments have a vulnerable baseline, controlled evidence, mitigation and identical re-test. | `lab/cycle.py` + `make cycle` (cùng solver/seed/budget, chỉ đổi tệp profile); `deploy/profiles/*.yaml`; `runs/cycles/*` và bản biên tập `evidence/cycles/*` | `lab/tests/test_run_track.py`, `lab/tests/test_faults.py`, `lab/tests/test_manifest.py` | met (4/4 `fixed_verified`, `attack_unchanged = true`) |
+| 10 | CPU cycles/query/signature/trace counts are reported where meaningful; performance data is reproducible. | `data/public-corpus/D2/ecdlp-benchmarks.json` (`cpu_cycles` đo bằng `perf_event_open(PERF_COUNT_HW_CPU_CYCLES)`), `data/public-corpus/D6/timing-metadata.json` (`cpu_cycles`, `spec_field_mapping`); `metrics.oracle_queries` của Track D; `evidence/extract_evidence.py` + `evidence/index.json` (sha256 + size) | `lab/tests/test_corpus_d1_d6.py`, `lab/tests/test_manifest.py` | met (giới hạn: `cpu_cycles` của D2 cần container `--cap-add PERFMON`, thiếu thì `null` kèm lý do `EPERM`; phép đo ~300 ns trên x86_64 chưa có — xem `<!-- PENDING:track-f-x86-64-pinned -->`) |
+| 11 | No production private key, credential, public blockchain exploit or unauthorized target is used. | `docs/report/responsible-use.md`; chain lab `31337` + token `LBA`/`LBB`; `evidence/extract_evidence.py` (dừng khi bản sao chứa khoá); `packages/schemas/run/run-manifest.schema.json` | `lab/tests/test_manifest.py` (không secret trong bộ bằng chứng), `lab/tests/test_thesis.py` (báo cáo không chứa `private_key`), `lab/tests/test_ops_config.py` | met |
+| 12 | Undergraduate/graduate scope requirements are met and residual assumptions are documented. | `docs/requirements/requirements-map.md`; `docs/report/prose/08-danh-gia-thong-ke.md` §8.7; `docs/report/independent-review.md`; phụ lục 10.2 của báo cáo (sinh từ marker `<!-- PENDING:… -->` trong văn xuôi) | `lab/tests/test_thesis.py` (bảng marker luôn khớp văn xuôi), `lab/tests/test_no_dangling_refs.py` | met (giới hạn: slide + video demo vẫn là deliverable của tác giả; 3 marker `PENDING` còn mở) |
+
+## Ghi chú
+
+- Sáu mục đầu là phạm vi **cao học** theo `Proposal_Master_Topic14_ECC_Format_v2.docx`; checklist 12 mục này là
+  của bản `Revised` và là bảng nghiệm thu chi tiết hơn (xem quy tắc ưu tiên trong `docs/spec/README.md`).
+- Bảng này **không** thay thế `docs/experiments/acceptance.md` (sáu gate Q1–Q6 theo tiến độ) và cũng không thay
+  thế `docs/requirements/requirements-map.md` (REQ-01…REQ-31 theo yêu cầu). Ba bảng cắt nhau theo ba trục khác nhau:
+  mục checklist của đề bài, gate theo mốc thời gian, và yêu cầu theo mã.
+- Ánh xạ tên trường tối thiểu của spec §12 cho D7 (`product` → `component`, `affected_version` → `affected`,
+  `fixed_version` → `fixed`, `source` → `provenance.sources[]`) nằm trong `data/public-corpus/D7/summary.json`
+  (`spec_field_mapping`) và bị canh bởi `lab/cve/dossier.py::SPEC_FIELD_MAPPING`; D6 giữ nguyên mọi tên trường
+  của spec và chỉ ghi chú `timestamp` → `timestamp_ns` trong `spec_field_mapping` của metadata.

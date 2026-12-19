@@ -1,6 +1,9 @@
 /** Order lifecycle: status view model, success rule (202 is never success), and a backoff poller.
- * received/validated/submitted are in-flight; confirmed is the only success; reverted/rejected/
- * pending_unknown are terminal. pending_unknown never triggers a resubmit. */
+ *
+ * received/validated/submitted are in-flight; confirmed is the only success; reverted/rejected are terminal.
+ * `pending_unknown` is NOT terminal for the UI: the backend settles it from chain facts later
+ * (`pending_unknown → submitted → confirmed|reverted|rejected`, see services/backend/src/relayer/reconcile.ts),
+ * so the poller keeps reading it — it only means "never re-send this order". */
 
 export interface StatusView { label: string; terminal: boolean; success: boolean; tone: "ok" | "pending" | "bad" }
 
@@ -11,8 +14,12 @@ export const STATUS_VIEW: Record<string, StatusView> = {
   confirmed: { label: "Thành công", terminal: true, success: true, tone: "ok" },
   reverted: { label: "Giao dịch revert", terminal: true, success: false, tone: "bad" },
   rejected: { label: "Bị từ chối", terminal: true, success: false, tone: "bad" },
-  pending_unknown: { label: "Chưa rõ — không gửi lại", terminal: true, success: false, tone: "bad" },
+  // Bad news, but not final: reconcile may still settle it. Polling continues; nothing is ever re-sent.
+  pending_unknown: { label: "Chưa rõ — không gửi lại, vẫn theo dõi", terminal: false, success: false, tone: "bad" },
 };
+
+/** Every status the backend can return; a 202 body carrying anything else is a protocol error. */
+export const ORDER_STATUSES: string[] = Object.keys(STATUS_VIEW);
 
 export function isSuccess(status: string): boolean {
   return STATUS_VIEW[status]?.success === true;
@@ -28,6 +35,7 @@ export interface PollOpts {
   sleep: (ms: number) => Promise<void>;
 }
 
+/** Reads the order until a status that can no longer change. Never re-sends anything: it only GETs by hash. */
 export async function* pollOrder(
   fetchOrder: (hash: string) => Promise<string>,
   hash: string,

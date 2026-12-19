@@ -6,7 +6,7 @@ phạm vi cần ghi lại trong `docs/requirements/requirements-map.md` và ADR 
 | File | Vai trò | Ghi chú |
 |---|---|---|
 | `Proposal_Master_Topic14_ECC_Format_v2.docx` | Đề xuất cao học (Master's Proposal): 5 vùng tin cậy, 6 CVE, Tracks D/E/F/G, phương pháp thống kê, deliverables, roadmap 7 tuần, kiến trúc 7.1–7.11 | Bản chuẩn để đối chiếu phạm vi cao học |
-| `Topic_14_ECC_Cryptanalysis_Work_Factor_Invalid_Curve_CVE_Revised.docx` | Bản mô tả đề tài revised: W_eff, Tracks A–G, schema corpus D1–D7, metrics, checklist 17 mục, kế hoạch 12 tuần | Bổ sung/khác biệt: 7 CVE (thêm CVE-2019-9155), yêu cầu plots + CPU cycles + responsible-use note |
+| `Topic_14_ECC_Cryptanalysis_Work_Factor_Invalid_Curve_CVE_Revised.docx` | Bản mô tả đề tài revised: W_eff, Tracks A–G, schema corpus D1–D7, metrics, checklist 12 mục (mục 17 của tài liệu), kế hoạch 12 tuần | Bổ sung/khác biệt: 7 CVE (thêm CVE-2019-9155), yêu cầu plots + CPU cycles + responsible-use note |
 
 ## Quy tắc ưu tiên khi hai bản khác nhau
 
@@ -14,6 +14,10 @@ phạm vi cần ghi lại trong `docs/requirements/requirements-map.md` và ADR 
 2. **Schema corpus, metrics, checklist nghiệm thu**: theo bản `Revised` (chi tiết hơn, có minimum fields).
 3. Mọi khác biệt (ví dụ 6 vs 7 CVE, D2 = benchmark vs golden vectors) phải được ghi trong
    `requirements-map.md` kèm lý do chọn, không để hai tài liệu mâu thuẫn ngầm.
+
+Bảng đối chiếu **checklist nghiệm thu 12 mục** của bản Revised (mục 17) với hiện thực và test nằm ở
+[`docs/spec/checklist.md`](checklist.md); nó không thay thế `docs/experiments/acceptance.md` (gate Q1–Q6)
+hay `docs/requirements/requirements-map.md` (REQ-01…REQ-31).
 
 Bản sao không hậu tố `_Format_v2` (sha256 `9271fd37…`, trùng byte với `Format_v2`) đã bị xóa khỏi repo.
 

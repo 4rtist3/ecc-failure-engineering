@@ -110,7 +110,7 @@ Tài liệu được kiểm và **không** thấy vấn đề substantive: `trac
 | M3 | Trung bình | `services/backend/package.json` | Không có script `typecheck`/`tsc` ở đâu | Thêm `tsc --noEmit` vào CI | ✓ |
 | M4 | Trung bình | relayer | Tx cũ bị gửi lại vô hạn, không bump phí | Giới hạn số lần thử, bump fee | ✓ |
 | L1 | Thấp | `contracts/test/Smoke.t.sol` | `assertTrue(true)` — test rỗng | Viết test thật hoặc xoá | ✓ |
-| L2 | Thấp | `apps/dapp/src/SwapFlow.tsx` | Ký `minAmountOut = 1` khi minOut làm tròn về 0 | Từ chối ký khi minOut = 0 | ✓ |
+| L2 | Thấp | `apps/dapp/src/swap/SwapFlow.tsx` | Ký `minAmountOut = 1` khi minOut làm tròn về 0 | Từ chối ký khi minOut = 0 | ✓ |
 | L3 | Thấp | `services/backend/src/config.ts` | `secretsDir` không phụ thuộc profile | Gắn theo profile | ✓ |
 | L4 | Thấp | `deploy/nginx/edge.conf` | CSP `script-src 'unsafe-inline'` dù DApp build không có inline script; thiếu `frame-ancestors`, `base-uri`, `object-src` | Bỏ `unsafe-inline` khỏi `script-src`, thêm ba directive | ✓ |
 | L5–L11 | Thấp | backend/DApp | Semantics resubmit; image runtime cài devDeps và chạy `tsx`; mọi service dùng role chủ DB; JWT không kiểm `typ`; code chết (`publicKeyOf`, `MemoryChallengeStore`, `replaces_id`); order rejected không prune; `ANVIL_DEV_SECRET` nằm trong bundle khi bật `VITE_DEV_WALLET` | Xem mục 5 | ✓ |
@@ -189,7 +189,7 @@ Các mục dưới đây đã được sửa và kiểm lại bằng test cục 
 - **M6:** Track F shuffle cân bằng theo seed; translator học ngưỡng từ nửa đầu timing không nhãn (1-D two-cluster), chiều cố định theo giả thuyết rò, kiểm holdout accuracy trên truth bits; `_predict_msb` không đọc `bit`.
 - **M9/M10/M11:** xem trên; M10 experiment trả `run_dir` tường minh (bỏ `_latest_dir` theo mtime), dùng chung `_repo_root`; M11 `expected` theo policy từng adapter kèm `expected_policy`/`expected_basis`/`match`.
 - **D2:** thêm solver exhaustive (`lab/baselines/ecdlp/exhaustive.py`), ghi rõ phạm vi BSGS/rho + toy curves + lý do `cpu_cycles`/`memory` null; đường cong chuẩn ghi rõ không benchmark.
-- **D3:** thêm hai negative control (RFC 6979 không bias; nonce reuse) vào corpus, không lộ d/nonce/seed.
+- **D3:** thêm hai negative control (RFC 6979 không bias; nonce reuse) vào corpus; `d` và nonce không nằm trong artifact, còn **seed thì có**: các seed được commit ngay trong `lab/corpus/d3_signatures.py`, và `ground_truth` của D3 ghi đúng điều đó (`lab/tests/test_corpus_labels.py` canh).
 - **D4:** thêm trường `point_class`.
 - **D5:** thêm adapter node-forge 1.3.3 (chỉ Ed25519 — bản này không có verifier ECDSA nên ECDSA là N/A trung thực, không phải lỗi), cache verdict có log tái lập (`scripts/d5_node_forge_refresh.sh`), thêm `cve_tag` vào fixture + matrix.
 - **D6:** metadata/docs ghi rõ workload stand-in synthetic; record OpenSSL thật 3.0.15/3.0.16 detection-level (null) giữ riêng; D7 dossier OpenSSL = `blocked` đồng bộ với D6 (không còn `literature_only`).

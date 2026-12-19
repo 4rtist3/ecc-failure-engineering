@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState } from "react";
-import { useAccount, useBalance, useChainId, useConnect, useDisconnect, useReadContract } from "wagmi";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useAccount, useBalance, useConnect, useDisconnect, useReadContract } from "wagmi";
 import { BACKEND_URL, LAB_RUNS_URL, labChain } from "./chain.js";
 import { erc20Abi } from "./abis.js";
 import { ConfigError, fetchConfig, type AppConfig } from "./lib/config.js";
@@ -8,10 +8,12 @@ import { TokenBalances } from "./wallet/TokenBalances.js";
 import { Faucet } from "./wallet/Faucet.js";
 import { PoolPanel } from "./pool/PoolPanel.js";
 import { SwapFlow } from "./swap/SwapFlow.js";
+import { resetSession, sessionKey, useSwapSession } from "./swap/session.js";
 import { LoginButton } from "./auth/LoginButton.js";
 import { logout } from "./auth/useSession.js";
 import { OrderHistory } from "./history/OrderHistory.js";
 import { HistoryPage } from "./history/HistoryPage.js";
+import { useOrderPoll } from "./history/useOrderPoll.js";
 import { LiquidityPage } from "./liquidity/LiquidityPage.js";
 import { Markets } from "./market/Markets.js";
 import { ChartCard } from "./market/ChartCard.js";
@@ -37,8 +39,7 @@ export const VIEWS: { id: View; label: string; hint: string; icon: IconName }[] 
  *  The exchange has four product pages (market, trade, liquidity, history) plus the read-only evidence view
  *  and the overview. There is no control for switching the fault profile; the demo drawer only navigates. */
 export function App() {
-  const { address, isConnected } = useAccount();
-  const chainId = useChainId();
+  const { address, chainId, isConnected } = useAccount();
   const { connect, connectors } = useConnect();
   const { disconnect } = useDisconnect();
   useEffect(() => { logout(); }, [address]); // a session belongs to one wallet address
@@ -53,6 +54,18 @@ export function App() {
   const cfg = config.kind === "ready" ? config.config : null;
   const tokenAAddress = cfg?.tokenA.address;
   const balA = useReadContract({ address: tokenAAddress, abi: erc20Abi, functionName: "balanceOf", args: address ? [address] : undefined, query: { enabled: !!address && !!tokenAAddress } });
+
+  // The swap session lives above the view switch (M05) and the poller runs here, so leaving the trade page
+  // neither loses the signed order nor stops watching it. The key carries owner+chain+router: changing any of
+  // them resets the previous session, which invalidates whatever is still in flight for it (M06).
+  const key = address && cfg && chainId ? sessionKey(address, chainId, cfg.router) : null;
+  const session = useSwapSession(key);
+  const prevKey = useRef<string | null>(null);
+  useEffect(() => {
+    if (prevKey.current && prevKey.current !== key) resetSession(prevKey.current);
+    prevKey.current = key;
+  }, [key]);
+  const poll = useOrderPoll(session.orderHash, BACKEND_URL, { initialStatus: session.backendStatus });
 
   const loadConfig = useCallback(async (signal?: AbortSignal) => {
     setConfig({ kind: "loading" });
@@ -73,6 +86,8 @@ export function App() {
   // --- demo progress: every flag is derived from what really happened, never set by a button on the page ---
   useEffect(() => { if (isConnected && address && chainId === labChain.id) setDemo((d) => (d.connected ? d : { ...d, connected: true })); }, [isConnected, address, chainId]);
   useEffect(() => { if (typeof balA.data === "bigint" && balA.data > 0n) setDemo((d) => (d.funded ? d : { ...d, funded: true })); }, [balA.data]);
+  // The receipt may land while the user is on another view: the poller is here, so `confirmed` is not lost.
+  useEffect(() => { if (session.orderHash && poll.status === "confirmed") setDemo((d) => (d.confirmed ? d : { ...d, confirmed: true })); }, [session.orderHash, poll.status]);
   useEffect(() => {
     if (lab.kind !== "ready") return;
     const ev = evidenceFlags(lab.data.runs);
@@ -83,13 +98,15 @@ export function App() {
   const onFunded = useCallback(() => setDemo((d) => (d.funded ? d : { ...d, funded: true })), []);
   const onQuoted = useCallback(() => setDemo((d) => (d.quoted ? d : { ...d, quoted: true })), []);
   const onAccepted = useCallback(() => { setAccepted((n) => n + 1); setDemo((d) => ({ ...d, submitted: true })); }, []);
-  const onConfirmed = useCallback(() => setDemo((d) => ({ ...d, confirmed: true })), []);
+  const onReplayed = useCallback(() => setDemo((d) => (d.replayed ? d : { ...d, replayed: true })), []);
   const navigate = useCallback((v: View) => setView(v), []);
   const closeDemo = useCallback(() => setDemoOpen(false), []);
   const onMarkDone = useCallback((id: string) => setDemo((d) => markDone(d, id)), []);
 
-  const wrongNetwork = isConnected && chainId !== labChain.id;
-  const ready = !!(isConnected && address && chainId === labChain.id && cfg);
+  // M07: the gate reads the WALLET's chain (useAccount), never the config's last-used chain, and it must match
+  // both the chain the app supports and the chain the backend config serves (the domain is signed with cfg.chainId).
+  const wrongNetwork = isConnected && (chainId !== labChain.id || (cfg !== null && chainId !== cfg.chainId));
+  const ready = !!(isConnected && address && chainId === labChain.id && cfg && chainId === cfg.chainId);
   const backendDot = config.kind === "ready" ? "ok" : config.kind === "error" ? "bad" : "pending";
   const retry = () => void loadConfig();
 
@@ -152,10 +169,10 @@ export function App() {
                   <p className="muted" data-testid="connect-hint">Kết nối ví để xem số dư, lấy token lab và swap. Profile hiện tại: <strong>{cfg.profile}</strong>.</p>
                 </Card>
               )}
-              {ready && cfg && address && (
+              {ready && cfg && address && key && (
                 <div className="trade-grid" data-testid="product-flow">
                   <div className="col-trade">
-                    <SwapFlow owner={address} config={cfg} onAccepted={onAccepted} onQuoted={onQuoted} onConfirmed={onConfirmed} />
+                    <SwapFlow owner={address} config={cfg} sessionKey={key} poll={poll} onAccepted={onAccepted} onQuoted={onQuoted} onReplayed={onReplayed} />
                     <Card title="Tài sản" description="Ví của bạn ký lệnh và cấp allowance. Backend không giữ khóa ví hay token.">
                       <div className="wallet" style={{ padding: ".2rem 0 .4rem" }}>
                         <Dot tone={wrongNetwork ? "bad" : "ok"} />

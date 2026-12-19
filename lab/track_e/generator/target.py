@@ -6,13 +6,13 @@ The key, nonces and the secret seed come from the OS CSPRNG and live only in tru
 public run seed drives solver randomness only, so config.json never reveals the key.
 """
 
-import hashlib
 import json
 import secrets
 from pathlib import Path
 
 from lab.common.adapter import AdapterInfo
 from lab.common.curves import load_d1
+from lab.common.hashing import key_fingerprint
 from lab.track_e.hnp import biased_signatures
 
 
@@ -37,7 +37,7 @@ class EcdsaNonceTarget:
         secret_seed = secrets.randbits(64)  # key/nonce entropy, never public (EV04)
         self.d, self.Q, self.sigs = biased_signatures(self.curve, count, self.zero_msb_bits, secret_seed)
         (truth_dir / "private_key").write_text(str(self.d))
-        (truth_dir / "key_fingerprint").write_text(hashlib.sha256(str(self.d).encode()).hexdigest())
+        (truth_dir / "key_fingerprint").write_text(key_fingerprint(self.d))
         (truth_dir / "public_key.json").write_text(
             json.dumps({"curve": self.curve.name, "Qx": str(self.Q[0]), "Qy": str(self.Q[1])}))
 

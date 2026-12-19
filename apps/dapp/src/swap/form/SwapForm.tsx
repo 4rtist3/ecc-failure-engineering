@@ -5,13 +5,21 @@ import type { TokenInfo } from "../../lib/config.js";
 
 export type { TokenInfo } from "../../lib/config.js";
 
-export interface ReviewRequest { amountIn: bigint; minOut: bigint; tokenIn: TokenInfo; tokenOut: TokenInfo; quoteBlock: bigint }
+/** Everything the review panel needs to show — and everything the form needs to come back to the same draft. */
+export interface ReviewRequest {
+  amountIn: bigint; minOut: bigint; amountOut: bigint; slippageBps: number;
+  tokenIn: TokenInfo; tokenOut: TokenInfo; quoteBlock: bigint;
+}
 
 export interface SwapFormProps {
   tokens: [TokenInfo, TokenInfo];
-  /** Token-in balance in base units (optional; enables "Tối đa"). */
-  balanceIn?: bigint | null;
+  /** Token balances in base units, keyed by lowercase token address (a flipped pair must read the other token). */
+  balances?: Record<string, bigint | null>;
+  /** Locks every control that could change the quote (review is open): the panel must show what will be signed. */
   disabled?: boolean;
+  /** The review in progress. After a remount (the session survives a view change, this component's state does not)
+   *  the form must show the very draft that is being reviewed — never an empty one that contradicts the panel. */
+  initial?: ReviewRequest | null;
   onQuote: (p: { amountIn: bigint; tokenIn: string }) => Promise<QuoteResult | null>;
   onReview: (r: ReviewRequest) => void;
 }
@@ -24,17 +32,19 @@ const SLIPPAGE_PRESETS = [
 
 /** U02/UI07/UI08: amount (decimal→base units), pair, slippage, quote block with the backend block number.
  *  Two token cards with a flip button between them; the "receive" card is the live quote. */
-export function SwapForm({ tokens, balanceIn, disabled, onQuote, onReview }: SwapFormProps) {
-  const [amount, setAmount] = useState("");
-  const [flip, setFlip] = useState(false);
-  const [slippageBps, setSlippageBps] = useState(50);
+export function SwapForm({ tokens, balances, disabled, initial, onQuote, onReview }: SwapFormProps) {
+  const [amount, setAmount] = useState(() => (initial ? formatUnits(initial.amountIn, initial.tokenIn.decimals) : ""));
+  const [flip, setFlip] = useState(() => !!initial && initial.tokenIn.address.toLowerCase() === tokens[1].address.toLowerCase());
+  const [slippageBps, setSlippageBps] = useState(initial?.slippageBps ?? 50);
   const [error, setError] = useState<string | null>(null);
-  const [quote, setQuote] = useState<QuoteResult | null>(null);
-  const [quoteState, setQuoteState] = useState<"idle" | "loading" | "ready" | "error">("idle");
+  const [quote, setQuote] = useState<QuoteResult | null>(() => (initial ? { amountOut: initial.amountOut, blockNumber: initial.quoteBlock } : null));
+  const [quoteState, setQuoteState] = useState<"idle" | "loading" | "ready" | "error">(initial ? "ready" : "idle");
   const seq = useRef(0); // local guard: a late stale answer must not clobber a newer quote
 
   const tokenIn = flip ? tokens[1] : tokens[0];
   const tokenOut = flip ? tokens[0] : tokens[1];
+  // N03: the balance is looked up by the address of the token actually being spent, never by position.
+  const balanceIn = balances ? (balances[tokenIn.address.toLowerCase()] ?? null) : null;
 
   async function quoteFor(value: string, flipped: boolean) {
     const mine = ++seq.current;
@@ -63,8 +73,8 @@ export function SwapForm({ tokens, balanceIn, disabled, onQuote, onReview }: Swa
     if (q) { setQuote(q); setQuoteState("ready"); } else setQuoteState("idle");
   }
 
-  const onAmount = (value: string) => { setAmount(value); void quoteFor(value, flip); };
-  const onFlip = () => { const next = !flip; setFlip(next); void quoteFor(amount, next); };
+  const onAmount = (value: string) => { if (disabled) return; setAmount(value); void quoteFor(value, flip); };
+  const onFlip = () => { if (disabled) return; const next = !flip; setFlip(next); void quoteFor(amount, next); };
 
   let amountIn: bigint | null = null;
   try { amountIn = amount ? parseUnits(amount, tokenIn.decimals) : null; } catch { amountIn = null; }
@@ -73,17 +83,17 @@ export function SwapForm({ tokens, balanceIn, disabled, onQuote, onReview }: Swa
   const rate = quote && amountIn
     ? Number(formatUnits(quote.amountOut, tokenOut.decimals)) / Number(formatUnits(amountIn, tokenIn.decimals))
     : null;
-  const short = amountIn !== null && balanceIn !== undefined && balanceIn !== null && amountIn > balanceIn;
+  const short = amountIn !== null && balanceIn !== null && amountIn > balanceIn;
 
   return (
     <section aria-label="swap-form">
       <div className={`token-card${short ? " short" : ""}`}>
         <div className="tc-head">
           <span>Bạn trả <strong data-testid="token-in">{tokenIn.symbol}</strong></span>
-          {balanceIn !== undefined && balanceIn !== null && (
+          {balanceIn !== null && (
             <span>
-              Số dư <span className="mono">{formatUnits(balanceIn, tokenIn.decimals)}</span>{" "}
-              <button type="button" className="link" onClick={() => onAmount(formatUnits(balanceIn, tokenIn.decimals))}>Tối đa</button>
+              Số dư <span className="mono" data-testid="balance-in">{formatUnits(balanceIn, tokenIn.decimals)}</span>{" "}
+              <button type="button" className="link" disabled={disabled} onClick={() => onAmount(formatUnits(balanceIn, tokenIn.decimals))}>Tối đa</button>
             </span>
           )}
         </div>
@@ -95,7 +105,7 @@ export function SwapForm({ tokens, balanceIn, disabled, onQuote, onReview }: Swa
       </div>
 
       <div className="swap-mid">
-        <button type="button" className="flip" aria-label="Đổi chiều" title="Đổi chiều" onClick={onFlip}>⇅</button>
+        <button type="button" className="flip" aria-label="Đổi chiều" title="Đổi chiều" disabled={disabled} onClick={onFlip}>⇅</button>
       </div>
 
       <div className="token-card">
@@ -155,6 +165,8 @@ export function SwapForm({ tokens, balanceIn, disabled, onQuote, onReview }: Swa
               onReview({
                 amountIn: parseUnits(amount, tokenIn.decimals),
                 minOut,
+                amountOut: quote.amountOut,
+                slippageBps,
                 tokenIn, tokenOut, quoteBlock: quote.blockNumber,
               });
             }}>Xem lại</button>

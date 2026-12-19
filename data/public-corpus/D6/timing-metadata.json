@@ -9,6 +9,8 @@
   "collector": "native-c",
   "timer": "clock_gettime(CLOCK_MONOTONIC)",
   "cycles_counter": "cntvct_el0",
+  "cpu_cycles_unit": "cntvct_el0_ticks",
+  "cpu_cycles_vs_d2": "D6 `cpu_cycles` counts the counter named in `cycles_counter`; D2 `cpu_cycles` is perf_event_open(PERF_COUNT_HW_CPU_CYCLES), i.e. real core cycles. Same column name (Revised spec §12), different units — the two are not comparable.",
   "probe_source": "lab/corpus/d6_probe.c",
   "compiler": "gcc (Debian 12.2.0-14+deb12u1) 12.2.0",
   "cycles_note": "ARM virtual counter ticks at the system counter frequency — not core cycles",
@@ -30,6 +32,7 @@
     "rationale": "background noise / thermal drift hits both targets of a pair equally instead of biasing one side (the previous layout measured all vuln traces, then all ct traces)"
   },
   "timestamp_source": "monotonic clock read by the collector immediately before the measurement it labels (CLOCK_MONOTONIC ns since boot — NOT a wall-clock epoch, NOT assigned at write time)",
+  "spec_field_mapping": "Revised spec §12 D6 minimum fields: operation, curve, build, mitigation, trial, cpu_cycles, timestamp, leakage_label. Every spec name is kept; the spec's `timestamp` is stored as `timestamp_ns` (unit suffix, the same convention as D2's `wall_time_s`/`memory_bytes`); `wall_time_ns` and `target` are extra columns.",
   "measure_span_ns": 2269462531,
   "median_ns": {
     "vuln_bit0": 40.0,
