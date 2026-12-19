@@ -1,0 +1,54 @@
+# Lần chạy lại bộ canh báo cáo + bộ fast trên cây tài liệu đã commit (19/12/2026)
+
+Mục đích: sau khi `report.md` được tái sinh và **commit** cùng toàn bộ số liệu của lần đo m6, bộ canh báo cáo và bộ
+fast được chạy lại trên chính cây đã commit đó — để câu "báo cáo trùng byte với bản dựng mới" và "không tham chiếu
+treo" không chỉ dựa vào log của lần đo trước khi tái sinh.
+
+Cây đo: `0494c8c183c386192143ffbbb0e13144edcbb6e6` (commit tài liệu F2). `git status --porcelain` sạch ở cả đầu và cuối lần chạy. Commit G chỉ
+thêm **chính tệp log này**; ngoài tệp này ra, cây mà lần chạy này đo đúng bằng cây `HEAD`.
+
+Host: Linux aarch64, image `ecclab/lab`. Lệnh (chạy trong thư mục gốc của repo):
+
+```bash
+sudo -n docker run --rm --init --user 1001:1001 -v "$PWD":/w -w /w ecclab/lab \
+  pytest -q -p no:cacheprovider lab/tests/test_thesis.py lab/tests/test_no_dangling_refs.py \
+  lab/tests/test_manifest.py lab/tests/test_portfolio.py lab/tests/test_ecdlp.py
+
+sudo -n docker run --rm --init --user 1001:1001 -v "$PWD":/w -w /w ecclab/lab \
+  pytest -q -p no:cacheprovider lab/tests
+```
+
+## 1. Bộ canh báo cáo (5 tệp test)
+
+```
+............................................                             [100%]
+44 passed in 2.81s
+exit=0
+```
+
+## 2. Bộ fast đầy đủ
+
+```
+........................................................................ [ 11%]
+........................................................................ [ 22%]
+........................................................................ [ 33%]
+........................................................................ [ 44%]
+........................................................................ [ 55%]
+........................................................................ [ 66%]
+........................................................................ [ 78%]
+.............................................s.......................... [ 89%]
+.....................................................................    [100%]
+644 passed, 1 skipped, 5 deselected in 162.74s (0:02:42)
+exit=0
+```
+
+## 3. Đối chiếu
+
+- Bộ fast trên cây F2 cho **cùng số lượng test** với lần đo m6 trên cây mã `dd88b8d`
+  (`644 passed / 1 skipped / 5 deselected`): thời gian khác nhau vài giây, số
+  lượng thì không đổi.
+- `test_thesis.py` giữ `report.md` trùng byte với bản dựng mới từ `lab/reporting/thesis.py`; `test_portfolio.py` giữ
+  `portfolio.md` trùng byte với bản dựng mới; `test_no_dangling_refs.py` quét mọi tệp văn bản trong repo (kể cả văn
+  xuôi và `report.md`); `test_manifest.py` kiểm bộ bằng chứng `evidence/` tự nhất quán; `test_ecdlp.py` chạy lại phép
+  quét khoá bí mật đã siết ở `dd88b8d`.
+- Không tệp mã, corpus, bằng chứng hay run nào thay đổi ở commit G.
