@@ -1,4 +1,5 @@
-"""Task 17 guard — no tracked file may point at a path that was deleted, or revive the old `vulnerable` profile.
+"""Task 17 guard — no tracked file may point at a path that was deleted, revive the old `vulnerable` profile,
+or name a verification log that does not exist.
 
 Deleted on purpose: docs/plans/ (superseded by docs/superpowers/plans), lab/spikes (promoted to lab/track_e/hnp.py),
 the binary security-architecture.docx/.pdf (regenerate with scripts/docs/export_security_doc.py), the
@@ -37,6 +38,9 @@ OLD_PROFILE = [
     r"\{standard,\s*vulnerable",
     r"standard\s+/\s+vulnerable",
 ]
+# A path under docs/report/verification/ named by any text file must exist: the 18/12 review wave found the
+# report pointing at a log that had never been committed, and nothing else caught it.
+VERIFICATION_REF = re.compile(r"docs/report/verification/([A-Za-z0-9._-]+\.(?:txt|log|json|md))")
 
 
 SKIP_DIRS = {".git", "node_modules", "runs", "runtime", ".venv", "lib", "__pycache__", "data", "out", "cache",
@@ -68,9 +72,21 @@ def _hits(patterns):
     return found
 
 
+def _missing_verification_refs():
+    """Every `docs/report/verification/<file>` a text file names must exist on disk."""
+    missing = set()
+    for rel, text in _tracked_text_files():
+        for name in VERIFICATION_REF.findall(text):
+            if not (REPO_ROOT / "docs" / "report" / "verification" / name).is_file():
+                missing.add(f"{rel}: {name}")
+    return sorted(missing)
+
+
 def test_no_dangling_doc_references():
     hits = _hits(DELETED_PATHS)
     assert not hits, "references to deleted paths:\n" + "\n".join(hits)
+    missing = _missing_verification_refs()
+    assert not missing, "references to verification logs that do not exist:\n" + "\n".join(missing)
 
 
 def test_no_old_vulnerable_profile_vocabulary():

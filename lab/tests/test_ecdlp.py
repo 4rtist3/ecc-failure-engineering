@@ -19,8 +19,14 @@ REPO = Path(__file__).resolve().parents[2]
 
 
 def _secret_forms(d: int) -> tuple[str, ...]:
-    """Every textual form a private key could be published in (duplicates dropped, order kept)."""
-    return tuple(dict.fromkeys((str(d), hex(d), hex(d).upper(), format(d, "x"), format(d, "X"))))
+    """Every textual form a private key could be published in (duplicates dropped, order kept).
+
+    Decimal and `0x`-prefixed hex, in both cases. A bare hex value with no prefix (`3039`, `a`) is
+    deliberately not a form: an all-digit one cannot be told apart from an ordinary number and a one-letter
+    one from an identifier, so each would turn this guard red on its own (measured, see
+    `docs/report/verification/secret-scan-coincidence-2026-12-19.txt`).
+    """
+    return tuple(dict.fromkeys((str(d), hex(d), hex(d).upper())))
 
 
 def _published_secret_hits(text: str, d: int) -> list[str]:
@@ -34,9 +40,10 @@ def _published_secret_hits(text: str, d: int) -> list[str]:
     `leaked_key_12345`, `0x3039`, `0X3039` — and ignores digits that merely sit inside a longer token such
     as a group-operation count or a digest. What is left is a key that happens to equal an ordinary
     metadata value of the artifacts themselves (`budget_seconds: 60`, `n_bits: 20`, a single digit); the
-    measured rate is in the log above. A key glued to letters with no separator (`privkey12345`) stays a
-    single token and is therefore not detected — no writer in this repo emits that shape (every published
-    key is a JSON scalar or a `key=value` pair).
+    measured rate is in the log above. Two shapes are deliberately not detected: a key glued to letters
+    with no separator (`privkey12345`) stays a single token, and a bare hex value with no `0x` prefix
+    (`3039`) cannot be told apart from an ordinary number or identifier. No writer in this repo emits
+    either shape (every published key is a JSON scalar or a `key=value` pair).
     """
     tokens = set(re.findall(r"[A-Za-z0-9]+", text))
     return [form for form in _secret_forms(d) if form in tokens]
@@ -96,7 +103,10 @@ def test_secret_scan_flags_values_but_not_digits_inside_other_numbers():
     assert _published_secret_hits('{"k": "0X3039"}', d) == ["0X3039"]
     assert _published_secret_hits('{"note": "leaked_key_12345"}', d) == ["12345"]
     assert _published_secret_hits('{"group_ops": 9912345, "sha256": "ab12345cd"}', d) == []
-    assert _secret_forms(5) == ("5", "0x5", "0X5")  # decimal and bare hex coincide for single digits
+    assert _secret_forms(5) == ("5", "0x5", "0X5")  # a one-digit key: decimal, prefixed hex, prefixed hex upper
+    assert _secret_forms(255) == ("255", "0xff", "0XFF")  # bare hex (`ff`) is not a form
+    assert _published_secret_hits('{"hex": "3039"}', d) == []
+    assert _published_secret_hits('{"track": "A"}', 10) == []
 
 
 def test_cli_end_to_end(tmp_path):
