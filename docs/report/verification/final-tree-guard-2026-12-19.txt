@@ -1202,3 +1202,494 @@ exit=0
 
 Khối “tree after mutation” ở nhật ký trên cho thấy cây trở lại đúng `03afaeb` với `git status --porcelain` sạch; sha256
 của `lab/tests/test_no_dangling_refs.py` trước và sau bằng nhau và bằng blob đã commit (`9d52fa8ecf93b848…`).
+
+## 8. Lần chạy lại sau đợt rà soát độc lập thứ chín (cây `d8a0cfc`)
+
+Đợt rà soát độc lập thứ chín (hai agent chỉ đọc, §8.16 của `docs/report/independent-review.md`) sửa guard tham chiếu,
+bằng chứng CVE, hồ sơ D7, hai mô-đun sinh báo cáo và văn xuôi. Mục này ghi bốn thứ: (8.1) lần chạy trên `be2f052` —
+commit chỉ thêm mục 7 vào chính tệp log này — mà trước đó chưa được ghi ở đâu trong repo; (8.2) lần chạy đầy đủ trên
+cây đóng đợt chín `d8a0cfc`: bộ canh báo cáo, bộ fast, bộ slow, hai test on-chain, bộ TS trong container và bộ test
+corpus chạy riêng; (8.3) bộ canh thử đột biến 34 mutation cộng 36 lần chạy đối chứng trên đúng cây ấy; (8.4) ba phép
+thử §10.7. Commit kế sau thêm mục này vào tệp log này, làm mới các con số đo đã gõ tay trong văn xuôi, tái sinh
+`report.md` và bổ sung một gạch đầu dòng vào §8.16; không tệp mã nào đổi.
+
+### 8.1 Lần chạy trên `be2f052` (chưa từng được ghi trong repo)
+
+Commit `be2f052` chỉ thêm mục 7 vào tệp log này, nên lần chạy bộ canh + bộ fast trên nó chưa từng được ghi ở đâu trong
+repo — đó chính là phát hiện MINOR m-1 của bản rà soát 9-A (§8.16). Nó được ghi lại ở đây, nguyên văn từ log thô trên
+host (`/tmp/opencode/w8-logfinal.log`, `w8-logfinal-guard.log`, `w8-logfinal-fast.log`; ba tệp này không commit). Cây
+đo: `be2f05280ad70ea5f6ca66ddb064a34624abdf78`; log ghi `git rev-parse HEAD` và `sha256sum` ở cả hai đầu (13:54:46 và
+13:57:36) và không có dòng nào của `git status --porcelain` — cùng kịch bản in ra một dòng ` M …` ở lần chạy ngay
+trước đó trên `03afaeb`, khi mục 7 còn chưa commit (`/tmp/opencode/w8-logpre.log`). sha256 của
+`lab/tests/test_no_dangling_refs.py` là `9d52fa8ecf93b848ea439bb94992e4c5814bd099ef46285d27bc310f0027bc6b` (blob của
+đợt tám, khác blob `4e0c152c…` của đợt chín).
+
+Bộ canh báo cáo (5 tệp test):
+
+```
+............................................                             [100%]
+44 passed in 3.23s
+exit=0
+```
+
+Bộ fast đầy đủ:
+
+```
+........................................................................ [ 11%]
+........................................................................ [ 22%]
+........................................................................ [ 33%]
+........................................................................ [ 44%]
+........................................................................ [ 55%]
+........................................................................ [ 66%]
+........................................................................ [ 78%]
+.............................................s.......................... [ 89%]
+.....................................................................    [100%]
+644 passed, 1 skipped, 5 deselected in 163.72s (0:02:43)
+exit=0
+```
+
+### 8.2 Lần chạy trên cây đóng đợt chín `d8a0cfc`
+
+Cây đo: `d8a0cfc64968b13bfb042b75f9327bbb57468a61`, `git status --porcelain` sạch ở đầu lần chạy, sha256 của
+`lab/tests/test_no_dangling_refs.py` là `4e0c152c84d4fea560172e12d8d154f13caaa4bdcb2ea260199f958fa761f950`. Lần chạy
+bắt đầu lúc 2026-12-19T15:28:49Z và kết thúc lúc 2026-12-19T15:36:45Z (UTC). Kịch bản đo là `/tmp/opencode/w9-runs.sh`
+(không commit), in nguyên văn bên dưới; bộ TS là đúng lệnh `make test-ts-c` bỏ bước `images-ensure` (image đã có sẵn).
+Log thô đầy đủ: `/tmp/opencode/w9-x-runs.log` và `/tmp/opencode/w9-x-corpus.log` (không commit).
+
+Kịch bản đo:
+
+```
+#!/usr/bin/env bash
+# Wave-9 measurement pass on the real worktree. Every suite whose inputs this wave touched is re-run;
+# the ones whose inputs did not change are not (the guard log says so explicitly).
+set -uo pipefail
+cd /home/ubuntu/learning/ecc-ra
+D="sudo -n docker run --rm --init --user 1001:1001 -v $PWD:/w -w /w ecclab/lab"
+
+echo "### tree"
+date -u +"%Y-%m-%dT%H:%M:%SZ"
+git rev-parse HEAD
+git status --porcelain
+sha256sum lab/tests/test_no_dangling_refs.py
+
+echo "### guard"
+$D pytest -q -p no:cacheprovider lab/tests/test_thesis.py lab/tests/test_no_dangling_refs.py \
+   lab/tests/test_manifest.py lab/tests/test_portfolio.py lab/tests/test_ecdlp.py
+echo "exit=$?"
+
+echo "### fast"
+$D pytest -q -p no:cacheprovider lab/tests
+echo "exit=$?"
+
+echo "### slow"
+$D pytest -q -p no:cacheprovider -m slow lab/tests tests/integration
+echo "exit=$?"
+
+echo "### onchain"
+sudo -n docker run --rm --init --user 1001:1001 -v "$PWD":/w -w /w \
+  -v "$HOME/.foundry":/home/ubuntu/.foundry \
+  -v "$HOME/.local/share/svm":/home/ubuntu/.local/share/svm \
+  -e HOME=/home/ubuntu \
+  ecclab/lab bash -c 'export PATH=/home/ubuntu/.foundry/bin:$PATH; \
+    python3 -m pytest -p no:cacheprovider -m slow \
+    tests/integration/lab-signer-swap/test_onchain_impact.py -v -rs'
+echo "exit=$?"
+
+echo "### ts"
+sudo -n docker run --rm --init -v "$PWD":/src:ro ecclab/backend:test
+echo "exit=$?"
+
+echo "### done"
+date -u +"%Y-%m-%dT%H:%M:%SZ"
+```
+
+Bộ canh báo cáo (5 tệp test):
+
+```
+..............................................                           [100%]
+46 passed in 3.40s
+exit=0
+```
+
+Bộ fast đầy đủ:
+
+```
+........................................................................ [ 11%]
+........................................................................ [ 22%]
+........................................................................ [ 33%]
+........................................................................ [ 44%]
+........................................................................ [ 55%]
+........................................................................ [ 66%]
+........................................................................ [ 77%]
+.................................................s...................... [ 88%]
+........................................................................ [ 99%]
+.                                                                        [100%]
+648 passed, 1 skipped, 5 deselected in 165.25s (0:02:45)
+exit=0
+```
+
+Bộ slow:
+
+```
+.....ss.                                                                 [100%]
+6 passed, 2 skipped, 649 deselected in 241.34s (0:04:01)
+exit=0
+```
+
+Hai test on-chain (chạy riêng, mount toolchain Foundry của host):
+
+```
+============================= test session starts ==============================
+platform linux -- Python 3.12.16, pytest-9.2.0, pluggy-1.7.0 -- /opt/venv/bin/python3
+rootdir: /w
+configfile: pyproject.toml
+collecting ... collected 2 items
+
+tests/integration/lab-signer-swap/test_onchain_impact.py::test_recovered_key_signs_order_balance_changes PASSED [ 50%]
+tests/integration/lab-signer-swap/test_onchain_impact.py::test_rotated_key_revokes_old_allowance PASSED [100%]
+
+============================== 2 passed in 4.30s ===============================
+exit=0
+```
+
+Bộ TS trong container (nguyên văn, 7 dòng dài hơn 118 cột được xuống dòng với dấu `⏎` ở đầu dòng nối tiếp — nội dung
+không đổi; các dòng ấy thuộc `apps/dapp` (4), `packages/crypto-vectors` (2), `packages/schemas` (1)):
+
+```
+== packages (crypto-vectors, schemas) ==
+Scope: 2 of 5 workspace projects
+packages/crypto-vectors test$ vitest run
+packages/schemas test$ vitest run
+packages/crypto-vectors test:  RUN  v3.2.7 /app/packages/crypto-vectors
+packages/schemas test:  RUN  v3.2.7 /app/packages/schemas
+packages/schemas test:  ✓ test/smoke.test.ts (1 test) 4ms
+packages/schemas test:  ✓ test/fixtures.test.ts (24 tests) 80ms
+packages/schemas test:  Test Files  2 passed (2)
+packages/schemas test:       Tests  25 passed (25)
+packages/schemas test:    Start at  15:35:52
+packages/schemas test:    Duration  827ms (transform 129ms, setup 0ms, collect 321ms, tests 84ms, environment 0ms,
+  ⏎ prepare 340ms)
+packages/schemas test: Done
+packages/crypto-vectors test:  ✓ test/verify.test.ts (6 tests) 114ms
+packages/crypto-vectors test:  ✓ test/signer.test.ts (8 tests) 404ms
+packages/crypto-vectors test:    ✓ lab wallet — SEC-N01 > msb_zero build: 24 orders all recover to the wallet, all
+  ⏎ nonces biased  330ms
+packages/crypto-vectors test:  Test Files  2 passed (2)
+packages/crypto-vectors test:       Tests  14 passed (14)
+packages/crypto-vectors test:    Start at  15:35:52
+packages/crypto-vectors test:    Duration  1.58s (transform 196ms, setup 0ms, collect 1.14s, tests 518ms, environment
+  ⏎ 0ms, prepare 353ms)
+packages/crypto-vectors test: Done
+== DApp vitest ==
+$ vitest run
+
+ RUN  v3.2.7 /app/apps/dapp
+
+ ✓ src/swap/form/SwapForm.test.tsx (13 tests) 626ms
+ ✓ src/history/useOrderPoll.test.tsx (8 tests) 462ms
+ ✓ src/swap/session.test.ts (9 tests) 48ms
+ ✓ src/App.test.tsx (9 tests) 2207ms
+   ✓ App > renders the title and the connect gate when disconnected (UI09)  361ms
+   ✓ App > mounts pool, balances, faucet, swap and history once connected; liquidity has its own page (UI09)  406ms
+   ✓ App > opens the demo script drawer from the topbar; it navigates and tracks the session  465ms
+ ✓ src/App.swapSession.test.tsx (3 tests) 2250ms
+✓ App swap session (M05/M06: one signed order per session, whatever the user does in between) > M05: the signed order
+  ⏎ survives leaving the trade page — no second signature, no second order, receipt still watched  1761ms
+✓ App swap session (M05/M06: one signed order per session, whatever the user does in between) > M06: a signature that
+  ⏎ arrives after 'Hủy' is dropped — nothing stored, nothing encrypted, nothing sent  457ms
+ ✓ src/lab/LabResults.test.tsx (5 tests) 573ms
+✓ LabResults (read-only evidence table) > lists every run including failed/timed-out ones and the control that was
+  ⏎ switched off  329ms
+ ✓ src/demo/DemoGuide.test.tsx (8 tests) 428ms
+ ✓ src/liquidity/LiquidityPanel.test.tsx (10 tests) 402ms
+ ✓ src/lib/useTx.test.ts (8 tests) 54ms
+ ✓ src/swap/submit/SubmitPanel.test.tsx (6 tests) 208ms
+ ✓ src/swap/review/ReviewPanel.test.tsx (6 tests) 211ms
+ ✓ src/market/Markets.test.tsx (5 tests) 529ms
+✓ Markets (read-only: chain data only, nothing invented) > renders the ticker, the quote table and an empty pool feed 
+  ⏎ 316ms
+ ✓ src/market/PoolTrades.test.tsx (2 tests) 119ms
+ ✓ src/history/HistoryPanel.test.tsx (4 tests) 209ms
+ ✓ src/wallet/ConnectPanel.test.tsx (3 tests) 156ms
+ ✓ src/lib/submit.test.ts (14 tests) 24ms
+ ✓ src/lib/poolEvents.test.ts (4 tests) 10ms
+ ✓ src/lib/poolMath.test.ts (6 tests) 19ms
+ ✓ src/lib/lifecycle.test.ts (7 tests) 11ms
+ ✓ src/lib/labRuns.test.ts (6 tests) 44ms
+ ✓ src/auth/useSession.test.ts (4 tests) 19ms
+ ✓ src/wagmi.test.ts (11 tests) 217ms
+ ✓ src/bundle.test.ts (2 tests) 10ms
+ ✓ src/lib/history.test.ts (4 tests) 16ms
+ ✓ src/lib/liquidity.test.ts (7 tests) 7ms
+ ✓ src/lib/config.test.ts (13 tests) 30ms
+ ✓ src/lib/amount.test.ts (5 tests) 6ms
+ ✓ src/lib/session.test.ts (4 tests) 5ms
+ ✓ src/lib/quote.test.ts (2 tests) 47ms
+ ✓ src/lib/order.test.ts (3 tests) 7ms
+ ✓ src/lib/envelope.test.ts (1 test) 16ms
+ ✓ src/lib/tx.test.ts (3 tests) 5ms
+
+ Test Files  32 passed (32)
+      Tests  195 passed (195)
+   Start at  15:35:56
+   Duration  17.90s (transform 1.50s, setup 7.53s, collect 16.06s, tests 8.98s, environment 9.99s, prepare 4.00s)
+
+== DApp typecheck ==
+$ tsc --noEmit
+== backend typecheck ==
+$ tsc --noEmit
+== backend vitest (test/unit only; live-chain/DB suites are out of scope here) ==
+
+ RUN  v3.2.7 /app/services/backend
+
+ ✓ test/unit/auth.test.ts (26 tests) 290ms
+ ✓ test/unit/faults.test.ts (15 tests) 41ms
+ ✓ test/unit/envelope-legacy.test.ts (8 tests) 61ms
+ ✓ test/unit/reconcile.test.ts (5 tests) 8ms
+ ✓ test/unit/limits.test.ts (6 tests) 110ms
+ ✓ test/unit/envelope.test.ts (8 tests) 55ms
+ ✓ test/unit/orders.test.ts (5 tests) 173ms
+ ✓ test/unit/telemetry-wiring.test.ts (2 tests) 112ms
+ ✓ test/unit/telemetry.test.ts (6 tests) 11ms
+ ✓ test/unit/config.test.ts (13 tests) 19ms
+ ✓ test/unit/indexer.test.ts (1 test) 5ms
+
+ Test Files  11 passed (11)
+      Tests  95 passed (95)
+   Start at  15:36:37
+   Duration  7.82s (transform 427ms, setup 0ms, collect 4.19s, tests 886ms, environment 3ms, prepare 991ms)
+
+exit=0
+```
+
+Bộ test corpus chạy riêng (cùng image `ecclab/lab`, đúng lệnh ghi trong `docs/experiments/corpus.md`):
+
+```
+2026-12-19T15:37:19Z
+d8a0cfc64968b13bfb042b75f9327bbb57468a61
+.................................................                        [100%]
+49 passed, 1 deselected in 21.89s
+exit=0
+```
+
+### 8.3 Bộ canh thử đột biến (34 mutation + 36 lần chạy đối chứng)
+
+Bộ canh thử `scripts/tests/guard_mutation_harness.py` (commit cùng cây đo) áp từng mutation một dòng lên
+`lab/tests/test_no_dangling_refs.py` trên chính cây đóng đợt chín, chạy bộ canh báo cáo, rồi khôi phục tệp. Escape
+được định nghĩa trong chính bộ canh thử: lần chạy sạch xanh **và** ít nhất một phép thử cắm thêm xanh. Lệnh:
+`python3 scripts/tests/guard_mutation_harness.py --workdir /tmp/opencode/w9-x-mutation`; kết quả thô:
+`/tmp/opencode/w9-x-mutation/results.json` (không commit).
+
+Đối chứng — guard không đổi, chỉ cắm phép thử (vi phạm ở dòng 5 của một tệp trong thư mục):
+
+| Thư mục | hits | verif | dated | profile |
+|---|---|---|---|---|
+| `apps` | đỏ | đỏ | đỏ | đỏ |
+| `docs` | đỏ | đỏ | đỏ | đỏ |
+| `docs/report` | đỏ | đỏ | đỏ | đỏ |
+| `docs/report/prose` | đỏ | đỏ | đỏ | đỏ |
+| `docs/report/verification` | đỏ | đỏ | đỏ | đỏ |
+| `evidence` | đỏ | đỏ | đỏ | đỏ |
+| `lab` | đỏ | đỏ | đỏ | đỏ |
+| `packages` | đỏ | đỏ | đỏ | đỏ |
+| `services` | đỏ | đỏ | đỏ | đỏ |
+
+Tổng đối chứng: **36/36 đỏ** — không có phép thử nào lọt qua guard không đổi.
+
+Từng mutation (`clean` = guard đã đột biến, không cắm gì; `pin` = dòng khẳng định đỏ đầu tiên, khoảng trắng gộp lại
+khi xuống dòng):
+
+M01  _pruned(): drop the sub-directory named `prose`
+     clean: đỏ — 1 failed, 45 passed in 3.00s
+     pin: E AssertionError: the walk no longer reads docs/report/prose/02-co-so-ly-thuyet.md
+     → caught-by-pin
+M02  EXEMPT_PREFIXES gains `docs/report/prose/`
+     clean: đỏ — 1 failed, 45 passed in 2.93s
+     pin: E AssertionError: assert ('docs/superp...eport/prose/') == ('docs/superp...ackend/test/')
+     → caught-by-pin
+M03  EXEMPT_PREFIXES gains `docs/report/verification/`
+     clean: đỏ — 1 failed, 45 passed in 2.92s
+     pin: E AssertionError: assert ('docs/superp...erification/') == ('docs/superp...ackend/test/')
+     → caught-by-pin
+M04  EXEMPT_PREFIXES gains `evidence/`
+     clean: đỏ — 1 failed, 45 passed in 3.00s
+     pin: E AssertionError: assert ('docs/superp..., 'evidence/') == ('docs/superp...ackend/test/')
+     → caught-by-pin
+M05  GENERATED_DIRS gains `evidence` (both walks)
+     clean: đỏ — 1 failed, 45 passed in 2.91s
+     pin: E AssertionError: assert {'.pytest_cac... 'build', ...} == {'.pytest_cac... 'build', ...}
+     → caught-by-pin
+M06  READ walk skips any path containing `verification`
+     clean: đỏ — 1 failed, 45 passed in 3.07s
+     pin: E AssertionError: the walk no longer reads docs/report/verification/final-tree-guard-2026-12-19.txt
+     → caught-by-pin
+M07  _hits(): only the first 3 lines of each file
+     clean: đỏ — 2 failed, 44 passed in 3.14s
+     pin: E AssertionError: assert [] == ['docs/a.md:5...plans/old.md']
+     → caught-by-pin
+M08  _missing_verification_refs(): only the first 3 lines of each file
+     clean: đỏ — 1 failed, 45 passed in 3.36s
+     pin: E AssertionError: assert [] == ['docs/a.md:5... bb-nope.txt']
+     → caught-by-pin
+M09  _missing_dated_artifacts(): only the first 3 lines of each file
+     clean: đỏ — 1 failed, 45 passed in 3.21s
+     pin: E AssertionError: assert [] == ['docs/a.md:5...26-12-19.txt']
+     → caught-by-pin
+M10  _missing_verification_refs(): never reports a `final-*` name
+     clean: đỏ — 1 failed, 45 passed in 3.51s
+     pin: E AssertionError: assert [] == ['p.md:1: final-zz.txt']
+     → caught-by-pin
+M11  _missing_dated_artifacts(): never reports a `.log` name
+     clean: đỏ — 1 failed, 45 passed in 3.36s
+     pin: E AssertionError: assert [] == ['p.md:1: zz-2026-XX-XX.log']
+     → caught-by-pin
+M12  DATED_ARTIFACT drops the `log` extension
+     clean: đỏ — 1 failed, 45 passed in 3.40s
+     pin: E AssertionError: assert [] == ['p.md:1: zz-2026-XX-XX.log']
+     → caught-by-pin
+M13  VERIFICATION_REF never matches a `final-*` name
+     clean: đỏ — 1 failed, 45 passed in 3.38s
+     pin: E AssertionError: assert [] == ['p.md:1: final-zz.txt']
+     → caught-by-pin
+M14  _hits(): only scans files OUTSIDE docs/
+     clean: đỏ — 2 failed, 44 passed in 3.30s
+     pin: E AssertionError: assert ['lab/b.py:5:...plans/old.md'] == ['docs/a.md:5...plans/old.md']
+     → caught-by-pin
+M15  _missing_dated_artifacts(): only scans files OUTSIDE docs/
+     clean: đỏ — 1 failed, 45 passed in 3.32s
+     pin: E AssertionError: assert ['lab/b.py:5:...26-12-19.txt'] == ['docs/a.md:5...26-12-19.txt']
+     → caught-by-pin
+M16  _missing_verification_refs(): only scans files OUTSIDE docs/
+     clean: đỏ — 1 failed, 45 passed in 3.42s
+     pin: E AssertionError: assert ['lab/b.py:5: bb-nope.txt'] == ['docs/a.md:5... bb-nope.txt']
+     → caught-by-pin
+M17  _existing_names(): no pruning (names under runs/ count as existing)
+     clean: đỏ — 1 failed, 45 passed in 4.12s
+     pin: E AssertionError: runs/ leaked into the name set
+     → caught-by-pin
+M18  _hits(): stops after the very first hit in the whole scan
+     clean: đỏ — 2 failed, 44 passed in 3.48s
+     pin: E AssertionError: assert ['docs/a.md:5...plans/old.md'] == ['docs/a.md:5...plans/old.md']
+     → caught-by-pin
+M19  _hits(): only scans the FIRST file of the walk
+     clean: đỏ — 2 failed, 44 passed in 3.07s
+     pin: E AssertionError: assert ['docs/a.md:5...plans/old.md'] == ['docs/a.md:5...plans/old.md']
+     → caught-by-pin
+M20  _missing_verification_refs(): only scans the FIRST file of the walk
+     clean: đỏ — 1 failed, 45 passed in 3.36s
+     pin: E AssertionError: assert ['docs/a.md:5: aa-nope.txt'] == ['docs/a.md:5... bb-nope.txt']
+     → caught-by-pin
+M21  _missing_dated_artifacts(): only scans the FIRST file of the walk
+     clean: đỏ — 1 failed, 45 passed in 3.18s
+     pin: E AssertionError: assert ['docs/a.md:5...26-12-19.txt'] == ['docs/a.md:5...26-12-19.txt']
+     → caught-by-pin
+M22  walk pin weakened: `len(read) > 400` -> `> 4`
+     clean: xanh — 46 passed in 3.40s
+     probes: hits đỏ, verif đỏ, dated đỏ, profile đỏ
+     → undetected-but-silent
+M23  coverage pin loses `apps/dapp/src/lib/amount.ts`
+     clean: xanh — 46 passed in 3.54s
+     probes: hits đỏ, verif đỏ, dated đỏ, profile đỏ
+     → undetected-but-silent
+M24  pruned-path pin narrowed to `runs/` only
+     clean: xanh — 46 passed in 3.45s
+     probes: hits đỏ, verif đỏ, dated đỏ, profile đỏ
+     → undetected-but-silent
+M25  _pruned(): GENERATED_PATHS compared without the directory prefix
+     clean: đỏ — 1 failed, 45 passed in 3.46s
+     pin: E AssertionError: a pruned path leaked in
+     → caught-by-pin
+M26  READ walk size threshold 2 MB -> 20 kB
+     clean: đỏ — 1 failed, 45 passed in 2.94s
+     pin: E AssertionError: the walk no longer reads docs/report/report.md
+     → caught-by-pin
+M27  EXEMPT_PREFIXES gains `lab/`
+     clean: đỏ — 1 failed, 45 passed in 2.92s
+     pin: E AssertionError: assert ('docs/superp...est/', 'lab/') == ('docs/superp...ackend/test/')
+     → caught-by-pin
+M28  EXEMPT_PREFIXES gains `apps/`
+     clean: đỏ — 1 failed, 45 passed in 2.88s
+     pin: E AssertionError: assert ('docs/superp...st/', 'apps/') == ('docs/superp...ackend/test/')
+     → caught-by-pin
+M29  EXEMPT_PREFIXES gains `services/`
+     clean: đỏ — 1 failed, 45 passed in 2.90s
+     pin: E AssertionError: assert ('docs/superp..., 'services/') == ('docs/superp...ackend/test/')
+     → caught-by-pin
+M30  EXEMPT_PREFIXES gains `packages/`
+     clean: đỏ — 1 failed, 45 passed in 2.92s
+     pin: E AssertionError: assert ('docs/superp..., 'packages/') == ('docs/superp...ackend/test/')
+     → caught-by-pin
+M31  GENERATED_DIRS gains `docs` (both walks prune the whole docs tree)
+     clean: đỏ — 1 failed, 45 passed in 2.84s
+     pin: E AssertionError: assert {'.pytest_cac... 'build', ...} == {'.pytest_cac... 'build', ...}
+     → caught-by-pin
+N01  READ walk yields nothing (`or True` in the skip condition)
+     clean: đỏ — 1 failed, 45 passed in 2.74s
+     pin: E AssertionError: the walk yields only 0 files
+     → caught-by-pin
+N02  READ walk skips the whole `docs/` tree
+     clean: đỏ — 1 failed, 45 passed in 2.99s
+     pin: E AssertionError: the walk no longer reads docs/report/report.md
+     → caught-by-pin
+N03  READ walk skips the whole `lab/` tree
+     clean: đỏ — 1 failed, 45 passed in 3.00s
+     pin: E AssertionError: the walk no longer reads lab/cve/catalog.py
+     → caught-by-pin
+
+Tổng kết: **31 bị ghim bắt** (lần chạy sạch đỏ ngay khi mutation được áp), **3 undetected-but-silent**, **0 escape**.
+3 mutation còn lại (M22 — walk pin weakened: `len(read) > 400` -> `> 4`; M23 — coverage pin loses
+`apps/dapp/src/lib/amount.ts`; M24 — pruned-path pin narrowed to `runs/` only) không làm tắt quy tắc nào — cả bốn quy
+tắc vẫn đỏ ở mọi phép thử — nhưng chúng gỡ hoặc làm yếu một ghim meta, và không có gì trong bộ canh đỏ lên khi một
+ghim bị gỡ: đó là phần còn lại của lỗ hổng lớp E7 mà §8.16 ghi nhận. Dòng tổng kết của chính bộ canh thử và trạng thái
+cây sau khi nó kết thúc (`git status --porcelain` không in dòng nào — cây sạch):
+
+```
+mutations: 34  escapes: 0 []
+restored sha256 = 4e0c152c84d4fea560172e12d8d154f13caaa4bdcb2ea260199f958fa761f950
+expected sha256 = 4e0c152c84d4fea560172e12d8d154f13caaa4bdcb2ea260199f958fa761f950
+2026-12-19T15:44:11Z
+d8a0cfc64968b13bfb042b75f9327bbb57468a61
+4e0c152c84d4fea560172e12d8d154f13caaa4bdcb2ea260199f958fa761f950  lab/tests/test_no_dangling_refs.py
+```
+
+### 8.4 Ba phép thử §10.7
+
+`lab/tests/test_thesis.py::test_reference_table_usage_claims_match_the_report` là phép kiểm mới của đợt chín;
+`scripts/tests/reference_table_probes.py` phá từng claim của bảng §10.7 và đòi phép kiểm ấy đỏ, rồi khôi phục văn xuôi
+từng byte. Lệnh: `python3 scripts/tests/reference_table_probes.py --workdir /tmp/opencode/w9-x-probes`; kết quả thô:
+`/tmp/opencode/w9-x-probes/results.json` (không commit).
+
+P1  row [1] marked used (§2.3) although RFC 6090 is nowhere in the body
+     exit=1 (1 failed in 0.12s) — E AssertionError: [1] RFC 6090: 'mục 2.3'
+P2  row [8] points at §5.1, which never mentions CVE-2015-7940
+     exit=1 (1 failed in 0.13s) — E AssertionError: [8] CVE-2015-7940: 'mục 5.1'
+P3  RFC 6090 planted in the body although row [1] says it is unused
+     exit=1 (1 failed in 0.13s) — E AssertionError: [1] RFC 6090: marked unused but present in the body
+
+Tổng kết: **3/3 đỏ** (P1, P2, P3). Dòng tổng kết của bộ phép thử và sha256 của hai tệp văn xuôi sau khi khôi phục
+(trùng với blob đã commit của cây đo):
+
+```
+probes: 3  red: 3 ['P1', 'P2', 'P3']
+02-co-so-ly-thuyet.md  e71ac458fcbe5eb9c0fabd6328e7a1c721c8a80cd0ac6e4294a3f9b5a567ed1e
+10-phu-luc.md  d06ff5542d630e63aefea7c523f281da259233c6cc672d4a975a8c350261c2c9
+```
+
+### 8.5 Đối chiếu
+
+Số lượng test của bộ fast trên cây đóng đợt chín (**648 passed / 1 skipped / 5 deselected**) lớn hơn 4 test so với lần
+chạy trên `be2f052` (**644 passed / 1 skipped / 5 deselected**) — đúng bằng bốn test mới của đợt chín mà §8.16 ghi
+(hai ở `test_thesis.py`, một ở `test_ops_config.py`, một ở `test_cve_dossier.py`); bộ canh báo cáo tăng từ 44 lên 46
+test. Thời gian chỉ khác nhau vài giây giữa các lần chạy trên cùng một cây. Bộ test corpus chạy riêng cho **49 passed
+/ 1 deselected** — cùng số lượng test với lần chạy đã commit trước đợt này (`final-measurement-2026-12-19.txt`: 49
+passed, 1 deselected in 21,18s), chỉ khác thời gian. Bộ canh thử đột biến trên cây đóng đợt chín cho **cùng kết quả
+từng mutation** với lần chạy trước khi commit trên cây làm việc (`/tmp/opencode/w9-mutation-results.json`, không
+commit): cùng 36 đối chứng đỏ, cùng 31 mutation bị ghim bắt và cùng 3 undetected-but-silent.
+
+Các bộ không chạy lại trong đợt này — forge, backend live, `make smoke`, `make cycle` — giữ số của log đo đã commit
+`docs/report/verification/final-measurement-2026-12-19.txt` vì đợt này không đụng tới đầu vào của chúng: `lab/cve/*`
+chỉ được `lab/reporting/*` và `lab/tests/*` dùng, không có track nào của `make cycle` import nó; còn backend chỉ kiểm
+`order-payload` bằng `packages/schemas` (schema `cve-dossier` mà đợt này sửa được nạp khi import gói nhưng không dùng
+để kiểm, và phần sửa chỉ thêm một trường tùy chọn) — bộ TS trên cây đóng đợt chín, gồm cả backend unit và typecheck,
+đã xanh.
+

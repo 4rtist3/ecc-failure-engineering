@@ -289,9 +289,9 @@ Container = đúng các lệnh `make test-*` chạy trong image `ecclab/*`; host
 
 | Bộ kiểm thử | Lệnh | Kết quả |
 |---|---|---|
-| Python fast | `make test-py-c` → `pytest -q lab/tests` | **648 passed / 1 skipped / 5 deselected** (165,09 s) — skip = đo OpenSSL cần image `ecclab/openssl` |
-| Python slow | `make test-py-c` → `pytest -q -m slow lab/tests tests/integration` | **6 passed / 2 skipped / 649 deselected** (238,47 s) — 2 skip = `tests/integration/lab-signer-swap/test_onchain_impact.py`: image `ecclab/lab` không có `anvil`/`forge`/`cast` để fixture `lab_chain` tự dựng chain |
-| 2 test on-chain (chạy riêng) | cùng image `ecclab/lab`, mount thêm Foundry của host | **2 passed** (5,21 s) trên anvil do fixture tự dựng (không phải chain của stack); lệnh + log thô ở `docs/report/verification/onchain-impact-2026-12-19.txt` |
+| Python fast | `make test-py-c` → `pytest -q lab/tests` | **648 passed / 1 skipped / 5 deselected** (165,25 s) — skip = đo OpenSSL cần image `ecclab/openssl` |
+| Python slow | `make test-py-c` → `pytest -q -m slow lab/tests tests/integration` | **6 passed / 2 skipped / 649 deselected** (241,34 s) — 2 skip = `tests/integration/lab-signer-swap/test_onchain_impact.py`: image `ecclab/lab` không có `anvil`/`forge`/`cast` để fixture `lab_chain` tự dựng chain |
+| 2 test on-chain (chạy riêng) | cùng image `ecclab/lab`, mount thêm Foundry của host | **2 passed** (4,30 s) trên anvil do fixture tự dựng (không phải chain của stack); lệnh + log thô ở mục 8 của `docs/report/verification/final-tree-guard-2026-12-19.txt`, còn `docs/report/verification/onchain-impact-2026-12-19.txt` là log của lần chạy trên `3a86616` |
 | `forge test` (Router/Pool/Token/Order, 9 suite) | `make test-sol-c` (forge 1.5.1) · `forge test` (native 1.11.0) | **53 test pass** · **48 test pass** |
 | TS trong container | `make test-ts-c` | DApp **195 test / 32 tệp** + typecheck; backend unit `vitest.nolive.config.ts` **95 test / 11 tệp** + typecheck; `packages/crypto-vectors` **14 test / 2 tệp** · `packages/schemas` **25 test / 2 tệp** |
 | Backend live | `make test-backend` (anvil + Postgres) | **191 test / 25 tệp** (95 unit + 96 live) |

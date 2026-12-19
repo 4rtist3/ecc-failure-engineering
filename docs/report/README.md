@@ -23,13 +23,13 @@ các marker `PENDING` còn lại chỉ đánh dấu những con số **chưa đo
 > `lab-runner`; `make verify-images` đối chiếu digest đó với container **đang chạy** (ảnh build lại sau lần `lab-up`
 > gần nhất sẽ báo `DRIFT` thay vì âm thầm ghi manifest cho một image khác).
 
-**Độ dài báo cáo (đo 19/12/2026):** `report.md` có **38 975 từ** (phần đầu đề 117 từ; thân chính chương 1–9: 35 042 từ;
+**Độ dài báo cáo (đo 19/12/2026):** `report.md` có **38 953 từ** (phần đầu đề 117 từ; thân chính chương 1–9: 35 020 từ;
 phụ lục chương 10: 3 816 từ), 335 dòng bảng và 9 hình. Số trang **phụ thuộc định dạng nộp**, nên báo cáo không tự nhận
 một con số trang: ở định dạng kỹ thuật dày đặc (A4, 11pt, giãn dòng đơn, lề 2 cm, ≈ 650 từ/trang) báo cáo dài **≈ 60
-trang** (59,96), tức đúng cận trên của dải 40–60 trang của đề bài; ở định dạng luận văn 13pt/giãn dòng 1,5 (≈ 330
+trang** (59,93), tức đúng cận trên của dải 40–60 trang của đề bài; ở định dạng luận văn 13pt/giãn dòng 1,5 (≈ 330
 từ/trang) thì dài **≈ 118 trang** — khi đó phải cắt bớt hoặc tách bảng bằng chứng ra phụ lục riêng. Ngưỡng của dải 40–60
-trang ứng với đúng số từ này: mật độ trang phải nằm trong khoảng **650–974 từ/trang** (38 975/60 = 649,6 và
-38 975/40 = 974,4) — dưới ≈ 650 từ/trang thì báo cáo vượt 60 trang. Cách đếm: `len(md.split())`
+trang ứng với đúng số từ này: mật độ trang phải nằm trong khoảng **650–973 từ/trang** (38 953/60 = 649,2 và
+38 953/40 = 973,8) — dưới ≈ 650 từ/trang thì báo cáo vượt 60 trang. Cách đếm: `len(md.split())`
 cho tổng số từ, cắt tại tiêu đề `## Phụ lục: bằng chứng` cho phần phụ lục, và đếm mọi dòng bắt đầu bằng `|` cho số dòng
 bảng (kể cả dòng tiêu đề và dòng phân cách).
 
@@ -56,11 +56,11 @@ bảng (kể cả dòng tiêu đề và dòng phân cách).
   `c4700ee`, `de9473e` (mục 6 của tệp log canh), `3313ad0`, `03afaeb` (mục 7) và `be2f052` — commit chỉ thêm chính
   mục 7 ấy — vẫn giữ nguyên số của chúng; bộ bằng chứng `evidence/` đã trích xuất lại trên `45eb7f4` và tài liệu đã
   tái sinh. Python
-  `make test-py-c` → fast **648 passed / 1 skipped / 5 deselected** (165,09 s; skip = đo OpenSSL cần image
-  `ecclab/openssl`) và slow **6 passed / 2 skipped / 649 deselected** (238,47 s; 2 skip =
+  `make test-py-c` → fast **648 passed / 1 skipped / 5 deselected** (165,25 s; skip = đo OpenSSL cần image
+  `ecclab/openssl`) và slow **6 passed / 2 skipped / 649 deselected** (241,34 s; 2 skip =
   `tests/integration/lab-signer-swap/test_onchain_impact.py` vì image `ecclab/lab` không có `anvil`/`forge`/`cast` —
-  chạy riêng trong cùng image với toolchain Foundry của host thì **2 passed**, lệnh + log thô ở
-  `docs/report/verification/onchain-impact-2026-12-19.txt`); forge `make test-sol-c` **53 test pass** (image, forge
+  chạy riêng trong cùng image với toolchain Foundry của host thì **2 passed** (4,30 s), lệnh + log thô ở mục 8
+  của `docs/report/verification/final-tree-guard-2026-12-19.txt`); forge `make test-sol-c` **53 test pass** (image, forge
   1.5.1, đếm từng invariant) và `forge test` native **48 test pass** (Foundry 1.11.0, gộp chiến dịch invariant thành một
   test) — cùng một tập 53 test (47 `test_*` + 6 `invariant_*`, 9 suite) theo `forge test --list`, chỉ khác cách đếm
   invariant; `make test-ts-c` → DApp **195 test / 32 tệp** + typecheck, backend unit (`vitest.nolive.config.ts`) **95

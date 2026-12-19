@@ -1080,7 +1080,7 @@ chính cây đóng đợt chín. Mọi phát hiện đều được kiểm lại
 
 - **NIT (9-B NIT-1) — ước lượng số trang cách cận trên của dải đề bài chưa tới 0,4 trang.** Đã sửa:
   `docs/report/README.md` và `docs/experiments/acceptance.md` nay nêu ngưỡng mật độ trang (650–974 từ/trang ứng với 38
-  975 từ) thay vì chỉ một con số trang làm tròn.
+  975 từ ở cây `d8a0cfc`) thay vì chỉ một con số trang làm tròn.
 
 - **NIT (9-A n-1) — hai dòng log được xuống dòng ở mục 7.5 mang tiền tố pytest không có trong log thô.** Không sửa
   (mục 7 là log đã đo, không bao giờ sửa); đính chính ở đây và ở mục 8 của tệp log canh: câu “nội dung không đổi” của
@@ -1113,10 +1113,11 @@ chính cây đóng đợt chín. Mọi phát hiện đều được kiểm lại
   receiver bỏ tiền tố `/w/`, và `d_mod_modulus` bị bỏ ở cả ba receiver — nó chỉ còn xuất hiện trong chuỗi ghi chú
   `redaction`.
 
-- **Độ dài báo cáo sau khi tái sinh.** `report.md` dài 38 975 từ (đầu đề 117 + thân chính chương 1–9: 35 042 + phụ
-  lục chương 10: 3 816), 335 dòng bảng và 9 hình; ở định dạng dày đặc ≈ 60 trang (59,96 ở 650 từ/trang) — đúng cận
-  trên của dải 40–60 trang của đề bài — và ở định dạng luận văn ≈ 118 trang. Số đo được cập nhật ở
-  `docs/report/README.md` và `docs/experiments/acceptance.md`.
+- **Độ dài báo cáo sau khi tái sinh.** `report.md` dài 38 975 từ (đầu đề 117 + thân chính chương 1–9: 35 042 + phụ lục
+  chương 10: 3 816), 335 dòng bảng và 9 hình; ở định dạng dày đặc ≈ 60 trang (59,96 ở 650 từ/trang) — đúng cận trên
+  của dải 40–60 trang của đề bài — và ở định dạng luận văn ≈ 118 trang. Số đo được cập nhật ở `docs/report/README.md`
+  và `docs/experiments/acceptance.md`; các con số trên là của cây `d8a0cfc`, còn số hiện hành ghi ở gạch đầu dòng cuối
+  của mục này.
 
 - **Đã kiểm lại và không đổi:** bộ canh báo cáo còn 46 test (thêm hai test của `lab/tests/test_thesis.py`;
   `lab/tests/test_no_dangling_refs.py` vẫn có đúng ba `def test_`); bộ fast có thêm bốn test (hai ở `test_thesis.py`,
@@ -1129,3 +1130,15 @@ chính cây đóng đợt chín. Mọi phát hiện đều được kiểm lại
   bản sao riêng, log của chúng không commit; `runs/` vẫn bị `.gitignore` (đã đối chiếu với `evidence/` ở mục trên);
   `lab/cve/run_h.py` và các tệp test còn dùng encoding mặc định; mục 7.5 của tệp log canh giữ nguyên, kể cả tiền tố
   nối tiếp đã nêu.
+
+- **Commit đóng đợt chín (sau `d8a0cfc`).** Commit này thêm mục 8 vào
+  `docs/report/verification/final-tree-guard-2026-12-19.txt` (log của lần chạy trên `d8a0cfc`: bộ canh báo cáo, bộ
+  fast, bộ slow, hai test on-chain, bộ TS, bộ test corpus, bộ canh thử đột biến và ba phép thử §10.7), làm mới các con
+  số đo đã gõ tay trong `docs/report/prose/08-danh-gia-thong-ke.md`, `docs/report/README.md`,
+  `docs/report/security-architecture.md` và `docs/requirements/requirements-map.md` theo đúng log thô ấy, rồi tái sinh
+  `report.md` và ghi gạch đầu dòng này; không tệp mã nào đổi. Sau khi tái sinh, `report.md` dài **38 953 từ** (đầu đề
+  117 + thân chính chương 1–9: 35 020 + phụ lục chương 10: 3 816), 335 dòng bảng và 9 hình — ngắn hơn 22 từ so với cây
+  `d8a0cfc`, vì mục 8.5 nêu cả hai tệp log ở câu đầu và không lặp lại ở câu cuối — nên ở định dạng dày đặc còn 59,93
+  trang và ngưỡng mật độ trang còn 650–973 từ/trang; các con số ấy đã được cập nhật trong `docs/report/README.md`,
+  `docs/experiments/acceptance.md` và ở chính mục này. Cây này không có lần chạy nào được commit trong repo: mục 8 ghi
+  lần chạy trên `d8a0cfc`, đúng quy ước mà mục 7 đã dùng cho `be2f052`.
