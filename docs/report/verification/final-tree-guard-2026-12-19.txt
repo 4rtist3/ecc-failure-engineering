@@ -61,3 +61,104 @@ exit=0
   xuôi và `report.md`) để tìm đường dẫn đã xoá và từ vựng profile cũ; `test_manifest.py` kiểm bộ bằng chứng `evidence/`
   tự nhất quán; `test_ecdlp.py` chạy lại phép quét khoá bí mật đã siết ở `dd88b8d`.
 - Không tệp mã, corpus, bằng chứng hay run nào thay đổi ở commit G.
+
+## 4. Lần chạy lại sau đợt rà soát độc lập thứ năm (cây `68c10a6`)
+
+Sau khi `3a86616` (mã) và commit tài liệu `68c10a6` đóng đợt rà soát thứ năm, bộ canh báo cáo và bộ fast được chạy
+lại trên chính cây đã commit đó. Cây đo: `68c10a6b300023cf1c1f4e11139df959f9bb2a69`;
+`git status --porcelain` sạch ở cả đầu và cuối lần chạy. Commit kế sau chỉ bổ sung **chính mục này** vào tệp log
+này, nên cây mà lần chạy này đo đúng bằng `68c10a6`.
+
+Lệnh: đúng như mục 1 và mục 2 (cùng image `ecclab/lab`, cùng tham số). Nhật ký lần chạy:
+
+```
+=== tree at start 10:15:20 ===
+68c10a6b300023cf1c1f4e11139df959f9bb2a69
+=== guard start 10:15:20 ===
+=== fast start 10:15:24 ===
+=== tree at end 10:18:11 ===
+68c10a6b300023cf1c1f4e11139df959f9bb2a69
+=== mutation red start 10:18:11 ===
+=== mutation green start 10:18:15 ===
+=== tree after mutation 10:18:19 ===
+68c10a6b300023cf1c1f4e11139df959f9bb2a69
+=== ALL DONE 10:18:19 ===
+```
+
+### 4.1 Bộ canh báo cáo (5 tệp test)
+
+```
+............................................                             [100%]
+44 passed in 2.99s
+exit=0
+```
+
+### 4.2 Bộ fast đầy đủ
+
+```
+........................................................................ [ 11%]
+........................................................................ [ 22%]
+........................................................................ [ 33%]
+........................................................................ [ 44%]
+........................................................................ [ 55%]
+........................................................................ [ 66%]
+........................................................................ [ 78%]
+.............................................s.......................... [ 89%]
+.....................................................................    [100%]
+644 passed, 1 skipped, 5 deselected in 164.48s (0:02:44)
+exit=0
+```
+
+### 4.3 Đối chiếu
+
+- Bộ fast cho **cùng số lượng test** với lần đo m7 trên cây mã `3a86616`
+  (`644 passed / 1 skipped / 5 deselected`): thời gian khác nhau vài giây, số
+  lượng thì không đổi.
+- Ở cây này `test_no_dangling_refs.py` đã có phép kiểm tồn tại: mọi `docs/report/verification/<tệp>` mà một tệp văn
+  bản trỏ tới phải có trên đĩa. Phép kiểm được thử bằng mutation ngay trên cây này, sau khối "tree at end" — log
+  thô ở mục 4.4.
+- Không tệp mã, corpus, bằng chứng hay run nào thay đổi ở commit kế sau.
+
+### 4.4 Phép thử mutation của phép kiểm tồn tại
+
+Phép thử chạy trên chính cây `68c10a6`, ngay sau khối "tree at end" của lần chạy ở trên (nên không làm bẩn cây mà
+lần chạy ấy đo): một tệp tạm không theo dõi `docs/report/zz-mutation-probe.txt` chứa đúng một dòng trỏ tới một tệp
+log không tồn tại trong thư mục `verification/` (tên tệp là `zz-does-not-exist.txt`), bộ canh được chạy lại, rồi
+tệp tạm bị xoá và bộ canh chạy lại lần nữa. Khối "tree after mutation" ở trên cho thấy cây trở lại đúng `68c10a6`
+với `git status --porcelain` sạch.
+
+Đường dẫn đầy đủ của tệp log không tồn tại ấy **không** được viết ra ở đây: chính tệp log này cũng nằm trong phạm vi
+quét của guard, nên viết nó ra sẽ tự tạo một tham chiếu treo trong cây đã commit — đúng lớp lỗi mà phép kiểm sinh ra
+để bắt. Tệp thử vì thế nằm ở `docs/report/`, ngoài thư mục `verification/`; log thô dưới đây cho thấy tên tệp thiếu
+cùng đường dẫn của tệp thử.
+
+Log thô khi tệp thử còn nguyên — đúng một test đỏ, và đúng test ấy:
+
+```
+.............F..............................                             [100%]
+=================================== FAILURES ===================================
+_______________________ test_no_dangling_doc_references ________________________
+
+    def test_no_dangling_doc_references():
+        hits = _hits(DELETED_PATHS)
+        assert not hits, "references to deleted paths:\n" + "\n".join(hits)
+        missing = _missing_verification_refs()
+>       assert not missing, "references to verification logs that do not exist:\n" + "\n".join(missing)
+E       AssertionError: references to verification logs that do not exist:
+E         docs/report/zz-mutation-probe.txt: zz-does-not-exist.txt
+E       assert not ['docs/report/zz-mutation-probe.txt: zz-does-not-exist.txt']
+
+lab/tests/test_no_dangling_refs.py:89: AssertionError
+=========================== short test summary info ============================
+FAILED lab/tests/test_no_dangling_refs.py::test_no_dangling_doc_references - ...
+1 failed, 43 passed in 3.02s
+exit=1
+```
+
+Log thô sau khi xoá tệp thử:
+
+```
+............................................                             [100%]
+44 passed in 2.96s
+exit=0
+```
