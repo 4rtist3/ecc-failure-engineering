@@ -276,9 +276,9 @@ repo (CI dùng mount hẹp read-only — `docs/ops/ci.md`).
 Bộ canh báo cáo, bộ fast, bộ slow, hai test on-chain và `make test-ts-c` được đo lại trên **cây `d8a0cfc`** (đợt
 rà soát độc lập thứ chín; mục 8 của `docs/report/verification/final-tree-guard-2026-12-19.txt`, kèm hash của cây đó)
 — đó là nguồn của bảng dưới đây, và `make test-ts-c` chạy lại vì đợt ấy sửa `packages/schemas/cve/cve-dossier.schema.json`.
-Lần chạy mới nhất là mục 9 của tệp log canh (do commit đóng đợt thêm vào sau commit sinh ra tệp này): đợt rà soát thứ mười một sửa mã và corpus, tái sinh `report.md` rồi chạy lại chính
-các bộ ấy trên cây đã commit sinh ra `report.md`; cây hiện hành có thêm bốn test ở bộ fast và một test ở bộ canh so với
-bảng. Các bộ còn lại giữ số của
+Lần chạy mới nhất là mục 10 của tệp log canh (do commit đóng đợt thêm vào sau commit sinh ra tệp này): đợt rà soát thứ mười hai sửa mã và corpus, tái sinh `report.md` rồi chạy lại chính
+các bộ ấy trên cây đã commit sinh ra `report.md`; số test của cây hiện hành so với bảng được ghi trong chính mục ấy.
+Các bộ còn lại giữ số của
 lần đo cuối có log thô đã commit trên cây mã `3a86616` (commit bỏ hai dạng hex không tiền tố của phép quét khoá và
 siết guard tham chiếu sau đợt rà soát độc lập thứ năm; sau đó còn hai commit mã — `0894981` chỉ sửa
 `lab/tests/test_no_dangling_refs.py` và `de9473e` của đợt rà soát thứ bảy — cùng commit đóng đợt tám `03afaeb`) vì
@@ -334,6 +334,6 @@ Trên stack sống (`make lab-up` / `make lab-switch`, bind loopback mặc đị
 
 Lưu ý trung thực về Track F: `cycle` F đo **probe tổng hợp** (`lab/track_f/probe/probe.c`), không phải cặp OpenSSL;
 cặp OpenSSL 3.0.15/3.0.16 (CVE-2024-13176) đo riêng bằng `make track-f-openssl` (3000 chữ ký P-521 mỗi bản, ARM
-`cntvct_el0` 40 ns/tick, không RDTSC): median **5.158 ms vs 5.152 ms**, lệch 0.10 %, p10–p90 chồng lấn,
+`cntvct_el0` 40 ns/tick, không RDTSC): median **5 157 560 ns vs 5 152 320 ns**, lệch 0,10 %, p10–p90 chồng lấn,
 **không phát hiện được khác biệt** (`detectable=false`) — record commit tại
 `data/public-corpus/D6/openssl-cve-2024-13176-timing.json`.

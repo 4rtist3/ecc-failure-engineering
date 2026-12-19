@@ -17,7 +17,7 @@ và phần **không phải** binary gốc. Trạng thái được suy ra bởi s
 | CVE-2015-7940 | Bouncy Castle bcprov-jdk15 (Java) | ≤1.50 | 1.51 | invalid-curve ECDH → trích private key | D | NVD; RedHat 1276272 |
 | CVE-2016-9121 | go-jose v1 (Go) | <1.0.4 | **1.0.4** | invalid-curve ECDH-ES (JWE) | D | NVD; GO-2020-0010 (c7581939) |
 | CVE-2024-31497 | PuTTY (C) | 0.68–0.80 | 0.81 | nonce P-521 9 bit đầu=0 → key recovery ~60 sig | E | NVD; CERT-EU 2024-039 |
-| CVE-2024-13176 | OpenSSL (C) | <3.0.16/3.1.8/3.2.4/3.3.3 | các bản trên | ECDSA timing ~300ns | F | NVD; OpenSSL secadv 20250120 |
+| CVE-2024-13176 | OpenSSL (C) | 1.0.2 < 1.0.2zl · 1.1.1 < 1.1.1zb · 3.0.0 < 3.0.16 · 3.1.0 < 3.1.8 · 3.2.0 < 3.2.4 · 3.3.0 < 3.3.3 · 3.4.0 < 3.4.1 | 1.0.2zl, 1.1.1zb, 3.0.16, 3.1.8, 3.2.4, 3.3.3, 3.4.1 | ECDSA timing ~300ns | F | NVD; OpenSSL secadv 20250120 |
 | CVE-2026-26007 | pyca/cryptography (Py) | <46.0.5 | 46.0.5 | thiếu subgroup check SECT → small-subgroup | D | NVD; GHSA-r6ph-v2qm-q3c2 |
 | CVE-2026-33895 | node-forge (JS) | 0.7.4–1.3.3 | 1.4.0 | Ed25519 nhận S≥L (non-canonical) | G | NVD; CERT/CC VU#725167 |
 | CVE-2019-9155 | OpenPGP.js (JS) | ≤4.2.0 | 4.3.0 (OSV; npm phát hành 4.2.1 và 4.2.2 ở giữa) | invalid-curve ECDH + phản hồi giải mã → oracle khóa | D | NVD; OSV GHSA-77jf-fjjf-xcww |
@@ -34,7 +34,7 @@ và phần **không phải** binary gốc. Trạng thái được suy ra bởi s
 | CVE-2016-9121 go-jose | real_build (container golang) | v1.0.3: epk off-curve **không** bị jose từ chối (forward → stdlib panic); v1.0.4: jose từ chối "not on declared curve" | partially_reproduced |
 | CVE-2026-26007 pyca | class_synthetic | SECT hỗ trợ trên host; witness off-subgroup thật chưa dựng → demo class small-order(3) trên receiver Track D không check | partially_reproduced |
 | CVE-2024-31497 PuTTY P-521 | class_synthetic (Track E) | P-521 với 9 bit MSB nonce=0, khôi phục khóa d qua HNP recentered (80 chữ ký, real recovery) | partially_reproduced |
-| CVE-2024-13176 OpenSSL | real_build (detection-level, D6) | OpenSSL 3.0.15 vs 3.0.16 (P-521, aarch64 `cntvct_el0`, 3000 chữ ký/bản): median 5.158 ms vs 5.152 ms, `detectable=false`; host không đạt chuẩn ~300 ns, chưa trích khóa | **blocked** |
+| CVE-2024-13176 OpenSSL | real_build (detection-level, D6) | OpenSSL 3.0.15 vs 3.0.16 (P-521, aarch64 `cntvct_el0`, 3000 chữ ký/bản): median 5 157 560 ns vs 5 152 320 ns, `detectable=false`; host không đạt chuẩn ~300 ns, chưa trích khóa | **blocked** |
 | CVE-2019-9155 OpenPGP.js | literature_only | chưa dựng build OpenPGP.js ≤4.2.0 / 4.3.0 hay oracle trong lab này; provenance từ NVD và OSV | literature_only |
 
 Phân bố: **2 reproduced** (node-forge, Bouncy Castle), **3 partially_reproduced** (go-jose, PuTTY P-521,

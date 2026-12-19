@@ -3,7 +3,9 @@
 `build_dossiers(attempts)` is pure: it maps each catalog CVE's attempt result to an evidence
 record and lets the dossier status guard derive the honest status. `run(live=...)` either runs
 the real reproductions (slow; Docker/npm/uv) or reads the committed dossiers, then writes
-data/public-corpus/D7/<cve>.json, summary.json, and the registry.
+data/public-corpus/D7/<cve>.json, summary.json, and the registry. A third mode folds in attempts
+captured in their own toolchain containers (`attempts=` / `--attempts-from`); `summary.json`
+records which of the three the run used in `generated_from`.
 """
 
 import json
@@ -30,7 +32,7 @@ _LITERATURE_ONLY: dict[str, dict] = {
 _NOTE_SKIP = {"tier", "ok", "partial", "error", "component", "version", "raw_logs", "evidence_path"}
 
 
-def _evidence_for(cve: str, attempt: dict) -> dict:
+def _evidence_for(attempt: dict) -> dict:
     kind = "none" if attempt.get("error") else _TIER_TO_EVIDENCE.get(attempt.get("tier"), "none")
     # Prefer an explicit reason, then `observed`, then a compact dump of the attempt's own
     # payload keys (e.g. real_probe/class_demo) so evidence is never an empty "{}".
@@ -42,7 +44,10 @@ def _evidence_for(cve: str, attempt: dict) -> dict:
     else:
         payload = {k: v for k, v in attempt.items() if k not in _NOTE_SKIP}
         notes = json.dumps(payload, ensure_ascii=False) if payload else "{}"
-    ev = {"kind": kind, "notes": notes[:400]}
+    # A silent cut would leave a committed dossier ending mid-word; say that it was cut instead.
+    if len(notes) > 400:
+        notes = notes[:399].rstrip() + "…"
+    ev = {"kind": kind, "notes": notes}
     # Only a real artifact is pointed at. A dossier with no artifact (a class-level synthetic attempt
     # runs in-process, so there is no external tool stdout to keep) carries NO `relative_path`: pointing
     # at itself would claim evidence that does not exist.
@@ -56,7 +61,7 @@ def build_dossiers(attempts: dict[str, dict]) -> list[dict]:
     out = []
     for meta in CATALOG:
         attempt = attempts.get(meta.cve, {"tier": "literature_only"})
-        dossier = make_dossier(meta, attempt=attempt, evidence=_evidence_for(meta.cve, attempt))
+        dossier = make_dossier(meta, attempt=attempt, evidence=_evidence_for(attempt))
         validate_dossier(dossier)
         out.append(dossier)
     return out
@@ -150,26 +155,38 @@ def run(live: bool, out: Path, root: Path | None = None, attempts: dict[str, dic
     `attempts` overrides both modes: it is how a reproduction captured elsewhere (each toolchain lives
     in its own container — Bouncy Castle needs a JDK, go-jose needs `docker run golang`) is folded back
     in without pretending the whole chain ran in one process.
+
+    `out` names where the result is WRITTEN and never where the input is read from: the default mode
+    rebuilds from the dossiers committed in this repository, and refuses to run at all when one of them
+    is missing rather than synthesising seven `literature_only` dossiers from an empty directory.
+    `summary.json` records which of the three sources the run really used (`captured` / `live` /
+    `committed`), so the value can be read as evidence instead of as a constant.
     """
     root = root or Path(__file__).resolve().parents[2]
     out = Path(out)
     d7 = out / "D7"
     d7.mkdir(parents=True, exist_ok=True)
     if attempts is not None:
-        attempts = {cve: _with_logs(dict(a), root) for cve, a in attempts.items()}
+        source = "captured"
+        # The one CVE with no reproduction is documented in THIS module, so a captured file carrying an
+        # older wording of it can never rewrite the committed reason: the module constant wins.
+        attempts = {**{cve: _with_logs(dict(a), root) for cve, a in attempts.items()}, **_LITERATURE_ONLY}
     elif live:
+        source = "live"
         attempts = _live_attempts(root)
     else:
+        source = "committed"
+        committed = root / "data" / "public-corpus" / "D7"
         attempts = {}
         for meta in CATALOG:
-            p = d7 / f"{meta.cve}.json"
-            if p.exists():
-                attempts[meta.cve] = json.loads(p.read_text()).get("attempt", {"tier": "literature_only"})
+            p = committed / f"{meta.cve}.json"
+            if not p.is_file():
+                raise SystemExit(f"committed dossier missing: {p} — refusing to synthesise literature_only")
+            attempts[meta.cve] = json.loads(p.read_text()).get("attempt", {"tier": "literature_only"})
     dossiers = build_dossiers(attempts)
     for d in dossiers:
         (d7 / f"{d['cve']}.json").write_text(json.dumps(d, indent=2, ensure_ascii=False) + "\n")
-    summary = {"generated_from": ("captured" if attempts is not None and not live else
-                                  "live" if live else "committed"),
+    summary = {"generated_from": source,
                "counts": summarize_status(dossiers), "cves": [d["cve"] for d in dossiers],
                # The dossiers use the repo's key names; this says which key carries each minimum field
                # of the Revised spec §12 (row D7), exactly as D6 metadata does for its own columns.

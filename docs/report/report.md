@@ -1,9 +1,9 @@
 # Báo cáo: ECC Cryptanalysis & Implementation Failure Engineering
 
-**Khung báo cáo 40–60 trang** — cấu trúc + bảng số **thật** từ artifact. Văn xuôi diễn giải do tác giả biên soạn; các mục còn mở được đánh dấu `<!-- PENDING:… -->` và liệt kê ở phụ lục 10.2 để tác giả hoàn thiện. Mọi số liệu truy được tới `evidence/` và `data/public-corpus/`; không chứa private key. Báo cáo dài **39 239 từ** (đếm bằng `len(md.split())`, cùng cách đếm mà `docs/report/README.md` ghi); số trang phụ thuộc định dạng nộp nên báo cáo không tự nhận một con số trang — cách quy đổi và số đo hiện hành ghi ở `docs/report/README.md`, và repo chưa xuất PDF cho `report.md` (chỉ `security-architecture.md` có đường xuất `.docx`/`.pdf`).
+**Khung báo cáo 40–60 trang** — cấu trúc + bảng số **thật** từ artifact. Văn xuôi diễn giải do tác giả biên soạn; các mục còn mở được đánh dấu `<!-- PENDING:… -->` và liệt kê ở phụ lục 10.2 để tác giả hoàn thiện. Mọi số liệu truy được tới `evidence/` và `data/public-corpus/`; không chứa private key. Báo cáo dài **39 410 từ** (đếm bằng `len(md.split())`, cùng cách đếm mà `docs/report/README.md` ghi); số trang phụ thuộc định dạng nộp nên báo cáo không tự nhận một con số trang — cách quy đổi và số đo hiện hành ghi ở `docs/report/README.md`, và repo chưa xuất PDF cho `report.md` (chỉ `security-architecture.md` có đường xuất `.docx`/`.pdf`).
 
 
-## Mở đầu
+## 1. Mở đầu
 
 Bối cảnh, mục tiêu, phạm vi (sàn swap EVM cục bộ + lab ECC 4 track + 7 CVE).
 
@@ -64,7 +64,7 @@ Ba quy ước được áp dụng xuyên suốt. Thứ nhất, mọi con số xu
 
 Báo cáo này có ba giới hạn cần nói ngay từ đầu. Thứ nhất, toàn bộ phép đo thời gian được thực hiện trên host Linux aarch64 với bộ đếm thô (40 ns mỗi tick), không phải trên host Linux x86_64 có ghim nhân và tắt turbo như đề bài yêu cầu cho phép đo CVE ở mức ~300 ns. Thứ hai, bằng chứng chạy thật có hai bản: thư mục `runs/` nguyên bản vẫn bị `.gitignore` và chỉ tồn tại trên host đo, còn repo chứa `evidence/` — bản đã biên tập của `runs/` (manifest và artifact công khai, đường dẫn tương đối, **không** có ground truth) — cùng corpus công khai `D1–D8`. Vì vậy mọi con số trong báo cáo đọc được từ `evidence/`, từ corpus hoặc từ tài liệu đã commit, chứ không cần tới `runs/`: bảng run ở chương 4 và chương 8 đọc `evidence/run-index.json`, tức phép chiếu đã commit của `runs/**/manifest.json`, nên `report.md` tái sinh được từ một bản clone sạch. Thứ ba, các thí nghiệm trên đường cong toy minh hoạ **cơ chế**, không ngoại suy thành mức an toàn của đường cong chuẩn; báo cáo không tuyên bố P-256 hay bất kỳ đường cong chuẩn nào bị phá, và không tuyên bố khóa sản phẩm nào bị lộ.
 
-## Cơ sở lý thuyết ECC
+## 2. Cơ sở lý thuyết ECC
 
 Đường cong elliptic, ECDLP, ECDH, ECDSA, HNP.
 
@@ -169,9 +169,9 @@ Nguyên tắc ra quyết định được ghi ở ADR 0010: **cỡ hiệu ứng 
 
 ### 2.9 Dẫn vào bảng work factor
 
-Bảng dưới đây áp dụng mô hình `W_eff` cho bảy kịch bản đại diện A–G, dùng tham số minh hoạ. Cột "thành phần giới hạn" cho biết thành phần nào quyết định mức an toàn trong kịch bản đó, và cột "ghi chú" ghi lại tham số đại diện đã dùng. Cột cuối, "đo thật trong lab", ghép mỗi hàng với phép đo tương ứng; ở bốn hàng mà mô hình và phép đo **lệch nhau** (B, D, E, F), cột này nói rõ lệch ở đâu — đặc biệt hàng E: mô hình là cận dưới thông tin (60 chữ ký × 9 bit đã vượt 521 bit của P-521) trong khi lattice thật chỉ thành công ổn định từ `N ≥ 76`, và hàng F: ngân sách 100 000 vết là giả định của mô hình, còn phép đo của đồ án mới dừng ở mức phát hiện. Cần nhấn mạnh hai điều khi đọc bảng: các con số là **số mô hình**, không phải số đo; và bảy kịch bản không nằm trên cùng một thang đo thực nghiệm — các hàng A, B, C là baseline toán học trên đường cong toy hoặc đường cong cố ý yếu, hàng D và E là các kịch bản có số đo thật trong lab, còn hàng F là kịch bản mà phép đo thật ở mức ~300 ns chưa thực hiện được trên host hiện tại.
+Bảng dưới đây (mục 2.10) áp dụng mô hình `W_eff` cho bảy kịch bản đại diện A–G, dùng tham số minh hoạ. Cột "thành phần giới hạn" cho biết thành phần nào quyết định mức an toàn trong kịch bản đó, và cột "ghi chú" ghi lại tham số đại diện đã dùng. Cột cuối, "đo thật trong lab", ghép mỗi hàng với phép đo tương ứng; ở bốn hàng mà mô hình và phép đo **lệch nhau** (B, D, E, F), cột này nói rõ lệch ở đâu — đặc biệt hàng E: mô hình là cận dưới thông tin (60 chữ ký × 9 bit đã vượt 521 bit của P-521) trong khi lattice thật chỉ thành công ổn định từ `N ≥ 76`, và hàng F: ngân sách 100 000 vết là giả định của mô hình, còn phép đo của đồ án mới dừng ở mức phát hiện. Cần nhấn mạnh hai điều khi đọc bảng: các con số là **số mô hình**, không phải số đo; và bảy kịch bản không nằm trên cùng một thang đo thực nghiệm — các hàng A, B, C là baseline toán học trên đường cong toy hoặc đường cong cố ý yếu, hàng D và E là các kịch bản có số đo thật trong lab, còn hàng F là kịch bản mà phép đo thật ở mức ~300 ns chưa thực hiện được trên host hiện tại.
 
-### Effective Work Factor (W_eff)
+### 2.10 Bảng work factor hiệu dụng (W_eff)
 
 
 `W_eff = min{W_ECDLP, W_curve, W_nonce, W_oracle, W_side-channel, W_fault, W_verifier}`. Bảng dưới là **model estimate** từ tham số đại diện, không phải số đo; số đo nằm ở `evidence/` và `data/public-corpus/`.
@@ -188,7 +188,7 @@ Bảng dưới đây áp dụng mô hình `W_eff` cho bảy kịch bản đại 
 | G | Verifier non-canonical acceptance | 0.0 | W_verifier | policy bypass | 6 fixture lớp gốc + 28 dòng ma trận D5; bản vá chặn 100% fixture không chuẩn, `regressions = []` |
 
 
-## Mối đe doạ & thất bại triển khai
+## 3. Mối đe doạ & thất bại triển khai
 
 Phân loại thất bại triển khai: invalid-curve, small-subgroup, biased-nonce, timing, signature malleability.
 
@@ -244,7 +244,7 @@ Cần ghi nhận trung thực một điểm: `SEC-N01` và `SEC-F01` không đư
 
 Năm lớp thất bại triển khai được đồ án tách riêng, mỗi lớp có một mô hình tấn công, một tài sản bị ảnh hưởng và một control tương ứng. Mỗi lớp dưới đây ghi mã CWE của chính phân loại trong báo cáo; ở lớp mà hồ sơ CVE tương ứng giữ một mã khác — vì đó là mã bản ghi NVD liệt kê — báo cáo ghi thêm mã ấy, để hai cách phân loại không bị đọc là mâu thuẫn.
 
-**Lớp 1 — Bỏ kiểm tra điểm đầu vào (invalid-curve).** Receiver ECDH tính `Z = d·P` mà không kiểm tra `P` nằm trên đường cong. Kẻ tấn công gửi điểm nằm trên đường cong khác có bậc mịn, dò từng đồng dư `d mod r`, rồi ghép CRT. Tài sản bị ảnh hưởng là khoá tĩnh của receiver, tức tính bí mật của mọi envelope gửi tới khoá đó — **không** phải khoá ký của ví. Control: `SEC-C01`. Mã CWE: `CWE-20` (improper input validation) — mã mà hồ sơ CVE-2015-7940 cũng giữ.
+**Lớp 1 — Bỏ kiểm tra điểm đầu vào (invalid-curve).** Receiver ECDH tính `Z = d·P` mà không kiểm tra `P` nằm trên đường cong. Kẻ tấn công gửi điểm nằm trên đường cong khác có bậc mịn, dò từng đồng dư `d mod r`, rồi ghép CRT. Tài sản bị ảnh hưởng là khoá tĩnh của receiver, tức tính bí mật của mọi envelope gửi tới khoá đó — **không** phải khoá ký của ví. Control: `SEC-C01`. Mã CWE: `CWE-20` (improper input validation) — mã mà ba hồ sơ `CVE-2015-7940`, `CVE-2016-9121`, `CVE-2019-9155` cùng giữ; NVD ghi khác ở cả ba (xem mục 6.7).
 
 **Lớp 2 — Bỏ kiểm tra nhóm con (small-subgroup).** Điểm nằm trên đường cong nhưng không nằm trong nhóm con bậc nguyên tố; phép nhân vô hướng rò rỉ `d mod r` theo cùng cơ chế. Lớp này chỉ tồn tại khi `h > 1` hoặc khi đường cong là nhị phân (SECT) và thư viện không kiểm tra nhóm con — đúng là trường hợp CVE-2026-26007. Với P-256 (`h = 1`, `n` nguyên tố), kiểm tra phương trình đường cong là đủ; đây là điểm cần được kiểm chứng lại khi đổi đường cong. Control: `SEC-C01` (cùng control, khác biểu hiện). Mã CWE: `CWE-20` (improper input validation) — mã mà hồ sơ CVE-2026-26007 cũng giữ.
 
@@ -296,9 +296,19 @@ Một điểm rất dễ bị làm sai khi nói về "kiểm tra điểm đầu 
 
 **Phạm vi và giới hạn.** Thí nghiệm này nằm ở mức **hành vi của API kiểm tra đầu vào**, không phải tấn công và không phục vụ khôi phục khoá; nó không sinh artifact nào trong `data/public-corpus` hay `packages/schemas/fixtures`, và toàn bộ bằng chứng nằm trong `lab/tests/test_x25519_rules.py` (24 hàm test, 25 item khi collect: vector RFC, quét, đối chiếu `cryptography`, kiểm tra tĩnh) cùng bảng đo X03. Ladder tham chiếu **không** constant-time ở mức interpreter (số học bigint của CPython), nên không dùng để đo timing và không dùng cho production; thứ duy nhất thật sự hằng số-thời-gian là phép so sánh all-zero. Tính đầy đủ của blacklist ngoài miền đã quét là lập luận lý thuyết (điểm bậc chia hết cofactor), **không** phải bằng chứng đo. Phạm vi không phủ X448, Ed25519 verify (vẫn dùng pyca/cryptography trong Track G, với quy tắc canonical `S < L` riêng) và mọi đường cong Weierstrass (vẫn dùng `lab/common/invalid_curve.py`).
 
-## Bốn track tấn công (D/E/F/G)
+## 4. Bốn track tấn công (D/E/F/G)
 
-Track D (invalid-curve/subgroup), E (HNP biased nonce), F (timing), G (verifier policy). Tổng hợp run theo track:
+Track D (invalid-curve/subgroup), E (HNP biased nonce), F (timing), G (verifier policy).
+
+### 4.0 Cách đọc các bảng số ở đầu chương
+
+Chương này mô tả bốn track tấn công D/E/F/G. Trước khi đi vào chi tiết, cần đọc đúng ba bảng được sinh ngay dưới đây.
+
+Bảng **tổng hợp run theo track** đếm số run có trong `evidence/run-index.json` — phép chiếu đã commit của `runs/**/manifest.json` mà `evidence/extract_evidence.py` ghi — kèm phân bố theo trạng thái. Bộ tổng hợp chỉ trích các trường trong danh sách cho phép của manifest (`run_id`, `track`, `profile`, `status`, `outcome`, `sample_count`, `controls`, `created_at`, `source_type`, `curve`, `build`, `attack_succeeded`) và **không** bao giờ đưa payload quan sát thô ra báo cáo, nên không khóa bí mật nào có thể lộ qua đường này. Các run có trạng thái thất bại hoặc hết thời gian cũng được liệt kê, không bị ẩn. Cần lưu ý rằng `runs/` bị `.gitignore` và báo cáo không đọc trực tiếp nó: bảng này phản ánh bộ bằng chứng đi kèm repo, nên tái sinh được từ một bản clone sạch.
+
+Bảng **vòng lặp đề bài** (mục 4.0.1) liệt kê các run `cycle` với verdict của chúng. Bảng này được bàn ở mục 4.5.
+
+Bảng **so sánh với mốc công bố** (mục 4.0.2) đặt các con số đã công bố (PuTTY, Minerva, TPM-FAIL) cạnh những gì đồ án có, và nói rõ trường hợp nào so sánh được, trường hợp nào không. Bảng này được bàn ở mục 4.6.
 
 | track | tổng run | theo status |
 |---|---|---|
@@ -308,7 +318,7 @@ Track D (invalid-curve/subgroup), E (HNP biased nonce), F (timing), G (verifier 
 | G | 18 | {'completed': 18} |
 
 
-### Vòng lặp đề bài: tấn công → đổi parameter → tấn công lại
+### 4.0.1 Vòng lặp đề bài: tấn công → đổi parameter → tấn công lại
 
 
 Mỗi profile là **một file parameter** (`deploy/profiles/<profile>.yaml`). Tấn công giữ nguyên (solver, corpus, seed, ngân sách) ở cả hai lần; khác biệt chỉ đến từ parameter. `make cycle TRACK=D` chạy cả vòng và chấm: `fixed_verified` / `not_fixed` / `attack_never_worked` / `inconclusive`.
@@ -343,7 +353,7 @@ Mỗi profile là **một file parameter** (`deploy/profiles/<profile>.yaml`). T
 | G | G-20261219T033136Z-297770 | fixed_verified |
 
 
-### So sánh với mốc công bố
+### 4.0.2 So sánh với mốc công bố
 
 Số ở cột 3 **trích từ bản đề xuất** `docs/spec/Proposal_Master_Topic14_ECC_Format_v2.docx` (mục “Bối cảnh học thuật” của Track F, mục 5.1.4 và bảng 8.1); bản đề bài `docs/spec/Topic_14_..._Revised.docx` **không** có các con số này. Chính bản đề xuất ghi ở phần “Ghi chú về nguồn” rằng số liệu Minerva và TPM-FAIL lấy từ bản tóm tắt tìm kiếm và cần đối chiếu với bản gốc, nên chúng chưa được kiểm chứng độc lập trong repo. Cột 4–5 nói rõ đồ án này có gì để so và không so được gì.
 
@@ -351,17 +361,7 @@ Số ở cột 3 **trích từ bản đề xuất** `docs/spec/Proposal_Master_T
 |---|---|---|---|---|
 | PuTTY P-521 nonce bias (CVE-2024-31497) | ECDSA P-521, nonce bị bias khi ký | ~60 chữ ký có thể lộ khóa | D3: corpus chữ ký bias 9-bit trên P-521 (synthetic) + D7 dossier CVE-2024-31497 | Không đồng nhất: đồ án không tái hiện PuTTY; chỉ so sánh về **cỡ mẫu** của cơ chế bias nonce |
 | Minerva (CVE-2019-14318 và các advisory liên quan) | Timing ECDSA/EdDSA trên smartcard, dịch vụ ký dùng chung | ~500 / 1200 / 2100 chữ ký (mô phỏng / thư viện / smartcard) | Track F: đo timing local, effect size + CI; D6 có trace synthetic và record OpenSSL detection-level (null) | Chỉ so sánh khi cùng leak model và cùng ngưỡng đo; số công bố không dùng làm mục tiêu đạt được |
-| TPM-FAIL | Timing trên TPM, tấn công từ mạng | ~40.000 chữ ký; Minerva giảm còn ~900 chữ ký trên cùng bộ dữ liệu TPM-FAIL | Track F: so sánh leak trước/sau vá trên cùng runner | So sánh **chiều hướng** (chênh trước/sau vá trên cùng runner), không so sánh số tuyệt đối |
-
-### 4.0 Cách đọc các bảng số ở đầu chương
-
-Chương này mô tả bốn track tấn công D/E/F/G. Trước khi đi vào chi tiết, cần đọc đúng ba bảng đã được sinh ở phần đầu chương.
-
-Bảng **tổng hợp run theo track** đếm số run có trong `evidence/run-index.json` — phép chiếu đã commit của `runs/**/manifest.json` mà `evidence/extract_evidence.py` ghi — kèm phân bố theo trạng thái. Bộ tổng hợp chỉ trích các trường trong danh sách cho phép của manifest (`run_id`, `track`, `profile`, `status`, `outcome`, `sample_count`, `controls`, `created_at`, `source_type`, `curve`, `build`, `attack_succeeded`) và **không** bao giờ đưa payload quan sát thô ra báo cáo, nên không khóa bí mật nào có thể lộ qua đường này. Các run có trạng thái thất bại hoặc hết thời gian cũng được liệt kê, không bị ẩn. Cần lưu ý rằng `runs/` bị `.gitignore` và báo cáo không đọc trực tiếp nó: bảng này phản ánh bộ bằng chứng đi kèm repo, nên tái sinh được từ một bản clone sạch.
-
-Bảng **vòng lặp đề bài** liệt kê các run `cycle` với verdict của chúng. Bảng này được bàn ở mục 4.5.
-
-Bảng **so sánh với mốc công bố** đặt các con số đã công bố (PuTTY, Minerva, TPM-FAIL) cạnh những gì đồ án có, và nói rõ trường hợp nào so sánh được, trường hợp nào không. Bảng này được bàn ở mục 4.6.
+| TPM-FAIL | Timing trên TPM, tấn công từ mạng | ~40 000 chữ ký; Minerva giảm còn ~900 chữ ký trên cùng bộ dữ liệu TPM-FAIL | Track F: so sánh leak trước/sau vá trên cùng runner | So sánh **chiều hướng** (chênh trước/sau vá trên cùng runner), không so sánh số tuyệt đối |
 
 ### 4.1 Track D — invalid-curve và small-subgroup trên receiver ECDH
 
@@ -704,7 +704,7 @@ Trong ứng dụng, ở profile `G_weak_policy`, backend chấp nhận high-s �
 
 ### 4.5 Vòng lặp đề bài: đọc bảng cycle
 
-Bảng "Vòng lặp đề bài" ở đầu chương liệt kê các run `cycle` và verdict của chúng. Mỗi profile là một file tham số; cuộc tấn công giữ nguyên (solver, corpus, seed, ngân sách) ở cả hai lần chạy, và khác biệt duy nhất đến từ file tham số. Mỗi lần chạy ghi `runs/cycles/<track>-<ts>/cycle.json` với bốn trường: `before` (profile, outcome, manifest, curve, build), `after` (tương tự với profile `fixed`), `attack_unchanged` và `parameter_changed` (đường dẫn file profile trước và sau).
+Bảng "Vòng lặp đề bài" ở đầu chương (mục 4.0.1) liệt kê các run `cycle` và verdict của chúng. Mỗi profile là một file tham số; cuộc tấn công giữ nguyên (solver, corpus, seed, ngân sách) ở cả hai lần chạy, và khác biệt duy nhất đến từ file tham số. Mỗi lần chạy ghi `runs/cycles/<track>-<ts>/cycle.json` với bốn trường: `before` (profile, outcome, manifest, curve, build), `after` (tương tự với profile `fixed`), `attack_unchanged` và `parameter_changed` (đường dẫn file profile trước và sau).
 
 Verdict có bốn giá trị: `fixed_verified` (tấn công thành công ở bản lỗi và bị chặn sau khi đổi tham số), `not_fixed` (tấn công vẫn thành công sau khi đổi), `attack_never_worked` (tấn công không thành công ngay từ bản lỗi, nên không chứng minh được điều gì về bản vá) và `inconclusive` (một phía không chạy hoàn tất — ví dụ solver hết thời gian hoặc crash). Quy tắc `inconclusive` được thêm vào sau khi đánh giá độc lập phát hiện rằng kết quả `inconclusive` của solver trước đó bị gộp vào `blocked`/`not_recovered`, dẫn tới verdict `fixed_verified` ngay cả khi phía sau chưa chạy xong.
 
@@ -714,9 +714,9 @@ Cần nhấn mạnh điều mà vòng lặp này **không** chứng minh. Nó ch
 
 ### 4.6 Đối chiếu với mốc công bố
 
-Bảng "So sánh với mốc công bố" ở đầu chương đặt ba mốc đã công bố cạnh những gì đồ án này có. Cột số lượng đã công bố **trích từ bản đề xuất** `docs/spec/Proposal_Master_Topic14_ECC_Format_v2.docx` — bản đề bài `Topic_14_..._Revised.docx` không có các con số này — và chưa được kiểm chứng độc lập trong repo; báo cáo ghi rõ điều đó ngay trong phần đầu của bảng.
+Bảng "So sánh với mốc công bố" ở đầu chương (mục 4.0.2) đặt ba mốc đã công bố cạnh những gì đồ án này có. Cột số lượng đã công bố **trích từ bản đề xuất** `docs/spec/Proposal_Master_Topic14_ECC_Format_v2.docx` — bản đề bài `Topic_14_..._Revised.docx` không có các con số này — và chưa được kiểm chứng độc lập trong repo; báo cáo ghi rõ điều đó ngay trong phần đầu của bảng.
 
-Ba mốc đó là: PuTTY trên P-521 với độ thiên lệch nonce (CVE-2024-31497), được mô tả là khoảng ~60 chữ ký có thể lộ khoá; Minerva (CVE-2019-14318 và các advisory liên quan) với khoảng ~500 / 1200 / 2100 chữ ký trên dữ liệu mô phỏng / thư viện / smartcard; và TPM-FAIL với khoảng ~40.000 chữ ký, giảm còn ~900 chữ ký khi Minerva chạy trên cùng bộ dữ liệu TPM-FAIL. Chính bản đề xuất ghi ở phần "Ghi chú về nguồn" rằng số liệu Minerva và TPM-FAIL lấy từ bản tóm tắt tìm kiếm và cần đối chiếu với bản gốc.
+Ba mốc đó là: PuTTY trên P-521 với độ thiên lệch nonce (CVE-2024-31497), được mô tả là khoảng ~60 chữ ký có thể lộ khoá; Minerva (CVE-2019-14318 và các advisory liên quan) với khoảng ~500 / 1200 / 2100 chữ ký trên dữ liệu mô phỏng / thư viện / smartcard; và TPM-FAIL với khoảng ~40 000 chữ ký, giảm còn ~900 chữ ký khi Minerva chạy trên cùng bộ dữ liệu TPM-FAIL. Chính bản đề xuất ghi ở phần "Ghi chú về nguồn" rằng số liệu Minerva và TPM-FAIL lấy từ bản tóm tắt tìm kiếm và cần đối chiếu với bản gốc.
 
 Điều đồ án này **không** làm là đạt tới các con số đó. Với PuTTY, đồ án dùng đường cong P-521 thật và cơ chế thiên lệch 9 bit thật, nhưng chữ ký là synthetic và đồ án không tái hiện PuTTY; chỉ có **cỡ mẫu** của cơ chế là so sánh được — 80 chữ ký trong thí nghiệm của đồ án nằm cùng bậc độ lớn với ~60 chữ ký được công bố. Với Minerva, đồ án đo timing cục bộ với cỡ hiệu ứng và khoảng tin cậy, nhưng trên probe tổng hợp và trên một host không đủ chuẩn; số công bố không được dùng làm mục tiêu phải đạt. Với TPM-FAIL, đồ án chỉ so sánh được **chiều hướng** — sự khác biệt trước và sau khi vá trên cùng một runner — chứ không so sánh con số tuyệt đối, vì leak model, thiết bị và ngưỡng đo đều khác.
 
@@ -730,7 +730,7 @@ Kết quả định lượng đạt được là: Track D khôi phục đầy đ
 
 Những gì chưa đạt được cũng rõ ràng như những gì đã đạt. Phép đo timing chuẩn trên host x86_64 có ghim nhân vẫn chưa được thực hiện (mục 4.3.6). Bảng hồ sơ lattice của Track E chưa có đối chiếu độc lập với một công cụ ngoài (ví dụ SageMath): mọi con số đến từ `fpylll` và bộ ký của lab. Nhánh CRT trên receiver P-256 thật đã chạy (mục 4.1.4) nhưng mới phủ 84,118 bit trên 256, nên `d` vẫn `null` và khôi phục đầy đủ đòi hỏi modulus ≥ `n`. Các hạng mục còn mở được đánh dấu bằng marker `<!-- PENDING:... -->` ngay tại chỗ chúng thuộc về, và được liệt kê đầy đủ ở phụ lục. Ngược lại, ba hạng mục từng được ghi là chưa làm nay đã có số đo: sweep theo số chữ ký `N` (mục 4.2.5), bảng thời gian/chiều/`δ` của lattice theo từng mô hình rò rỉ (mục 4.2.5) và CRT trên receiver P-256 thật (mục 4.1.4); đánh giá FP/FN trên tập holdout tách riêng của Track F có ở mục 4.3.3 và âm tính đối chứng trên số học P-256 thật ở mục 4.3.5.
 
-## Baseline A/B/C
+## 5. Baseline A/B/C
 
 Baseline A (ECDLP toy), B (weak curve Pohlig–Hellman), C (nonce reuse).
 
@@ -825,9 +825,17 @@ Ba baseline đóng bốn vai trò khác nhau trong cấu trúc của đồ án.
 
 Điều các baseline **không** làm được cũng cần được nói rõ: chúng không cung cấp bằng chứng nào về độ an toàn của đường cong chuẩn, không cung cấp số đo nào về thời gian thực thi có ý nghĩa vật lý, và không thay thế được các thí nghiệm trên target thật. Chúng là điều kiện cần, không phải điều kiện đủ.
 
-## CVE historical (7 CVE)
+## 6. CVE lịch sử (7 CVE)
 
-Danh sách 7 CVE historical với trạng thái thực và so sánh vulnerable/fixed:
+Danh sách 7 CVE lịch sử với trạng thái thực và so sánh vulnerable/fixed.
+
+### 6.0 Đọc hai bảng ở đầu chương
+
+Chương này bàn về 7 hồ sơ CVE lịch sử. Hai bảng được sinh ngay dưới đây cần được đọc theo cách sau.
+
+Bảng **trạng thái** đếm số hồ sơ theo từng trạng thái và lấy số liệu từ chính các dossier trên đĩa (`data/public-corpus/D7/*.json`), không từ hằng số nào trong mã. Bảng **so sánh vulnerable/fixed** (mục 6.0.1) dựng hai cột "vulnerable" và "fixed" từ trường `attempt.observed` và `attempt.control_fixed` của từng dossier; ở những hồ sơ không có quan sát trực tiếp, cột tương ứng ghi `n/a` và cột ghi chú nêu lý do trung thực.
+
+Bốn trạng thái hiện tại là: `reproduced` (2 hồ sơ), `partially_reproduced` (3), `literature_only` (1) và `blocked` (1). Không hồ sơ nào được gắn trạng thái `reproduced` mà không có quan sát hành vi lỗi thật trên thành phần thật.
 
 | trạng thái | số CVE |
 |---|---|
@@ -839,25 +847,17 @@ Danh sách 7 CVE historical với trạng thái thực và so sánh vulnerable/f
 Tổng: 7 CVE.
 
 
-### So sánh vulnerable/fixed
+### 6.0.1 So sánh vulnerable/fixed
 
 | CVE | thành phần | trạng thái | vulnerable | fixed | ghi chú |
 |---|---|---|---|---|---|
 | CVE-2015-7940 | bouncycastle (bcprov-jdk15) | reproduced | 1.50: nhận điểm off-curve, ECDH ra secret 251 bit | 1.51: từ chối (Invalid point) | n/a |
 | CVE-2016-9121 | go-jose (gopkg.in/square/go-jose.v1) | partially_reproduced | v1.0.3: KHÔNG từ chối epk off-curve (outcome `stdlib_backstop`) | 1.0.4: từ chối epk off-curve ở bước `parse` (outcome `jose_rejected`) | bản lỗi dừng ở `stdlib_backstop`: panic: "crypto/elliptic: ScalarMult was called on an invalid point" |
 | CVE-2024-31497 | PuTTY | partially_reproduced | P-521 nonce 9-bit bias, 80 chữ ký, lattice dim 82 (LLL, recentered); khôi phục khóa = True | n/a | `class_synthetic` trên P-521: không dựng binary PuTTY nên không đo được control_fixed; bản vá theo advisory là 0.81 |
-| CVE-2024-13176 | OpenSSL | blocked | n/a | n/a | blocked — real OpenSSL OpenSSL 3.0.15 3 Sep 2024 vs OpenSSL 3.0.16 11 Feb 2025 timed at detection level (counter arm_cntvct_el0, 3000 signatures/build): median 5.158 ms vs 5.152 ms, detectable=false; host_suitable_for_cve_timing=false (needs Linux x86_64, core pinning, turbo off); key extraction not attempted — blocked from reproduction. |
+| CVE-2024-13176 | OpenSSL | blocked | n/a | n/a | blocked — real OpenSSL 3.0.15 3 Sep 2024 vs OpenSSL 3.0.16 11 Feb 2025 timed at detection level (counter arm_cntvct_el0, 3000 signatures/build): median 5 157 560 ns vs 5 152 320 ns, detectable=false; host_suitable_for_cve_timing=false (needs Linux x86_64, core pinning, turbo off); key extraction not attempted — blocked from reproduction. |
 | CVE-2026-26007 | pyca/cryptography | partially_reproduced | EcdhOracle(validate=False): nhận điểm bậc 3 (class-level) | 46.0.5 / receiver có subgroup-check: từ chối điểm bậc nhỏ | `class_synthetic` trên receiver Track D, không có bản dựng thật của thành phần; real_probe: sect_class_exists=True, real_layer_vulnerable=False |
 | CVE-2026-33895 | node-forge | reproduced | 1.3.3: nhận cả chữ ký hợp lệ và biến thể S+L | 1.4.0: từ chối biến thể S+L, vẫn nhận chữ ký hợp lệ | n/a |
 | CVE-2019-9155 | OpenPGP.js | literature_only | n/a | n/a | literature_only — documented from the Revised spec table and public advisories; NVD names no fixed version (affected <=4.2.0) while OSV GHSA-77jf-fjjf-xcww records the fix as 4.3.0, so `fixed` is OSV's value and the two npm releases in between (4.2.1, 4.2.2) stay in the gap (provenance.note); no OpenPGP.js build or oracle was run in this lab |
-
-### 6.0 Đọc hai bảng ở đầu chương
-
-Chương này bàn về 7 hồ sơ CVE lịch sử. Hai bảng đã được sinh ở phần đầu chương cần được đọc theo cách sau.
-
-Bảng **trạng thái** đếm số hồ sơ theo từng trạng thái và lấy số liệu từ chính các dossier trên đĩa (`data/public-corpus/D7/*.json`), không từ hằng số nào trong mã. Bảng **so sánh vulnerable/fixed** dựng hai cột "vulnerable" và "fixed" từ trường `attempt.observed` và `attempt.control_fixed` của từng dossier; ở những hồ sơ không có quan sát trực tiếp, cột tương ứng ghi `n/a` và cột ghi chú nêu lý do trung thực.
-
-Bốn trạng thái hiện tại là: `reproduced` (2 hồ sơ), `partially_reproduced` (3), `literature_only` (1) và `blocked` (1). Không hồ sơ nào được gắn trạng thái `reproduced` mà không có quan sát hành vi lỗi thật trên thành phần thật.
 
 ### 6.1 Phạm vi, provenance và quy tắc trạng thái
 
@@ -975,7 +975,7 @@ Thứ ba, ranh giới phiên bản của cả bảy hồ sơ **đã** được �
 
 Cuối cùng, toàn bộ chương này nằm trong phạm vi một phòng thí nghiệm môn học chạy cục bộ. Đồ án không nhắm vào hệ thống thật, không phát hành exploit cho sản phẩm thật, và mọi mô tả về hành vi lỗi đều nhằm mục đích giải thích cơ chế và kiểm chứng bản vá.
 
-## Corpus & tái lập
+## 7. Corpus & tái lập
 
 Corpus D1–D8 (nhãn historical/synthetic/ctf-style), backup/restore, clean-rebuild, compose profiles, CI.
 
@@ -992,7 +992,7 @@ Corpus D1–D8 (nhãn historical/synthetic/ctf-style), backup/restore, clean-reb
 
 ### 7.1 Registry: nhãn, băm và phạm vi của corpus
 
-Bảng registry ở đầu chương đến từ `data/public-corpus/registry.json`, được tái sinh trong container bằng `python -m lab.corpus.registry`; dấu thời gian UTC của lần tái sinh cuối là `generated_at = 2026-12-19T19:00:14Z` (nó đổi mỗi lần corpus đổi, nên báo cáo không gõ tay một ngày cố định). Registry có tám mục, phủ `D1–D8`, và **25 artifact**. Mỗi mục ghi `id`, `label`, `source_type`, `description` và danh sách artifact; mỗi artifact ghi `artifact_id`, `relative_path`, `sha256`, `size`, `media_type`. Nhờ đó, một người đọc có thể kiểm tra bất kỳ tệp nào trong corpus bằng `sha256sum` mà không cần tin lời báo cáo.
+Bảng registry ở đầu chương đến từ `data/public-corpus/registry.json`, được tái sinh trong container bằng `python -m lab.corpus.registry`; dấu thời gian UTC của lần tái sinh cuối là `generated_at = 2026-12-19T22:46:59Z` (nó đổi mỗi lần corpus đổi, nên báo cáo không gõ tay một ngày cố định). Registry có tám mục, phủ `D1–D8`, và **25 artifact**. Mỗi mục ghi `id`, `label`, `source_type`, `description` và danh sách artifact; mỗi artifact ghi `artifact_id`, `relative_path`, `sha256`, `size`, `media_type`. Nhờ đó, một người đọc có thể kiểm tra bất kỳ tệp nào trong corpus bằng `sha256sum` mà không cần tin lời báo cáo.
 
 Nhãn chỉ có ba giá trị và được kiểm bằng enum của schema: `synthetic` (D1–D6), `historical` (D7) và `ctf-style` (D8). Sự phân biệt này quan trọng hơn vẻ ngoài của nó. `historical` nghĩa là dữ liệu gắn với một lỗ hổng đã công bố và có provenance truy được tới advisory gốc; `synthetic` nghĩa là dữ liệu do chính repo sinh ra để minh hoạ một cơ chế; `ctf-style` nghĩa là bài toán có dạng thử thách, có ground truth bị giữ lại. Không có mục nào được gắn nhãn là dữ liệu thật của một sản phẩm thật.
 
@@ -1012,7 +1012,7 @@ Có hai điểm đã đổi so với bản nghiệm thu gốc, và báo cáo ghi
 
 **D6 — vết thời gian (ba artifact).** `timing-traces.jsonl` (100 000 vết, 22 675 456 byte ≈ 21,6 MiB), `timing-metadata.json`, và `openssl-cve-2024-13176-timing.json` — bản ghi phép đo mức phát hiện trên hai bản dựng OpenSSL thật. Ba tệp này có ba vai trò khác nhau và không nên gộp làm một: tệp vết là dữ liệu tổng hợp, metadata mô tả cách đo, còn bản ghi OpenSSL là phép đo trên phần mềm thật với kết quả null.
 
-**D7 — hồ sơ CVE (tám tệp).** Bảy dossier `CVE-*.json` cộng `summary.json`. Phân bố trạng thái là 2 `reproduced`, 3 `partially_reproduced`, 1 `literature_only`, 1 `blocked`; `summary.json` ghi `generated_from = captured`, nghĩa là từng attempt được chạy trong container toolchain riêng của CVE đó rồi gộp lại bằng `--attempts-from`, chứ không phải từ một con số gõ tay. Ba trong bốn dossier `real_build` trỏ `evidence.relative_path` tới **stdout thô** của chính bản dựng đó trong `evidence/cve/<cve>/` — không trỏ vào chính dossier, vì một con trỏ tự tham chiếu không chứng minh được điều gì; ngoại lệ là `CVE-2024-13176` (`status = blocked`), trỏ tới `data/public-corpus/D6/openssl-cve-2024-13176-timing.json` — bản ghi phép đo mức phát hiện của chính bản dựng OpenSSL ấy, nằm trong corpus D6 chứ không phải stdout thô trong `evidence/cve/`. Hồ sơ `class_synthetic` chạy ngay trong tiến trình lab: `CVE-2024-31497` (PuTTY) **không** có `relative_path` vì không có stdout của công cụ ngoài để giữ, nên trường đó được bỏ hẳn thay vì điền một đường dẫn không tồn tại; riêng `CVE-2026-26007` (pyca/cryptography) có một `relative_path` trỏ tới stdout của **thăm dò thật** trên bản 45.0.0, còn lớp synthetic của nó nằm trong `evidence.notes` chứ không nằm trong tệp đó. `summary.json` còn ghi `spec_field_mapping`, tức tên trường tối thiểu của đề bài (§12, hàng D7) ứng với từng khoá của dossier.
+**D7 — hồ sơ CVE (tám tệp).** Bảy dossier `CVE-*.json` cộng `summary.json`. Phân bố trạng thái là 2 `reproduced`, 3 `partially_reproduced`, 1 `literature_only`, 1 `blocked`; `summary.json` ghi `generated_from = captured`, nghĩa là từng attempt được chạy trong container toolchain riêng của CVE đó rồi gộp lại bằng `--attempts-from`, chứ không phải từ một con số gõ tay. Giá trị ấy không phải hằng số: `lab/cve/run_h.py` ghi `captured` chỉ khi lần chạy thật sự gộp `--attempts-from`, `live` khi tự chạy các reproduction, và `committed` khi dựng lại từ chính các dossier đã commit; ở chế độ `committed` một dossier thiếu sẽ dừng lần chạy thay vì sinh bảy hồ sơ `literature_only`, và `test_generated_from_names_the_source_the_run_really_used` ghim cả ba giá trị. Ba trong bốn dossier `real_build` trỏ `evidence.relative_path` tới **stdout thô** của chính bản dựng đó trong `evidence/cve/<cve>/` — không trỏ vào chính dossier, vì một con trỏ tự tham chiếu không chứng minh được điều gì; ngoại lệ là `CVE-2024-13176` (`status = blocked`), trỏ tới `data/public-corpus/D6/openssl-cve-2024-13176-timing.json` — bản ghi phép đo mức phát hiện của chính bản dựng OpenSSL ấy, nằm trong corpus D6 chứ không phải stdout thô trong `evidence/cve/`. Hồ sơ `class_synthetic` chạy ngay trong tiến trình lab: `CVE-2024-31497` (PuTTY) **không** có `relative_path` vì không có stdout của công cụ ngoài để giữ, nên trường đó được bỏ hẳn thay vì điền một đường dẫn không tồn tại; riêng `CVE-2026-26007` (pyca/cryptography) có một `relative_path` trỏ tới stdout của **thăm dò thật** trên bản 45.0.0, còn lớp synthetic của nó nằm trong `evidence.notes` chứ không nằm trong tệp đó. `summary.json` còn ghi `spec_field_mapping`, tức tên trường tối thiểu của đề bài (§12, hàng D7) ứng với từng khoá của dossier.
 
 **D8 — thử thách lattice và bộ sinh yếu (chín tệp).** Bốn tệp ctf-style do `lab/track_e/ctf_corpus.py` sinh (`msb_known` 48 chữ ký, `lsb_known` 48, `window` 14, `linear` 2) và năm tệp do `lab/corpus/d8_low_entropy.py` sinh trong phiên 18/12/2026: ba tệp dương (`prng_lcg_public` 12 chữ ký, `prng_mt19937` 8, `truncated_nonce` 8) và hai đối chứng âm (`prng_mt19937_full_width`, `csprng_rfc6979`, đều 12 chữ ký, `nonce_bits = 256`). Mỗi tệp chỉ chứa `public_key`, `signatures`, `nonce_bits`, mô tả công khai của bộ sinh, `expected_solver_outcome` và `ground_truth`; khoá `d`, các nonce và seed sinh dữ liệu **không** được ghi vào tệp. Chi tiết ở mục 4.2.4.
 
@@ -1108,11 +1108,11 @@ Corpus này được dựng để trả lời các câu hỏi về **cơ chế**
 - **Hai đối chứng âm ở D8 không phủ mọi bộ sinh yếu.** Chúng cho thấy "PRNG yếu nhưng đầu ra đủ 256 bit" và "nonce RFC 6979" không thu hồi được khoá; chúng không phủ việc khôi phục **trạng thái** của MT19937, vốn là một đường tấn công khác và không được tuyên bố ở đây.
 - **Tái lập không đồng nghĩa với tái tạo bit-for-bit** đối với các corpus phép đo, như đã nêu ở mục 7.4.
 
-## Đánh giá & thống kê
+## 8. Đánh giá & thống kê
 
 Thống kê: success rate theo N/Q, CI 95%, p-value, đo trước/sau vá cùng ngân sách (xem các gate Q1–Q6). Tổng số run: 90.
 
-### Biểu đồ từ artifact
+### 8.0 Biểu đồ từ artifact
 
 
 ![Kiến trúc hệ thống — phân vùng (zones)](figures/architecture-zones.png)
@@ -1214,7 +1214,7 @@ Hai lưu ý về cách đọc bảng. Thứ nhất, số test trong từng gate 
 
 ### 8.5 Kiểm chứng gần nhất
 
-**Phiên 19/12/2026 — các lần đo có log thô đã commit** (host Linux aarch64 có Docker + Foundry + gcc; các lệnh `make test-*` chạy trong image `ecclab/*`). Bộ canh báo cáo, bộ fast, bộ slow, hai test on-chain và `make test-ts-c` được chạy lại trên cây `d8a0cfc` (đợt rà soát thứ chín; mục 8 của `docs/report/verification/final-tree-guard-2026-12-19.txt`, kèm hash của cây đó) — bảng dưới đây trích lần chạy ấy. Đợt thứ mười sửa mã và corpus, thêm hai test — một trong `lab/tests/test_thesis.py` của bộ canh, một trong `lab/tests/test_cve_dossier.py` — nên bộ fast của cây này nhiều hơn hai test và bộ canh nhiều hơn một so với bảng, rồi tái sinh báo cáo và chạy lại chính các bộ ấy trên cây đã commit sinh ra tệp này; lần chạy đó ở mục 9 của tệp log canh (do commit đóng đợt thêm vào sau commit sinh ra tệp này), sau khi báo cáo được viết nên không trích vào đây được. Các bộ còn lại giữ số của lần đo cuối có log thô đã commit trên cây mã `3a86616` (sau đó là hai commit mã `0894981`, `de9473e` và commit đóng đợt tám `03afaeb`) vì đợt này không đụng tới đầu vào của chúng; các lần chạy lại trước đó trong phiên (`617f636`, `c4700ee`, `de9473e`, `3313ad0`, `03afaeb`, `be2f052`) nằm ở mục 6–7 của cùng tệp log và giữ nguyên số của chúng; bộ bằng chứng `evidence/` đã trích xuất lại trên `45eb7f4` và tài liệu đã tái sinh; so với lần đo trước (commit `5232844`) corpus chỉ đổi ở D2/D3/D5 cộng `registry.json` — D3/D5 được sinh lại bằng chính writer đã commit để thêm `spec_field_mapping` (chạy lại hai writer cho tệp trùng byte với tệp đã commit, log ở `docs/report/verification/corpus-regeneration-2026-12-19.txt`), D2 chỉ chèn `spec_field_mapping` tại chỗ vì D2 không bao giờ được sinh lại, còn `registry.json` đổi `generated_at` cùng `sha256`/`size` của ba tệp kia). Log thô: mục 8 của `docs/report/verification/final-tree-guard-2026-12-19.txt` cho các hàng Python, on-chain, TS và bộ test corpus chạy riêng; `docs/report/verification/final-measurement-2026-12-19.txt` cho các hàng còn lại:
+**Phiên 19/12/2026 — các lần đo có log thô đã commit** (host Linux aarch64 có Docker + Foundry + gcc; các lệnh `make test-*` chạy trong image `ecclab/*`). Bộ canh báo cáo, bộ fast, bộ slow, hai test on-chain và `make test-ts-c` được chạy lại trên cây `d8a0cfc` (đợt rà soát thứ chín; mục 8 của `docs/report/verification/final-tree-guard-2026-12-19.txt`, kèm hash của cây đó) — bảng dưới đây trích lần chạy ấy. Đợt thứ mười sửa mã và corpus và thêm hai test — một trong `lab/tests/test_thesis.py` (thuộc cả bộ canh lẫn bộ fast), một trong `lab/tests/test_cve_dossier.py` (chỉ bộ fast); đợt thứ mười một thêm hai test nữa trong `lab/tests/test_cve_dossier.py`; đợt thứ mười hai sửa tiếp mã, văn xuôi và bộ canh — nên số test của các bộ ấy trên cây này không còn là số trong bảng dưới đây, và lần chạy lại chính các bộ ấy trên cây đã commit sinh ra tệp này (kèm số test đo được) nằm ở mục 10 của tệp log canh (do commit đóng đợt thêm vào sau commit sinh ra tệp này), sau khi báo cáo được viết nên không trích vào đây được; lần chạy của đợt mười một trên cây `b40bf9f` nằm ở mục 9 của tệp log canh. Các bộ còn lại giữ số của lần đo cuối có log thô đã commit trên cây mã `3a86616` (sau đó là hai commit mã `0894981`, `de9473e` và commit đóng đợt tám `03afaeb`) vì đợt này không đụng tới đầu vào của chúng; các lần chạy lại trước đó trong phiên (`617f636`, `c4700ee`, `de9473e`, `3313ad0`, `03afaeb`, `be2f052`) nằm ở mục 6–7 của cùng tệp log và giữ nguyên số của chúng; bộ bằng chứng `evidence/` đã trích xuất lại trên `45eb7f4` và tài liệu đã tái sinh; so với lần đo trước (commit `5232844`) corpus chỉ đổi ở D2/D3/D5 cộng `registry.json` — D3/D5 được sinh lại bằng chính writer đã commit để thêm `spec_field_mapping` (chạy lại hai writer cho tệp trùng byte với tệp đã commit, log ở `docs/report/verification/corpus-regeneration-2026-12-19.txt`), D2 chỉ chèn `spec_field_mapping` tại chỗ vì D2 không bao giờ được sinh lại, còn `registry.json` đổi `generated_at` cùng `sha256`/`size` của ba tệp kia). Log thô: mục 8 của `docs/report/verification/final-tree-guard-2026-12-19.txt` cho các hàng Python, on-chain, TS và bộ test corpus chạy riêng; `docs/report/verification/final-measurement-2026-12-19.txt` cho các hàng còn lại:
 
 | Bộ | Lệnh | Kết quả |
 |---|---|---|
@@ -1229,7 +1229,7 @@ Hai lưu ý về cách đọc bảng. Thứ nhất, số test trong từng gate 
 | Bộ bằng chứng | `evidence/extract_evidence.py` | **46 mục** (14 `artifact`, 12 `run-manifest`, 8 `track-f-evidence`, 7 `cve-raw-log`, 3 `sweep`, 1 `lattice-profile`, 1 `p256-crt-summary`) trong `evidence/index.json`; `git_commit = 45eb7f42…` (lần trích xuất), `source_runs_git_commit = 2b6c806f…` (commit mà runner ghi lúc chạy), `schema_validated = true` — không run nào chạy lại sau đó |
 | Stack sống | `make verify-images` trên stack `ecclab-standard` đang chạy | `image provenance OK` (4/4 image) |
 
-Hai con số cần đọc đúng. Thứ nhất, `forge` báo 53 trong image `ecclab/foundry` (forge 1.5.1, đếm từng invariant) và 48 với Foundry 1.11.0 native (gộp cả chiến dịch invariant thành một test) vì **cách đếm invariant**, không phải vì test bị bỏ: `forge test --list` cho cùng 53 test (47 `test_*` + 6 `invariant_*`, 9 suite) ở cả hai nơi. Thứ hai, bộ slow còn 2 test `tests/integration/lab-signer-swap/test_onchain_impact.py` bị skip trong `make test-py-c`: image `ecclab/lab` không có `anvil`/`forge`/`cast`, nên fixture `lab_chain` không tự dựng được chain và skip với lý do cụ thể — đó là skip do môi trường, không phải test đã xanh. Hai test ấy **đã chạy thật** trong cùng image khi mount toolchain Foundry của host: **2 passed** trên một anvil do fixture tự dựng (deploy + seed bằng `scripts/chain/reset.sh`, teardown sau phiên; **không** phải chain của stack `ecclab-standard`), lệnh và log thô ở mục 8 của `docs/report/verification/final-tree-guard-2026-12-19.txt` (lần chạy trên `d8a0cfc`; log của lần chạy trên `3a86616` là `docs/report/verification/onchain-impact-2026-12-19.txt`). Bộ test corpus (`test_corpus_registry.py`, `test_corpus_d1_d6.py`, `test_track_e_experiments.py`, `test_corpus_d8.py`) nằm trong 648 test fast ở trên; chạy riêng đúng theo lệnh ghi trong `docs/experiments/corpus.md` thì cho **49 passed / 1 deselected**. Báo cáo này được sinh lại trong cùng container và hai tệp test canh nó (`lab/tests/test_thesis.py`, `lab/tests/test_no_dangling_refs.py`) được chạy trên chính cây đã commit sinh ra tệp này; log của lần chạy ấy (cùng lần chạy lại của bộ fast trên cùng cây) là mục 9 của `docs/report/verification/final-tree-guard-2026-12-19.txt` (do commit đóng đợt thêm vào sau commit sinh ra tệp này).
+Hai con số cần đọc đúng. Thứ nhất, `forge` báo 53 trong image `ecclab/foundry` (forge 1.5.1, đếm từng invariant) và 48 với Foundry 1.11.0 native (gộp cả chiến dịch invariant thành một test) vì **cách đếm invariant**, không phải vì test bị bỏ: `forge test --list` cho cùng 53 test (47 `test_*` + 6 `invariant_*`, 9 suite) ở cả hai nơi. Thứ hai, bộ slow còn 2 test `tests/integration/lab-signer-swap/test_onchain_impact.py` bị skip trong `make test-py-c`: image `ecclab/lab` không có `anvil`/`forge`/`cast`, nên fixture `lab_chain` không tự dựng được chain và skip với lý do cụ thể — đó là skip do môi trường, không phải test đã xanh. Hai test ấy **đã chạy thật** trong cùng image khi mount toolchain Foundry của host: **2 passed** trên một anvil do fixture tự dựng (deploy + seed bằng `scripts/chain/reset.sh`, teardown sau phiên; **không** phải chain của stack `ecclab-standard`), lệnh và log thô ở mục 8 của `docs/report/verification/final-tree-guard-2026-12-19.txt` (lần chạy trên `d8a0cfc`; log của lần chạy trên `3a86616` là `docs/report/verification/onchain-impact-2026-12-19.txt`). Bộ test corpus (`test_corpus_registry.py`, `test_corpus_d1_d6.py`, `test_track_e_experiments.py`, `test_corpus_d8.py`) nằm trong 648 test fast ở trên; chạy riêng đúng theo lệnh ghi trong `docs/experiments/corpus.md` thì cho **49 passed / 1 deselected**. Báo cáo này được sinh lại trong cùng container và hai tệp test canh nó (`lab/tests/test_thesis.py`, `lab/tests/test_no_dangling_refs.py`) được chạy trên chính cây đã commit sinh ra tệp này; log của lần chạy ấy (cùng lần chạy lại của bộ fast trên cùng cây) là mục 10 của `docs/report/verification/final-tree-guard-2026-12-19.txt` (do commit đóng đợt thêm vào sau commit sinh ra tệp này).
 
 Thời gian trong bảng là wall-clock nên dao động vài giây giữa các lần chạy trên cùng một cây. Bảng chỉ ghi **lần đo có log thô đã commit**; những lần đo khác trong phiên — kể cả khi chúng cho số gần giống — không được trích dẫn ở đây vì không có log để kiểm lại. Hai hàng không phải lần đo nào: hàng "Bộ bằng chứng" được sinh từ `evidence/index.json` và tự ghi `git_commit`/`extracted_at` của lần trích xuất, còn hàng "Vòng lặp đề bài" lấy số từ bốn run `make cycle` lúc 03:31 ngày 19/12 trên commit `2b6c806` (manifest và `cycle.json` của chúng nằm trong `evidence/cycles/*-20261219T03*`) vì lần đo m7 **không** chạy lại `make cycle`.
 
@@ -1253,16 +1253,16 @@ Danh sách này được giữ ở đây để người đọc không phải t�
 
 - **Sweep theo số chữ ký `N` đã có** (mục 4.2.5) nhưng nó **không** xác định được một ngưỡng `N` tới hạn: với 10 seed, CI Wilson 95 % của `N = 68` (`[0,0179; 0,4042]`) và `N = 72` (`[0,3968; 0,8922]`) còn chồng nhau, nên báo cáo chỉ nêu "vùng chuyển tiếp nằm giữa `N = 64` và `N = 76`" chứ không kết luận ngưỡng. Đường cong đo trên P-521 với 9 bit cao bằng 0, không phải trên bộ ký của mốc công bố.
 - **Bảng thời gian giải lattice, số chiều và `δ`** theo từng mô hình đã có (mục 4.2.5), nhưng **chưa có đối chiếu độc lập với công cụ ngoài** (ví dụ SageMath): mọi con số đến từ `fpylll` và bộ ký của lab. Ngoài ra `δ` đo được mô tả vector cấu trúc `±n·beff·e_m` chứ không phải chất lượng LLL, nên không so sánh được với con số ~1,02 của lattice ngẫu nhiên.
-- **Phép đo chuẩn ~300 ns trên x86_64 có ghim nhân** chưa thực hiện (mục 4.3.6 và mục 6); kết quả null ở OpenSSL là null **của phép đo mức phát hiện trên host aarch64**, không phải bằng chứng rằng CVE-2024-13176 không quan sát được.
+- **Phép đo chuẩn ~300 ns trên x86_64 có ghim nhân** chưa thực hiện (mục 4.3.6 và mục 6.4); kết quả null ở OpenSSL là null **của phép đo mức phát hiện trên host aarch64**, không phải bằng chứng rằng CVE-2024-13176 không quan sát được.
 - **Ghép CRT trên receiver P-256 thật đã chạy** (mục 4.1.4) nhưng mới phủ 84,118 bit trên 256: `d = null` ở cả ba receiver, còn ≈ 2^171,882 ứng viên, và khôi phục đầy đủ đòi hỏi modulus ≥ `n`. Bản x-only chỉ ghim được 1/19 bậc vì 18 bậc lẻ cho tập `{d mod r, −d mod r}`.
 - **Witness off-subgroup thật trên binary pyca (SECT)** và **bản dựng OpenPGP.js** chưa có (chương 6).
 - **Sweep Q của Track D** (mục 4.1.5) chỉ có mười trial mỗi ô, nên một ô 0/10 hay 10/10 vẫn mang khoảng tin cậy rộng; bảng chỉ khoanh được khoảng chuyển tiếp mà ghi chú sinh kèm bảng nêu ra, không xác định được ngưỡng bên trong khoảng đó. Bản vá không được đo trong sweep này (nó không bao giờ khôi phục được khoá), nên sweep nói về chi phí truy vấn của **bản lỗi**, không phải về hiệu quả của bản vá.
 - **Baseline A với 20 trial mỗi ô** chưa đủ để công bố khoảng tin cậy, theo chính tài liệu của baseline đó.
 - **Cách ly solver của Track E/F/G** là trong cùng tiến trình (giới hạn L4, mục 7.3); evaluator vẫn xác minh bằng toán, nhưng đây không phải sandbox.
 
-Mỗi hạng mục có marker `<!-- PENDING:... -->` tại đúng chỗ nó thuộc về trong văn xuôi, và phụ lục liệt kê đầy đủ.
+Hai hạng mục (phép đo x86_64 và witness/bản dựng) có marker `<!-- PENDING:... -->` tại đúng chỗ chúng thuộc về trong văn xuôi, và phụ lục liệt kê đầy đủ; sáu hạng mục còn lại là giới hạn phương pháp chứ không phải con số còn thiếu, nên không có marker.
 
-## Kết luận
+## 9. Kết luận
 
 Đóng góp, giới hạn (host Linux aarch64 không đủ chuẩn ~300 ns cho CVE timing; P-521 recovery compute-bound; OpenSSL mới đo detection-level null trong D6, dossier `blocked`), hướng mở rộng.
 
@@ -1330,7 +1330,7 @@ Các hướng mở rộng được sắp theo mức độ mở khoá nghiệm th
 
 Đồ án này không tuyên bố đã phá một đường cong chuẩn hay một sản phẩm thật. Nó tuyên bố một điều hẹp hơn và kiểm chứng được: trong một phòng thí nghiệm đóng, bốn lớp thất bại triển khai ECC — kiểm tra điểm, sinh nonce, thời gian thực thi và chính sách xác minh — có thể được tái lập, đo trước và sau khi vá trên cùng một ngân sách, và sự khác biệt trước/sau có thể được quy về **một** tệp tham số. Ở đó, những gì còn thiếu được ghi bằng marker thay vì được lấp bằng ước lượng; và những gì đã đo được đều dẫn tới một artifact mà người đọc có thể tự kiểm tra.
 
-## Phụ lục: bằng chứng
+## 10. Phụ lục: bằng chứng
 
 Chỉ mục bằng chứng: `evidence/` (bản biên tập trong repo của `runs/<run_id>/`, manifest + artifact công khai, không ground truth), `data/public-corpus/D7/*.json`, `registry.json`, gate docs `docs/experiments/acceptance.md` (và `track-*.md`), ADR `docs/adr/`. Dashboard chỉ đọc: `lab.reporting.dashboard`.
 

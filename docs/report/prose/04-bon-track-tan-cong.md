@@ -1,12 +1,12 @@
 ### 4.0 Cách đọc các bảng số ở đầu chương
 
-Chương này mô tả bốn track tấn công D/E/F/G. Trước khi đi vào chi tiết, cần đọc đúng ba bảng đã được sinh ở phần đầu chương.
+Chương này mô tả bốn track tấn công D/E/F/G. Trước khi đi vào chi tiết, cần đọc đúng ba bảng được sinh ngay dưới đây.
 
 Bảng **tổng hợp run theo track** đếm số run có trong `evidence/run-index.json` — phép chiếu đã commit của `runs/**/manifest.json` mà `evidence/extract_evidence.py` ghi — kèm phân bố theo trạng thái. Bộ tổng hợp chỉ trích các trường trong danh sách cho phép của manifest (`run_id`, `track`, `profile`, `status`, `outcome`, `sample_count`, `controls`, `created_at`, `source_type`, `curve`, `build`, `attack_succeeded`) và **không** bao giờ đưa payload quan sát thô ra báo cáo, nên không khóa bí mật nào có thể lộ qua đường này. Các run có trạng thái thất bại hoặc hết thời gian cũng được liệt kê, không bị ẩn. Cần lưu ý rằng `runs/` bị `.gitignore` và báo cáo không đọc trực tiếp nó: bảng này phản ánh bộ bằng chứng đi kèm repo, nên tái sinh được từ một bản clone sạch.
 
-Bảng **vòng lặp đề bài** liệt kê các run `cycle` với verdict của chúng. Bảng này được bàn ở mục 4.5.
+Bảng **vòng lặp đề bài** (mục 4.0.1) liệt kê các run `cycle` với verdict của chúng. Bảng này được bàn ở mục 4.5.
 
-Bảng **so sánh với mốc công bố** đặt các con số đã công bố (PuTTY, Minerva, TPM-FAIL) cạnh những gì đồ án có, và nói rõ trường hợp nào so sánh được, trường hợp nào không. Bảng này được bàn ở mục 4.6.
+Bảng **so sánh với mốc công bố** (mục 4.0.2) đặt các con số đã công bố (PuTTY, Minerva, TPM-FAIL) cạnh những gì đồ án có, và nói rõ trường hợp nào so sánh được, trường hợp nào không. Bảng này được bàn ở mục 4.6.
 
 ### 4.1 Track D — invalid-curve và small-subgroup trên receiver ECDH
 
@@ -320,7 +320,7 @@ Trong ứng dụng, ở profile `G_weak_policy`, backend chấp nhận high-s �
 
 ### 4.5 Vòng lặp đề bài: đọc bảng cycle
 
-Bảng "Vòng lặp đề bài" ở đầu chương liệt kê các run `cycle` và verdict của chúng. Mỗi profile là một file tham số; cuộc tấn công giữ nguyên (solver, corpus, seed, ngân sách) ở cả hai lần chạy, và khác biệt duy nhất đến từ file tham số. Mỗi lần chạy ghi `runs/cycles/<track>-<ts>/cycle.json` với bốn trường: `before` (profile, outcome, manifest, curve, build), `after` (tương tự với profile `fixed`), `attack_unchanged` và `parameter_changed` (đường dẫn file profile trước và sau).
+Bảng "Vòng lặp đề bài" ở đầu chương (mục 4.0.1) liệt kê các run `cycle` và verdict của chúng. Mỗi profile là một file tham số; cuộc tấn công giữ nguyên (solver, corpus, seed, ngân sách) ở cả hai lần chạy, và khác biệt duy nhất đến từ file tham số. Mỗi lần chạy ghi `runs/cycles/<track>-<ts>/cycle.json` với bốn trường: `before` (profile, outcome, manifest, curve, build), `after` (tương tự với profile `fixed`), `attack_unchanged` và `parameter_changed` (đường dẫn file profile trước và sau).
 
 Verdict có bốn giá trị: `fixed_verified` (tấn công thành công ở bản lỗi và bị chặn sau khi đổi tham số), `not_fixed` (tấn công vẫn thành công sau khi đổi), `attack_never_worked` (tấn công không thành công ngay từ bản lỗi, nên không chứng minh được điều gì về bản vá) và `inconclusive` (một phía không chạy hoàn tất — ví dụ solver hết thời gian hoặc crash). Quy tắc `inconclusive` được thêm vào sau khi đánh giá độc lập phát hiện rằng kết quả `inconclusive` của solver trước đó bị gộp vào `blocked`/`not_recovered`, dẫn tới verdict `fixed_verified` ngay cả khi phía sau chưa chạy xong.
 
@@ -330,9 +330,9 @@ Cần nhấn mạnh điều mà vòng lặp này **không** chứng minh. Nó ch
 
 ### 4.6 Đối chiếu với mốc công bố
 
-Bảng "So sánh với mốc công bố" ở đầu chương đặt ba mốc đã công bố cạnh những gì đồ án này có. Cột số lượng đã công bố **trích từ bản đề xuất** `docs/spec/Proposal_Master_Topic14_ECC_Format_v2.docx` — bản đề bài `Topic_14_..._Revised.docx` không có các con số này — và chưa được kiểm chứng độc lập trong repo; báo cáo ghi rõ điều đó ngay trong phần đầu của bảng.
+Bảng "So sánh với mốc công bố" ở đầu chương (mục 4.0.2) đặt ba mốc đã công bố cạnh những gì đồ án này có. Cột số lượng đã công bố **trích từ bản đề xuất** `docs/spec/Proposal_Master_Topic14_ECC_Format_v2.docx` — bản đề bài `Topic_14_..._Revised.docx` không có các con số này — và chưa được kiểm chứng độc lập trong repo; báo cáo ghi rõ điều đó ngay trong phần đầu của bảng.
 
-Ba mốc đó là: PuTTY trên P-521 với độ thiên lệch nonce (CVE-2024-31497), được mô tả là khoảng ~60 chữ ký có thể lộ khoá; Minerva (CVE-2019-14318 và các advisory liên quan) với khoảng ~500 / 1200 / 2100 chữ ký trên dữ liệu mô phỏng / thư viện / smartcard; và TPM-FAIL với khoảng ~40.000 chữ ký, giảm còn ~900 chữ ký khi Minerva chạy trên cùng bộ dữ liệu TPM-FAIL. Chính bản đề xuất ghi ở phần "Ghi chú về nguồn" rằng số liệu Minerva và TPM-FAIL lấy từ bản tóm tắt tìm kiếm và cần đối chiếu với bản gốc.
+Ba mốc đó là: PuTTY trên P-521 với độ thiên lệch nonce (CVE-2024-31497), được mô tả là khoảng ~60 chữ ký có thể lộ khoá; Minerva (CVE-2019-14318 và các advisory liên quan) với khoảng ~500 / 1200 / 2100 chữ ký trên dữ liệu mô phỏng / thư viện / smartcard; và TPM-FAIL với khoảng ~40 000 chữ ký, giảm còn ~900 chữ ký khi Minerva chạy trên cùng bộ dữ liệu TPM-FAIL. Chính bản đề xuất ghi ở phần "Ghi chú về nguồn" rằng số liệu Minerva và TPM-FAIL lấy từ bản tóm tắt tìm kiếm và cần đối chiếu với bản gốc.
 
 Điều đồ án này **không** làm là đạt tới các con số đó. Với PuTTY, đồ án dùng đường cong P-521 thật và cơ chế thiên lệch 9 bit thật, nhưng chữ ký là synthetic và đồ án không tái hiện PuTTY; chỉ có **cỡ mẫu** của cơ chế là so sánh được — 80 chữ ký trong thí nghiệm của đồ án nằm cùng bậc độ lớn với ~60 chữ ký được công bố. Với Minerva, đồ án đo timing cục bộ với cỡ hiệu ứng và khoảng tin cậy, nhưng trên probe tổng hợp và trên một host không đủ chuẩn; số công bố không được dùng làm mục tiêu phải đạt. Với TPM-FAIL, đồ án chỉ so sánh được **chiều hướng** — sự khác biệt trước và sau khi vá trên cùng một runner — chứ không so sánh con số tuyệt đối, vì leak model, thiết bị và ngưỡng đo đều khác.
 

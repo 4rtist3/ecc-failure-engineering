@@ -6,8 +6,9 @@ from pathlib import Path
 
 import pytest
 
+import lab.reporting.thesis as thesis
 from lab.reporting.thesis import (
-    CHAPTERS, _PENDING_NOTES, _cve_count, _load_prose, _milestones_table, build_thesis,
+    CHAPTERS, _AUTHOR, _PENDING_NOTES, _cve_count, _load_prose, _milestones_table, build_thesis,
 )
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -16,15 +17,15 @@ ROOT = Path(__file__).resolve().parents[2]
 def test_thesis_has_all_chapters():
     md = build_thesis(ROOT)
     chapters = list(CHAPTERS)
-    chapters[5] = f"CVE historical ({_cve_count(ROOT / 'data' / 'public-corpus' / 'D7')} CVE)"  # the one data-derived title
-    for ch in chapters:
-        assert f"# {ch}" in md or f"## {ch}" in md
+    chapters[5] = f"CVE lịch sử ({_cve_count(ROOT / 'data' / 'public-corpus' / 'D7')} CVE)"  # the one data-derived title
+    for i, ch in enumerate(chapters, start=1):
+        assert f"## {i}. {ch}" in md, f"thiếu tiêu đề chương {i}"
 
 
 def test_thesis_embeds_real_counts():
     md = build_thesis(ROOT)
     n_cve = _cve_count(ROOT / "data" / "public-corpus" / "D7")
-    assert f"## CVE historical ({n_cve} CVE)" in md  # the count comes from the dossiers on disk, never from a constant
+    assert f"## 6. CVE lịch sử ({n_cve} CVE)" in md  # the count comes from the dossiers on disk, never from a constant
     assert "Sáu CVE" not in md
     # The whole status table is compared against the dossier summary, located by its header instead of
     # searched for cell by cell: the loose `or "reproduced | 2"` variant the tenth wave found was satisfied by
@@ -39,9 +40,21 @@ def test_thesis_embeds_real_counts():
         "the status rows do not match summary.json"
 
 
-def test_thesis_marks_author_prose():
+def test_thesis_marks_author_prose(monkeypatch):
+    """The fallback marker is what a chapter without prose shows — and the committed report has none.
+
+    Both sides are needed: a test that only asserts the marker is present stays green on a report whose
+    ten chapters are all written, and a test that only asserts it is absent stays green on a generator
+    that never emits it at all. Chapter 4 is the one whose body is emitted in two parts (the `4.0`
+    explainer before the head-of-chapter tables, the rest after them), so it is the chapter dropped here.
+    """
+    assert _AUTHOR not in build_thesis(ROOT), "mọi chương đã có văn xuôi: marker dự phòng không được lọt vào báo cáo"
+
+    real = thesis._load_prose
+    monkeypatch.setattr(thesis, "_load_prose", lambda root: {k: v for k, v in real(root).items() if k != 4})
     md = build_thesis(ROOT)
-    assert "tác giả hoàn thiện" in md
+    assert md.count(_AUTHOR) == 1, "marker dự phòng phải xuất hiện đúng một lần"
+    assert _AUTHOR in md.splitlines(), "marker dự phòng phải nằm trên một dòng riêng"
 
 
 def test_thesis_no_secret(tmp_path):
@@ -87,7 +100,7 @@ def test_registry_artifact_count_is_generated_not_typed():
 def test_thesis_has_published_milestones_with_honest_scope():
     text = build_thesis(ROOT)
     assert "So sánh với mốc công bố" in text
-    for needle in ("CVE-2024-31497", "Minerva", "TPM-FAIL", "~60 chữ ký", "~500 / 1200 / 2100", "~40.000 chữ ký"):
+    for needle in ("CVE-2024-31497", "Minerva", "TPM-FAIL", "~60 chữ ký", "~500 / 1200 / 2100", "~40 000 chữ ký"):
         assert needle in text, needle
     # the published figures live in the Master proposal, not in the Revised assignment, and the proposal
     # itself flags the Minerva/TPM-FAIL numbers as unverified
@@ -96,7 +109,7 @@ def test_thesis_has_published_milestones_with_honest_scope():
     assert "Vòng lặp đề bài" in text and "fixed_verified" in text
     # the table must not go back to quoting traces or a constant-time patch that the source never mentions
     table = _milestones_table()
-    assert "~40.000 chữ ký" in table and "Minerva giảm còn ~900 chữ ký" in table
+    assert "~40 000 chữ ký" in table and "Minerva giảm còn ~900 chữ ký" in table
     assert "vết" not in table and "constant-time" not in table
 
 
@@ -204,8 +217,9 @@ def _chunks(md: str) -> list[tuple[int, str | None, str]]:
     """`(chapter, section, text)` for every heading-delimited chunk of the report.
 
     Chapters are the `##` headings in document order (1 = "Mở đầu" … 10 = the appendix), so a bare number
-    in the §10.7 usage column means "that chapter" and `N.M` means that numbered subsection. A heading
-    with no leading number (the chapter titles, "So sánh với mốc công bố", …) belongs to its chapter.
+    in the §10.7 usage column means "that chapter" and `N.M` means that numbered subsection. Since the
+    twelfth wave every `##`/`###` heading carries a number, so only the document title has no `section`;
+    a heading without one still belongs to its chapter.
     """
     heads = list(_HEADING.finditer(md))
     out: list[tuple[int, str | None, str]] = []
@@ -226,18 +240,53 @@ def _text_for(chunks: list[tuple[int, str | None, str]], number: str) -> str:
     return "".join(text for chapter, _, text in chunks if chapter == int(number))
 
 
+#: Phrases the §10.7 usage column writes instead of a number, and the report block each one names.
+#: "bảng mốc công bố" is the generated milestones table; "bảng đầu chương 6" is the vulnerable/fixed
+#: comparison — the head-of-chapter table that lists the CVE ids (the status table beside it counts
+#: dossiers per status and names none, so a CVE claim can only mean the comparison table); "Kết luận"
+#: is chapter 9.
+_PHRASE_BLOCKS = {
+    "bảng mốc công bố": ("### 4.0.2 So sánh với mốc công bố",),
+    "bảng đầu chương 6": ("### 6.0.1 So sánh vulnerable/fixed",),
+    "Kết luận": ("## 9. Kết luận",),
+}
+
+
+def _block_for(chunks: list[tuple[int, str | None, str]], anchor: str) -> str:
+    """The chunk whose heading line is exactly `anchor`; "" when the report has no such heading."""
+    return "".join(text for _, _, text in chunks if text.startswith(anchor))
+
+
+def _claim_blocks(chunks: list[tuple[int, str | None, str]], claim: str) -> list[tuple[str, str]]:
+    """Every block a §10.7 usage claim names: a prose phrase mapped to its heading, or a section number.
+
+    A phrase is cut out of the claim before the numbers are read, so "bảng đầu chương 6" names its own
+    block instead of widening into the whole of chapter 6.
+    """
+    blocks: list[tuple[str, str]] = []
+    rest = claim
+    for phrase, anchors in _PHRASE_BLOCKS.items():
+        if phrase in rest:
+            rest = rest.replace(phrase, " ")
+            blocks.extend((anchor, _block_for(chunks, anchor)) for anchor in anchors)
+    blocks.extend((number, _text_for(chunks, number)) for number in _CLAIM_NO.findall(rest))
+    return blocks
+
+
 def test_reference_table_usage_claims_match_the_report():
     """§10.7 states where each of the Revised spec's 19 sources is used, so that column is a claim about
     this report and is checked here rather than trusted.
 
     Two invariants, both read off the regenerated report: a source the row marks "không dùng" must not
-    appear anywhere outside §10.7, and a source the row says is used must appear in at least one of the
-    sections that row names (a bare number = that chapter). A claim that names no section at all falls
-    back to "appears in the body".
+    appear anywhere outside §10.7, and a source the row says is used must appear in **every** block that
+    row names — a section number (a bare number = that chapter) or one of the three prose phrases the
+    column writes instead of a number (`_PHRASE_BLOCKS`). A claim that names no block at all falls back
+    to "appears in the body".
 
-    What this does not check is that the token appears in *every* section the row names, nor that a
-    mention sits in the right place inside a section — the ninth review wave verified the 19 rows
-    section by section by hand.
+    A row whose source is a single identifier is held to that strict form. A row that names several
+    sources (row [19]) or a research line rather than one identifier (rows [17], [18]) makes one claim
+    about the line as a whole, so each of its tokens need only appear in one of the blocks the claim
+    names; the twelfth review wave verified those rows block by block by hand.
     """
     md = build_thesis(ROOT)
     rows, body = _reference_rows(md)
@@ -259,14 +308,17 @@ def test_reference_table_usage_claims_match_the_report():
             if "không dùng" in claim:
                 assert token not in body, f"{num} {token}: marked unused but present in the body"
                 continue
-            numbers = _CLAIM_NO.findall(claim)
-            if not numbers:
+            blocks = _claim_blocks(chunks, claim)
+            if not blocks:
                 assert token in body, f"{num} {token}: marked used but absent from the body"
                 continue
-            for number in numbers:
-                text = _text_for(chunks, number)
-                assert text, f"{num} {token}: '{claim}' names a section the report does not have"
-            assert any(token in _text_for(chunks, n) for n in numbers), f"{num} {token}: '{claim}'"
+            for label, text in blocks:
+                assert text, f"{num} {token}: '{claim}' names a block the report does not have ({label})"
+            missing = [label for label, text in blocks if token not in text]
+            if len(tokens) == 1:
+                assert not missing, f"{num} {token}: '{claim}' — vắng ở {missing}"
+            else:
+                assert len(missing) < len(blocks), f"{num} {token}: '{claim}'"
 
 
 def test_lattice_verdict_is_type_checked_and_null_renders_a_dash(tmp_path):

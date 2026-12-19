@@ -66,7 +66,7 @@ def test_putty_status_robust_to_recovery_miss():
     meta = next(m for m in CATALOG if m.cve == "CVE-2024-31497")
     att = {"tier": "class_synthetic", "ok": True, "partial": True,
            "observed": {"p521_bias_signatures": 80, "p521_recovered": False}}
-    d = make_dossier(meta, attempt=att, evidence=_evidence_for(meta.cve, att))
+    d = make_dossier(meta, attempt=att, evidence=_evidence_for(att))
     assert d["status"] == "partially_reproduced"
 
 

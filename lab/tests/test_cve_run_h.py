@@ -69,6 +69,49 @@ def test_summary_counts_match_the_committed_distribution():
     assert summarize_status(build_dossiers(_fake_attempts())) == committed["counts"]
 
 
+def test_generated_from_names_the_source_the_run_really_used(tmp_path, monkeypatch):
+    """`summary.json` must say which of the three sources the run used — it used to say `captured` always.
+
+    The value was derived from `attempts`, which the default mode itself fills in from disk, so the
+    `committed` branch was dead and the field could not be read as evidence (12-B MAJOR-1). The default
+    mode also read its input from `--out`, so a run pointed at an empty directory quietly wrote seven
+    `literature_only` dossiers and still printed `captured` (12-B MAJOR-2). Both are pinned here, on a
+    temporary root and with the registry writer stubbed, so the test never writes into the repository.
+    """
+    from lab.cve import run_h
+    from lab.cve.catalog import CATALOG
+
+    written: list[Path] = []
+    monkeypatch.setattr(run_h, "write_registry", lambda root: written.append(Path(root)))
+
+    committed = tmp_path / "data" / "public-corpus" / "D7"
+    committed.mkdir(parents=True)
+    for meta in CATALOG:
+        (committed / f"{meta.cve}.json").write_text(json.dumps({"attempt": {"tier": "literature_only"}}))
+    out = tmp_path / "out"
+
+    assert run_h.run(False, out, root=tmp_path)["generated_from"] == "committed"
+    # an explicit `attempts` wins over `--live`: the run folded in captured results, it did not run them
+    assert run_h.run(True, out, root=tmp_path, attempts=_fake_attempts())["generated_from"] == "captured"
+    monkeypatch.setattr(run_h, "_live_attempts", lambda root: _fake_attempts())
+    assert run_h.run(True, out, root=tmp_path)["generated_from"] == "live"
+    assert written == [tmp_path, tmp_path, tmp_path], "the registry is rebuilt from the run's own root"
+
+    # the documented-only CVE comes from the module, so a captured file cannot rewrite its reason
+    run_h.run(False, out, root=tmp_path, attempts={"CVE-2019-9155": {"tier": "literature_only",
+                                                                    "reason": "stale wording"}})
+    dossier = json.loads((out / "D7" / "CVE-2019-9155.json").read_text())
+    assert dossier["attempt"]["reason"] == run_h._LITERATURE_ONLY["CVE-2019-9155"]["reason"]
+    on_disk = json.loads((ROOT / "data" / "public-corpus" / "D7" / "CVE-2019-9155.json").read_text())
+    assert on_disk["attempt"]["reason"] == run_h._LITERATURE_ONLY["CVE-2019-9155"]["reason"], \
+        "the committed dossier must carry the module's own wording"
+
+    # a missing committed dossier stops the run instead of synthesising literature_only
+    (committed / "CVE-2015-7940.json").unlink()
+    with pytest.raises(SystemExit, match="committed dossier missing"):
+        run_h.run(False, out, root=tmp_path)
+
+
 def test_blocked_on_attempt_error():
     att = _fake_attempts()
     att["CVE-2015-7940"] = {"tier": "real_build", "error": "docker down", "reason": "docker down"}
@@ -110,9 +153,9 @@ def test_no_artifact_means_no_relative_path():
     at itself (which would claim evidence that does not exist)."""
     from lab.cve.run_h import _evidence_for
 
-    ev = _evidence_for("CVE-2024-31497", {"tier": "class_synthetic", "ok": True, "observed": {"recovered": True}})
+    ev = _evidence_for({"tier": "class_synthetic", "ok": True, "observed": {"recovered": True}})
     assert ev["kind"] == "class_synthetic" and "relative_path" not in ev
-    ev = _evidence_for("CVE-2015-7940", {"tier": "real_build", "ok": True, "evidence_path": "evidence/cve/x.json"})
+    ev = _evidence_for({"tier": "real_build", "ok": True, "evidence_path": "evidence/cve/x.json"})
     assert ev["relative_path"] == "evidence/cve/x.json"
 
 

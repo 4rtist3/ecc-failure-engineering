@@ -39,6 +39,31 @@ def _load_record(path: Path | None = None) -> dict | None:
     return doc
 
 
+def _build_label(build: dict) -> str:
+    """The record's own version string already names the library; add the name only when it does not.
+
+    Prefixing unconditionally printed `real OpenSSL OpenSSL 3.0.15 3 Sep 2024`, which reads as two
+    libraries and is quoted verbatim in the report's D7 table.
+    """
+    name = str(build.get("openssl", "?"))
+    return name if name.lower().startswith("openssl") else f"OpenSSL {name}"
+
+
+def _ns(value: object) -> str:
+    """The record's own unit, with the report's plain-space thousands grouping.
+
+    The reason is quoted verbatim in the report's D7 table, so its wording is a committed artifact.
+    Printing milliseconds with a decimal separator put two conventions in one English sentence —
+    `5,158 ms` is 5.158 ms under the report's Vietnamese convention and 5 158 ms under any other —
+    so the medians print in the unit the record stores: no separator to misread, and exactly the
+    digits the record carries.
+    """
+    try:
+        return f"{round(float(value)):,}".replace(",", " ")
+    except (TypeError, ValueError):
+        return "?"
+
+
 def attempt(record_path: Path | None = None) -> dict:
     """Summarise the committed detection-level measurement (or literature_only if it is absent)."""
     doc = _load_record(record_path)
@@ -49,9 +74,9 @@ def attempt(record_path: Path | None = None) -> dict:
         vuln, patched = builds.get("vuln", {}), builds.get("patched", {})
         suitable = bool(rec.get("host_suitable_for_cve_timing", False))
         reason = (
-            f"real OpenSSL {vuln.get('openssl', '?')} vs {patched.get('openssl', '?')} timed at detection level "
+            f"real {_build_label(vuln)} vs {_build_label(patched)} timed at detection level "
             f"(counter {rec.get('counter_source', '?')}, {vuln.get('n', '?')} signatures/build): "
-            f"median {vuln.get('median_ns', 0) / 1e6:.3f} ms vs {patched.get('median_ns', 0) / 1e6:.3f} ms, "
+            f"median {_ns(vuln.get('median_ns'))} ns vs {_ns(patched.get('median_ns'))} ns, "
             f"detectable={str(bool(diff.get('detectable'))).lower()}; host_suitable_for_cve_timing={str(suitable).lower()} "
             "(needs Linux x86_64, core pinning, turbo off); key extraction not attempted — blocked from reproduction."
         )

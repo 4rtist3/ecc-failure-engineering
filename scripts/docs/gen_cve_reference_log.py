@@ -56,6 +56,10 @@ COMPONENT_KEYS = {
     "CVE-2026-33895": ("forge",),
 }
 
+#: The structured bounds a CPE match can carry — the keys a verdict is allowed to quote.
+BOUND_KEYS = ("versionStartIncluding", "versionStartExcluding",
+              "versionEndIncluding", "versionEndExcluding")
+
 #: What this pass concluded per CVE, and why — the one thing no response states.
 VERDICTS = {
     "CVE-2015-7940": ("khớp",
@@ -193,6 +197,36 @@ def vulnerable_matches(cve: dict) -> list[dict]:
     return matches
 
 
+def verdict_sources() -> list[tuple[str, str, str]]:
+    """Every value a hand-written verdict quotes, as `(cve, kind, value)`, read from the response it cites.
+
+    A verdict is written by hand, but the values inside it are not: each structured bound has to be a bound
+    of one of that CVE's own vulnerable CPE matches, and each quoted phrase has to be in the English
+    description of the record. A value that is not there stops the build instead of being printed.
+    """
+    found: list[tuple[str, str, str]] = []
+    for cve_id, (_, why) in VERDICTS.items():
+        record = json.loads((NVD / f"{cve_id}.json").read_text())["vulnerabilities"][0]["cve"]
+        matches = [m for m in vulnerable_matches(record)
+                   if any(k in m["criteria"] for k in COMPONENT_KEYS[cve_id])]
+        bounds = {(k, m[k]) for m in matches for k in BOUND_KEYS if k in m}
+        description = next(d["value"] for d in record["descriptions"] if d["lang"] == "en")
+        for key, value in re.findall(r"\b(version(?:Start|End)(?:Including|Excluding)) ([0-9][0-9.]*)", why):
+            if (key, value) not in bounds:
+                raise ValueError(f"{cve_id}: the verdict quotes {key} {value}, which its record does not carry")
+            found.append((cve_id, "bound", f"{key} {value}"))
+        for phrase in re.findall(r'"([^"]+)"', why):
+            if phrase not in description:
+                raise ValueError(f"{cve_id}: the verdict quotes {phrase!r}, which its description does not carry")
+            found.append((cve_id, "description", phrase))
+    return found
+
+
+def check_verdict_sources() -> int:
+    """Refuse to build a log whose verdicts drifted from the responses; say how many values were checked."""
+    return len(verdict_sources())
+
+
 def load(cve_id: str) -> tuple[dict, dict, dict, bytes]:
     """(raw response, the CVE record inside it, the dossier, the committed bytes) for one CVE."""
     raw_bytes = (NVD / f"{cve_id}.json").read_bytes()
@@ -224,9 +258,7 @@ def block(cve_id: str) -> str:
     lines.append(f"  NVD CPE (sản phẩm): {len(relevant)} khớp sản phẩm / {len(matches)} CPE vulnerable "
                  f"tổng cộng")
     for m in relevant:
-        bounds = ", ".join(f"{k} = {m[k]}" for k in
-                           ("versionStartIncluding", "versionStartExcluding",
-                            "versionEndIncluding", "versionEndExcluding") if k in m)
+        bounds = ", ".join(f"{k} = {m[k]}" for k in BOUND_KEYS if k in m)
         lines.append(wrap(f"{m['criteria']}  [{bounds}]", indent="    "))
     lines.append(f"  NVD weaknesses  : {', '.join(weak) if weak else '(không có)'}")
     lines.append(wrap(f"dossier         : affected = {dossier['affected']!r}   fixed = {dossier['fixed']!r}   "
@@ -367,7 +399,8 @@ def cert_block() -> str:
     ])
 
 
-def main() -> None:
+def render() -> str:
+    """The whole log as text, read from the committed inputs and written by nobody."""
     parts = [HEADER.rstrip("\n"),
              "\n\n".join(block(cve_id) for cve_id in sorted(VERDICTS)),
              osv_block(),
@@ -375,13 +408,20 @@ def main() -> None:
              "Bảng tổng hợp CWE (dossier so với NVD):\n" + cwe_table(),
              CORRECTIONS.rstrip("\n"),
              NOT_CHECKED.rstrip("\n")]
-    text = "\n\n".join(parts) + "\n"
+    return "\n\n".join(parts) + "\n"
+
+
+def main() -> None:
+    checked = check_verdict_sources()
+    text = render()
     OUT.write_text(text, encoding="utf-8")
     over = [(i, len(line)) for i, line in enumerate(text.splitlines(), 1) if len(line) > 120]
-    # `len(text)` counts characters; the Vietnamese text makes that a fifth smaller than the file's real
-    # size, so both numbers are printed and neither is called the other.
+    # `len(text)` counts characters, which the Vietnamese diacritics make fewer than the file's bytes; the
+    # measured share is printed next to both numbers, so neither is ever called the other.
     print(f"wrote {OUT.relative_to(ROOT)} ({len(text.splitlines())} lines, "
-          f"{len(text.encode())} bytes, {len(text)} characters); "
+          f"{len(text.encode())} bytes, {len(text)} characters = "
+          f"{100 * len(text) / len(text.encode()):.2f} % of the bytes); "
+          f"{checked} quoted verdict values checked against the raw responses; "
           f"lines over 120 columns: {over or 'none'}")
 
 

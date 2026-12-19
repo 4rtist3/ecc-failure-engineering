@@ -89,12 +89,13 @@ def test_real_build_partial_flag_is_partially_reproduced():
 
 
 def test_committed_dossiers_point_at_real_evidence():
-    """A `real_build` dossier must point at a committed raw log, never at itself.
+    """Every dossier that names an evidence file must name a committed one — never itself.
 
     Before this guard every dossier's `evidence.relative_path` was `data/public-corpus/D7/<cve>.json` —
-    the dossier pointing at itself, which proves nothing about whether the tool was ever run.
-    `class_synthetic` / `none` dossiers are exempt: there is no external tool whose stdout could be kept
-    (PuTTY's signatures are generated in-process), and the attempt itself is the record.
+    the dossier pointing at itself, which proves nothing about whether the tool was ever run. A
+    `real_build` dossier must carry one; a `class_synthetic` / `none` dossier may not, because there is no
+    external tool whose stdout could be kept (PuTTY's signatures are generated in-process) and the attempt
+    itself is the record — but a dossier of any kind that does name a path has to name a file that exists.
     """
     import json
     from pathlib import Path
@@ -105,12 +106,14 @@ def test_committed_dossiers_point_at_real_evidence():
     for path in sorted(d7.glob("CVE-*.json")):
         d = json.loads(path.read_text())
         rel = d["evidence"].get("relative_path")
+        if rel:
+            assert not rel.startswith("data/public-corpus/D7/"), f"{path.name}: evidence points at the dossier itself"
+            assert (root / rel).is_file(), f"{path.name}: evidence.relative_path does not exist: {rel}"
+            assert (root / rel).stat().st_size > 0, f"{path.name}: evidence.relative_path is empty: {rel}"
         if d["evidence"]["kind"] != "real_build":
             continue
         seen_real_build += 1
         assert rel, f"{path.name}: real_build dossier without evidence.relative_path"
-        assert not rel.startswith("data/public-corpus/D7/"), f"{path.name}: evidence points at the dossier itself"
-        assert (root / rel).is_file(), f"{path.name}: evidence.relative_path does not exist: {rel}"
         for log in d["attempt"].get("raw_logs", []):
             assert (root / log).is_file(), f"{path.name}: raw log missing: {log}"
     assert seen_real_build >= 2, "expected at least the two reproduced dossiers to be real_build"
@@ -221,6 +224,35 @@ def test_committed_dossiers_match_the_catalog():
         assert d["provenance"]["sources"] == list(m.sources), m.cve
 
 
+def test_the_track_h_provenance_table_names_every_version_the_catalog_carries():
+    """`docs/experiments/track-h.md` H01 is a hand-typed copy of the catalog's provenance table.
+
+    Nothing read it, so the OpenSSL row had drifted into a shorthand that named four of the seven affected
+    branches and none of the seven fixes ("các bản trên"). Every version token the catalog carries for an
+    entry has to appear in that entry's row, so the table cannot quietly fall behind the dossier it
+    summarises. The cells are prose (`≤1.50`, `0.68–0.80`, `4.3.0 (OSV; …)`), so only the version tokens are
+    compared, never the whole string.
+    """
+    import re
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[2]
+    table = (root / "docs" / "experiments" / "track-h.md").read_text(encoding="utf-8").split("## H02/H03")[0]
+    rows = {}
+    for line in table.splitlines():
+        if line.startswith("| CVE-"):
+            cells = [c.strip() for c in line.strip().strip("|").split("|")]
+            rows[cells[0]] = cells
+    version = re.compile(r"\d+(?:\.\d+)+[a-z]*")
+    for m in CATALOG:
+        assert m.cve in rows, f"{m.cve}: the H01 table has no row"
+        affected_cell, fixed_cell = rows[m.cve][2], rows[m.cve][3]
+        for token in version.findall(m.affected):
+            assert token in affected_cell, f"{m.cve}: {token} is missing from the affected cell"
+        for token in version.findall(m.fixed):
+            assert token in fixed_cell, f"{m.cve}: {token} is missing from the fixed cell"
+
+
 def test_the_quoted_values_are_in_the_committed_evidence():
     """The values the last two waves changed rest on raw responses committed next to the seven NVD ones.
 
@@ -230,6 +262,7 @@ def test_the_quoted_values_are_in_the_committed_evidence():
     bound of CVE-2026-33895 comes from CERT/CC VU#725167 while its fix and its CWE come from the repository
     advisory the NVD record does not carry.
     """
+    import html
     import json
     import re
     from pathlib import Path
@@ -257,8 +290,134 @@ def test_the_quoted_values_are_in_the_committed_evidence():
     assert (forge.fixed, forge.cwe) == (vuln["first_patched_version"], ghsa["cwes"][0]["cwe_id"])
     assert "0.7.4" in forge.note and "725167" in forge.note and "GHSA-q67f-28xg-22rw" in forge.note
 
-    cert = (ver / "cert-2026-12-19" / "VU-725167.html").read_text(encoding="utf-8")
-    assert "0.7.4" in cert and "node-forge" in cert
+    cert_html = (ver / "cert-2026-12-19" / "VU-725167.html").read_text(encoding="utf-8")
+    cert = re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", " ", cert_html)))
+    assert "node-forge" in cert
+    # the two sentences the note quotes are read out of the page, not typed: the Ed25519 range and the
+    # release that fixed it (12-B MINOR-10 — the old check only looked for two tokens)
+    ed = re.search(r"(\d+\.\d+\.\d+) through (\d+\.\d+\.\d+) for Ed25519", cert)
+    fixed = re.search(r"Both issues were resolved in (v[\d.]+), released on (\d{4}-\d{2}-\d{2})\.", cert)
+    assert ed and fixed, "the CERT note must state the Ed25519 range and the release that fixed it"
+    assert f'"{ed.group(1)} through {ed.group(2)} for Ed25519"' in forge.note
+    assert f"resolved in {fixed.group(1)} released {fixed.group(2)}" in forge.note
+    assert forge.affected == f"{ed.group(1)}-{ed.group(2)}"
+    assert forge.fixed == fixed.group(1).lstrip("v")
+
+
+def test_the_structural_claims_the_notes_make_are_read_from_the_nvd_responses():
+    """What a `note` says about its NVD record is derived here from the committed response, not transcribed.
+
+    The eleventh wave pinned the values the dossiers adopt from the four non-NVD sources against their raw
+    responses. The same promise was missing for the claims the notes make about the NVD record itself — the
+    seven OpenSSL branches, "the record's CPE configuration lists only ...", "73 entries ... and 23 Red Hat
+    references" — so a note could drift from the response it cites while every test stayed green.
+    """
+    import json
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[2]
+    nvd = root / "docs" / "report" / "verification" / "nvd-2026-12-19"
+    by = {m.cve: m for m in CATALOG}
+    bounds_keys = ("versionStartIncluding", "versionStartExcluding",
+                   "versionEndIncluding", "versionEndExcluding")
+    #: The counts the CVE-2026-26007 note prints. Deriving them from the response alone would let a
+    #: re-fetched response rewrite what the note says without anyone noticing; pinning them makes the drift
+    #: visible as a failing test (12-B MINOR-10).
+    expected = {"affectedData": 73, "red_hat_references": 23}
+
+    def record(cve_id: str) -> dict:
+        return json.loads((nvd / f"{cve_id}.json").read_text())["vulnerabilities"][0]["cve"]
+
+    def cpe_matches(cve: dict, *keys: str) -> list[tuple[bool, dict, str]]:
+        """(vulnerable, structured bounds, criteria) of every CPE match naming one of `keys`."""
+        found: list[tuple[bool, dict, str]] = []
+
+        def walk(nodes: list) -> None:
+            for node in nodes:
+                for m in node.get("cpeMatch", []):
+                    if any(k in m["criteria"] for k in keys):
+                        found.append((bool(m.get("vulnerable")),
+                                      {k: m[k] for k in bounds_keys if k in m},
+                                      m["criteria"]))
+                walk(node.get("nodes", []))
+
+        for config in cve.get("configurations", []):
+            walk(config.get("nodes", []))
+        return found
+
+    def vulnerable(cve: dict, *keys: str) -> list[dict]:
+        return [bounds for is_vulnerable, bounds, _ in cpe_matches(cve, *keys) if is_vulnerable]
+
+    # CVE-2024-13176: the seven branches and the seven fixes are NVD's structured ranges.
+    ossl = by["CVE-2024-13176"]
+    branches = vulnerable(record(ossl.cve), "openssl")
+    assert len(branches) == 7, branches
+    assert all(set(b) == {"versionStartIncluding", "versionEndExcluding"} for b in branches)
+    assert [f"{b['versionStartIncluding']}-<{b['versionEndExcluding']}" for b in branches] == \
+        ossl.affected.split(" / ")
+    assert [b["versionEndExcluding"] for b in branches] == ossl.fixed.split(", ")
+    assert "seven affected branches and the seven fixes" in ossl.note
+
+    # CVE-2024-31497: one match, 0.68 up to (excluding) 0.81.
+    putty = by["CVE-2024-31497"]
+    assert vulnerable(record(putty.cve), "putty") == [{"versionStartIncluding": "0.68",
+                                                        "versionEndExcluding": "0.81"}]
+    assert putty.affected == "0.68-0.80" and putty.fixed == "0.81"
+    assert "0.68 to before 0.81" in putty.note
+
+    # CVE-2019-9155: the upper bound only, no fix, and a reference to the v4.3.0 release tag.
+    pgp = by["CVE-2019-9155"]
+    pgp_cve = record(pgp.cve)
+    assert vulnerable(pgp_cve, "openpgp") == [{"versionEndIncluding": "4.2.0"}]
+    assert any(r["url"].endswith("/releases/tag/v4.3.0") for r in pgp_cve["references"])
+    assert "versionEndIncluding 4.2.0" in pgp.note
+
+    # CVE-2026-33895: the upper bound only, no fix — and the repository advisory the catalog's comment
+    # calls "listed twice" really is listed twice.
+    forge = by["CVE-2026-33895"]
+    forge_cve = record(forge.cve)
+    assert vulnerable(forge_cve, "forge") == [{"versionEndIncluding": "1.3.3"}]
+    assert "versionEndIncluding 1.3.3" in forge.note
+    ghsa_url = "https://github.com/digitalbazaar/forge/security/advisories/GHSA-q67f-28xg-22rw"
+    assert [r["url"] for r in forge_cve["references"]].count(ghsa_url) == 2
+
+    # CVE-2026-26007: one CPE match; the Red Hat products come from that source's `affected` block and
+    # from its references, never from the CPE configuration.
+    red_hat = "0b0ca135-0b70-47e7-9f44-1890c2a1c46c"
+    crypto = by["CVE-2026-26007"]
+    crypto_cve = record(crypto.cve)
+    # "the record's CPE configuration carries one match only" is a claim about every match the
+    # configuration holds, not only about the ones naming the component — and the note has to quote the
+    # criteria in full, because the vendor:product prefix alone is not the string the record carries
+    every_match = [m for config in crypto_cve["configurations"] for node in config.get("nodes", [config])
+                   for m in node.get("cpeMatch", [])]
+    assert len(every_match) == 1, every_match
+    assert every_match[0]["criteria"].startswith("cpe:2.3:a:cryptography.io:cryptography:")
+    assert every_match[0]["criteria"] in crypto.note, "the note must quote the only criteria in full"
+    assert len(cpe_matches(crypto_cve, "cryptography")) == 1
+    assert vulnerable(crypto_cve, "cryptography") == [{"versionEndExcluding": "46.0.5"}]
+    block = next(e for e in crypto_cve["affected"] if e["source"] == red_hat)
+    assert {d["vendor"] for d in block["affectedData"]} == {"Red Hat"}
+    refs = [r for r in crypto_cve["references"] if r["source"] == red_hat]
+    assert refs and all("redhat.com" in r["url"] for r in refs)
+    assert len(block["affectedData"]) == expected["affectedData"]
+    assert len(refs) == expected["red_hat_references"]
+    assert f"{len(block['affectedData'])} entries, all vendor Red Hat" in crypto.note
+    assert f"{len(refs)} Red Hat references" in crypto.note
+
+
+def test_a_long_evidence_note_says_it_was_cut():
+    """The 400-character cap must never leave a committed dossier ending mid-word.
+
+    CVE-2026-26007's evidence note is a JSON dump of the attempt payload and already sits at 393 characters,
+    so a slightly longer payload would have been cut silently.
+    """
+    from lab.cve.run_h import _evidence_for
+
+    short = _evidence_for({"tier": "literature_only", "reason": "short"})["notes"]
+    assert short == "short"
+    cut = _evidence_for({"tier": "literature_only", "reason": "x" * 500})["notes"]
+    assert len(cut) == 400 and cut.endswith("…")
 
 
 def test_inferred_values_are_declared_instead_of_read_as_sourced():

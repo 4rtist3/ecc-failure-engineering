@@ -7,7 +7,9 @@ version, not the upstream fix). Precondition/root-cause/impact follow the Revise
 taxonomy (`CWE-20`) for the four entries whose failure class is input validation. Every entry's `note`
 names every CWE value the NVD record lists, the type (`Primary`/`Secondary`) of each weakness group and
 the source that attributed it, so the two classifications are never read as a contradiction —
-`lab/tests/test_cve_dossier.py` checks that promise against the seven committed NVD responses.
+`lab/tests/test_cve_dossier.py` checks that promise against the seven committed NVD responses,
+and derives from the same responses every structural claim a note makes (branch counts, bounds, the size
+of an `affected` block, the references of one source), so a note cannot drift from the record it cites.
 `inference` marks a value that no source states, so it is never read as a source claim; no entry declares
 one today, because the one field that used to be the student's own reading (CVE-2019-9155's `fixed`) now
 carries the value its own cited advisory states, and the lower bound of CVE-2026-33895's `affected` is
@@ -121,8 +123,9 @@ CATALOG: list[CveMeta] = [
         note="The dossier keeps the value the NVD record lists: CWE-385 (covert timing channel), "
              "attributed to the OpenSSL CNA as Secondary. The report's own failure-class taxonomy "
              "(§3.4, Lớp 4) uses CWE-208 (observable timing discrepancy) for the same timing class, so "
-             "§3.4 prints both codes. The seven affected branches are NVD's structured ranges; the "
-             "vendor advisory names the 3.0-3.4 fixes.",
+             "§3.4 prints both codes. The seven affected branches and the seven fixes are NVD's "
+             "structured ranges: each match runs from `versionStartIncluding` to `versionEndExcluding`, "
+             "and each fix is the upper bound of its branch.",
     ),
     CveMeta(
         cve="CVE-2026-26007",
@@ -143,7 +146,8 @@ CATALOG: list[CveMeta] = [
         note="The NVD record lists CWE-345 (Secondary, the GitHub advisory) and CWE-354 (Secondary, "
              "`0b0ca135-0b70-47e7-9f44-1890c2a1c46c`); the report's failure-class taxonomy uses CWE-20 "
              "(improper input validation) for the missing-subgroup-validation class. The record's CPE "
-             "configuration lists only `cpe:2.3:a:cryptography.io:cryptography` (< 46.0.5): the Red Hat "
+             "configuration carries one match only, "
+             "`cpe:2.3:a:cryptography.io:cryptography:*:*:*:*:*:python:*:*` (< 46.0.5): the Red Hat "
              "products come from the `affected` block that `0b0ca135-0b70-47e7-9f44-1890c2a1c46c` "
              "contributes (73 entries, all vendor Red Hat) and from its 23 Red Hat references.",
     ),

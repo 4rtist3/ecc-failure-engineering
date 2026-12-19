@@ -28,6 +28,9 @@ def test_d1_minimum_fields_and_generator_on_curve():
     for c in D1["curves"]:
         assert required <= set(c)
         assert c["discriminant_ok"] is (c["category"] != "singular")
+        # the flag is recomputed from the curve's own coefficients, so a file edited by hand cannot keep a
+        # flag the maths does not support (12-B MINOR-13: the function was imported here and never called)
+        assert discriminant_ok(int(c["p"]), int(c["a"]), int(c["b"])) is c["discriminant_ok"]
         assert c["generator_on_curve"] is True
         assert point_on_curve(int(c["p"]), int(c["a"]), int(c["b"]), int(c["Gx"]), int(c["Gy"]))
         assert int(c["#E"]) == int(c["subgroup_n"]) * int(c["cofactor_h"])
@@ -213,6 +216,7 @@ def test_d3_has_biased_sets_controls_and_no_ground_truth():
             c_ = c
             h1, r1, s1 = int(s["signatures"][0]["msg_hash"], 16), int(s["signatures"][0]["r"]), int(s["signatures"][0]["s"])
             h2, r2, s2 = int(s["signatures"][1]["msg_hash"], 16), int(s["signatures"][1]["r"]), int(s["signatures"][1]["s"])
+            assert r1 == r2, "the recovery below assumes the reused nonce, i.e. one shared r"
             k = ((h1 - h2) * pow(s1 - s2, -1, c_.n)) % c_.n
             d = ((s1 * k - h1) * pow(r1, -1, c_.n)) % c_.n
             from lab.common.ec import mul
@@ -377,7 +381,7 @@ def test_d6_leak_is_visible_in_both_time_and_cycles(key):
         assert med[("vuln", 0)] <= 40  # the leak-free side of the vulnerable build is below the timer resolution
 
 
-def test_d6_builder_python_fallback_has_no_cycles(tmp_path):
+def test_d6_builder_python_fallback_has_no_cycles():
     """Without a C compiler the builder still works and says so: cpu_cycles null, collector recorded."""
     rows, meta = build_d6(20, "python")
     assert len(rows) == 80 and meta["collector"] == "python-synthetic" and meta["cycles_counter"] == "none"

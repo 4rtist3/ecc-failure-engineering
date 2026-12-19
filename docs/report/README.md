@@ -23,15 +23,15 @@ các marker `PENDING` còn lại chỉ đánh dấu những con số **chưa đo
 > `lab-runner`; `make verify-images` đối chiếu digest đó với container **đang chạy** (ảnh build lại sau lần `lab-up`
 > gần nhất sẽ báo `DRIFT` thay vì âm thầm ghi manifest cho một image khác).
 
-**Độ dài báo cáo (đo 19/12/2026):** `report.md` có **39 239 từ** (phần đầu đề 124 từ; thân chính chương 1–9: 35 263 từ;
-phụ lục chương 10: 3 852 từ), 335 dòng bảng và 9 hình. Số trang **phụ thuộc định dạng nộp**, nên báo cáo không tự nhận
-một con số trang: ở định dạng kỹ thuật dày đặc (A4, 11pt, giãn dòng đơn, lề 2 cm, ≈ 652 từ/trang) báo cáo dài **≈ 60
-trang** (60,18), tức ngay tại cận trên của dải 40–60 trang của đề bài và vượt cận ấy 0,18 trang nếu mật độ đúng 652
+**Độ dài báo cáo (đo 19/12/2026):** `report.md` có **39 410 từ** (phần đầu đề 124 từ; thân chính chương 1–9: 35 433
+từ; phụ lục chương 10: 3 853 từ), 335 dòng bảng và 9 hình. Số trang **phụ thuộc định dạng nộp**, nên báo cáo không tự
+nhận một con số trang: ở định dạng kỹ thuật dày đặc (A4, 11pt, giãn dòng đơn, lề 2 cm, ≈ 652 từ/trang) báo cáo dài **≈
+60 trang** (60,44), tức ngay tại cận trên của dải 40–60 trang của đề bài và vượt cận ấy 0,44 trang nếu mật độ đúng 652
 từ/trang; ở định dạng luận văn 13pt/giãn dòng 1,5 (≈ 330 từ/trang) thì dài **≈ 119 trang** — khi đó phải cắt bớt hoặc
 tách bảng bằng chứng ra phụ lục riêng. Ngưỡng của dải 40–60 trang ứng với đúng số từ này: mật độ trang phải nằm trong
-khoảng **654–980 từ/trang** (39 239/60 = 653,98 và 39 239/40 = 980,98) — dưới 654 từ/trang thì báo cáo vượt 60 trang.
-Cách đếm: `len(md.split())` cho tổng số từ, cắt tại tiêu đề `## Phụ lục: bằng chứng` cho phần phụ lục, và đếm mọi dòng
-bắt đầu bằng `|` cho số dòng bảng (kể cả dòng tiêu đề và dòng phân cách).
+khoảng **657–985 từ/trang** (39 410/60 = 656,83 và 39 410/40 = 985,25) — dưới 657 từ/trang thì báo cáo vượt 60 trang.
+Cách đếm: `len(md.split())` cho tổng số từ, cắt tại tiêu đề `## 10. Phụ lục: bằng chứng` cho phần phụ lục, và đếm mọi
+dòng bắt đầu bằng `|` cho số dòng bảng (kể cả dòng tiêu đề và dòng phân cách).
 
 ## Vòng lặp đề bài (mục tiêu gốc)
 - Xem lỗi đang bật ở đâu: `cat deploy/profiles/D_missing_validation.yaml` (một file parameter cho mỗi profile; sáu profile: standard, fixed, D_missing_validation, E_nonce_bias, F_vulnerable_build, G_weak_policy).
@@ -49,8 +49,8 @@ bắt đầu bằng `|` cho số dòng bảng (kể cả dòng tiêu đề và d
   slow, hai test on-chain và `make test-ts-c` được chạy lại trên **cây `d8a0cfc`** (đợt rà soát độc lập thứ chín;
   mục 8 của `docs/report/verification/final-tree-guard-2026-12-19.txt`, kèm hash của cây đó) — đó là nguồn của các con số
   dưới đây, và `make test-ts-c` chạy lại vì đợt ấy sửa `packages/schemas/cve/cve-dossier.schema.json`. Lần chạy mới nhất
-  là mục 9 của tệp log canh (do commit đóng đợt thêm vào sau commit sinh ra tệp này): đợt rà soát thứ mười một sửa mã và corpus, tái sinh `report.md` rồi chạy lại chính các bộ ấy trên cây
-  đã commit sinh ra `report.md`; cây hiện hành có thêm bốn test ở bộ fast và một test ở bộ canh so với các con số ấy. Các bộ còn lại giữ số của lần đo cuối có log thô
+  là mục 10 của tệp log canh (do commit đóng đợt thêm vào sau commit sinh ra tệp này): đợt rà soát thứ mười hai sửa mã và corpus, tái sinh `report.md` rồi chạy lại chính các bộ ấy trên cây
+  đã commit sinh ra `report.md`; số test của cây hiện hành so với các con số ấy được ghi trong chính mục ấy. Các bộ còn lại giữ số của lần đo cuối có log thô
   đã commit (`docs/report/verification/final-measurement-2026-12-19.txt`, cây mã `3a86616` — commit bỏ hai dạng hex
   không tiền tố của phép quét khoá và siết guard tham chiếu sau đợt rà soát độc lập thứ năm; sau đó còn hai commit mã
   `0894981` chỉ sửa `lab/tests/test_no_dangling_refs.py`, `de9473e` của đợt rà soát thứ bảy, cùng commit đóng đợt tám

@@ -3,7 +3,7 @@
 import pytest
 
 from lab.work_factor import (
-    ecdlp_generic, effective, hnp, nonce_reuse, oracle_crt, pohlig_hellman, timing,
+    ecdlp_generic, effective, hnp, nonce_reuse, oracle_crt, pohlig_hellman,
     track_table, verifier_bypass,
 )
 

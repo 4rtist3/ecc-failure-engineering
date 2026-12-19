@@ -124,6 +124,34 @@ def test_openssl_matches_committed_detection_record():
     assert d["status"] == "blocked"
 
 
+def test_openssl_reason_names_the_library_once_and_prints_the_record_unit():
+    """The reason is quoted verbatim in the report's D7 table, so its wording is a committed artifact.
+
+    It used to read `real OpenSSL OpenSSL 3.0.15 …` (the record's own string already names the library)
+    and to print the medians in milliseconds with a decimal separator. `5,158 ms` is 5.158 ms under the
+    report's Vietnamese convention and 5 158 ms under any other, so the medians now print in the unit the
+    record stores, grouped with plain spaces, and the test reads the two values out of the record.
+    """
+    import json
+    from pathlib import Path
+
+    from lab.cve.reproductions.openssl_timing import _build_label, _ns
+
+    assert _build_label({"openssl": "OpenSSL 3.0.15 3 Sep 2024"}) == "OpenSSL 3.0.15 3 Sep 2024"
+    assert _build_label({"openssl": "3.0.15"}) == "OpenSSL 3.0.15"
+    assert _build_label({}) == "OpenSSL ?"
+    assert _ns(5157560) == "5 157 560" and _ns(None) == "?" and _ns("x") == "?"
+
+    record = json.loads((Path(__file__).resolve().parents[2] / "data" / "public-corpus" / "D6"
+                         / "openssl-cve-2024-13176-timing.json").read_text())["record"]
+    reason = openssl_timing.attempt()["reason"]
+    assert "OpenSSL OpenSSL" not in reason
+    medians = reason.split("median ", 1)[1].split(", detectable", 1)[0]
+    assert medians == (f"{_ns(record['builds']['vuln']['median_ns'])} ns vs "
+                       f"{_ns(record['builds']['patched']['median_ns'])} ns"), medians
+    assert "." not in medians and "," not in medians, medians
+
+
 def test_openssl_without_record_stays_literature_only(tmp_path):
     from lab.track_f.environment import describe_timing_host
 

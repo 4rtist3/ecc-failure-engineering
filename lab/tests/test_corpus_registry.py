@@ -4,7 +4,6 @@ from pathlib import Path
 
 import pytest
 
-from lab.common.hashing import sha256_file
 from lab.corpus.registry import (
     CORPUS_LABELS,
     build_registry,

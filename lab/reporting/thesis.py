@@ -27,7 +27,7 @@ CHAPTERS = [
     "Mối đe doạ & thất bại triển khai",
     "Bốn track tấn công (D/E/F/G)",
     "Baseline A/B/C",
-    "CVE historical",  # prefixed with the real dossier count in build_thesis
+    "CVE lịch sử",  # prefixed with the real dossier count in build_thesis
     "Corpus & tái lập",
     "Đánh giá & thống kê",
     "Kết luận",
@@ -74,6 +74,26 @@ def _load_prose(root: Path) -> dict[int, str]:
             continue
         prose[idx] = p.read_text(encoding="utf-8").strip("\n")
     return prose
+
+
+_HEAD_SECTION = re.compile(r"### \d+\.0 ")
+
+
+def _split_head(text: str) -> tuple[str, str]:
+    """The `### N.0` section a chapter's prose opens with, and everything after it.
+
+    Chapters 4 and 6 open with a section that explains the tables the generator emits at the head of the
+    chapter. Emitting that section BEFORE its tables lets the tables carry `N.0.1` / `N.0.2` numbers that
+    ascend in document order, instead of following the explainer they belong to. A prose body that does
+    not open with such a section (or has no second section to cut at) is returned whole, so a chapter
+    that loses its prose still gets its fallback marker in one piece.
+    """
+    m = _HEAD_SECTION.match(text)
+    nxt = re.search(r"^### ", text[m.end():], re.M) if m else None
+    if not m or not nxt:
+        return "", text
+    cut = m.end() + nxt.start()
+    return text[:cut].rstrip("\n") + "\n", text[cut:]
 
 
 def _pending_table(prose: dict[int, str]) -> str:
@@ -478,7 +498,7 @@ MILESTONES = [
      "Track F: đo timing local, effect size + CI; D6 có trace synthetic và record OpenSSL detection-level (null)",
      "Chỉ so sánh khi cùng leak model và cùng ngưỡng đo; số công bố không dùng làm mục tiêu đạt được"),
     ("TPM-FAIL", "Timing trên TPM, tấn công từ mạng",
-     "~40.000 chữ ký; Minerva giảm còn ~900 chữ ký trên cùng bộ dữ liệu TPM-FAIL",
+     "~40 000 chữ ký; Minerva giảm còn ~900 chữ ký trên cùng bộ dữ liệu TPM-FAIL",
      "Track F: so sánh leak trước/sau vá trên cùng runner",
      "So sánh **chiều hướng** (chênh trước/sau vá trên cùng runner), không so sánh số tuyệt đối"),
 ]
@@ -486,7 +506,7 @@ MILESTONES = [
 
 def _milestones_table() -> str:
     rows = "".join(f"| {a} | {b} | {c} | {d} | {e} |\n" for a, b, c, d, e in MILESTONES)
-    return ("### So sánh với mốc công bố\n\n"
+    return ("### 4.0.2 So sánh với mốc công bố\n\n"
             "Số ở cột 3 **trích từ bản đề xuất** `docs/spec/Proposal_Master_Topic14_ECC_Format_v2.docx` (mục “Bối cảnh "
             "học thuật” của Track F, mục 5.1.4 và bảng 8.1); bản đề bài `docs/spec/Topic_14_..._Revised.docx` "
             "**không** có các con số này. Chính bản đề xuất ghi ở phần “Ghi chú về nguồn” rằng số liệu Minerva và "
@@ -538,7 +558,7 @@ def build_thesis(root: Path) -> str:
     tsum = track_summary(runs)
     n_cve = _cve_count(d7)
     chapters = list(CHAPTERS)
-    chapters[5] = f"CVE historical ({n_cve} CVE)"
+    chapters[5] = f"CVE lịch sử ({n_cve} CVE)"
     corpus_range = _corpus_range(reg)
     reg_generated_at, reg_artifacts = _registry_meta(reg)
     prose = _load_prose(root)
@@ -557,28 +577,34 @@ def build_thesis(root: Path) -> str:
            "báo cáo không tự nhận một con số trang — cách quy đổi và số đo hiện hành ghi ở `docs/report/README.md`, "
            "và repo chưa xuất PDF cho `report.md` (chỉ `security-architecture.md` có đường xuất `.docx`/`.pdf`).\n"]
 
-    out.append(f"\n## {CHAPTERS[0]}\n\nBối cảnh, mục tiêu, phạm vi (sàn swap EVM cục bộ + lab ECC 4 track + {n_cve} CVE).\n")
+    out.append(f"\n## 1. {CHAPTERS[0]}\n\nBối cảnh, mục tiêu, phạm vi (sàn swap EVM cục bộ + lab ECC 4 track + {n_cve} CVE).\n")
     out.append(body(1))
 
-    out.append(f"\n## {CHAPTERS[1]}\n\nĐường cong elliptic, ECDLP, ECDH, ECDSA, HNP.\n")
+    out.append(f"\n## 2. {CHAPTERS[1]}\n\nĐường cong elliptic, ECDLP, ECDH, ECDSA, HNP.\n")
     out.append(body(2))
 
-    out.append("\n### Effective Work Factor (W_eff)\n\n")
+    # Every generated block carries a number, like every prose section does: `2.10` follows the prose's
+    # `2.9`, and the head-of-chapter tables of chapters 4 and 6 are numbered `4.0.x` / `6.0.x` because the
+    # prose section that explains them (`4.0`, `6.0`) is emitted before them (`_split_head`).
+    out.append("\n### 2.10 Bảng work factor hiệu dụng (W_eff)\n\n")
     out.append("`W_eff = min{W_ECDLP, W_curve, W_nonce, W_oracle, W_side-channel, W_fault, W_verifier}`. "
                "Bảng dưới là **model estimate** từ tham số đại diện, không phải số đo; số đo nằm ở `evidence/` "
                "và `data/public-corpus/`.\n\n")
     out.append(_work_factor_table())
 
-    out.append(f"\n## {CHAPTERS[2]}\n\nPhân loại thất bại triển khai: invalid-curve, small-subgroup, biased-nonce, "
+    out.append(f"\n## 3. {CHAPTERS[2]}\n\nPhân loại thất bại triển khai: invalid-curve, small-subgroup, biased-nonce, "
                "timing, signature malleability.\n")
     out.append(body(3))
 
-    out.append(f"\n## {CHAPTERS[3]}\n\nTrack D (invalid-curve/subgroup), E (HNP biased nonce), F (timing), "
-               "G (verifier policy). Tổng hợp run theo track:\n")
+    out.append(f"\n## 4. {CHAPTERS[3]}\n\nTrack D (invalid-curve/subgroup), E (HNP biased nonce), F (timing), "
+               "G (verifier policy).\n")
+    head4, rest4 = _split_head(body(4))
+    if head4:
+        out.append(head4)
     rows = "".join(f"| {t} | {sum(st.values())} | {st} |\n" for t, st in sorted(tsum.items()))
     out.append("| track | tổng run | theo status |\n|---|---|---|\n" + rows)
 
-    out.append("\n### Vòng lặp đề bài: tấn công → đổi parameter → tấn công lại\n\n")
+    out.append("\n### 4.0.1 Vòng lặp đề bài: tấn công → đổi parameter → tấn công lại\n\n")
     out.append("Mỗi profile là **một file parameter** (`deploy/profiles/<profile>.yaml`). Tấn công giữ nguyên "
                "(solver, corpus, seed, ngân sách) ở cả hai lần; khác biệt chỉ đến từ parameter. "
                "`make cycle TRACK=D` chạy cả vòng và chấm: `fixed_verified` / `not_fixed` / `attack_never_worked` / "
@@ -589,34 +615,37 @@ def build_thesis(root: Path) -> str:
                "| — | (chưa có run cycle trong `evidence/run-index.json`; chạy `make cycle TRACK=<D|E|F|G>` "
                "rồi `python evidence/extract_evidence.py`) | — |\n")
     out.append("\n" + _milestones_table())
-    out.append(body(4))
+    out.append(rest4)
 
-    out.append(f"\n## {CHAPTERS[4]}\n\nBaseline A (ECDLP toy), B (weak curve Pohlig–Hellman), C (nonce reuse).\n")
+    out.append(f"\n## 5. {CHAPTERS[4]}\n\nBaseline A (ECDLP toy), B (weak curve Pohlig–Hellman), C (nonce reuse).\n")
     out.append(body(5))
 
-    out.append(f"\n## {chapters[5]}\n\nDanh sách {n_cve} CVE historical với trạng thái thực và so sánh vulnerable/fixed:\n")
+    out.append(f"\n## 6. {chapters[5]}\n\nDanh sách {n_cve} CVE lịch sử với trạng thái thực và so sánh vulnerable/fixed.\n")
+    head6, rest6 = _split_head(body(6))
+    if head6:
+        out.append(head6)
     out.append(_cve_table(d7))
-    out.append("\n### So sánh vulnerable/fixed\n")
+    out.append("\n### 6.0.1 So sánh vulnerable/fixed\n")
     out.append(render_markdown(comparison(d7)))
-    out.append(body(6))
+    out.append(rest6)
 
-    out.append(f"\n## {chapters[6]}\n\nCorpus {corpus_range} (nhãn historical/synthetic/ctf-style), backup/restore, "
+    out.append(f"\n## 7. {chapters[6]}\n\nCorpus {corpus_range} (nhãn historical/synthetic/ctf-style), backup/restore, "
                "clean-rebuild, compose profiles, CI.\n")
     out.append(_registry_table(reg))
     out.append(body(7))
 
-    out.append(f"\n## {CHAPTERS[7]}\n\nThống kê: success rate theo N/Q, CI 95%, p-value, đo trước/sau vá cùng ngân sách "
+    out.append(f"\n## 8. {CHAPTERS[7]}\n\nThống kê: success rate theo N/Q, CI 95%, p-value, đo trước/sau vá cùng ngân sách "
                f"(xem các gate Q1–Q6). Tổng số run: {len(runs)}.\n")
-    out.append("### Biểu đồ từ artifact\n\n")
+    out.append("### 8.0 Biểu đồ từ artifact\n\n")
     out.append(_figures_markdown(root / "docs" / "report" / "figures"))
     out.append(body(8))
 
-    out.append(f"\n## {CHAPTERS[8]}\n\nĐóng góp, giới hạn (host Linux aarch64 không đủ chuẩn ~300 ns cho CVE timing; "
+    out.append(f"\n## 9. {CHAPTERS[8]}\n\nĐóng góp, giới hạn (host Linux aarch64 không đủ chuẩn ~300 ns cho CVE timing; "
                "P-521 recovery compute-bound; OpenSSL mới đo detection-level null trong D6, dossier `blocked`), "
                "hướng mở rộng.\n")
     out.append(body(9))
 
-    out.append(f"\n## {CHAPTERS[9]}\n\nChỉ mục bằng chứng: `evidence/` (bản biên tập trong repo của `runs/<run_id>/`, "
+    out.append(f"\n## 10. {CHAPTERS[9]}\n\nChỉ mục bằng chứng: `evidence/` (bản biên tập trong repo của `runs/<run_id>/`, "
                "manifest + artifact công khai, không ground truth), `data/public-corpus/D7/*.json`, `registry.json`, "
                "gate docs `docs/experiments/acceptance.md` (và `track-*.md`), ADR `docs/adr/`. "
                "Dashboard chỉ đọc: `lab.reporting.dashboard`.\n")

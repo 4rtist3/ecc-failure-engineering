@@ -33,6 +33,6 @@ host yêu cầu là Linux x86_64. Giữ nguyên ý chính, sửa phần triển 
 detected (median 2000 ns vs 3960 ns, chênh 1960 ns, CI `[1960, 1960]`, p≈2,6e-77), `fixed`
 not_detected (chênh 0, p≈0,46, giới hạn cảm biến 40 ns) → `fixed_verified`. Cùng ngày, cặp OpenSSL
 thật 3.0.15/3.0.16 được đo riêng ở mức detection-level trên aarch64 (`cntvct_el0`, 40 ns/tick,
-3000 chữ ký/bản): median 5.158 ms vs 5.152 ms, `detectable=false`, host không đủ chuẩn ~300 ns —
+3000 chữ ký/bản): median 5 157 560 ns vs 5 152 320 ns, `detectable=false`, host không đủ chuẩn ~300 ns —
 record `data/public-corpus/D6/openssl-cve-2024-13176-timing.json`; dossier D7 ghi `blocked`.
 ADR này **không** tuyên bố đã đạt yêu cầu 100.000 vết / RDTSC / host x86_64.
