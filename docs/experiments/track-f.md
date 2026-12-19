@@ -23,12 +23,12 @@ Bản ghi OpenSSL 3.0.15/3.0.16 đo ở mức detection (null) được trình b
 | Trích khóa / khôi phục HNP từ timing OpenSSL thật | **Không làm, không tuyên bố** (`key_extraction_attempted=false`, `key_recovered=false`) |
 | Timing CVE ~300 ns trung thực trên Linux x86_64, pin core, tắt turbo | **Chưa đo** — còn mở (mục 1.a.7) |
 
-## Bằng chứng đo ngày 18/12/2026
+## Bằng chứng đo ngày 19/12/2026
 
-Artifact: `runs/track-f/20261218T091340Z/` (`collection.json`, `analysis.json`,
+Artifact: `runs/track-f/20261219T034715Z/` (`collection.json`, `analysis.json`,
 `collection_ct.json`, `analysis_ct.json`, `fixed_retest.json`, `holdout.json`, `probe.json`,
 `environment.json`, `p256_control.json`). Thư mục `runs/` nằm trong `.gitignore`, nhưng **8/9 file đó
-đã được commit** tại `evidence/track-f/20261218T091340Z/` (`kind = track-f-evidence`, 8 mục trong
+đã được commit** tại `evidence/track-f/20261219T034715Z/` (`kind = track-f-evidence`, 8 mục trong
 `evidence/index.json`): 6 file nguyên byte, `probe.json` và `p256_control.json` được viết lại đường dẫn tuyệt đối;
 riêng `environment.json` không được sao chép (không `environment.json` nào nằm trong `evidence/` — xem §2 của
 `evidence/README.md`). Tái lập bằng một lệnh (trong container `ecclab/lab`):
@@ -57,7 +57,7 @@ Mọi số dưới đây đọc được từ artifact trên.
 | Độ phân giải đo được | **40,00 ns** ("measured in C: median of smallest observed increments") | `probe.json` |
 | Host | `Linux 7.0.0-1013-oracle`, `aarch64` | `environment.json` |
 | `host_suitable_for_cve_timing` | **false** — "not Linux x86_64; timer resolution ~40.00 ns, no core pinning/turbo control" | `probe.json`, `environment.json` |
-| Lượng tử hoá của trace | 400 trace, min 1960 ns, max 4000 ns, gcd 40 ns, **400/400 giá trị là bội số của tick 40 ns** | `probe.json` (`quantization`) |
+| Lượng tử hoá của trace | 400 trace, min 1960 ns, max 4000 ns, gcd 1 ns, **399/400 giá trị (99,75 %) là bội số của tick 40 ns** ⇒ `all_multiples_of_tick = false` | `probe.json` (`quantization`) |
 | Probe biên dịch bằng gcc của host (13.3.0), chạy ngoài container | cùng backend `clock_gettime(CLOCK_MONOTONIC)`, cùng **40,00 ns** | `probe.json` (`host_native_probe`) |
 
 `quantization` ghi lại **tỉ lệ đo được** (`fraction_multiples_of_tick`) chứ không giả định 1.0: bộ
@@ -70,7 +70,7 @@ nằm ngoài vùng đo.
 
 Hai target tổng hợp trong `lab/track_f/probe/probe.c`: **vuln** (công việc phụ thuộc bit bí mật —
 một nhánh rẽ phụ thuộc dữ liệu) và **ct** (constant-time, cùng công việc). Đo trên 400 trace mỗi
-target (`scale=1000`, `trials=50`, seed 1):
+target (`scale=1000`, `trials=50`). Thứ tự lớp là phép trộn cân bằng sinh từ seed của bộ thu thập (`order_detail = "balanced classes shuffled deterministically from seed"`), nhưng `collection.json` **không** ghi giá trị seed — nó chỉ được ghi vào thư mục truth riêng của run (`collect_run.py`), nên con số seed không kiểm lại được từ bộ bằng chứng đã commit.
 
 | Đối chứng | median bit=0 | median bit=1 | chênh | so với độ phân giải | Nguồn |
 |---|---|---|---|---|---|
@@ -90,8 +90,8 @@ quyết định phát hiện bằng **effect size + CI trước**, p-value sau (
 
 | Target | effect size | CI của chênh median | Mann–Whitney p | detected | Nguồn |
 |---|---|---|---|---|---|
-| vuln | 2,0 | [2000, 2000] ns (loại 0) | 1,55e-77 | **có** | `analysis.json` |
-| ct | 0 | [0, 0] ns | 0,866 | **không** (giới hạn nhạy 40 ns) | `analysis_ct.json` |
+| vuln | 2,0 | [2000, 2000] ns (loại 0) | 1,19e-82 | **có** | `analysis.json` |
+| ct | 0 | [0, 0] ns | 0,390 | **không** (giới hạn nhạy 40 ns) | `analysis_ct.json` |
 
 Kết quả null (ct) được báo cáo kèm giới hạn nhạy; **không** kết luận "không rò" từ p>0.05.
 
@@ -106,14 +106,14 @@ lật toàn bộ nhãn holdout để kiểm ngưỡng **không đổi** (`lab/te
 |---|---|---|---|---|---|---|---|---|
 | vuln | không nhãn (2-cluster, chiều cố định) | 2960 ns | 200 / 200 | 103 / 97 | **0,0** | **0,0** | **1,0** ([0,981; 1,0]) | có |
 | vuln | nhãn train (trung vị 2 lớp) | 2960 ns | 200 / 200 | 103 / 97 | 0,0 | 0,0 | 1,0 | có |
-| ct | không nhãn | 3940 ns | 200 / 200 | 103 / 97 | 0,990 | 0,010 | **0,485** ([0,417; 0,554]) | không |
-| ct | nhãn train | 3960 ns | 200 / 200 | 103 / 97 | 0,990 | 0,010 | 0,485 | không |
+| ct | không nhãn | 3940 ns | 200 / 200 | 103 / 97 | 0,981 | 0,010 | **0,49** ([0,422; 0,559]) | không |
+| ct | nhãn train | 3960 ns | 200 / 200 | 103 / 97 | 0,981 | 0,010 | 0,49 | không |
 
-Nguồn: `holdout.json`, `analysis.json`, `analysis_ct.json` (18/12/2026).
+Nguồn: `holdout.json`, `analysis.json`, `analysis_ct.json` (19/12/2026).
 
 Đọc bảng null (ct) đúng cách: hai lớp của target hằng số-thời-gian có cùng median (3960 ns,
-CI [0, 0]) nên ngưỡng rơi vào đúng một cụm và bộ phân loại dự đoán bit 1 cho **198/200** trace của
-holdout (`tp=96, fp=102, tn=1, fn=1`) ⇒ FP ≈ 1, FN ≈ 0 và accuracy ≈ tỉ lệ lớp (0,485). Đó là hành
+CI [0, 0]) nên ngưỡng rơi vào đúng một cụm và bộ phân loại dự đoán bit 1 cho **197/200** trace của
+holdout (`tp=96, fp=101, tn=2, fn=1`) ⇒ FP ≈ 0,98, FN ≈ 0,01 và accuracy ≈ tỉ lệ lớp (0,49). Đó là hành
 vi thoái hoá của một kênh không có tín hiệu, **không** phải cảnh báo giả: verdict phát hiện là
 `not_detected` và cổng HNP vẫn đóng.
 
@@ -122,9 +122,9 @@ vi thoái hoá của một kênh không có tín hiệu, **không** phải cản
 Kênh được nối end-to-end trên dữ liệu tổng hợp: mỗi chữ ký ECDSA được sinh với MSB nonce bằng bit
 lớp, và probe rò bit đó. `identify_leak` học ngưỡng trên nửa đầu **không nhãn**, chiều cố định theo
 giả thuyết rò (chậm hơn ⇒ bit 1), rồi **xác minh trên holdout** (≥0,9) trước khi coi là `nonce_msb`.
-Trên artifact 18/12: vuln ⇒ `quantity=nonce_msb`, `validated=true`, `holdout_accuracy=1.0`,
+Trên artifact 19/12: vuln ⇒ `quantity=nonce_msb`, `validated=true`, `holdout_accuracy=1.0`,
 ngưỡng 2960 ns, 200 train / 200 holdout; ct ⇒ `unverified`, `validated=false`,
-`holdout_accuracy=0.485` ⇒ cổng đóng. `to_constraint_and_recover` chỉ chọn những chữ ký **dự đoán
+`holdout_accuracy=0.49` ⇒ cổng đóng. `to_constraint_and_recover` chỉ chọn những chữ ký **dự đoán
 từ timing** là có dải đỉnh bằng 0 để đưa vào lattice HNP M6 (`lab.track_e.recover_msb`), nên khôi
 phục khóa tiêu thụ chính quan sát timing (`timing_threaded=true`). Mọi thứ ở đây là **tổng hợp** —
 tín hiệu timing là một nhánh đã hiệu chuẩn, không phải kênh CVE thật. Xem
@@ -161,22 +161,22 @@ ngoài vùng đo. Backend: libcrypto **OpenSSL 3.0.22** của container (không 
 
 | Phân phối nonce | Backend | median lớp 0 / lớp 1 | chênh | CI chênh median | p | detected | Holdout: acc (CI 95 %) / FP / FN | Cổng |
 |---|---|---|---|---|---|---|---|---|
-| bit lớp = **đúng MSB nonce** (`zero_msb_bits=1`) | `ct` (đúng) | 107 201 / 107 201 ns | 0 ns | [−39,0; 39,5] | 0,476 | **không** (giới hạn nhạy 78,5 ns) | 0,50 ([0,404; 0,596]) / 0,469 / 0,529 | `unverified` |
-| bit lớp = đúng MSB nonce | `nct` (naive) | 494 983,5 / 498 363 ns | 3 379,5 ns | [−239,5; 7 761,0] | 0,0134 | **không** (giới hạn nhạy 8 000,5 ns) | 0,55 ([0,452; 0,644]) / 0,510 / 0,392 | `unverified` |
-| lớp 0 = nonce có 128 bit đỉnh bằng 0 | `ct` (đúng) | 107 200 / 107 201 ns | 1 ns | [0,0; 1,0] | 0,121 | **không** (giới hạn nhạy 40 ns) | 0,54 ([0,443; 0,634]) / 0,694 / 0,235 | `unverified` |
-| lớp 0 = nonce có 128 bit đỉnh bằng 0 | `nct` (naive) | 247 581,5 / 496 343,5 ns | 248 762 ns | [245 281,0; 252 922,5] | 2,56e-34 | **có** | 1,0 ([0,963; 1,0]) / 0,0 / 0,0 | `nonce_msb` (validated) |
+| bit lớp = **đúng MSB nonce** (`zero_msb_bits=1`) | `ct` (đúng) | 107 200 / 107 200 ns | 0 ns | [−1,0; 1,0] | 0,786 | **không** (giới hạn nhạy 40 ns) | 0,51 ([0,413; 0,606]) / 0,694 / 0,294 | `unverified` |
+| bit lớp = đúng MSB nonce | `nct` (naive) | 494 924 / 498 183,5 ns | 3 259,5 ns | [−180,0; 7 919,5] | 0,0109 | **không** (giới hạn nhạy 8 099,5 ns) | 0,54 ([0,443; 0,634]) / 0,551 / 0,373 | `unverified` |
+| lớp 0 = nonce có 128 bit đỉnh bằng 0 | `ct` (đúng) | 107 200 / 107 200 ns | 0 ns | [0,0; 20,5] | 0,0553 | **không** (giới hạn nhạy 40 ns) | 0,54 ([0,443; 0,634]) / 0,592 / 0,333 | `unverified` |
+| lớp 0 = nonce có 128 bit đỉnh bằng 0 | `nct` (naive) | 247 501 / 496 163 ns | 248 662 ns | [245 462,5; 252 961,0] | 2,56e-34 | **có** | 1,0 ([0,963; 1,0]) / 0,0 / 0,0 | `nonce_msb` (validated) |
 
-Nguồn: `p256_control.json` (18/12/2026).
+Nguồn: `p256_control.json` (19/12/2026).
 
 Kết luận đọc được từ bảng:
 
 * **Implementation P-256 đúng (constant-time) không cho tín hiệu phân biệt** trên cùng pipeline, kể
   cả khi hai lớp nonce khác nhau tới 128 bit độ dài — đây chính là âm tính đối chứng.
 * Cùng pipeline đó **vẫn phát hiện** chênh timing thật trên số học P-256 khi implementation không
-  constant-time (`nct`, 128 bit): chênh median 248 762 ns, CI loại 0, p = 2,56e-34, holdout accuracy
+  constant-time (`nct`, 128 bit): chênh median 248 662 ns, CI loại 0, p = 2,56e-34, holdout accuracy
   1,0, FP/FN = 0,0/0,0 ⇒ kết quả null ở dòng `ct` không phải do pipeline mất nhạy.
-* Ở mức một bit MSB, implementation naive **cũng** không bị phát hiện (chênh median 3 379,5 ns nhưng
-  CI [−239,5; 7 761,0] chứa 0; giới hạn nhạy 8 000,5 ns): nhiễu số bit bật của nonce lấn át chênh
+* Ở mức một bit MSB, implementation naive **cũng** không bị phát hiện (chênh median 3 259,5 ns nhưng
+  CI [−180,0; 7 919,5] chứa 0; giới hạn nhạy 8 099,5 ns): nhiễu số bit bật của nonce lấn át chênh
   một bit. Đây là kết quả null trung thực của pipeline ở cỡ mẫu này, không phải bằng chứng
   implementation naive "không rò".
 
@@ -222,7 +222,7 @@ re-attack đóng lại bằng cùng một tấn công; manifest ghi đúng như 
 * Trích khóa từ timing OpenSSL thật: không làm, không tuyên bố.
 * Spike M1 trước đây (Apple M1, `mach_absolute_time`): số của lần đo cũ **không có artifact trong
   repo** (không commit) nên không kiểm chứng lại được; tài liệu này không dùng lại các số đó — mọi
-  số ở trên là đo lại trên host aarch64 ngày 18/12/2026.
+  số ở trên là đo lại trên host aarch64 ngày 19/12/2026.
 * Bằng chứng `runs/track-f/**` chỉ có trên host đo (`.gitignore`); bản sao đã biên tập của run
-  `20261218T091340Z` (8 file, không gồm `environment.json`) nằm ở `evidence/track-f/20261218T091340Z/` —
+  `20261219T034715Z` (8 file, không gồm `environment.json`) nằm ở `evidence/track-f/20261219T034715Z/` —
   xem mục D4 của `docs/report/independent-review.md`.

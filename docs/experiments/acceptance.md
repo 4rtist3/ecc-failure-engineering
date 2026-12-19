@@ -191,22 +191,23 @@ secp256k1 (100%, CI 95%). Corpus D8 ctf-style. Xem `docs/experiments/track-e-plu
 
 Ngày: 2026-12-03. Nhánh `m7`. Chạy: `make test-m7`. **Phần đo CVE thực chưa hoàn thành** vì host Apple M1 không đạt chuẩn (Linux x86_64); phương pháp + controls + hai mức đạt trên synthetic.
 
-> Cập nhật 18/12/2026 (host Linux **aarch64**, không phải M1): bảng dưới dùng số đo của run
-> `runs/track-f/20261218T091340Z`; bổ sung **held-out FP/FN** (mục 1.b) và **âm tính đối chứng P-256 thật**
-> (hàng 8). Chi tiết đầy đủ: `docs/experiments/track-f.md`.
+> Cập nhật 19/12/2026 (host Linux **aarch64**, không phải M1): bảng dưới dùng số đo của run
+> `runs/track-f/20261219T034715Z`; bổ sung **held-out FP/FN** (mục 1.b) và **âm tính đối chứng P-256 thật**
+> (hàng 8). Chi tiết đầy đủ: `docs/experiments/track-f.md`. Bản đo 18/12/2026 (`runs/track-f/20261218T091340Z`)
+> còn giữ trong `runs/` như một ảnh chụp lịch sử; mọi số dưới đây là của đợt 19/12.
 
 ### Nghiệm thu Track F (03 §7 Track F)
 
 | # | Tiêu chí | Bằng chứng | Trạng thái |
 |---|---|---|---|
-| 1 | Metadata host/build/timer/unit + calibration | `environment.py`, `timer_info` (41.67 ns), `host_suitable_for_cve_timing=false` | PASS |
-| 2 | Positive/negative controls có nhãn; delay giả không tính target thực | `controls.py`; số đo 18/12/2026 (`runs/track-f/20261218T091340Z`): vuln median 1960/3960 ns (chênh 2000 ns = 50× độ phân giải 40 ns), ct 3960/3960 (chênh 0); nhãn synthetic | PASS |
+| 1 | Metadata host/build/timer/unit + calibration | `environment.py` + `probe.json` của run 19/12: `timer = clock_gettime(CLOCK_MONOTONIC)`, `resolution_ns = 40,0` (đo bằng C), `host_suitable_for_cve_timing=false` | PASS |
+| 2 | Positive/negative controls có nhãn; delay giả không tính target thực | `controls.py`; số đo 19/12/2026 (`runs/track-f/20261219T034715Z`): vuln median 1960/3960 ns (chênh 2000 ns = 50× độ phân giải 40 ns), ct 3960/3960 (chênh 0); nhãn synthetic | PASS |
 | 3 | Trace thật trước/sau, cùng điều kiện, xử lý noise | `collect_run.py` interleaved + raw + exclusions; min-estimate | PASS (synthetic) |
-| 4 | Effect size, CI, phân phối, holdout classification | `analysis.py` + `holdout.py`: effect 2,0, CI [2000, 2000], p 1,55e-77; **held-out** (200 train / 200 holdout, tách theo thứ tự thu thập): vuln FP 0,0 / FN 0,0 / accuracy 1,0 (Wilson CI [0,981; 1,0]); ct FP 0,990 / FN 0,010 / accuracy 0,485 (CI [0,417; 0,554]) → **không** đạt ngưỡng 0,9 | PASS |
+| 4 | Effect size, CI, phân phối, holdout classification | `analysis.py` + `holdout.py`: effect 2,0, CI [2000, 2000], p 1,19e-82; **held-out** (200 train / 200 holdout, tách theo thứ tự thu thập): vuln FP 0,0 / FN 0,0 / accuracy 1,0 (Wilson CI [0,981; 1,0]); ct FP 0,981 / FN 0,010 / accuracy 0,49 (CI [0,422; 0,559]) → **không** đạt ngưỡng 0,9 | PASS |
 | 5 | Translator chỉ tạo constraint khi kiểm chứng; inverse≠MSB | `translator.py` + `threshold.py` (ngưỡng học từ trace **không nhãn**; cổng HNP: vuln `nonce_msb` validated, ct `unverified`) | PASS |
 | 6 | Hai mức: detection vs recovery; chưa recovery vẫn báo detection | `run_fixed.retest`: `not_detected` (giới hạn nhạy 40 ns), `key_recovery=not_attempted` | PASS |
 | 7 | Nếu không có trace thật → ghi chưa hoàn thành đo thực | `track-f.md`/ADR 0010 ghi rõ real-CVE chưa hoàn thành (host) | PASS (đánh nhãn trung thực) |
-| 8 | Âm tính đối chứng trên backend P-256 **thật** (mục 1.b, bổ sung 18/12/2026) | `p256_control.py` + `probe/p256_nonce_bench.c` (OpenSSL 3.0.22, 200 trace/ô, 30 trial; `ct` = `EC_POINT_mul`, `nct` = double-and-add): nonce MSB → `ct` chênh 0 ns (p 0,476), `nct` chênh 3 379,5 ns nhưng CI [−239,5; 7 761,0] chứa 0 → **không** kết luận được; nonce 128 bit đỉnh → `ct` chênh 1 ns (p 0,121), `nct` chênh 248 762 ns, CI [245 281,0; 252 922,5], p 2,56e-34 → **phát hiện** | PASS |
+| 8 | Âm tính đối chứng trên backend P-256 **thật** (mục 1.b, bổ sung 18/12/2026, đo lại 19/12/2026) | `p256_control.py` + `probe/p256_nonce_bench.c` (OpenSSL 3.0.22, 200 trace/ô, 30 trial; `ct` = `EC_POINT_mul`, `nct` = double-and-add): nonce MSB → `ct` chênh 0 ns (p 0,786), `nct` chênh 3 259,5 ns nhưng CI [−180,0; 7 919,5] chứa 0 → **không** kết luận được; nonce 128 bit đỉnh → `ct` chênh 0 ns (p 0,0553), `nct` chênh 248 662 ns, CI [245 462,5; 252 961,0], p 2,56e-34 → **phát hiện** | PASS |
 
 ### Còn thiếu cho Q4 đầy đủ
 - **Đo CVE thực** (OpenSSL P-521 / build cụ thể) trên host Linux x86_64 — chưa hoàn thành ở M7; corpus/CVE historical ở M8.
@@ -261,7 +262,8 @@ và video demo là **khung + dữ liệu thật**, tác giả hoàn thiện.
 > Cập nhật 18/12/2026: văn xuôi mười chương đã được viết (`docs/report/prose/NN-*.md`) và `docs/report/report.md`
 > được sinh lại từ văn xuôi + artifact; các marker `PENDING` còn lại chỉ là những hạng mục **chưa đo được**
 > (phép đo x86_64 pin core, witness SECT, bản dựng OpenPGP.js). Slide và video vẫn là phần của
-> tác giả.
+> tác giả. Ngày 19/12/2026 văn xuôi được cập nhật theo bộ bằng chứng mới (run id và số đo của phiên đó) và
+> `report.md` sinh lại; số hiện hành luôn nằm ở `docs/report/README.md`.
 
 ### Nghiệm thu V01–V06 + L06
 
@@ -272,7 +274,7 @@ và video demo là **khung + dữ liệu thật**, tác giả hoàn thiện.
 | V02 | Hiện cả run failed/timed_out; chặn path traversal (UI10/UI11) | `safe_path.resolve_artifact` (từ chối `..`/tuyệt đối/symlink); dashboard liệt kê mọi status | code-complete |
 | V03 | Compose profiles (nay: một bộ service chọn bằng `SWAP_PROFILE`, sáu profile); CI | `deploy/profiles/*.yaml` (sáu profile) + `deploy/compose/{db,stack,edge}.yml`; `.github/workflows/ci.yml` chạy `make test` | code-complete |
 | V04 | Backup/restore, fault drill, clean rebuild | `lab/ops/backup.py` (round-trip SHA-256, restore an toàn traversal); `scripts/ops/*.sh` | code-complete |
-| V05 | Đo trước/sau vá; raw logs; báo cáo 40–60 trang | `before_after.py` (từ dossier); `thesis.py` + `docs/report/prose/*.md` (18/12/2026) | **done** — văn xuôi mười chương đã viết, báo cáo sinh lại từ artifact; độ dài đo được **34 327 từ** (≈ 52–55 trang ở định dạng dày đặc, ≈ 100 trang ở định dạng luận văn 13pt/1,5 — xem `docs/report/README.md`) |
+| V05 | Đo trước/sau vá; raw logs; báo cáo 40–60 trang | `before_after.py` (từ dossier); `thesis.py` + `docs/report/prose/*.md` (viết 18/12/2026, đo lại 19/12/2026) | **done** — văn xuôi mười chương đã viết, báo cáo sinh lại từ artifact; độ dài đo được **37 011 từ** (≈ 57 trang ở định dạng dày đặc, ≈ 112 trang ở định dạng luận văn 13pt/1,5 — xem `docs/report/README.md`) |
 | V06 | Slide, video demo | `slides-outline.md`, `demo-script.md` (lệnh thật) | khung; **slide/video: tác giả** |
 
 ### Bảo mật & trung thực đã kiểm
@@ -283,12 +285,13 @@ và video demo là **khung + dữ liệu thật**, tác giả hoàn thiện.
 - **Backup round-trip:** SHA-256 toàn cây sau restore khớp trước backup (gồm file rỗng); restore bỏ entry traversal.
 
 ### Phần tác giả hoàn thiện (không phải lỗ hổng kỹ thuật, là deliverable người viết)
-- ~~Văn xuôi diễn giải 40–60 trang~~ — **đã viết 18/12/2026** (`docs/report/prose/01..10-*.md`, `report.md` sinh lại;
-  xem mục 10.2 của báo cáo cho các marker `PENDING` còn lại). Độ dài đo được **34 327 từ** (thân chính 31 513 + phụ lục
-  2 769): ở định dạng kỹ thuật dày đặc (≈ 650 từ/trang) là **≈ 52–55 trang**, đúng dải 40–60; ở định dạng luận văn
-  13pt/giãn dòng 1,5 (≈ 330 từ/trang) là **≈ 100 trang**, khi đó tác giả phải cắt bớt hoặc tách phụ lục bằng chứng.
+- ~~Văn xuôi diễn giải 40–60 trang~~ — **đã viết 18/12/2026, cập nhật 19/12/2026** (`docs/report/prose/01..10-*.md`,
+  `report.md` sinh lại; xem mục 10.2 của báo cáo cho các marker `PENDING` còn lại). Độ dài đo được **37 277 từ**
+  (thân chính 34 149 + phụ lục 3 012 + đầu đề 116): ở định dạng kỹ thuật dày đặc (≈ 650 từ/trang) là **≈ 57 trang**,
+  vẫn đúng dải 40–60; ở định dạng luận văn 13pt/giãn dòng 1,5 (≈ 330 từ/trang) là **≈ 113 trang**, khi đó tác giả phải
+  cắt bớt hoặc tách phụ lục bằng chứng.
 - Slide trình bày (outline đã có) và video demo (kịch bản lệnh thật đã có) — **vẫn là phần của tác giả**.
 
 ### Trạng thái Q6
-**CONDITIONAL → code bàn giao đạt**; văn xuôi báo cáo đã hoàn thiện 18/12/2026, còn lại là slide và video demo
+**CONDITIONAL → code bàn giao đạt**; văn xuôi báo cáo đã hoàn thiện 18/12/2026 và được cập nhật 19/12/2026, còn lại là slide và video demo
 của tác giả — đã có kịch bản lệnh thật (`docs/report/demo-script.md`) và outline.

@@ -1,0 +1,15 @@
+{
+  "D_missing_validation": {
+    "run_id": "D-20261219T033128Z-d074dd",
+    "run_dir": "runs/D-20261219T033128Z-d074dd",
+    "status": "completed",
+    "outcome": "recovered",
+    "oracle_queries": 111,
+    "residues_recovered": 5,
+    "ambiguous": [],
+    "rejected": [],
+    "receiver": "point-validation=off",
+    "breaks": "confidentiality_envelope",
+    "not": "wallet_authorization"
+  }
+}

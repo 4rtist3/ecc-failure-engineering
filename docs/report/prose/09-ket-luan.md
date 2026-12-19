@@ -22,7 +22,7 @@ Danh sách này được viết để người đọc không phải tự tìm, v
 
 - **Host đo không đạt chuẩn của đề bài cho phép đo CVE.** Toàn bộ phép đo thời gian chạy trên Linux aarch64, bộ đếm `clock_gettime(CLOCK_MONOTONIC)` với độ phân giải đo được 40,00 ns, không ghim nhân, không kiểm soát turbo; `host_suitable_for_cve_timing = false`. Phép đo chuẩn ở mức ~300 ns trên host x86_64 có ghim nhân **chưa được thực hiện** và không có số liệu nào được suy ra cho nó.
 - **Đường cong toy minh hoạ cơ chế, không ngoại suy được.** Các thí nghiệm trên `toy16`–`toy32` và các đường cong giảng dạy không nói gì về mức an toàn của đường cong chuẩn. Báo cáo không tuyên bố P-256 hay bất kỳ đường cong chuẩn nào bị phá, và không tuyên bố khóa của sản phẩm nào bị lộ.
-- **Track D đã ghép CRT trên receiver P-256 thật nhưng chưa phủ đủ 256 bit.** Nhánh 18/12/2026 ghim 19/19 residue ở bản so sánh cả điểm (modulus ≈ 2^84,118) và 1/19 ở bản x-only; `d = null` ở cả ba receiver, còn ≈ 2^171,882 ứng viên, và khôi phục đầy đủ đòi hỏi tích các bậc nhỏ ≥ `n` (mục 4.1.4, ADR 0014). Receiver là mô hình do repo tự viết, không phải thư viện sản phẩm.
+- **Track D đã ghép CRT trên receiver P-256 thật nhưng chưa phủ đủ 256 bit.** Nhánh P-256 (đo 18/12, đo lại 19/12/2026) ghim 19/19 residue ở bản so sánh cả điểm (modulus ≈ 2^84,118) và 1/19 ở bản x-only; `d = null` ở cả ba receiver, còn ≈ 2^171,882 ứng viên, và khôi phục đầy đủ đòi hỏi tích các bậc nhỏ ≥ `n` (mục 4.1.4, ADR 0014). Receiver là mô hình do repo tự viết, không phải thư viện sản phẩm.
 - **Track E đã có sweep theo số chữ ký `N` và bảng hồ sơ lattice, nhưng chưa có đối chiếu công cụ ngoài.** Sweep cho vùng chuyển tiếp `N ∈ [64, 76]` trên P-521 với 9 bit cao bằng 0; CI của `N = 68` và `N = 72` còn chồng nhau nên không kết luận được ngưỡng. Mọi số trong bảng lattice đến từ `fpylll` và bộ ký của lab; `δ` đo được mô tả vector cấu trúc chứ không phải chất lượng LLL (mục 4.2.5).
 - **Hai trong bảy hồ sơ CVE chỉ tái lập ở mức lớp lỗi** (dữ liệu synthetic), một hồ sơ (go-jose) chạy trên bản dựng thật nhưng bị stdlib chặn nên chỉ đạt partial, một hồ sơ chỉ dừng ở tài liệu và một hồ sơ bị chặn ở mức phát hiện.
 - **Cách ly solver của Track E, F, G là trong cùng tiến trình** (giới hạn L4); evaluator vẫn xác minh bằng toán và ground truth không lọt vào artifact công khai, nhưng đây không phải một sandbox hệ điều hành.
@@ -40,7 +40,7 @@ Vòng lặp "tấn công → đổi parameter → tấn công lại" để lại
 
 3. **Tách các mức kết luận.** "Không phát hiện" và "không khôi phục được khoá" là hai phát biểu khác nhau. Gộp chúng lại sẽ che mất sự khác biệt giữa "phương pháp chưa đủ nhạy" và "khoá còn an toàn".
 
-4. **Kết quả null cần hai thứ đi kèm**: giới hạn nhạy của phép đo, và một âm tính đối chứng chứng minh pipeline còn hoạt động. Trong đồ án này, target tổng hợp `ct` cho chênh 0 ns với giới hạn nhạy 40 ns, và âm tính đối chứng P-256 cho thấy cùng pipeline vẫn phát hiện được chênh 248 762 ns trên implementation không constant-time.
+4. **Kết quả null cần hai thứ đi kèm**: giới hạn nhạy của phép đo, và một âm tính đối chứng chứng minh pipeline còn hoạt động. Trong đồ án này, target tổng hợp `ct` cho chênh 0 ns với giới hạn nhạy 40 ns, và âm tính đối chứng P-256 cho thấy cùng pipeline vẫn phát hiện được chênh 248 662 ns trên implementation không constant-time.
 
 5. **Con số phải truy được tới artifact, và thiếu con số thì ghi thiếu.** Quy ước `<!-- PENDING:... -->` của báo cáo này không phải thủ tục hình thức: nó là cách duy nhất để một bản thảo không biến một giả định thành một kết quả. Danh sách đầy đủ nằm ở phụ lục 10.2.
 
@@ -56,7 +56,7 @@ Các hướng mở rộng được sắp theo mức độ mở khoá nghiệm th
 4. **Sandbox thật cho solver**: container hoặc user riêng, để ranh giới giữa solver và ground truth không còn là quy ước trong cùng tiến trình.
 5. **Hai hạng mục CVE còn mở**: đo witness off-subgroup trên binary pyca (SECT) và dựng OpenPGP.js để đưa hồ sơ `literature_only` về trạng thái đo được.
 6. **Đưa `make cycle`, `make report` và `make dashboard` vào CI**, dựng stack thật cho cả bốn hồ sơ lỗi, và ghim image theo digest thay vì theo tag.
-8. **Mở rộng D8 với đường tấn công khôi phục trạng thái bộ sinh** (ví dụ MT19937), tách khỏi bài toán thiên lệch nonce hiện có.
+7. **Mở rộng D8 với đường tấn công khôi phục trạng thái bộ sinh** (ví dụ MT19937), tách khỏi bài toán thiên lệch nonce hiện có.
 
 ### 9.5 Lời kết
 

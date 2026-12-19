@@ -23,9 +23,10 @@ map yêu cầu ở `docs/requirements/requirements-map.md`.
 ### (a) Spec yêu cầu nhưng repo chưa có
 
 > Bảng này là **ảnh chụp của phiên đánh giá 17/12/2026** và được giữ nguyên làm bản ghi lịch sử. Trạng thái sau khi
-> xử lý (18/12/2026) nằm ở **mục 8**: mục 1 (REQ-31), 2 (sweep `N` + hình), 4 (X25519), 5 (CRT trên P-256 thật),
-> 6 (test cycle E/F), 9 (đồng bộ D7 ↔ D6) và 10 (văn xuôi) đã được xử lý; mục 3 (`cpu_cycles`), 7 (x86_64 pin core)
-> và 8 (D5 `cve_tag` đã có, node-forge chỉ Ed25519) được ghi lại phạm vi trung thực trong mục 8.5.
+> xử lý (18/12/2026, đo lại 19/12/2026) nằm ở **mục 8**: mục 1 (REQ-31), 2 (sweep `N` + hình), 4 (X25519),
+> 5 (CRT trên P-256 thật), 6 (test cycle E/F), 9 (đồng bộ D7 ↔ D6) và 10 (văn xuôi) đã được xử lý; mục 3
+> (`cpu_cycles`), 7 (x86_64 pin core) và 8 (D5 `cve_tag` đã có, node-forge chỉ Ed25519) được ghi lại phạm vi
+> trung thực trong mục 8.5. Số đo hiện hành nằm ở §8.7.
 
 | # | Yêu cầu | Hiện trạng | Việc cần làm |
 |---|---|---|---|
@@ -85,7 +86,7 @@ không track nào gọi HTTP tới api — năng lực chưa dùng; trong stack,
 | D6 | Trung bình | `report.md:113`, `docs/experiments/track-f.md:104`, `docs/index.html:311` | "chưa đo trên host" trong khi D6 có record OpenSSL aarch64 (null result) | Đã sửa 17/12/2026: báo cáo/index/track-f ghi rõ record OpenSSL aarch64 null (D6), host ~300 ns còn thiếu; `docs/spec/README` ghi D6 là workload stand-in synthetic | ✓ |
 | D7 | Trung bình | `figures/track-d-queries.png` | Biểu đồ một cột (đọc một `comparison.json` một phía) | Đã sửa: gộp hai phía của cycle, vẽ truy vấn + số residue | ✓ |
 | D8 | Trung bình | `report.md`, `slides-outline.md`, `track-h.md` | "D1–D7" (đúng là D1–D8); D5 gán nhãn `ctf-style` (đúng là `synthetic`) | Đã sửa 17/12/2026: văn bản tay dùng D1–D8; `acceptance.md` sửa D5=`synthetic`, D8=`ctf-style`; D5 matrix thêm `cve_tag`. Bộ low-entropy/PRNG D8 (gợi ý tuỳ chọn) vẫn để mở, đã ghi rõ | ✓ |
-| D9 | Trung bình | Nhiều file (`README.md` report, `requirements-map.md`, `index.html`, `acceptance.md`) | Số test cũ và không thống nhất (357/362/419/429…) | Đã sửa 17/12/2026: thống nhất số đo 17/12 (Python 434 pass/15 fail do thiếu compiler/2 skip; backend unit 86/86; DApp 139/139) trong `docs/report/README.md`, `requirements-map.md`, `security-architecture.md`; số trong gate cũ giữ kèm ghi chú snapshot. **Đo lại 18/12/2026 trên host có đủ công cụ và thống nhất lại lần nữa** (Python fast 542 passed / 1 skipped; forge 47 native · 49 container; backend unit 89 + live 180; DApp 147) — xem §8.6 | ✓ |
+| D9 | Trung bình | Nhiều file (`README.md` report, `requirements-map.md`, `index.html`, `acceptance.md`) | Số test cũ và không thống nhất (357/362/419/429…) | Đã sửa 17/12/2026: thống nhất số đo 17/12 (Python 434 pass/15 fail do thiếu compiler/2 skip; backend unit 86/86; DApp 139/139) trong `docs/report/README.md`, `requirements-map.md`, `security-architecture.md`; số trong gate cũ giữ kèm ghi chú snapshot. **Đo lại 18/12/2026 trên host có đủ công cụ và thống nhất lại lần nữa** (Python fast 542 passed / 1 skipped; forge 47 native · 49 container; backend unit 89 + live 180; DApp 147) — xem §8.6. **Đo lại 19/12/2026 trên cây `d756ad1`** (Python fast 636 passed / 1 skipped; forge 48 native · 53 container; backend unit 94 + live 190; DApp 193) — số hiện hành, xem §8.7 | ✓ |
 | D10 | Trung bình | `docs/experiments/track-e-plus.md:32-33` | "248-bit known, 10 sig → 1.00": tham số đảo, không tái lập được với grid hiện tại (N = 24/40) | Đã sửa 17/12/2026: bảng khớp `GRID` (8 bit known = 248 bit ẩn; 24 sig 0.00, 40 sig 1.00; CI seeds 1..10) | ✓ |
 | D11 | Trung bình | `docs/experiments/track-f.md:44-56` | Số M1 (4375/8791/4416 ns) không có artifact | Đã sửa 17/12/2026: `track-f.md` ghi rõ M1 không commit; `acceptance.md` thay 4416 ns bằng 1960 ns có artifact 16/12/2026 | ✓ |
 | D12 | Trung bình | `security-architecture.md` "Bằng chứng" | Script E2E JWT 15 kiểm tra và log phiên 16/12 không lưu trong repo | **Còn mở**: chưa có script/log trong repo; 17/12/2026 đã ghi rõ trong bảng bằng chứng đây là phiên 16/12 với script tạm không lưu | ✓ |
@@ -210,7 +211,14 @@ Các mục dưới đây đã được sửa và kiểm lại bằng test cục 
 
 ---
 
-## 8. Cập nhật xử lý (18/12/2026, working tree nhánh `revised-alignment`, chưa commit)
+## 8. Cập nhật xử lý (18/12/2026 → 19/12/2026)
+
+> **Trạng thái commit.** Mục 8.1–8.6 mô tả phiên 18/12/2026 (khi đó còn là working tree của nhánh
+> `revised-alignment`); toàn bộ phần sửa của phiên đó **đã được commit** thành `2b6c806` trên nhánh
+> `polish-2026-12-18` (nhánh `revised-alignment` vẫn giữ `05d97b0`). Phiên 19/12/2026 gồm hai commit: `2b6c806`
+> sinh lại bộ bằng chứng trên cây mã đó, rồi `d756ad1` sửa 19 điểm của đợt rà soát độc lập thứ hai (§8.8); bộ bằng chứng được **trích xuất lại** trên `d756ad1`
+> mà không chạy lại run nào, tài liệu cập nhật theo bộ bằng chứng đó và toàn bộ bộ kiểm thử được đo lại — số hiện
+> hành ở §8.7, còn §8.6 là snapshot lịch sử.
 
 Phiên 18/12/2026 chạy trên host Linux **aarch64** có **Docker, Foundry 1.11.0 và gcc** — khác hẳn phiên 17/12
 (không Docker/forge/compiler). Những mục ở §7 ghi "chưa chạy được vì thiếu công cụ" đã được chạy thật ở đây;
@@ -275,8 +283,8 @@ những mục vẫn không làm được thì ghi rõ là giới hạn, không s
   cmdline vẫn khớp `src/main/(api|relayer|indexer).ts`; cổng bị tiến trình lạ chiếm ⇒ báo lỗi và thoát.
 - `scripts/ops/lab-switch.sh`: state file cũ không còn bỏ qua bước dò stack; thêm khoá `flock -n`.
 - `scripts/chain/up.sh`: chỉ tin pidfile khi `ps -o comm=` khớp `*anvil*`; `scripts/chain/lib.sh` fallback `sudo docker`.
-- Đã chạy `bash -n` + `shellcheck -S warning` (0 cảnh báo trên file sửa), guard test 42 passed, `forge test` 49/49
-  với mount hẹp. **Chưa chạy được ở đây:** job `compose-smoke` trên runner GitHub (không có runner).
+- Đã chạy `bash -n` + `shellcheck -S warning` (0 cảnh báo trên file sửa), guard test 42 passed, `forge test`
+  **49 test pass** với mount hẹp. **Chưa chạy được ở đây:** job `compose-smoke` trên runner GitHub (không có runner).
 
 ### 8.4 Lab, corpus, X25519, Track F
 
@@ -302,30 +310,36 @@ những mục vẫn không làm được thì ghi rõ là giới hạn, không s
   - 19 điểm bậc nguyên tố **thật** trên các đường cong invalid cùng trường `p` và cùng `a = -3` của P-256
     (`lab/track_d/p256_points.py`, cache JSON commit kèm vì dò lại mất 1927,3 s); 680 truy vấn oracle cho mỗi receiver;
     solver là subprocess chỉ nhận `{"accept": bool}`.
-  - Kết quả 18/12/2026 (`runs/track-d/20261218T094822Z/p256_crt.json`): `vulnerable_full_point` ghim **19/19**
-    residue (modulus `20994620263333847806005330` ≈ 2^84,118), `vulnerable_x_only` — đúng hình dạng backend, chỉ so
-    toạ độ x — ghim **1/19** (18 bậc lẻ mơ hồ `±d`, solver **không đoán**), `fixed` **0/19** với 19 bậc bị từ chối và
-    `scalar_ops = 0`. Cả ba run `status = completed`, `outcome = not_recovered`, `d = null`.
+  - Kết quả (đo 18/12/2026, đo lại 19/12/2026 — `runs/track-d/20261219T033549Z/p256_crt.json`):
+    `vulnerable_full_point` ghim **19/19** residue (modulus `20994620263333847806005330` ≈ 2^84,118),
+    `vulnerable_x_only` — đúng hình dạng backend, chỉ so toạ độ x — ghim **1/19** (18 bậc lẻ mơ hồ `±d`, solver
+    **không đoán**), `fixed` **0/19** với 19 bậc bị từ chối. Cả ba run `status = completed`,
+    `outcome = not_recovered`, `d = null`, 680 truy vấn oracle mỗi receiver. Bản vá không chạy phép nhân vô hướng nào
+    cho điểm invalid (`scalar_ops = 0` trong `P256EcdhOracle.metrics()` — bộ đếm của oracle, được khoá bằng
+    `lab/tests/test_track_d_p256.py`; `p256_crt.json` không ghi trường này nên con số **không** lấy từ artifact).
   - Số đo đã kiểm lại độc lập với khoá thật của từng run: mọi hit của bản full-point đúng bằng `d mod r`, tập hit của
     bản x-only đúng bằng `{d mod r, −d mod r}`, và `d mod M` khớp giá trị CRT trong artifact.
   - **Phạm vi trung thực:** `M ≈ 2^84,118 ≪ n ≈ 2^256` nên còn ≈ 2^171,882 ứng viên; đây **không** phải bằng chứng phá
     được P-256, và receiver là mô hình do repo tự viết (không phải thư viện sản phẩm hay `services/backend` chạy thật).
 - **Track E (mục 1.a.2 — sweep theo `N` + hình, và bảng lattice/δ)** — chi tiết ở `docs/experiments/track-e.md` §E08:
-  - **Sweep `N`** (18/12/2026, P-521, `zero_msb_bits = 9`, 10 seed mỗi `N`): 0/10 ở mọi `N ≤ 64`, 1/10 ở `N = 68`,
+  - **Sweep `N`** (đo 18/12/2026, đo lại 19/12/2026 — `evidence/track-e/20261219T034636Z/sweep_n.json`; P-521,
+    `zero_msb_bits = 9`, 10 seed mỗi `N`): 0/10 ở mọi `N ≤ 64`, 1/10 ở `N = 68`,
     7/10 ở `N = 72`, 10/10 ở `N = 76` và `N = 80` (CI Wilson 95 %). Vùng chuyển tiếp `N ∈ [64, 76]` **cùng cỡ**
     với mốc ~60 chữ ký của đề bài nhưng **không đồng nhất** với nó (bộ ký/độ thiên lệch khác).
   - **Hình** `docs/report/figures/track-e-success-vs-n.png` nay được `lab/reporting/charts.py` sinh từ đúng
     `sweep_n.json` mới nhất (trước đây generator giữ caption mà không có file hình).
-  - **Hồ sơ lattice theo mô hình rò rỉ** (`lab/track_e/experiments/lattice_profile.py`): 9 dòng (secp256k1 /
-    P-256 / P-521 × `msb_zero`, `msb_known`, `lsb_known`, `window`), gồm số chiều, thời gian giải, `δ` tham số LLL
-    (đọc từ `LLL.DEFAULT_DELTA`) và hệ số Hermite gốc **đo được** của cơ sở đã rút gọn; dòng cuối là ca thất bại
-    có chủ đích (20 chữ ký / 4 bit) với các trường khoá `null`. Công thức `det(L) = n^(2m+1)·beff²` được kiểm bằng
+  - **Hồ sơ lattice theo mô hình rò rỉ** (`lab/track_e/experiments/lattice_profile.py`, đo lại 19/12/2026 —
+    `evidence/track-e/20261219T034702Z/lattice_profile.json`): 9 dòng (secp256k1 / P-256 / P-521 × `msb_zero`,
+    `msb_known`, `lsb_known`, `window`), gồm số chiều, thời gian giải, `δ` tham số LLL (đọc từ `LLL.DEFAULT_DELTA`)
+    và hệ số Hermite gốc **đo được** của cơ sở đã rút gọn; dòng cuối là ca thất bại có chủ đích (20 chữ ký / 4 bit)
+    với các trường khoá `null`. Cột mô hình rò rỉ trong bảng của báo cáo đọc từ trường `leak_params` của chính
+    artifact (ví dụ `window` = `{"high_bits": 4, "low_bits": 4}`), không gõ tay. Công thức `det(L) = n^(2m+1)·beff²` được kiểm bằng
     định thức Bareiss trên đường cong toy; test khoá lại việc vector cơ sở ngắn nhất là vector cấu trúc
     `±n·beff·e_m` chứ không phải vector khoá.
 - **Bằng chứng gắn commit (mục 1 của bảng (a))**: `evidence/extract_evidence.py` nay trích thêm (a) `sweep_n.json` và
   `lattice_profile.json` mới nhất, (b) **8 file bằng chứng Track F** (`holdout.json`, `p256_control.json`,
-  `analysis*.json`, `collection*.json`, `fixed_retest.json`, `probe.json`) của run 18/12 — run này không có
-  `manifest.json` nên trước đây không vào được `evidence/`. Đường dẫn tuyệt đối trỏ vào repo được viết lại thành
+  `analysis*.json`, `collection*.json`, `fixed_retest.json`, `probe.json`) của run mới nhất (19/12:
+  `evidence/track-f/20261219T034715Z/`) — run này không có `manifest.json` nên trước đây không vào được `evidence/`. Đường dẫn tuyệt đối trỏ vào repo được viết lại thành
   tương đối (ghi trong `rewritten`), file không có gì để sửa được sao chép nguyên byte, và mọi bản sao vẫn phải
   qua bước quét khoá bí mật/đường dẫn tuyệt đối. `evidence/README.md` — tệp mà script dẫn chiếu nhưng chưa tồn tại —
   đã được viết, nêu đúng 6 quy tắc của script.
@@ -346,13 +360,17 @@ những mục vẫn không làm được thì ghi rõ là giới hạn, không s
     lại), còn yêu cầu về raw log/bằng chứng trước–sau vá là **REQ-30**. Bộ bằng chứng `evidence/` phục vụ REQ-30 và
     được dẫn chiếu từ REQ-31; không sửa lại số của bản đánh giá gốc.
 - **Track F (mục 1.b)** — chi tiết ở `docs/experiments/track-f.md`:
-  - Held-out FP/FN (tách theo thứ tự thu thập, 200 train / 200 holdout): `vuln` ngưỡng 2960 ns → FP 0,0 / FN 0,0 /
-    accuracy 1,0 (Wilson CI [0,981; 1,0]) ⇒ đạt ngưỡng 0,9 nên mới được nối HNP; `ct` → FP 0,990 / FN 0,010 /
-    accuracy 0,485 (CI [0,417; 0,554]) ⇒ **không** đạt, cổng HNP để `unverified`.
+  - Held-out FP/FN (tách theo thứ tự thu thập, 200 train / 200 holdout; đo lại 19/12/2026 —
+    `evidence/track-f/20261219T034715Z/holdout.json`): `vuln` ngưỡng 2960 ns → FP 0,0 / FN 0,0 / accuracy 1,0
+    (Wilson CI [0,981; 1,0]; 97 TP / 103 TN / 0 FP / 0 FN) ⇒ đạt ngưỡng 0,9 nên mới được nối HNP; `ct` ngưỡng
+    3940 ns → FP 0,981 / FN 0,010 / accuracy 0,49 (CI [0,422; 0,559]; 96 TP / 101 FP / 2 TN / 1 FN) ⇒ **không** đạt,
+    cổng HNP để `unverified`.
   - **Âm tính đối chứng trên backend P-256 thật** (OpenSSL 3.0.22, 200 trace/ô, 30 trial; `ct` = `EC_POINT_mul`,
-    `nct` = double-and-add): nonce MSB → `ct` chênh 0 ns (p 0,476), `nct` chênh 3 379,5 ns nhưng CI chứa 0 ⇒
-    **không** kết luận được; nonce 128 bit đỉnh → `ct` chênh 1 ns (p 0,121), `nct` chênh 248 762 ns, p 2,56e-34 ⇒
-    **phát hiện được** (pipeline không mất nhạy).
+    `nct` = double-and-add; đo lại 19/12/2026 — `evidence/track-f/20261219T034715Z/p256_control.json`): nonce MSB →
+    `ct` chênh 0 ns (CI [−1; 1] ns, p 0,786), `nct` chênh 3 259,5 ns nhưng CI [−180; 7 919,5] chứa 0 ⇒ **không**
+    kết luận được; nonce 128 bit đỉnh → `ct` chênh 0 ns (CI [0; 20,5] ns, p 0,0553), `nct` chênh 248 662 ns
+    (CI [245 462,5; 252 961,0]), p 2,56e-34, holdout accuracy 1,0 (CI [0,963; 1,0]) ⇒ **phát hiện được**
+    (pipeline không mất nhạy).
   - `fixed_retest`: `not_detected` (giới hạn nhạy 40 ns), `key_recovery=not_attempted`.
   - **Giới hạn không khắc phục được ở đây:** phép đo ~300 ns trên **x86_64 pin core** (mục 1.a.7) **chưa đo**;
     host là aarch64, `host_suitable_for_cve_timing=false`, `clock_gettime(CLOCK_MONOTONIC)` độ phân giải đo được
@@ -374,11 +392,14 @@ những mục vẫn không làm được thì ghi rõ là giới hạn, không s
   tích các bậc nhỏ ≥ `n`, tức thêm rất nhiều bậc và thêm thời gian dò điểm (ADR 0014).
 - **Đối chiếu độc lập với công cụ ngoài (ví dụ SageMath) cho lattice Track E**: chưa làm; mọi số trong bảng
   hồ sơ lattice đến từ `fpylll` và bộ ký của lab.
-- **Số test forge khác nhau theo bộ đếm**: image `ecclab/foundry` báo 49 (đếm 3 invariant), Foundry 1.11.0 native
-  báo 47 (gộp chiến dịch invariant thành 1) — cùng một bộ test, không phải test bị bỏ.
+- **Số test forge khác nhau theo bộ đếm**: image `ecclab/foundry` báo 53 (đếm từng invariant trong 6 invariant),
+  Foundry 1.11.0 native báo 48 (gộp cả chiến dịch invariant thành 1) — cùng một tập 53 test
+  (47 `test_*` + 6 `invariant_*`, 9 suite) theo `forge test --list`, không phải test bị bỏ.
 
 
-### 8.6 Kiểm chứng cuối cùng (18/12/2026) — số hiện hành
+### 8.6 Kiểm chứng cuối cùng (18/12/2026) — *snapshot lịch sử*
+
+> **Khối này là ảnh chụp của phiên 18/12/2026, giữ nguyên để đối chiếu; số hiện hành là §8.7 (19/12/2026).**
 
 Toàn bộ bộ kiểm thử được chạy lại trên cây làm việc cuối cùng (host Linux aarch64 có Docker + Foundry 1.11.0 + gcc;
 các lệnh `make test-*` chạy trong image `ecclab/*`). Số ở §7 là snapshot của phiên 17/12 và không còn hiện hành.
@@ -406,3 +427,80 @@ các lệnh `make test-*` chạy trong image `ecclab/*`). Số ở §7 là snaps
   `make verify-images` báo `DRIFT` cho `api`/`relayer`/`indexer`. Đã sửa: `up` không build lại, và `lab-up` tự gọi
   `verify-images` trước khi in `up`. Số trong bảng là của lần `make lab-up` cuối cùng, sau khi sửa.
 - **Chưa chạy:** job `compose-smoke` trên runner GitHub; đây vẫn là hạng mục mở duy nhất của hạ tầng CI.
+
+### 8.7 Kiểm chứng cuối cùng (19/12/2026) — số hiện hành
+
+Phiên 19/12/2026 gồm hai commit: `2b6c806` sinh lại bộ bằng chứng trên cây mã đó, và `d756ad1` sửa 19 điểm của đợt rà soát độc lập thứ hai (§8.8). Bộ bằng chứng được **trích xuất lại** trên `d756ad1` mà
+không chạy lại run nào, tài liệu được cập nhật theo bộ bằng chứng đó, và toàn bộ bộ kiểm thử được đo lại trên
+**cây làm việc cuối cùng của phiên** (mã nguồn `d756ad1`, không tệp mã nào thay đổi sau đó; bộ bằng chứng và tài
+liệu đã tái sinh) trên host Linux aarch64, Docker, Foundry 1.11.0 native,
+image `ecclab/foundry` với forge 1.5.1, gcc. Các lệnh `make test-*` chạy trong image `ecclab/*`; `forge test`
+native và `make test-backend` (anvil + Postgres thật) chạy trên host. Log thô của lần đo cuối:
+`docs/report/verification/final-measurement-2026-12-19.txt`.
+
+| Bộ | Lệnh | Kết quả |
+|---|---|---|
+| Python fast | `make test-py-c` → `pytest -q lab/tests` | **636 passed / 1 skipped / 5 deselected** (160,60 s) — skip = đo OpenSSL cần image `ecclab/openssl` |
+| Python slow | `make test-py-c` → `pytest -q -m slow lab/tests tests/integration` | **6 passed / 2 skipped / 637 deselected** (211,32 s) — 2 skip = `tests/integration/lab-signer-swap/test_onchain_impact.py` (image `ecclab/lab` không có `anvil`/`forge`/`cast` để fixture `lab_chain` tự dựng chain) |
+| 2 test on-chain (chạy riêng) | cùng image `ecclab/lab`, mount thêm Foundry của host | **2 passed** (3,32 s) trên anvil do fixture tự dựng; lệnh + log thô ở `docs/report/verification/onchain-impact-2026-12-19.txt` |
+| forge | `make test-sol-c` (forge 1.5.1) · `forge test` (native 1.11.0) | **53 test pass** · **48 test pass** — cùng tập 53 test (47 `test_*` + 6 `invariant_*`, 9 suite) theo `forge test --list` |
+| TS | `make test-ts-c` | DApp **193 test / 32 tệp** + typecheck; backend unit (`vitest.nolive.config.ts`) **94 test / 11 tệp** + typecheck; `packages/crypto-vectors` **14 test** · `packages/schemas` **25 test** |
+| Backend live | `make test-backend` (anvil + Postgres thật) | **190 test / 25 tệp** |
+| Smoke | `make smoke` | `SMOKE OK router=0x5FbDB2315678afecb367f032d93F642f64180aa3 pool=0xDc64a140Aa3E981100a9becA4E685f962f0cF6C9` |
+| Vòng lặp đề bài | `make cycle TRACK=D\|E\|F\|G` | **4/4 `fixed_verified`**, `attack_unchanged = true` (`runs/cycles/*-20261219T03*`, bản biên tập `evidence/cycles/*-20261219T03*`) |
+| Bộ bằng chứng | `evidence/extract_evidence.py` | **45 artifact** trong `evidence/index.json` (`git_commit = d756ad1` — lần trích xuất, `source_runs_git_commit = 2b6c806` — commit mà runner ghi lúc chạy, `extracted_at 2026-12-19T05:09:41Z`, `schema_validated = true`); ngoài 45 artifact đó thư mục chỉ còn `README.md`, `extract_evidence.py`, `index.json`, `run-index.json` |
+| Stack sống | `make verify-images` (không dựng lại stack) | 9 container của `ecclab-standard` (8 đang chạy + `deployer` one-shot `Exited (0)`), `image provenance OK` cho api/relayer/indexer/lab-runner |
+
+- **Những gì phiên 19/12 không chạy lại** (ghi rõ để không suy ra số): bảy bản dựng CVE trong `evidence/cve/` vẫn là
+  của phiên 18/12 (mtime 22:25–22:26 UTC 18/12) và chỉ được `extract_evidence.py` đánh chỉ mục lại tại chỗ; D2
+  (`cpu_cycles` đo bằng `perf_event_open`) không sinh lại; stack `ecclab-standard` **không** dựng lại bằng
+  `make lab-up` (container đã chạy 17–19 giờ) — chỉ `make verify-images` và `make smoke` chạy lại.
+- **Bộ kiểm thử chỉ tăng so với 18/12**: Python fast 542 → 636, forge 47 (native) · 49 (image) → 48 (native) ·
+  53 (image), DApp 147 → 193, backend unit 89 → 94, backend live 180 → 190; `git diff --diff-filter=D
+  05d97b0..d756ad1` trên các thư mục test không có tệp nào bị xoá. Các con số 18/12 vẫn nằm ở §8.6 để đối chiếu.
+- **48 vs 53** là khác biệt cách đếm invariant (xem §8.5), không phải test bị bỏ; so với 18/12 (46 unit + 3 invariant)
+  phiên này thêm 1 unit + 3 invariant.
+- **Hồ sơ lattice** (`evidence/track-e/20261219T034702Z/lattice_profile.json`): 9 dòng, mỗi dòng một lần giải thật;
+  cột mô hình rò rỉ đọc từ trường `leak_params` của chính artifact, dòng cuối là ca thất bại có chủ đích
+  (20 chữ ký / 4 bit, không thu hồi được khoá, trường khoá `null`).
+- **Còn mở:** job `compose-smoke` trên runner GitHub; phép đo Track F trên x86_64 pin core; 3 marker `PENDING` còn
+  lại của báo cáo (`track-f-x86-64-pinned`, `cve-2026-26007-sect-witness`, `cve-2019-9155-build`); cô lập truth bằng
+  container cho E/F/G; đối chiếu độc lập với công cụ ngoài (ví dụ SageMath) cho lattice Track E.
+
+### 8.8 Đợt rà soát độc lập thứ hai (19/12/2026) — commit `d756ad1`
+
+Sau khi `2b6c806` đóng phiên 19/12, một đợt rà soát độc lập **chỉ đọc** đã chạy lại trên `05d97b0..2b6c806`: mã nguồn
+cho 0 BLOCKER / 2 MAJOR / 9 MINOR / 9 NIT, bộ bằng chứng và vệ sinh git cho 0 BLOCKER / 1 MAJOR / 1 MINOR / 3 NIT.
+Mọi phát hiện đều được kiểm lại trên mã trước khi sửa, và mỗi sửa đổi đi kèm một test sẽ đỏ nếu thiếu nó:
+
+- **MAJOR (mã)** — `lab/tests/test_portfolio.py` không còn so cả chỉ mục đã commit với toàn bộ lần quét `runs/` trực
+  tiếp (cách đó hỏng ngay trên máy đo khi có thêm một run); nay mọi dòng đã commit mà run còn trên đĩa phải khớp
+  dòng trực tiếp, và một chỉ mục không mô tả run nào trên đĩa vẫn bị từ chối.
+- **MAJOR (mã)** — `lab/common/oracle_runner.py`: một dòng trống từ solver không còn là EOF. `_read_line` chỉ trả về
+  sentinel `CLOSED` khi kênh kết thúc mà không còn gì đệm; `b""` vẫn là dòng rỗng nên `json.loads` từ chối và run hỏng
+  to tiếng, thay vì một solver thoát 0 kèm file candidate lại được coi là run hoàn chỉnh.
+- **MINOR/NIT (mã)** — nhãn `bsgs-hasse+brute` trong `lab/tools/gen_toy_curves.py` lại tới được (nó nằm sau lệnh
+  `raise`); `SwapFlow.replaySigned` kiểm lại `walletProblem()` trước khi POST; `make corpus-d2-perf` đưa phép đo D2
+  vào đúng container `--user 0:0 --cap-add PERFMON` mà tài liệu mô tả; `useTx`/`tx` chỉ dùng `receipt: "none"` khi
+  người dùng từ chối rõ ràng; `lab/cve/run_h.py` chọn log thô của bản lỗi theo phiên bản và báo lỗi khi mơ hồ;
+  `lifecycle.pollOrder` có chân trời (`MAX_POLL_ATTEMPTS = 200`) và `useOrderPoll` lộ `stalled`; deadline được kiểm
+  trước **mọi** dòng; `lab/cycle.py` nêu rõ `ValueError` khi manifest phía thiếu `seed`/`seed_policy`/`budget_seconds`;
+  `swap/session.ts` giới hạn `MAX_SESSONS = 8` với thế hệ không bao giờ tái dùng; `d2_benchmark` lấy median
+  `cpu_cycles` trên các dòng đo được; `reconcile.settleAttempt` chỉ ghi `transaction_attempts` khi order thật sự
+  chuyển; `useOrderPoll` đặt lại trạng thái trước khi trả về sớm; `wagmi.labSignerPolicy` xoá `inflight` khi bị từ
+  chối; `scan.ts`/`limits.ts` sửa chú thích và docstring cho đúng sự thật; `lab/tests/test_thesis.py` ghim số quy tắc
+  trích xuất mà báo cáo in ra (`_evidence_rules == "8"`).
+- **Một phát hiện là dương tính giả** (đã kiểm trên `05d97b0`): truy vấn `existing` trong `worker.ts` vốn đã nằm trên
+  đường chung, commit A chỉ đưa nó lên trước nhánh giới hạn retry để nhánh đó dùng lại — không thêm round-trip,
+  không sửa mã.
+- **Bộ bằng chứng** — MAJOR: chương 7 từng viết cả bốn vòng lặp đều ghi `seed_policy = key_and_solver`, trong khi
+  manifest 19/12 ghi Track E `key_and_solver` còn D/F/G `solver_only` (đã sửa). MINOR: hai tệp
+  `docs/report/verification/*-2026-12-19.txt` được sáu tài liệu trích dẫn nhưng chưa được commit (đã commit). NIT:
+  số thứ tự §9.4 nhảy 6 → 8 (đã sửa); `docs/experiments/track-f.md` ghi "seed 1" trong khi `collection.json` không
+  ghi seed (đã ghi rõ, còn `p256_control.json` thì có `seed = 1`); `run_id` của mười hai manifest là id **tổng hợp**
+  của thư mục artifact chứ không phải `run_id` của run oracle đã sinh ra nó (đã giải thích ở phụ lục).
+
+**Không run nào được chạy lại.** Bộ bằng chứng được trích xuất lại trên cây `d756ad1`: 407 file trong `runs/` giữ
+nguyên sha256, và diff của bộ bằng chứng chỉ gồm `git_commit` + `extracted_at` của `evidence/index.json` cùng
+`git_commit` của `evidence/run-index.json`. Lý do từng thay đổi chạm tới mã sinh run đều không thể ảnh hưởng tới một
+run đã ghi nằm ở `evidence/README.md` §8.

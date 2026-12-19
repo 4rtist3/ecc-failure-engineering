@@ -1,0 +1,21 @@
+{
+  "fixed": {
+    "run_id": "D-20261219T033129Z-a3a374",
+    "run_dir": "runs/D-20261219T033129Z-a3a374",
+    "status": "completed",
+    "outcome": "not_recovered",
+    "oracle_queries": 111,
+    "residues_recovered": 0,
+    "ambiguous": [],
+    "rejected": [
+      3,
+      7,
+      11,
+      37,
+      53
+    ],
+    "receiver": "point-validation=on",
+    "breaks": "confidentiality_envelope",
+    "not": "wallet_authorization"
+  }
+}

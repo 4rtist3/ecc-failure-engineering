@@ -1,0 +1,176 @@
+{
+  "split": "temporal: n\u1eeda \u0111\u1ea7u c\u1ee7a l\u1ea7n \u0111o l\u00e0 train (h\u1ecdc ng\u01b0\u1ee1ng), n\u1eeda sau l\u00e0 holdout (ch\u1ea5m \u0111i\u1ec3m)",
+  "note": "nh\u00e3n c\u1ee7a n\u1eeda holdout kh\u00f4ng bao gi\u1edd \u0111\u01b0\u1ee3c d\u00f9ng \u0111\u1ec3 h\u1ecdc ng\u01b0\u1ee1ng",
+  "vuln": {
+    "n_traces": 400,
+    "unlabeled": {
+      "split": "temporal (collection order): first half = train, second half = holdout",
+      "threshold_mode": "unlabeled",
+      "holdout_labels_used_for_threshold": false,
+      "n_train": 200,
+      "n_holdout": 200,
+      "evaluated": true,
+      "threshold_ns": 2960.0,
+      "direction": "ns>=threshold => bit=1 (direction fixed a priori by the leak hypothesis)",
+      "train_class_counts": {
+        "0": 97,
+        "1": 103
+      },
+      "holdout_class_counts": {
+        "0": 103,
+        "1": 97
+      },
+      "tp": 97,
+      "fp": 0,
+      "tn": 103,
+      "fn": 0,
+      "false_positive_rate": 0.0,
+      "false_negative_rate": 0.0,
+      "accuracy": 1.0,
+      "accuracy_ci95": [
+        0.9811539940816791,
+        1.0
+      ],
+      "in_sample_train": {
+        "false_positive_rate": 0.0,
+        "false_negative_rate": 0.0,
+        "accuracy": 1.0,
+        "note": "train half, NOT the reported result; shown only for contrast"
+      },
+      "validation_threshold": 0.9,
+      "validated_at_threshold": true
+    },
+    "labeled_train": {
+      "split": "temporal (collection order): first half = train, second half = holdout",
+      "threshold_mode": "labeled_train",
+      "holdout_labels_used_for_threshold": false,
+      "n_train": 200,
+      "n_holdout": 200,
+      "evaluated": true,
+      "threshold_ns": 2960.0,
+      "direction": "ns>=threshold => bit=1",
+      "train_class_counts": {
+        "0": 97,
+        "1": 103
+      },
+      "holdout_class_counts": {
+        "0": 103,
+        "1": 97
+      },
+      "tp": 97,
+      "fp": 0,
+      "tn": 103,
+      "fn": 0,
+      "false_positive_rate": 0.0,
+      "false_negative_rate": 0.0,
+      "accuracy": 1.0,
+      "accuracy_ci95": [
+        0.9811539940816791,
+        1.0
+      ],
+      "in_sample_train": {
+        "false_positive_rate": 0.0,
+        "false_negative_rate": 0.0,
+        "accuracy": 1.0,
+        "note": "train half, NOT the reported result; shown only for contrast"
+      },
+      "validation_threshold": 0.9,
+      "validated_at_threshold": true
+    },
+    "translator_gate": {
+      "quantity": "nonce_msb",
+      "validated": true,
+      "holdout_accuracy": 1.0,
+      "threshold_ns": 2960.0,
+      "direction": "ns>=threshold => bit=1",
+      "n_train": 200,
+      "n_holdout": 200
+    }
+  },
+  "ct": {
+    "n_traces": 400,
+    "unlabeled": {
+      "split": "temporal (collection order): first half = train, second half = holdout",
+      "threshold_mode": "unlabeled",
+      "holdout_labels_used_for_threshold": false,
+      "n_train": 200,
+      "n_holdout": 200,
+      "evaluated": true,
+      "threshold_ns": 3940.0,
+      "direction": "ns>=threshold => bit=1 (direction fixed a priori by the leak hypothesis)",
+      "train_class_counts": {
+        "0": 97,
+        "1": 103
+      },
+      "holdout_class_counts": {
+        "0": 103,
+        "1": 97
+      },
+      "tp": 96,
+      "fp": 101,
+      "tn": 2,
+      "fn": 1,
+      "false_positive_rate": 0.9805825242718447,
+      "false_negative_rate": 0.010309278350515464,
+      "accuracy": 0.49,
+      "accuracy_ci95": [
+        0.4215615528275274,
+        0.5588153672908391
+      ],
+      "in_sample_train": {
+        "false_positive_rate": 0.979381443298969,
+        "false_negative_rate": 0.02912621359223301,
+        "accuracy": 0.51,
+        "note": "train half, NOT the reported result; shown only for contrast"
+      },
+      "validation_threshold": 0.9,
+      "validated_at_threshold": false
+    },
+    "labeled_train": {
+      "split": "temporal (collection order): first half = train, second half = holdout",
+      "threshold_mode": "labeled_train",
+      "holdout_labels_used_for_threshold": false,
+      "n_train": 200,
+      "n_holdout": 200,
+      "evaluated": true,
+      "threshold_ns": 3960.0,
+      "direction": "ns>=threshold => bit=1",
+      "train_class_counts": {
+        "0": 97,
+        "1": 103
+      },
+      "holdout_class_counts": {
+        "0": 103,
+        "1": 97
+      },
+      "tp": 96,
+      "fp": 101,
+      "tn": 2,
+      "fn": 1,
+      "false_positive_rate": 0.9805825242718447,
+      "false_negative_rate": 0.010309278350515464,
+      "accuracy": 0.49,
+      "accuracy_ci95": [
+        0.4215615528275274,
+        0.5588153672908391
+      ],
+      "in_sample_train": {
+        "false_positive_rate": 0.979381443298969,
+        "false_negative_rate": 0.02912621359223301,
+        "accuracy": 0.51,
+        "note": "train half, NOT the reported result; shown only for contrast"
+      },
+      "validation_threshold": 0.9,
+      "validated_at_threshold": false
+    },
+    "translator_gate": {
+      "quantity": "unverified",
+      "validated": false,
+      "holdout_accuracy": 0.49,
+      "threshold_ns": 3940.0,
+      "direction": "ns>=threshold => bit=1",
+      "n_train": 200,
+      "n_holdout": 200
+    }
+  }
+}

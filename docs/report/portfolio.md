@@ -6,13 +6,13 @@ Tổng hợp **chỉ từ artifact thật** (`evidence/run-index.json`, `data/pu
 
 | track | tổng run | theo status |
 | --- | --- | --- |
-| D | 28 | {"completed": 28} |
-| E | 15 | {"completed": 15} |
-| F | 15 | {"completed": 15} |
-| G | 15 | {"completed": 15} |
+| D | 36 | {"completed": 36} |
+| E | 18 | {"completed": 18} |
+| F | 18 | {"completed": 18} |
+| G | 18 | {"completed": 18} |
 
 
-Tổng số run: **73**. Mọi status được liệt kê (gồm failed/timed_out).
+Tổng số run: **90**. Mọi status được liệt kê (gồm failed/timed_out).
 
 
 ## CVE historical (D7)

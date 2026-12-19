@@ -1,0 +1,34 @@
+{
+  "run_id": "D-20261219T033130Z-3065da",
+  "track": "D",
+  "profile": "cycle",
+  "source_type": "synthetic",
+  "curve": "toy-p256-shaped",
+  "build": "lab/track_d/target.py (receiver ECDH, small-subgroup oracle)",
+  "seed": 1,
+  "sample_count": 2,
+  "status": "completed",
+  "outcome": "fixed_verified",
+  "created_at": "2026-12-19T03:31:30Z",
+  "artifacts": [
+    {
+      "artifact_id": "cycles-cycle",
+      "relative_path": "cycle.json",
+      "sha256": "5baf838bf23f8750cfdac58bb193fb2a90df5a9b63c172216912a2295750206b",
+      "size": 963,
+      "media_type": "application/json"
+    }
+  ],
+  "budget_seconds": 60.0,
+  "seed_policy": "solver_only",
+  "git_commit": "2b6c806f2f6e7e8b99de9fafbd7b27209c3af20d",
+  "controls": null,
+  "fault_params": null,
+  "attack_succeeded": null,
+  "images": {
+    "api": "sha256:7b7ac5a03044d0633f9164bcb67a33c0cc580f75d021d0b0fc0208a518ee4f98",
+    "indexer": "sha256:7b7ac5a03044d0633f9164bcb67a33c0cc580f75d021d0b0fc0208a518ee4f98",
+    "lab-runner": "sha256:7ac3a9f50028345eff2724d3b7f8684a24304e4739804412af13cd184c5db107",
+    "relayer": "sha256:7b7ac5a03044d0633f9164bcb67a33c0cc580f75d021d0b0fc0208a518ee4f98"
+  }
+}

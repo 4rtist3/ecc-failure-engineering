@@ -1,0 +1,66 @@
+{
+  "run_id": "F-20261219T033133Z-a21620",
+  "track": "F",
+  "profile": "F_vulnerable_build",
+  "source_type": "synthetic",
+  "curve": "none (synthetic timing target, no EC arithmetic)",
+  "build": "lab/track_f/probe/probe.c timing.build=vuln",
+  "seed": 1,
+  "sample_count": 400,
+  "status": "completed",
+  "outcome": "detected",
+  "created_at": "2026-12-19T03:31:33Z",
+  "artifacts": [
+    {
+      "artifact_id": "track-f-analysis",
+      "relative_path": "analysis.json",
+      "sha256": "a3f042facf5f39e77cc43398714fde6cc52a34dd7f1eddf04116eeb531d02952",
+      "size": 1628,
+      "media_type": "application/json"
+    },
+    {
+      "artifact_id": "track-f-collection",
+      "relative_path": "collection.json",
+      "sha256": "72db318099951df8983e9316f928548c455bb1b88651b8fe3baf651c3b549109",
+      "size": 450,
+      "media_type": "application/json"
+    }
+  ],
+  "budget_seconds": null,
+  "seed_policy": "solver_only",
+  "git_commit": "2b6c806f2f6e7e8b99de9fafbd7b27209c3af20d",
+  "controls": {
+    "disabled": [
+      "SEC-F01"
+    ]
+  },
+  "fault_params": {
+    "profile": "F_vulnerable_build",
+    "receiver": {
+      "validate_point": true
+    },
+    "signer": {
+      "nonce": "deterministic",
+      "zero_msb_bits": 0,
+      "curve": "toy32",
+      "samples": 6
+    },
+    "verifier": {
+      "enforce_low_s": true,
+      "check_range": true
+    },
+    "timing": {
+      "build": "vuln"
+    },
+    "disabled_controls": [
+      "SEC-F01"
+    ]
+  },
+  "attack_succeeded": true,
+  "images": {
+    "api": "sha256:7b7ac5a03044d0633f9164bcb67a33c0cc580f75d021d0b0fc0208a518ee4f98",
+    "indexer": "sha256:7b7ac5a03044d0633f9164bcb67a33c0cc580f75d021d0b0fc0208a518ee4f98",
+    "lab-runner": "sha256:7ac3a9f50028345eff2724d3b7f8684a24304e4739804412af13cd184c5db107",
+    "relayer": "sha256:7b7ac5a03044d0633f9164bcb67a33c0cc580f75d021d0b0fc0208a518ee4f98"
+  }
+}

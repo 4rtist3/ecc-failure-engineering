@@ -11,22 +11,22 @@ file đã commit kèm sha256, nguồn và những gì đã được viết lại
 
 | Thư mục trong `evidence/` | Run nguồn (`runs/`) | Nội dung | Sinh ngày |
 |---|---|---|---|
-| `cycles/D-20261218T101604Z/` | `runs/cycles/D-20261218T101604Z/` | `cycle.json` + manifest | 18/12/2026 |
-| `cycles/E-20261218T101606Z/` | `runs/cycles/E-20261218T101606Z/` | `cycle.json` + manifest | 18/12/2026 |
-| `cycles/F-20261218T101608Z/` | `runs/cycles/F-20261218T101608Z/` | `cycle.json` + manifest | 18/12/2026 |
-| `cycles/G-20261218T101610Z/` | `runs/cycles/G-20261218T101610Z/` | `cycle.json` + manifest | 18/12/2026 |
-| `track-d/20261218T101603Z/`, `track-d/20261218T101604Z/` | hai phía của cycle D | `comparison.json` + manifest | 18/12/2026 |
-| `track-e/20261218T101606Z/`, `track-e/20261218T101606Z-2/` | hai phía của cycle E | `sweep.json` + manifest | 18/12/2026 |
-| `track-f/20261218T101607Z/`, `track-f/20261218T101608Z/` | hai phía của cycle F | `analysis.json`, `collection.json` + manifest | 18/12/2026 |
-| `track-g/20261218T101610Z/`, `track-g/20261218T101610Z-2/` | hai phía của cycle G | `before_after.json` + manifest | 18/12/2026 |
-| `track-e/20261218T091003Z/` | `runs/track-e/20261218T091003Z/` | `sweep_n.json` (sweep N P-521 × 10 seed) | 18/12/2026 |
-| `track-e/20261218T094523Z/` | `runs/track-e/20261218T094523Z/` | `lattice_profile.json` (số chiều / thời gian / δ) | 18/12/2026 |
-| `track-f/20261218T091340Z/` | `runs/track-f/20261218T091340Z/` | 8 file: holdout FP/FN, đối chứng P-256, probe | 18/12/2026 |
-| `track-d/20261218T222138Z/` | `runs/track-d/20261218T222138Z/` | `sweep_q.json` (sweep Q Track D × 10 seed) | 18/12/2026 |
-| `track-e/20261218T222034Z/` | `runs/track-e/20261218T222034Z/` | `sweep.json` (lưới E05 Track E, 7 cấu hình × 10 seed) | 18/12/2026 |
+| `cycles/D-20261219T033130Z/` | `runs/cycles/D-20261219T033130Z/` | `cycle.json` + manifest | 19/12/2026 |
+| `cycles/E-20261219T033132Z/` | `runs/cycles/E-20261219T033132Z/` | `cycle.json` + manifest | 19/12/2026 |
+| `cycles/F-20261219T033134Z/` | `runs/cycles/F-20261219T033134Z/` | `cycle.json` + manifest | 19/12/2026 |
+| `cycles/G-20261219T033136Z/` | `runs/cycles/G-20261219T033136Z/` | `cycle.json` + manifest | 19/12/2026 |
+| `track-d/20261219T033129Z/`, `track-d/20261219T033130Z/` | hai phía của cycle D | `comparison.json` + manifest | 19/12/2026 |
+| `track-e/20261219T033132Z/`, `track-e/20261219T033132Z-2/` | hai phía của cycle E | `sweep.json` + manifest | 19/12/2026 |
+| `track-f/20261219T033133Z/`, `track-f/20261219T033134Z/` | hai phía của cycle F | `analysis.json`, `collection.json` + manifest | 19/12/2026 |
+| `track-g/20261219T033136Z/`, `track-g/20261219T033136Z-2/` | hai phía của cycle G | `before_after.json` + manifest | 19/12/2026 |
+| `track-e/20261219T034636Z/` | `runs/track-e/20261219T034636Z/` | `sweep_n.json` (sweep N P-521 × 10 seed) | 19/12/2026 |
+| `track-e/20261219T034702Z/` | `runs/track-e/20261219T034702Z/` | `lattice_profile.json` (số chiều / thời gian / δ) | 19/12/2026 |
+| `track-f/20261219T034715Z/` | `runs/track-f/20261219T034715Z/` | 8 file: holdout FP/FN, đối chứng P-256, probe | 19/12/2026 |
+| `track-d/20261219T033546Z/` | `runs/track-d/20261219T033546Z/` | `sweep_q.json` (sweep Q Track D × 10 seed) | 19/12/2026 |
+| `track-e/20261219T033612Z/` | `runs/track-e/20261219T033612Z/` | `sweep.json` (lưới E05 Track E, 7 cấu hình × 10 seed) | 19/12/2026 |
 | `cve/CVE-2015-7940/`, `cve/CVE-2016-9121/`, `cve/CVE-2026-26007/`, `cve/CVE-2026-33895/` | — (không sao chép từ `runs/`) | 7 file `*.stdout.json`: stdout thô của bản dựng thật (CVE reproduction) | 18/12/2026 |
 
-Cả bốn vòng lặp 18/12 đều có verdict `fixed_verified` (tấn công thành công ở bản lỗi, bị chặn ở bản vá) và
+Cả bốn vòng lặp 19/12 đều có verdict `fixed_verified` (tấn công thành công ở bản lỗi, bị chặn ở bản vá) và
 `attack_unchanged = true`.
 Quy tắc chọn (khớp chuỗi `selection` của `index.json`): **cycle mới nhất theo tên của mỗi track** + đúng hai
 run phía của nó; ngoài ra là sweep N P-521, sweep Q Track D, lưới E05 Track E, hồ sơ lattice và bộ bằng chứng
@@ -41,19 +41,25 @@ Track F mới nhất, cùng stdout thô của các CVE reproduction.
 - `index.json` ghi thêm `source_runs_git_commit` = commit mà **runner ghi lúc chạy**, lấy từ `environment.json`
   của run oracle Track D (file đó không được sao chép vào bộ bằng chứng), kèm `source_runs_git_commit_basis`.
 - Các artifact độc lập (`sweep_n.json`, `lattice_profile.json`, `sweep_q.json`, lưới E05 `sweep.json`, 8 file
-  Track F, 7 file `cve/*.stdout.json`) có `manifest: null` nên **không** đóng góp `git_commit` nào; hai sweep mới
-  nhất (`track-d/20261218T222138Z`, `track-e/20261218T222034Z`) được sinh lúc 22:20–22:21 ngày 18/12, tức **sau**
-  bốn vòng lặp 10:16.
+  Track F, 7 file `cve/*.stdout.json`) có `manifest: null` nên **không** đóng góp `git_commit` nào; các artifact
+  độc lập của lab (`track-d/20261219T033546Z`, `track-e/20261219T033612Z`, `track-e/20261219T034636Z`,
+  `track-e/20261219T034702Z`, `track-f/20261219T034715Z`) được sinh lúc 03:35–03:47 ngày 19/12, tức **sau**
+  bốn vòng lặp 03:31. Riêng 7 file `cve/*.stdout.json` là của phiên 18/12 (CVE reproduction **không** chạy lại).
 - **Bản sao `manifest.json` giữ nguyên `git_commit` của run nguồn** — không đóng dấu đè bằng commit trích xuất;
   `lab/tests/test_manifest.py` đối chiếu bản sao với manifest nguồn trong `runs/` khi thư mục này có mặt. Nhờ vậy
   manifest trong `evidence/` nói đúng run được sinh ở commit nào, còn `index.json` nói bộ bằng chứng được trích
   xuất ở commit nào. Chỉ khi run nguồn **không** ghi commit thì script mới gắn commit trích xuất, và khi đó
   `git_commit` được khai báo trong `rewritten`.
-- Trong bộ hiện tại hai giá trị **khác nhau** và cả hai đều đọc được từ `index.json`: bốn vòng lặp được sinh lúc
-  10:16 ngày 18/12 khi công việc trong ngày còn chưa commit, nên runner ghi commit cha của commit trích xuất.
-- Nói rõ để không bị hiểu sai: `git_commit` của index là commit **mà bộ bằng chứng gắn vào**, không phải lời cam
-  kết rằng các run là kết quả của một checkout sạch của commit đó. Working tree dirty trong suốt quá trình (kiểm
-  bằng `git status --porcelain`).
+- Trong bộ hiện tại hai giá trị **khác nhau** và cả hai đều đọc được từ `index.json`:
+  `source_runs_git_commit = 2b6c806f2f6e7e8b99de9fafbd7b27209c3af20d` (commit mà **runner** thấy lúc chạy) và
+  `git_commit = d756ad16b4a1d32c5c4088769f6ccf8a7a7732d3` (commit của **lần trích xuất** này). Bộ bằng chứng đã
+  được **trích xuất lại** trên cây `d756ad1` — commit sửa lỗi sau đợt rà soát độc lập — nhưng **không run nào được
+  chạy lại**: `d756ad1` không đổi hành vi của bất kỳ run đã ghi nào (xem §8).
+- Nói rõ để không bị hiểu sai: `git_commit` của index là commit **mà bộ bằng chứng gắn vào**, do người chạy
+  truyền qua `GIT_COMMIT` (container không giải được `.git` của worktree nên không tự kiểm chứng được) — nó
+  không phải bằng chứng máy đo đã tự xác minh một checkout sạch. Commit `2b6c806` mà runner ghi được tạo lúc
+  03:31:22 ngày 19/12, **trước** run đầu tiên (03:31:30), và không file mã nguồn nào bị sửa cho tới khi bốn vòng
+  lặp cùng các artifact độc lập đã xong; commit `d756ad1` mà lần trích xuất này gắn đến **sau** đó.
 
 ## 3. Vì sao không commit `runs/` nguyên bản
 
@@ -88,7 +94,7 @@ lại (`sweep.json`, `analysis.json`, `collection.json`, `before_after.json`, `s
 
 ## 5. Các artifact độc lập (sweep + stdout CVE)
 
-### 5.1 Sweep N P-521 (`track-e/20261218T091003Z/sweep_n.json`)
+### 5.1 Sweep N P-521 (`track-e/20261219T034636Z/sweep_n.json`)
 
 P-521, `zero_msb_bits = 9`, seed 1..10, 11 giá trị N (bao gồm đủ lưới {24, 32, 40, 48, 56, 64, 80} mà bản đánh
 giá độc lập yêu cầu, thêm 60/68/72/76):
@@ -111,7 +117,7 @@ Tỷ lệ bằng 0 ở mọi N ≤ 64, khác 0 từ N = 68 và đạt 1.0 từ N
 (số đo, không diễn giải thêm). Hình `docs/report/figures/track-e-success-vs-n.png` được sinh từ đúng file này bởi
 `python -m lab.reporting.charts`.
 
-### 5.2 Sweep Q Track D (`track-d/20261218T222138Z/sweep_q.json`)
+### 5.2 Sweep Q Track D (`track-d/20261219T033546Z/sweep_q.json`)
 
 Lưới `Q_GRID` của `lab/track_d/experiments/run_d.py`, seed công khai 1..10, chỉ chạy **bản lỗi**
 `D_missing_validation` (bản vá không bao giờ khôi phục được khoá nên không đo ở đây):
@@ -127,7 +133,7 @@ Lưới `Q_GRID` của `lab/track_d/experiments/run_d.py`, seed công khai 1..10
 | 140 | 10 | 1.0 | [0.7225, 1.0] |
 | 200 | 10 | 1.0 | [0.7225, 1.0] |
 
-### 5.3 Lưới E05 Track E (`track-e/20261218T222034Z/sweep.json`)
+### 5.3 Lưới E05 Track E (`track-e/20261219T033612Z/sweep.json`)
 
 Đúng 7 cấu hình của `run_e.GRID`, seed 1..10, `failures_kept = true` ở mọi dòng:
 
@@ -198,16 +204,30 @@ trả về `[]`, không đường dẫn tuyệt đối, không khoá bí mật, 
 - `sweep_n.json`, `lattice_profile.json` và 8 file Track F là artifact **độc lập**: chúng không phải run theo
   `deploy/profiles/*.yaml` nên không có run manifest (thêm `profile` vào đó sẽ là nhãn sai). Chúng được liệt kê
   trong `index.json` với sha256 và `manifest: null`.
-- Bốn vòng lặp (10:16) và các artifact độc lập (09:10–09:45, 22:20–22:25) đều được sinh trong ngày 18/12/2026,
-  **trước** các thay đổi mã của phiên polish — xem bullet cuối.
+- Bốn vòng lặp (03:31) và các artifact độc lập của lab (03:35–03:47) được sinh ngày 19/12/2026, **sau** các
+  thay đổi mã của phiên polish (commit `2b6c806`), nên bộ bằng chứng này khớp cây mã đã sinh ra nó. Riêng 7 file
+  `cve/*.stdout.json` được sinh lúc 22:25 ngày 18/12 bằng mã `raw_log_dir` nay đã nằm trong `2b6c806`; các CVE
+  reproduction **không** được chạy lại trong phiên 19/12.
 - `git_commit` của index (commit **trích xuất**) và `source_runs_git_commit` (commit mà **runner** ghi lúc chạy)
-  **khác nhau**: bốn vòng lặp được sinh lúc 10:16 khi công việc 18/12 còn chưa commit, nên runner ghi commit cha.
-- **Mã sinh run đã đổi sau lần chạy cuối**, nên bộ bằng chứng này cũ hơn cây mã hiện tại:
+  **khác nhau** trong bộ hiện tại: `d756ad1…` và `2b6c806…`. Bộ bằng chứng được trích xuất lại lúc 05:09 UTC ngày
+  19/12 trên cây `d756ad1` mà **không chạy lại run nào** — khác với bộ 18/12 trước đó, nơi bốn vòng lặp được sinh
+  lúc 10:16 khi công việc trong ngày còn chưa commit nên runner ghi commit cha.
+- **Vì sao không chạy lại run sau `d756ad1`** (commit sửa 19 điểm của đợt rà soát độc lập, xem `git show d756ad1`):
+  mọi thay đổi chạm tới mã sinh run đều không thể ảnh hưởng tới một run đã ghi. `lab/common/oracle_runner.py`
+  (dòng trống không còn là EOF; deadline kiểm tra trước **mọi** dòng) — kênh request chỉ được ghi bởi
+  `lab/track_d/oracle_client.py` (đúng một `json.dumps(...) + "\n"` mỗi truy vấn rồi `readline()` chặn) và bởi
+  test fake, nên không dòng nào bị đệm sau dòng khác; nhánh deadline chưa từng được đi vào (36 manifest Track D
+  trong `runs/` và 3 trong `evidence/` đều `completed`, không run nào `timed_out`; 18 file `metrics.json` có
+  `solver_seconds` đạt đỉnh 8,12 s so với ngân sách 60 s hoặc 300 s). `lab/tools/gen_toy_curves.py` tái sinh
+  **đúng bằng** D1 đã commit (nhãn + tham số); `lab/corpus/d2_benchmark.py` giữ nguyên mọi median của D2 đã
+  commit (6 nhóm, 120 dòng, 0 sai lệch); `lab/cve/run_h.py` chọn đúng log thô của bản lỗi như D7 đã commit (có
+  test ghim); và `lab/cycle.py::_attack_identity` chỉ chạy khi một vòng lặp được thực thi. Nếu sau này một run
+  mới được sinh trên `d756ad1` trở đi, `source_runs_git_commit` sẽ đổi theo và hai giá trị lại trùng nhau.
+- **Bộ bằng chứng 18/12 đã cũ hơn cây mã** (mã sinh run đổi sau lần chạy đó:
   `lab/track_d/experiments/run_d.py` (thêm `Q_GRID`, `--sweep-q`, `--truth-root`, `--scratch-root`),
   `lab/track_d/experiments/run_d_p256.py` (`main()` nhận `--runs-root`/`--truth-root`),
   `lab/cve/reproductions/*` (thêm `raw_log_dir`), `lab/cve/run_h.py` (`--attempts-from`),
   `lab/cycle.py` (đo `attack_unchanged` thay vì ghi hằng số `true`), `lab/run_track.py` (`created_at` dạng giây),
   `lab/common/manifest.py` (ghi `git_commit` cho cả run đơn lẻ) và `lab/track_d/solver/orders.py` (một chính sách
-  phân loại cho cả hai solver). Hệ quả: cùng profile, seed và ngân sách **không** kéo theo cùng artifact, nên
-  bước (1) rồi (3) ở mục 6 phải chạy lại trước khi công bố; bảng đối chiếu đầy đủ nằm ở mục 7.7 của báo cáo
-  (`docs/report/prose/07-corpus-tai-lap.md`).
+  phân loại cho cả hai solver)). Chính vì vậy bước (1) rồi (3) ở mục 6 đã được **chạy lại** ngày 19/12; bảng đối
+  chiếu đầy đủ nằm ở mục 7.7 của báo cáo (`docs/report/prose/07-corpus-tai-lap.md`).

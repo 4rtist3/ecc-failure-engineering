@@ -7,7 +7,7 @@
 | Family | Role in M5 | Curve |
 |---|---|---|
 | toy | main experiment (recover a real scalar) | `toy-p256-shaped` — y²=x³+2x+54 over F₆₅₅₁₉, prime order 65357, cofactor 1 |
-| P-256 | production receiver shape (structure mirrored by the toy) | secp256r1 — **run in D06** on a receiver model (`lab/track_d/p256_receiver.py`, artifact `runs/track-d/20261218T094822Z/p256_crt.json`); the full-size DLP is **not** solved, `d = null` in every run |
+| P-256 | production receiver shape (structure mirrored by the toy) | secp256r1 — **run in D06** on a receiver model (`lab/track_d/p256_receiver.py`, artifact `runs/track-d/20261219T033549Z/p256_crt.json`); the full-size DLP is **not** solved, `d = null` in every run |
 | SECT (binary) | noted for taxonomy only | — |
 | historical | adapter, deferred to M8 | library-specific |
 
@@ -72,7 +72,7 @@ Dò lại toàn bộ cache mất 1927.3 s trong container (`python -m lab.track_
 cache, không dò lại. Cách "chọn ngẫu nhiên `(b', x, y)` rồi thử `r·P = O`" không khả thi: xác suất mỗi
 phép thử là ≈ O(1)/p, không phải 1/r² (đo: 0 hit / 2000 phép thử với r = 3).
 
-**Kết quả đo (18/12/2026, artifact `runs/track-d/20261218T094822Z/p256_crt.json`)** — cùng 19 điểm, cùng
+**Kết quả đo (19/12/2026, artifact `runs/track-d/20261219T033549Z/p256_crt.json`)** — cùng 19 điểm, cùng
 680 truy vấn oracle (tổng các bậc):
 
 | Receiver | Truy vấn | Residue ghim được | Bậc mơ hồ | Bậc bị từ chối | Modulus phủ | Bit phủ / 256 | `d` |
@@ -88,8 +88,11 @@ Bản vá chặn hoàn toàn: 680 truy vấn, 0 residue, và không phép nhân 
 **Kiểm chứng residue.** Với khoá thật của từng run (đọc từ `runtime/truth/<run_id>/private_key`):
 `vulnerable_full_point` cho đúng `d mod r` ở cả 19 bậc và `d mod M` khớp CRT; `vulnerable_x_only` cho
 đúng `{d mod r, −d mod r}` ở mọi bậc — bậc 2 không mơ hồ vì `−d ≡ d (mod 2)`, còn 18 bậc lẻ đều mơ hồ
-nên solver **không đoán** (chỉ ghim được 1 bit). Ở run này khoá `d` lẻ và không chia hết bậc lẻ nào;
-nếu `d ≡ 0 (mod r)` thì `±d` trùng nhau và bậc đó trở thành residue ghim được.
+nên solver **không đoán** (chỉ ghim được 1 bit). Ở run này khoá `d` của `vulnerable_x_only` **chẵn**
+(residue ghim được ở bậc 2 là `0`) và không chia hết bậc lẻ nào trong 18 bậc còn lại; nếu `d ≡ 0 (mod r)`
+với `r` lẻ thì `±d` trùng nhau và bậc đó cũng trở thành residue ghim được. Khoá của
+`vulnerable_full_point` chẵn và chia hết cho 2, 3, 5 — điều đó không đổi kết luận vì so sánh cả điểm
+không bao giờ mơ hồ.
 
 **Phạm vi trung thực.** Tích 19 bậc nhỏ là `M ≈ 2^84.118` ≪ `n ≈ 2^256`: biết `d mod M`, còn lại
 ≈ 2^171.882 ứng viên trong `[0, n)`. Khôi phục đầy đủ `d` đòi hỏi modulus ≥ n, tức phải có điểm bậc lớn

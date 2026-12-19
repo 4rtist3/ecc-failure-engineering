@@ -1,0 +1,43 @@
+Phiên 19/12/2026 — chạy lại thật hai test on-chain vốn bị skip trong `make test-py-c`, trên cây làm việc cuối
+cùng của phiên (mã nguồn `d756ad1`; bộ bằng chứng `evidence/` đã trích xuất lại trên cây đó và tài liệu đã tái
+sinh). Log dưới đây là của lần đo cuối cùng; bản tổng hợp của cả phiên nằm ở
+`docs/report/verification/final-measurement-2026-12-19.txt`.
+
+Host: Linux aarch64, Docker. Image: `ecclab/lab` (Python 3.12.16, pytest 9.2.0). Toolchain Foundry 1.11.0 của host
+được mount vào đúng đường dẫn trong container (`~/.foundry`, và `~/.local/share/svm` để có solc 0.8.28) — image
+`ecclab/lab` chỉ có Python, nên không có `anvil`/`forge`/`cast` và fixture `lab_chain` skip.
+
+Lệnh (chạy trong thư mục gốc của repo):
+
+  sudo -n docker run --rm --init --user 1001:1001 \
+    -v "$PWD":/w -w /w \
+    -v "$HOME/.foundry":/home/ubuntu/.foundry \
+    -v "$HOME/.local/share/svm":/home/ubuntu/.local/share/svm \
+    -e HOME=/home/ubuntu \
+    ecclab/lab bash -c 'export PATH=/home/ubuntu/.foundry/bin:$PATH; \
+      python3 -m pytest -p no:cacheprovider -m slow \
+      tests/integration/lab-signer-swap/test_onchain_impact.py -v -rs'
+
+Fixture `lab_chain` (`tests/integration/lab-signer-swap/conftest.py`) tự gọi `scripts/chain/reset.sh`: dựng anvil
+(chainId 31337) trong container, deploy + seed bằng `contracts/script/{Deploy,Seed}.s.sol`, và teardown bằng
+`scripts/chain/down.sh` khi phiên kết thúc. Đây là chain do fixture tự dựng, KHÔNG phải chain của stack
+`ecclab-standard` đang chạy.
+
+Ghi chú quan sát được (không đổi so với phiên 18/12): `deployments/31337.json` sinh trong container ghi
+`gitCommit: "unknown"`, vì `scripts/chain/reset.sh` gọi thẳng `git rev-parse HEAD` và worktree trỏ tới một gitdir
+nằm ngoài mount nên lệnh báo `fatal: not a git repository` (các run của lab không bị ảnh hưởng: `make` export
+`GIT_COMMIT` cho container và `lab/common/environment.py::git_commit()` đọc biến môi trường trước khi hỏi `git`).
+Tệp này bị `.gitignore` và được sinh lại bởi mọi lần `make smoke` / `make chain-reset`.
+
+--- log thô của pytest ---
+
+============================= test session starts ==============================
+platform linux -- Python 3.12.16, pytest-9.2.0, pluggy-1.7.0 -- /opt/venv/bin/python3
+rootdir: /w
+configfile: pyproject.toml
+collecting ... collected 2 items
+
+tests/integration/lab-signer-swap/test_onchain_impact.py::test_recovered_key_signs_order_balance_changes PASSED [ 50%]
+tests/integration/lab-signer-swap/test_onchain_impact.py::test_rotated_key_revokes_old_allowance PASSED [100%]
+
+============================== 2 passed in 3.32s ===============================

@@ -61,7 +61,7 @@ thật (cùng trường `p` 256-bit, cùng `a = -3`) thay vì chỉ oracle toy, 
 **Consequences:**
 - 680 truy vấn oracle cho mỗi receiver (tổng các bậc), mỗi truy vấn là 2 phép nhân vô hướng 256-bit
   trong broker ⇒ thí nghiệm chạy được trong vài chục giây, không cần nâng cấp hạ tầng.
-- Đo thật 18/12/2026 (`runs/track-d/20261218T094822Z/p256_crt.json`): `vulnerable_full_point` ghim
+- Đo thật 19/12/2026 (`runs/track-d/20261219T033549Z/p256_crt.json`): `vulnerable_full_point` ghim
   19/19 residue (phủ 84.118 bit), `vulnerable_x_only` chỉ 1/19 (18 bậc lẻ mơ hồ ±d, solver không đoán),
   `fixed` 0/19 với 19 bậc bị từ chối; cả ba run `status = completed`, `outcome = not_recovered`,
   `d = null`.

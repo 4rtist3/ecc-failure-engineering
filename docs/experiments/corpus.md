@@ -14,7 +14,7 @@ Không có số nào được ước lượng hay suy ra từ số khác.
 
 `data/public-corpus/D8/` trước phiên này chỉ có bốn challenge ctf-style do `lab/track_e/ctf_corpus.py`
 sinh (`msb_known`, `lsb_known`, `window`, `linear`). Bốn file đó **không bị sửa** (shape và số chữ ký giữ
-nguyên: 48/48/14/2).
+nguyên: lần lượt 48, 48, 14 và 2 chữ ký).
 
 Phiên này thêm năm instance do `lab/corpus/d8_low_entropy.py` sinh, cùng đường cong `secp256k1`, cùng
 quy ước `h/r/s` dạng chuỗi thập phân:
@@ -149,7 +149,7 @@ chuẩn. Vì vậy `measurement.source_scope` giữ nguyên phát biểu "standa
 solver exhaustive (`lab/baselines/ecdlp/exhaustive.py`) vẫn được khai báo trong `solver_implementations` nhưng
 không thuộc 120 dòng lịch sử.
 
-Tái sinh: `sudo -n docker run --rm --user 0:0 --cap-add PERFMON -v "$PWD":/w -w /w ecclab/lab python -m lab.corpus.d2_benchmark`
+Tái sinh: `make corpus-d2-perf` — target đã commit chạy đúng lệnh `sudo -n docker run --rm --user 0:0 --cap-add PERFMON -v "$PWD":/w -w /w ecclab/lab python -m lab.corpus.d2_benchmark`
 (~42 s cho 120 tiến trình con), rồi `python -m lab.corpus.registry` để cập nhật `sha256`/`size` của D2. Không có
 `CAP_PERFMON` thì cột `cpu_cycles` quay về `null` kèm lý do `EPERM` — không ước lượng.
 

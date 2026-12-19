@@ -48,7 +48,7 @@ Một điểm kiểm soát quan trọng khác là **kiểm soát hồi quy**: b�
 
 Tác động của Track D được ghi rõ trong kết quả thí nghiệm: `breaks = confidentiality_envelope`, `not = wallet_authorization`. Một khoá ECDH tĩnh của receiver bị khôi phục cho phép kẻ tấn công tính lại bí mật chung ECDH-ES và **giải mã các envelope JWE** gửi tới khoá đó — tức phá tính bí mật của kênh gửi đơn hàng. Nó **không** tiết lộ khoá ký của ví, nên không thể giả mạo một đơn hàng EIP-712 hay chuyển tiền; quyền uỷ quyền không bị ảnh hưởng. Sự tách bạch này không phải là một cách nói giảm nhẹ, mà là một phát biểu có kiểm chứng trong mã so sánh trước/sau.
 
-Giới hạn của Track D nằm ở hai phía. Thứ nhất, đường cong target của vòng lặp chính là toy; kết quả minh hoạ cơ chế, không tự ngoại suy sang P-256 hay SECT (ADR 0007 ghi rõ điều này). Thứ hai — và đây là hạng mục mà đánh giá độc lập nêu — phép ghép CRT phải được chạy trên một receiver **P-256 thật**. Ngày 18/12/2026 nhánh đó đã chạy (ADR 0014; `lab/track_d/p256_receiver.py`, `p256_points.py`, `solver/solve_d_p256.py`; đo tại `runs/track-d/20261218T094822Z/p256_crt.json`): 19 điểm bậc nguyên tố **thật** trên các đường cong invalid cùng trường `p` và cùng `a = -3`, 680 truy vấn oracle cho mỗi receiver, solver là subprocess chỉ nhận `{"accept": bool}`.
+Giới hạn của Track D nằm ở hai phía. Thứ nhất, đường cong target của vòng lặp chính là toy; kết quả minh hoạ cơ chế, không tự ngoại suy sang P-256 hay SECT (ADR 0007 ghi rõ điều này). Thứ hai — và đây là hạng mục mà đánh giá độc lập nêu — phép ghép CRT phải được chạy trên một receiver **P-256 thật**. Ngày 19/12/2026 nhánh đó đã chạy lại (ADR 0014; `lab/track_d/p256_receiver.py`, `p256_points.py`, `solver/solve_d_p256.py`; đo tại `runs/track-d/20261219T033549Z/p256_crt.json`): 19 điểm bậc nguyên tố **thật** trên các đường cong invalid cùng trường `p` và cùng `a = -3`, 680 truy vấn oracle cho mỗi receiver, solver là subprocess chỉ nhận `{"accept": bool}`.
 
 | Receiver | Residue ghim | Mơ hồ | Bị từ chối | Modulus phủ | Bit phủ / 256 | `d` |
 |---|---:|---:|---:|---|---:|---|
@@ -136,21 +136,21 @@ Khi bộ ký được thay bằng nonce tất định theo kiểu RFC 6979 (entr
 
 Tác động của Track E được chứng minh ở mức mật mã: một khoá secp256k1 **thật sự được khôi phục** qua lattice HNP được nạp vào `eth_account` và dùng để ký một đơn hàng EIP-712 holdout chuyển tiền tới một người nhận do kẻ tấn công chọn; bộ xác minh nghiêm ngặt của Router khôi phục đúng owner từ chữ ký, nên đơn hàng **sẽ được chấp nhận**. Điều này cho thấy rò rỉ nonce trên chính đường cong của ví là một sự xâm nhập toàn diện — khác hẳn Track D, vốn chỉ phá tính bí mật của envelope. Phần thực thi on-chain và thay đổi số dư phụ thuộc vào tích hợp ứng dụng web và được gắn nhãn `integration_incomplete`; chỉ khoá secp256k1 thật sự khôi phục được mới được dùng, không bao giờ dùng khoá P-521.
 
-Hai hạng mục từng được ghi là "chưa làm" ở Track E nay đều đã có số đo. **Sweep theo số chữ ký `N` đã chạy ngày 18/12/2026** trên P-521 với `zero_msb_bits = 9`, 10 seed cho mỗi `N ∈ {24, 32, 40, 48, 56, 60, 64, 68, 72, 76, 80}` (artifact `runs/track-e/20261218T091003Z/sweep_n.json`, bản đã biên tập nằm trong `evidence/`): tỉ lệ thu hồi khoá bằng 0/10 ở mọi `N ≤ 64` (CI Wilson 95 % `[0; 0,2775]`), 1/10 ở `N = 68` (`[0,0179; 0,4042]`), 7/10 ở `N = 72` (`[0,3968; 0,8922]`) và 10/10 ở `N = 76` cùng `N = 80` (`[0,7225; 1,0]`). Vùng chuyển tiếp vì vậy nằm giữa `N = 64` và `N = 76`: **cùng cỡ** với mốc ~60 chữ ký mà đề bài trích dẫn, nhưng **không đồng nhất** với nó — mốc công bố thuộc một bộ ký/độ thiên lệch khác, còn đây là P-521 với 9 bit cao bằng 0, nên chỉ so sánh được về cỡ độ. Hình `track-e-success-vs-n.png` do `lab/reporting/charts.py` sinh từ đúng `sweep_n.json` mới nhất (trước đây generator giữ caption mà không có hình).
+Hai hạng mục từng được ghi là "chưa làm" ở Track E nay đều đã có số đo. **Sweep theo số chữ ký `N` đã chạy lại ngày 19/12/2026** trên P-521 với `zero_msb_bits = 9`, 10 seed cho mỗi `N ∈ {24, 32, 40, 48, 56, 60, 64, 68, 72, 76, 80}` (artifact `runs/track-e/20261219T034636Z/sweep_n.json`, bản đã biên tập nằm trong `evidence/`): tỉ lệ thu hồi khoá bằng 0/10 ở mọi `N ≤ 64` (CI Wilson 95 % `[0; 0,2775]`), 1/10 ở `N = 68` (`[0,0179; 0,4042]`), 7/10 ở `N = 72` (`[0,3968; 0,8922]`) và 10/10 ở `N = 76` cùng `N = 80` (`[0,7225; 1,0]`). Vùng chuyển tiếp vì vậy nằm giữa `N = 64` và `N = 76`: **cùng cỡ** với mốc ~60 chữ ký mà đề bài trích dẫn, nhưng **không đồng nhất** với nó — mốc công bố thuộc một bộ ký/độ thiên lệch khác, còn đây là P-521 với 9 bit cao bằng 0, nên chỉ so sánh được về cỡ độ. Hình `track-e-success-vs-n.png` do `lab/reporting/charts.py` sinh từ đúng `sweep_n.json` mới nhất (trước đây generator giữ caption mà không có hình).
 
-**Hồ sơ lattice theo mô hình rò rỉ** cũng đã đo ngày 18/12/2026 (`python -m lab.track_e.experiments.lattice_profile` → `runs/track-e/20261218T094523Z/lattice_profile.json`, bản đã biên tập trong `evidence/`). Mỗi dòng là **một lần giải thật** trên chữ ký synthetic do chính bộ ký của lab sinh; người giải chỉ nhận `(t, a, B)` suy ra từ chữ ký công khai và `Q`, và candidate chỉ được nhận sau khi tự xác minh `d·G = Q`. Thời gian là wall-clock của `recover_hnp` (dựng lattice + LLL + xác minh trên đường cong), đo trong image `ecclab/lab` trên host aarch64:
+**Hồ sơ lattice theo mô hình rò rỉ** cũng đã đo lại ngày 19/12/2026 (`python -m lab.track_e.experiments.lattice_profile` → `runs/track-e/20261219T034702Z/lattice_profile.json`, bản đã biên tập trong `evidence/`). Mỗi dòng là **một lần giải thật** trên chữ ký synthetic do chính bộ ký của lab sinh; người giải chỉ nhận `(t, a, B)` suy ra từ chữ ký công khai và `Q`, và candidate chỉ được nhận sau khi tự xác minh `d·G = Q`. Thời gian là wall-clock của `recover_hnp` (dựng lattice + LLL + xác minh trên đường cong), đo trong image `ecclab/lab` trên host aarch64. Cách chia cửa sổ trong cột mô hình rò rỉ lấy từ trường `leak_params` của chính artifact (ví dụ `{"high_bits": 4, "low_bits": 4}` cho `window`), nên không còn là chú thích gõ tay:
 
 | Đường cong | Mô hình rò rỉ | `m` | Bit rò | Chiều | Thời gian (s) | `δ` (LLL) | `δ` đo (vector ngắn nhất) | `‖hàng khoá‖` (bit) | `δ` hàng khoá | Kết quả |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|---|
-| secp256k1 | `msb_zero` | 48 | 8 | 50 | 0,302 | 0,99 | 0,9524 | 505,1 | 0,9804 | thu hồi |
-| secp256k1 | `msb_known` | 48 | 8 | 50 | 0,306 | 0,99 | 0,9524 | 505,1 | 0,9799 | thu hồi |
-| secp256k1 | `lsb_known` | 48 | 8 | 50 | 0,308 | 0,99 | 0,9524 | 505,1 | 0,9804 | thu hồi |
-| secp256k1 | `window` (4+4) | 48 | 8 | 50 | 0,303 | 0,99 | 0,9524 | 505,0 | 0,9793 | thu hồi |
-| P-256 | `msb_zero` | 48 | 8 | 50 | 0,307 | 0,99 | 0,9524 | 505,1 | 0,9804 | thu hồi |
-| P-256 | `window` (4+4) | 48 | 8 | 50 | 0,311 | 0,99 | 0,9524 | 505,0 | 0,9793 | thu hồi |
-| P-521 | `msb_zero` | 80 | 9 | 82 | 4,851 | 0,99 | 0,9716 | 1034,5 | 0,9926 | thu hồi |
-| P-521 | `msb_known` | 80 | 9 | 82 | 4,728 | 0,99 | 0,9716 | 1034,3 | 0,9910 | thu hồi |
-| secp256k1 | `msb_zero` | 20 | 4 | 22 | 0,040 | 0,99 | 1,0003 | — | — | **không** thu hồi |
+| secp256k1 | `msb_zero` | 48 | 8 | 50 | 0,3048 | 0,99 | 0,9524 | 505,1 | 0,9804 | thu hồi |
+| secp256k1 | `msb_known` | 48 | 8 | 50 | 0,3087 | 0,99 | 0,9524 | 505,1 | 0,9799 | thu hồi |
+| secp256k1 | `lsb_known` | 48 | 8 | 50 | 0,3100 | 0,99 | 0,9524 | 505,1 | 0,9804 | thu hồi |
+| secp256k1 | `window` (4+4) | 48 | 8 | 50 | 0,3036 | 0,99 | 0,9524 | 505,0 | 0,9793 | thu hồi |
+| P-256 | `msb_zero` | 48 | 8 | 50 | 0,3107 | 0,99 | 0,9524 | 505,1 | 0,9804 | thu hồi |
+| P-256 | `window` (4+4) | 48 | 8 | 50 | 0,3143 | 0,99 | 0,9524 | 505,0 | 0,9793 | thu hồi |
+| P-521 | `msb_zero` | 80 | 9 | 82 | 4,9033 | 0,99 | 0,9716 | 1034,5 | 0,9926 | thu hồi |
+| P-521 | `msb_known` | 80 | 9 | 82 | 4,7853 | 0,99 | 0,9716 | 1034,3 | 0,9910 | thu hồi |
+| secp256k1 | `msb_zero` | 20 | 4 | 22 | 0,0401 | 0,99 | 1,0003 | — | — | **không** thu hồi |
 
 Hai đại lượng `δ` trong bảng **không cùng nghĩa** và được ghi tách bạch. `δ` (LLL) là *tham số thuật toán*: hệ số Lovász mà `LLL.reduction` của fpylll dùng, đọc từ `LLL.DEFAULT_DELTA` chứ không gõ tay. `δ` đo là *hệ số Hermite gốc của cơ sở sau rút gọn*, tính theo định nghĩa `‖b‖ = δ^dim · det(L)^(1/dim)` với `det(L) = n^(2m+1)·beff²` (công thức này được kiểm bằng định thức tính đúng bằng phép khử Bareiss trên đường cong toy). Ở các ca thu hồi được, vector cơ sở ngắn nhất **không phải** vector khoá mà là vector cấu trúc `±n·beff·e_m` (sinh từ hệ số `d = n`, `e = 0`; có test khoá lại), nên `δ` đo mô tả *cấu trúc lattice* chứ không phải chất lượng LLL, và không so sánh được với con số ~1,02 quen thuộc của lattice ngẫu nhiên. Cột `‖hàng khoá‖` và `δ` hàng khoá mới cho biết vector khoá nằm thấp hơn `det(L)^(1/dim)` bao nhiêu. Dòng cuối là ca **thất bại có chủ đích** (20 chữ ký cho độ thiên lệch 4 bit): không có candidate nào được xác minh, các trường khoá để `null` chứ không điền 0, và `δ` đo được 1,0003 — bảng vì vậy không chỉ gồm các ca đẹp. Điều còn thiếu ở Track E là đối chiếu độc lập với một công cụ ngoài (ví dụ SageMath); các con số trên đều từ `fpylll` và bộ ký của lab.
 
@@ -160,7 +160,7 @@ Hai đại lượng `δ` trong bảng **không cùng nghĩa** và được ghi t
 
 Đề bài yêu cầu một host **Linux x86_64** có ghim nhân và tắt turbo để đo trung thực mức ~300 ns của CVE. Host dùng ở đây là **Linux aarch64** (`Linux 7.0.0-1013-oracle`), bộ đếm thô `clock_gettime(CLOCK_MONOTONIC)` — **không phải** RDTSC (`timer_backend_is_rdtsc = false`) — với độ phân giải **đo được 40,00 ns** (trung vị của các bước tăng nhỏ nhất quan sát được, đo trong C), không ghim nhân, không kiểm soát turbo. Lý do được ghi nguyên văn trong `probe.json` và `environment.json`: *"Linux/aarch64: not Linux x86_64; timer resolution ~40.00 ns, no core pinning/turbo control"* ⇒ `host_suitable_for_cve_timing = false`.
 
-Có hai đợt đo trong ngày 18/12/2026, và báo cáo phân biệt rõ vì chúng khác nhau về cả artifact lẫn mục đích. Đợt thứ nhất là **vòng lặp đề bài** (`make cycle TRACK=F`: `evidence/cycles/F-20261218T101608Z/` cùng hai run phía), đo 400 vết trên probe tổng hợp. Đợt thứ hai là lần đo bằng chứng đầy đủ (`lab.track_f.experiments.evidence_run`), mọi số đọc từ artifact `runs/track-f/20261218T091340Z/` (bản biên tập đi kèm repo: `evidence/track-f/20261218T091340Z/`) và được ghi lại trong `docs/experiments/track-f.md`; probe của pipeline lab biên dịch bằng `gcc (Debian 12.2.0-14+deb12u1) 12.2.0` trong container `ecclab/lab`, và một probe biên dịch bằng GCC 13.3.0 của chính host (chạy ngoài container) cho **cùng** backend và **cùng** độ phân giải 40,00 ns. Lượng tử hoá của bộ đếm lộ rõ trong dữ liệu: 400 vết, min 1960 ns, max 4000 ns, `gcd` 40 ns, và 400/400 giá trị là bội số của tick 40 ns (`fraction_multiples_of_tick = 1.0`, ghi dưới dạng **tỉ lệ đo được** chứ không giả định). Thư mục `runs/` bị `.gitignore`; phần commit là `evidence/` và tài liệu `track-f.md`.
+Có hai đợt đo trong ngày 19/12/2026, và báo cáo phân biệt rõ vì chúng khác nhau về cả artifact lẫn mục đích. Đợt thứ nhất là **vòng lặp đề bài** (`make cycle TRACK=F`: `evidence/cycles/F-20261219T033134Z/` cùng hai run phía), đo 400 vết trên probe tổng hợp. Đợt thứ hai là lần đo bằng chứng đầy đủ (`lab.track_f.experiments.evidence_run`), mọi số đọc từ artifact `runs/track-f/20261219T034715Z/` (bản biên tập đi kèm repo: `evidence/track-f/20261219T034715Z/`) và được ghi lại trong `docs/experiments/track-f.md`; probe của pipeline lab biên dịch bằng `gcc (Debian 12.2.0-14+deb12u1) 12.2.0` trong container `ecclab/lab`, và một probe biên dịch bằng GCC 13.3.0 của chính host (chạy ngoài container) cho **cùng** backend và **cùng** độ phân giải 40,00 ns. Lượng tử hoá của bộ đếm lộ rõ trong dữ liệu: 400 vết, min 1960 ns, max 4000 ns, `gcd` 1 ns, và 399/400 giá trị là bội số của tick 40 ns (`fraction_multiples_of_tick = 0.9975`, `all_multiples_of_tick = false`, ghi dưới dạng **tỉ lệ đo được** chứ không giả định). Thư mục `runs/` bị `.gitignore`; phần commit là `evidence/` và tài liệu `track-f.md`.
 
 Adapter OpenSSL của phép đo mức phát hiện chạy trên aarch64 với bộ đếm phần cứng `cntvct_el0` ở 25 MHz (40 ns mỗi tick). Không host nào đạt yêu cầu x86_64.
 
@@ -168,9 +168,9 @@ Vì vậy, đồ án làm ba việc tách biệt: (i) thiết lập **đầy đ�
 
 #### 4.3.2 Probe tổng hợp và hai control
 
-Hai target tổng hợp được dựng trong `lab/track_f/probe/probe.c`: `vuln` (lượng công việc phụ thuộc vào bit bí mật thông qua một nhánh điều kiện) và `ct` (constant-time, cùng lượng công việc cho mọi bit). Probe đo thời gian bằng mã C, chỉ đo vùng target; ước lượng nhỏ nhất trên nhiều lần lặp bên trong được dùng để giảm nhiễu của bộ lập lịch, còn IO và ghi log nằm ngoài vùng đo. Đợt 18/12/2026 đo 400 vết mỗi target (`n = 200` mỗi lớp, `scale = 1000`, `trials = 50`, `seed = 1`).
+Hai target tổng hợp được dựng trong `lab/track_f/probe/probe.c`: `vuln` (lượng công việc phụ thuộc vào bit bí mật thông qua một nhánh điều kiện) và `ct` (constant-time, cùng lượng công việc cho mọi bit). Probe đo thời gian bằng mã C, chỉ đo vùng target; ước lượng nhỏ nhất trên nhiều lần lặp bên trong được dùng để giảm nhiễu của bộ lập lịch, còn IO và ghi log nằm ngoài vùng đo. Đợt 19/12/2026 đo 400 vết mỗi target (`n = 200` mỗi lớp, `scale = 1000`, `trials = 50`); thứ tự lớp là phép trộn cân bằng sinh từ seed của bộ thu thập, nhưng `collection.json` không ghi giá trị seed (nó chỉ nằm trong thư mục truth riêng của run).
 
-Bảng control (đợt 18/12/2026, `analysis.json` và `analysis_ct.json`):
+Bảng control (đợt 19/12/2026, `analysis.json` và `analysis_ct.json`):
 
 | Control | Median bit = 0 | Median bit = 1 | Chênh lệch | So với độ phân giải |
 |---|---|---|---|---|
@@ -179,20 +179,20 @@ Bảng control (đợt 18/12/2026, `analysis.json` và `analysis_ct.json`):
 
 Tín hiệu dương ở cỡ micro-giây, vượt xa độ phân giải của bộ đếm, chứng minh phương pháp đủ nhạy cho câu hỏi đặt ra. Đây là một **tín hiệu hiệu chuẩn tổng hợp**, không phải tái hiện CVE.
 
-Vòng lặp trong `evidence/` (`evidence/track-f/20261218T101607Z/analysis.json`, cùng ngày) cho một con số hơi khác trên cùng target: median 2000 ns và 3960 ns, chênh 1960 ns (≈ 49 lần độ phân giải). Hai lần đo khác nhau một tick ở lớp bit = 0; báo cáo giữ cả hai và không chọn con số nào làm "số đúng".
+Vòng lặp trong `evidence/` (`evidence/track-f/20261219T033133Z/analysis.json`, cùng ngày) cho một con số hơi khác trên cùng target: median 2000 ns và 3960 ns, chênh 1960 ns (≈ 49 lần độ phân giải). Hai lần đo khác nhau một tick ở lớp bit = 0; báo cáo giữ cả hai và không chọn con số nào làm "số đúng".
 
 #### 4.3.3 Thu thập và phân tích
 
 Việc thu thập dùng thứ tự lớp **cân bằng, trộn tất định theo seed** (`order = interleaved`, `order_detail = "balanced classes shuffled deterministically from seed"`) để khử trôi chậm mà không tạo ra một mẫu luân phiên cố định, giữ lại **mọi** vết thô, và chốt quy tắc loại trừ (`ns ≤ 0`) trước khi chạy. Manifest ghi build, host, thời gian, nguồn và thứ tự đo.
 
-Phân tích quyết định phát hiện bằng **cỡ hiệu ứng và khoảng tin cậy trước, p-value sau**. Kết quả của đợt 18/12/2026 (`n = 200` mẫu mỗi lớp, `scale = 1000`):
+Phân tích quyết định phát hiện bằng **cỡ hiệu ứng và khoảng tin cậy trước, p-value sau**. Kết quả của đợt 19/12/2026 (`n = 200` mẫu mỗi lớp, `scale = 1000`):
 
 | Target | Cỡ hiệu ứng | CI của hiệu số median | Mann–Whitney p | Phát hiện |
 |---|---|---|---|---|
-| `vuln` | 2,0 | [2000; 2000] ns (loại 0) | 1,55·10⁻⁷⁷ | **có** |
-| `ct` | 0 | [0; 0] ns | 0,866 | **không** (giới hạn nhạy 40 ns) |
+| `vuln` | 2,0 | [2000; 2000] ns (loại 0) | 1,19·10⁻⁸² | **có** |
+| `ct` | 0 | [0; 0] ns | 0,390 | **không** (giới hạn nhạy 40 ns) |
 
-Kết quả null ở target `ct` được báo cáo kèm giới hạn nhạy: đồ án **không** kết luận "không có rò rỉ" từ `p > 0,05`. Vòng lặp trong `evidence/` cho cùng kết luận với số hơi khác — `vuln`: cỡ hiệu ứng 1,96, CI [1960; 1960] ns, p ≈ 3,5·10⁻⁷⁸; `ct`: p ≈ 0,21 — và báo cáo giữ cả hai lần đo.
+Kết quả null ở target `ct` được báo cáo kèm giới hạn nhạy: đồ án **không** kết luận "không có rò rỉ" từ `p > 0,05`. Vòng lặp trong `evidence/` cho cùng kết luận với số hơi khác — `vuln`: cỡ hiệu ứng 1,96, CI [1960; 1960] ns, p ≈ 9,6·10⁻⁷⁹; `ct`: p ≈ 0,36 — và báo cáo giữ cả hai lần đo.
 
 **FP/FN trên tập holdout tách riêng.** Các chỉ số dưới đây **không phải in-sample**: `lab/track_f/holdout.py` chia theo thứ tự thu thập — nửa đầu là **train** (học ngưỡng), nửa sau là **holdout** (chấm điểm). Nhãn của nửa holdout không bao giờ được đưa cho bộ học ngưỡng (`holdout_labels_used_for_threshold = false`), và có test lật toàn bộ nhãn holdout để kiểm ngưỡng **không đổi** (`lab/tests/test_track_f_holdout.py`).
 
@@ -200,12 +200,12 @@ Kết quả null ở target `ct` được báo cáo kèm giới hạn nhạy: đ
 |---|---|---|---|---|---|---|---|---|
 | `vuln` | không nhãn (2 cụm, chiều cố định) | 2960 ns | 200 / 200 | 103 / 97 | **0,0** | **0,0** | **1,0** ([0,981; 1,0]) | có |
 | `vuln` | nhãn train (trung vị hai lớp) | 2960 ns | 200 / 200 | 103 / 97 | 0,0 | 0,0 | 1,0 | có |
-| `ct` | không nhãn | 3940 ns | 200 / 200 | 103 / 97 | 0,990 | 0,010 | **0,485** ([0,417; 0,554]) | không |
-| `ct` | nhãn train | 3960 ns | 200 / 200 | 103 / 97 | 0,990 | 0,010 | 0,485 | không |
+| `ct` | không nhãn | 3940 ns | 200 / 200 | 103 / 97 | 0,981 | 0,010 | **0,49** ([0,422; 0,559]) | không |
+| `ct` | nhãn train | 3960 ns | 200 / 200 | 103 / 97 | 0,981 | 0,010 | 0,49 | không |
 
-Nguồn: `holdout.json`, `analysis.json`, `analysis_ct.json` của đợt 18/12/2026; các tệp này nằm trong `evidence/track-f/20261218T091340Z/` (bản biên tập đi kèm repo) và `runs/track-f/20261218T091340Z/` (bản gốc trên host đo); số liệu được ghi lại trong `docs/experiments/track-f.md`.
+Nguồn: `holdout.json`, `analysis.json`, `analysis_ct.json` của đợt 19/12/2026; các tệp này nằm trong `evidence/track-f/20261219T034715Z/` (bản biên tập đi kèm repo) và `runs/track-f/20261219T034715Z/` (bản gốc trên host đo); số liệu được ghi lại trong `docs/experiments/track-f.md`.
 
-Bảng null của `ct` phải đọc đúng cách, nếu không sẽ bị hiểu ngược. Hai lớp của target hằng số-thời-gian có **cùng** median (3960 ns, CI [0; 0]) nên ngưỡng rơi vào đúng một cụm và bộ phân loại dự đoán bit 1 cho **198/200** vết của holdout (`tp = 96, fp = 102, tn = 1, fn = 1`) ⇒ FP ≈ 1, FN ≈ 0 và accuracy ≈ tỉ lệ lớp (0,485). Đó là **hành vi thoái hoá của một kênh không có tín hiệu**, không phải một cảnh báo giả: verdict phát hiện vẫn là `not_detected` và cổng HNP vẫn đóng. Ngược lại, ở `vuln` bộ phân loại đạt accuracy 1,0 với CI loại 0, nên ngưỡng 0,9 của cổng kiểm chứng được vượt qua. Các số in-sample trên nửa train (`0,0 / 0,0 / 1,0` ở `vuln`; `1,0 / 0,0097 / 0,51` ở `ct`) chỉ được giữ để đối chiếu, không phải kết quả báo cáo.
+Bảng null của `ct` phải đọc đúng cách, nếu không sẽ bị hiểu ngược. Hai lớp của target hằng số-thời-gian có **cùng** median (3960 ns, CI [0; 0]) nên ngưỡng rơi vào đúng một cụm và bộ phân loại dự đoán bit 1 cho **197/200** vết của holdout (`tp = 96, fp = 101, tn = 2, fn = 1`) ⇒ FP ≈ 0,98, FN ≈ 0,01 và accuracy ≈ tỉ lệ lớp (0,49). Đó là **hành vi thoái hoá của một kênh không có tín hiệu**, không phải một cảnh báo giả: verdict phát hiện vẫn là `not_detected` và cổng HNP vẫn đóng. Ngược lại, ở `vuln` bộ phân loại đạt accuracy 1,0 với CI loại 0, nên ngưỡng 0,9 của cổng kiểm chứng được vượt qua. Các số in-sample trên nửa train (`0,0 / 0,0 / 1,0` ở `vuln`; `0,979 / 0,029 / 0,51` ở `ct`) chỉ được giữ để đối chiếu, không phải kết quả báo cáo.
 
 #### 4.3.4 Nối timing vào HNP: cổng kiểm chứng
 
@@ -218,13 +218,13 @@ Bộ dịch (translator) hoạt động theo một cổng kiểm chứng nghiêm
 3. Dự đoán phải khớp với bit thật trên một tập holdout với độ chính xác tối thiểu 0,9 thì mới được coi là rò rỉ `nonce_msb`.
 4. Chỉ khi đó, các chữ ký được dự đoán có dải bit cao bằng 0 mới được đưa vào lattice HNP của Track E (`lab.track_e.recover_msb`), và khóa được khôi phục từ **chính các bit dự đoán từ timing** (`timing_threaded = true`).
 
-Trên artifact 18/12/2026, cổng cho hai kết quả đối lập đúng như thiết kế: `vuln` ⇒ `quantity = nonce_msb`, `validated = true`, `holdout_accuracy = 1,0`, ngưỡng 2960 ns, 200 train / 200 holdout; `ct` ⇒ `unverified`, `validated = false`, `holdout_accuracy = 0,485` ⇒ cổng đóng.
+Trên artifact 19/12/2026, cổng cho hai kết quả đối lập đúng như thiết kế: `vuln` ⇒ `quantity = nonce_msb`, `validated = true`, `holdout_accuracy = 1,0`, ngưỡng 2960 ns, 200 train / 200 holdout; `ct` ⇒ `unverified`, `validated = false`, `holdout_accuracy = 0,49` ⇒ cổng đóng.
 
 Nếu rò rỉ không được xác minh, hoặc bị đảo chiều, cổng đóng lại và kết luận dừng ở `detection_only`. Các vết constant-time không dự đoán được sẽ trượt bước xác minh và ở lại trạng thái đóng. Toàn bộ chuỗi này là **tổng hợp**: tín hiệu thời gian là một nhánh điều kiện đã hiệu chuẩn, không phải kênh CVE thật.
 
 #### 4.3.5 Âm tính đối chứng trên số học P-256 thật
 
-Một kết quả null trên target tổng hợp `ct` luôn bị đặt câu hỏi: không thấy tín hiệu vì không có rò rỉ, hay vì pipeline mất nhạy? Đợt 18/12/2026 trả lời bằng một âm tính đối chứng trên **phép nhân vô hướng thật `k·G` trên P-256**, dùng chính pipeline đo đó.
+Một kết quả null trên target tổng hợp `ct` luôn bị đặt câu hỏi: không thấy tín hiệu vì không có rò rỉ, hay vì pipeline mất nhạy? Đợt 19/12/2026 trả lời bằng một âm tính đối chứng trên **phép nhân vô hướng thật `k·G` trên P-256**, dùng chính pipeline đo đó.
 
 Thiết lập: đường cong lấy từ `lab/common/curves.py::load_d1()`, nonce do pipeline chọn nên **bit lớp chính là MSB nonce**; vùng đo chỉ gồm phép nhân vô hướng, còn phần ghép `r`, `s` và hashing nằm ngoài vùng đo. Backend là libcrypto **OpenSSL 3.0.22** của container (không phải bản build CVE 3.0.15/3.0.16), với hai implementation:
 
@@ -235,18 +235,18 @@ Thiết lập: đường cong lấy từ `lab/common/curves.py::load_d1()`, nonc
 
 | Phân phối nonce | Backend | median lớp 0 / lớp 1 | chênh | CI chênh median | p | detected | Holdout: acc (CI 95 %) / FP / FN | Cổng |
 |---|---|---|---|---|---|---|---|---|
-| bit lớp = đúng MSB nonce (`zero_msb_bits = 1`) | `ct` | 107 201 / 107 201 ns | 0 ns | [−39,0; 39,5] | 0,476 | không (giới hạn nhạy 78,5 ns) | 0,50 ([0,404; 0,596]) / 0,469 / 0,529 | `unverified` |
-| bit lớp = đúng MSB nonce | `nct` | 494 983,5 / 498 363 ns | 3 379,5 ns | [−239,5; 7 761,0] | 0,0134 | không (giới hạn nhạy 8 000,5 ns) | 0,55 ([0,452; 0,644]) / 0,510 / 0,392 | `unverified` |
-| lớp 0 = nonce có 128 bit đỉnh bằng 0 | `ct` | 107 200 / 107 201 ns | 1 ns | [0,0; 1,0] | 0,121 | không (giới hạn nhạy 40 ns) | 0,54 ([0,443; 0,634]) / 0,694 / 0,235 | `unverified` |
-| lớp 0 = nonce có 128 bit đỉnh bằng 0 | `nct` | 247 581,5 / 496 343,5 ns | 248 762 ns | [245 281,0; 252 922,5] | 2,56·10⁻³⁴ | **có** | 1,0 ([0,963; 1,0]) / 0,0 / 0,0 | `nonce_msb` (validated) |
+| bit lớp = đúng MSB nonce (`zero_msb_bits = 1`) | `ct` | 107 200 / 107 200 ns | 0 ns | [−1,0; 1,0] | 0,786 | không (giới hạn nhạy 40 ns) | 0,51 ([0,413; 0,606]) / 0,694 / 0,294 | `unverified` |
+| bit lớp = đúng MSB nonce | `nct` | 494 924 / 498 183,5 ns | 3 259,5 ns | [−180,0; 7 919,5] | 0,0109 | không (giới hạn nhạy 8 099,5 ns) | 0,54 ([0,443; 0,634]) / 0,551 / 0,373 | `unverified` |
+| lớp 0 = nonce có 128 bit đỉnh bằng 0 | `ct` | 107 200 / 107 200 ns | 0 ns | [0,0; 20,5] | 0,0553 | không (giới hạn nhạy 40 ns) | 0,54 ([0,443; 0,634]) / 0,592 / 0,333 | `unverified` |
+| lớp 0 = nonce có 128 bit đỉnh bằng 0 | `nct` | 247 501 / 496 163 ns | 248 662 ns | [245 462,5; 252 961,0] | 2,56·10⁻³⁴ | **có** | 1,0 ([0,963; 1,0]) / 0,0 / 0,0 | `nonce_msb` (validated) |
 
-Nguồn: `p256_control.json` của đợt 18/12/2026 (artifact trong `runs/`, số liệu ghi lại trong `docs/experiments/track-f.md`).
+Nguồn: `p256_control.json` của đợt 19/12/2026 (artifact trong `runs/`, số liệu ghi lại trong `docs/experiments/track-f.md`).
 
 Ba kết luận đọc được từ bảng:
 
 1. Implementation P-256 đúng (constant-time) **không cho tín hiệu phân biệt** trên cùng pipeline, kể cả khi hai lớp nonce khác nhau tới 128 bit độ dài. Đây chính là âm tính đối chứng.
-2. Cùng pipeline đó **vẫn phát hiện** chênh timing thật trên số học P-256 khi implementation không constant-time (`nct`, 128 bit): chênh median 248 762 ns, CI loại 0, p = 2,56·10⁻³⁴, holdout accuracy 1,0, FP/FN = 0,0/0,0 ⇒ kết quả null ở các dòng `ct` **không** phải do pipeline mất nhạy.
-3. Ở mức một bit MSB, implementation naive **cũng** không bị phát hiện: chênh median 3 379,5 ns nhưng CI [−239,5; 7 761,0] chứa 0 và giới hạn nhạy là 8 000,5 ns, tức nhiễu do số bit bật của nonce lấn át chênh một bit. Đây là **kết quả null trung thực của pipeline ở cỡ mẫu này**, không phải bằng chứng rằng implementation naive "không rò".
+2. Cùng pipeline đó **vẫn phát hiện** chênh timing thật trên số học P-256 khi implementation không constant-time (`nct`, 128 bit): chênh median 248 662 ns, CI loại 0, p = 2,56·10⁻³⁴, holdout accuracy 1,0, FP/FN = 0,0/0,0 ⇒ kết quả null ở các dòng `ct` **không** phải do pipeline mất nhạy.
+3. Ở mức một bit MSB, implementation naive **cũng** không bị phát hiện: chênh median 3 259,5 ns nhưng CI [−180,0; 7 919,5] chứa 0 và giới hạn nhạy là 8 099,5 ns, tức nhiễu do số bit bật của nonce lấn át chênh một bit. Đây là **kết quả null trung thực của pipeline ở cỡ mẫu này**, không phải bằng chứng rằng implementation naive "không rò".
 
 Kiểm tra tính đúng của backend đi kèm cùng artifact: 200/200 điểm `x(k·G)` khớp với `lab/common/ec.py::mul` (toạ độ affine, độc lập với libcrypto), hai backend cho cùng điểm trên mọi nonce, và 6/6 chữ ký ECDSA ghép từ `r` đo được xác minh hợp lệ. Nonce là bí mật của thí nghiệm nên không nằm trong artifact (chỉ có `nonces_sha256`); chúng nằm ở `runtime/truth/track-f-p256/`.
 
@@ -269,7 +269,7 @@ Phép đo chuẩn ở mức ~300 ns trên host Linux x86_64 có ghim nhân và t
 
 #### 4.3.7 Hai mức kết luận
 
-Bản constant-time được đo lại trên cùng host và cùng ngân sách, và báo cáo **hai mức độc lập** (`fixed_retest.json`, 18/12/2026):
+Bản constant-time được đo lại trên cùng host và cùng ngân sách, và báo cáo **hai mức độc lập** (`fixed_retest.json`, 19/12/2026):
 
 | Mức | Kết quả |
 |---|---|
@@ -336,7 +336,7 @@ Bảng "Vòng lặp đề bài" ở đầu chương liệt kê các run `cycle` 
 
 Verdict có bốn giá trị: `fixed_verified` (tấn công thành công ở bản lỗi và bị chặn sau khi đổi tham số), `not_fixed` (tấn công vẫn thành công sau khi đổi), `attack_never_worked` (tấn công không thành công ngay từ bản lỗi, nên không chứng minh được điều gì về bản vá) và `inconclusive` (một phía không chạy hoàn tất — ví dụ solver hết thời gian hoặc crash). Quy tắc `inconclusive` được thêm vào sau khi đánh giá độc lập phát hiện rằng kết quả `inconclusive` của solver trước đó bị gộp vào `blocked`/`not_recovered`, dẫn tới verdict `fixed_verified` ngay cả khi phía sau chưa chạy xong.
 
-Bằng chứng từ phiên 18/12/2026 (bốn vòng lặp chạy lại trên cây làm việc cuối cùng; bản biên tập trong `evidence/cycles/*/cycle.json`) cho thấy cả bốn track đều đạt `fixed_verified`: D chuyển từ `recovered` sang `blocked` với 111 truy vấn oracle; E từ `recovered` sang `blocked` với 10 chữ ký; F từ `detected` sang `not_detected` với 400 mẫu trên probe tổng hợp; G từ `accepted_invalid` sang `enforced` với 6 fixture. Manifest của mỗi lần chạy ghi đúng `curve` và `build` của thứ bị tấn công — ví dụ với F là `lab/track_f/probe/probe.c` cùng giá trị `timing.build` — chứ không dùng nhãn chung chung.
+Bằng chứng từ phiên 19/12/2026 (bốn vòng lặp chạy lại trên cây làm việc cuối cùng; bản biên tập trong `evidence/cycles/*/cycle.json`) cho thấy cả bốn track đều đạt `fixed_verified`: D chuyển từ `recovered` sang `blocked` với 111 truy vấn oracle; E từ `recovered` sang `blocked` với 10 chữ ký; F từ `detected` sang `not_detected` với 400 mẫu trên probe tổng hợp; G từ `accepted_invalid` sang `enforced` với 6 fixture. Manifest của mỗi lần chạy ghi đúng `curve` và `build` của thứ bị tấn công — ví dụ với F là `lab/track_f/probe/probe.c` cùng giá trị `timing.build` — chứ không dùng nhãn chung chung.
 
 Cần nhấn mạnh điều mà vòng lặp này **không** chứng minh. Nó chứng minh rằng thay đổi đúng một tham số cấu hình làm cùng một cuộc tấn công chuyển từ thành công sang thất bại, trên cùng một bộ solver, corpus, seed và ngân sách. Nó không chứng minh rằng bản vá an toàn trước mọi cuộc tấn công khác, cũng không chứng minh rằng hệ thống đã sẵn sàng cho sản xuất.
 
@@ -354,6 +354,6 @@ Nguyên tắc chung khi đọc bảng này là: hai con số chỉ so sánh đư
 
 Bốn track tấn công của đồ án có một cấu trúc chung: mỗi track xác định một mô hình kẻ tấn công tường minh, dựng một target có lỗi và một target đã vá trên cùng một dây chuyền, đo bằng số liệu có khoảng tin cậy, giữ lại mọi thất bại, và để một evaluator độc lập xác minh bằng toán.
 
-Kết quả định lượng đạt được là: Track D khôi phục đầy đủ khoá tĩnh của receiver trên đường cong toy với 111 truy vấn oracle và bị chặn hoàn toàn bởi một bước kiểm tra điểm; Track E khôi phục khoá ECDSA từ nonce thiên lệch với tỉ lệ thành công 1,00 trên các cấu hình đủ dữ liệu và 0,00 trên các control âm, đồng thời khôi phục được khoá P-521 thật trên đường cong thật bằng LLL có recentering; Track F phát hiện rò rỉ trên probe tổng hợp với cỡ hiệu ứng 1,96 và khoảng tin cậy loại 0 — số của vòng lặp `evidence/track-f/20261218T101607Z/analysis.json`, còn lần đo bằng chứng đầy đủ `evidence/track-f/20261218T091340Z/analysis.json` cho 2,0 (mục 4.3.2–4.3.3) — không phát hiện trên bản constant-time, và ghi nhận một kết quả null ở mức phát hiện trên cặp OpenSSL thật; Track G đóng khoảng trống high-s mà không gây hồi quy, và chứng minh bằng bằng chứng on-chain rằng một chữ ký hợp lệ về toán không tạo ra thay đổi trạng thái thứ hai. Các con số của Track F gắn với từng lần đo — mỗi lần tái sinh bộ bằng chứng lại cho một giá trị khác — nên báo cáo dẫn artifact cụ thể chứ không nêu một con số chung.
+Kết quả định lượng đạt được là: Track D khôi phục đầy đủ khoá tĩnh của receiver trên đường cong toy với 111 truy vấn oracle và bị chặn hoàn toàn bởi một bước kiểm tra điểm; Track E khôi phục khoá ECDSA từ nonce thiên lệch với tỉ lệ thành công 1,00 trên các cấu hình đủ dữ liệu và 0,00 trên các control âm, đồng thời khôi phục được khoá P-521 thật trên đường cong thật bằng LLL có recentering; Track F phát hiện rò rỉ trên probe tổng hợp với cỡ hiệu ứng 1,96 và khoảng tin cậy loại 0 — số của vòng lặp `evidence/track-f/20261219T033133Z/analysis.json`, còn lần đo bằng chứng đầy đủ `evidence/track-f/20261219T034715Z/analysis.json` cho 2,0 (mục 4.3.2–4.3.3) — không phát hiện trên bản constant-time, và ghi nhận một kết quả null ở mức phát hiện trên cặp OpenSSL thật; Track G đóng khoảng trống high-s mà không gây hồi quy, và chứng minh bằng bằng chứng on-chain rằng một chữ ký hợp lệ về toán không tạo ra thay đổi trạng thái thứ hai. Các con số của Track F gắn với từng lần đo — mỗi lần tái sinh bộ bằng chứng lại cho một giá trị khác — nên báo cáo dẫn artifact cụ thể chứ không nêu một con số chung.
 
 Những gì chưa đạt được cũng rõ ràng như những gì đã đạt. Phép đo timing chuẩn trên host x86_64 có ghim nhân vẫn chưa được thực hiện (mục 4.3.6). Bảng hồ sơ lattice của Track E chưa có đối chiếu độc lập với một công cụ ngoài (ví dụ SageMath): mọi con số đến từ `fpylll` và bộ ký của lab. Nhánh CRT trên receiver P-256 thật đã chạy (mục 4.1.4) nhưng mới phủ 84,118 bit trên 256, nên `d` vẫn `null` và khôi phục đầy đủ đòi hỏi modulus ≥ `n`. Các hạng mục còn mở được đánh dấu bằng marker `<!-- PENDING:... -->` ngay tại chỗ chúng thuộc về, và được liệt kê đầy đủ ở phụ lục. Ngược lại, ba hạng mục từng được ghi là chưa làm nay đã có số đo: sweep theo số chữ ký `N` (mục 4.2.5), bảng thời gian/chiều/`δ` của lattice theo từng mô hình rò rỉ (mục 4.2.5) và CRT trên receiver P-256 thật (mục 4.1.4); đánh giá FP/FN trên tập holdout tách riêng của Track F có ở mục 4.3.3 và âm tính đối chứng trên số học P-256 thật ở mục 4.3.5.

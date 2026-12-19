@@ -1,13 +1,13 @@
 {
   "schema": "ecc-ra/evidence-index/1",
-  "git_commit": "05d97b0ae8dd4831a8c4548c7adc38c440cc6e22",
+  "git_commit": "d756ad16b4a1d32c5c4088769f6ccf8a7a7732d3",
   "git_commit_source": "env GIT_COMMIT",
-  "extracted_at": "2026-12-18T22:34:39Z",
+  "extracted_at": "2026-12-19T05:09:41Z",
   "source_root": "runs",
   "selection": "cycle m\u1edbi nh\u1ea5t theo t\u00ean c\u1ee7a m\u1ed7i track D/E/F/G + hai run ph\u00eda c\u1ee7a n\u00f3 + sweep N P-521 m\u1edbi nh\u1ea5t + sweep Q Track D m\u1edbi nh\u1ea5t + l\u01b0\u1edbi E05 Track E m\u1edbi nh\u1ea5t + h\u1ed3 s\u01a1 lattice Track E m\u1edbi nh\u1ea5t + b\u1eb1ng ch\u1ee9ng Track F c\u1ee7a run kh\u00f4ng c\u00f3 manifest m\u1edbi nh\u1ea5t + stdout th\u00f4 c\u1ee7a c\u00e1c CVE reproduction",
-  "source_runs_git_commit": "61bb18ae2eb324b88cd77fef04bc2dde47943ad8",
-  "source_runs_git_commit_basis": "environment.json c\u1ee7a runs/D-20261218T101602Z-b93bd6 (runner Track D ghi git_commit l\u00fac ch\u1ea1y)",
-  "schema_validated": false,
+  "source_runs_git_commit": "2b6c806f2f6e7e8b99de9fafbd7b27209c3af20d",
+  "source_runs_git_commit_basis": "environment.json c\u1ee7a runs/D-20261219T033128Z-d074dd (runner Track D ghi git_commit l\u00fac ch\u1ea1y)",
+  "schema_validated": true,
   "entries": [
     {
       "path": "cve/CVE-2015-7940/bcprov-1.50.stdout.json",
@@ -94,12 +94,12 @@
       "note": "stdout th\u00f4 c\u1ee7a b\u1ea3n d\u1ef1ng th\u1eadt (CVE reproduction), kh\u00f4ng ph\u1ea3i b\u1ea3n sao t\u1eeb runs/"
     },
     {
-      "path": "cycles/D-20261218T101604Z/cycle.json",
+      "path": "cycles/D-20261219T033130Z/cycle.json",
       "kind": "artifact",
-      "source": "runs/cycles/D-20261218T101604Z/cycle.json",
-      "source_sha256": "ae0d2bf1d19a9cb35832815cfc15e54bbc856a02d26c3131a1e1f0ecf630aedc",
+      "source": "runs/cycles/D-20261219T033130Z/cycle.json",
+      "source_sha256": "dce6a60e068354f6008e176529376b78af986488da1b916062a212aae71d4a7b",
       "source_size": 967,
-      "sha256": "45480045c35e78ed0c70da88df0a4123c92bd9ebed7916fd1107468c78b54ebe",
+      "sha256": "5baf838bf23f8750cfdac58bb193fb2a90df5a9b63c172216912a2295750206b",
       "size": 963,
       "rewritten": [
         "before.manifest",
@@ -107,31 +107,31 @@
       ]
     },
     {
-      "path": "cycles/D-20261218T101604Z/manifest.json",
+      "path": "cycles/D-20261219T033130Z/manifest.json",
       "kind": "run-manifest",
-      "source": "runs/cycles/D-20261218T101604Z/manifest.json",
-      "source_sha256": "c921e45d7d5fb9c37a90f8ef4ffa37603a0e6f9b5934eb0f7fcb8cd9185226e1",
-      "source_size": 1207,
-      "sha256": "58b2225130aef3baac5346ad56b8c047c3848c70453ad13a52af304f55f19f76",
-      "size": 1176,
+      "source": "runs/cycles/D-20261219T033130Z/manifest.json",
+      "source_sha256": "cf94edf1eeb45dbdcc5b19ad702ca6bb2675a0a4c2ddb64707548c21ea8b576b",
+      "source_size": 1195,
+      "sha256": "92161e23b6784f765136d31768bc3626ccbb51fae5b006a0bf92246d032837ce",
+      "size": 1164,
       "rewritten": [
         "artifacts[].relative_path",
         "artifacts[].sha256",
         "artifacts[].size"
       ],
-      "run_id": "D-20261218T101604Z-5fbcd8",
+      "run_id": "D-20261219T033130Z-3065da",
       "track": "D",
       "profile": "cycle",
       "outcome": "fixed_verified",
-      "created_at": "2026-12-18T10:16:04.787569+00:00"
+      "created_at": "2026-12-19T03:31:30Z"
     },
     {
-      "path": "cycles/E-20261218T101606Z/cycle.json",
+      "path": "cycles/E-20261219T033132Z/cycle.json",
       "kind": "artifact",
-      "source": "runs/cycles/E-20261218T101606Z/cycle.json",
-      "source_sha256": "8307a774a852a2892bec152a8f429a51a303eea449945e2ec22897b5de0d4f0e",
+      "source": "runs/cycles/E-20261219T033132Z/cycle.json",
+      "source_sha256": "2a79d4ca50ea1fbfbae435bacaebf6e4f88fdd825647dedeb719449f56461a79",
       "source_size": 941,
-      "sha256": "e1d49e3a233a57acaabb441eb3a6b1899690c9ea1ee5673af990dccb8452626f",
+      "sha256": "1842d82f7a4612b58f010348d7a8141529164e383b8d8b706d56fc80b38bc497",
       "size": 937,
       "rewritten": [
         "before.manifest",
@@ -139,31 +139,31 @@
       ]
     },
     {
-      "path": "cycles/E-20261218T101606Z/manifest.json",
+      "path": "cycles/E-20261219T033132Z/manifest.json",
       "kind": "run-manifest",
-      "source": "runs/cycles/E-20261218T101606Z/manifest.json",
-      "source_sha256": "584d3012cd6c7d2cc2de21e7e455a991bd61ca4e062b73291677aa68f80389ae",
-      "source_size": 1201,
-      "sha256": "d10b759144580e33a19e37827c634bc4a46bd4ba81e9f2a89b8eede2a8666701",
-      "size": 1170,
+      "source": "runs/cycles/E-20261219T033132Z/manifest.json",
+      "source_sha256": "59b1839459ef52062ad258c8e1bf83960cbd1ed0d2c7369264393d33ee99fcbd",
+      "source_size": 1192,
+      "sha256": "22b5132cf3b5d84c76233ea80d8fc634406abbc8c13982d25e057d7102e19588",
+      "size": 1161,
       "rewritten": [
         "artifacts[].relative_path",
         "artifacts[].sha256",
         "artifacts[].size"
       ],
-      "run_id": "E-20261218T101606Z-037b3e",
+      "run_id": "E-20261219T033132Z-20464b",
       "track": "E",
       "profile": "cycle",
       "outcome": "fixed_verified",
-      "created_at": "2026-12-18T10:16:06.388601+00:00"
+      "created_at": "2026-12-19T03:31:32Z"
     },
     {
-      "path": "cycles/F-20261218T101608Z/cycle.json",
+      "path": "cycles/F-20261219T033134Z/cycle.json",
       "kind": "artifact",
-      "source": "runs/cycles/F-20261218T101608Z/cycle.json",
-      "source_sha256": "4f1f3df7eb1db80efb7146172eeeaa308c980724250642fd782abd37b70c7680",
+      "source": "runs/cycles/F-20261219T033134Z/cycle.json",
+      "source_sha256": "676ff7f1e89f3389f581b745ca2fa0ae74588a3d3d86d5e3bb405adcb5ee5696",
       "source_size": 1000,
-      "sha256": "a654e7ba802f5e5bdd2ca88ab069543411be2369467e3978546744df7b2aec85",
+      "sha256": "a40797b56570da50dba6d1270ad0c805287e57d7428477fe36511ec8e8b3cab3",
       "size": 996,
       "rewritten": [
         "before.manifest",
@@ -171,31 +171,31 @@
       ]
     },
     {
-      "path": "cycles/F-20261218T101608Z/manifest.json",
+      "path": "cycles/F-20261219T033134Z/manifest.json",
       "kind": "run-manifest",
-      "source": "runs/cycles/F-20261218T101608Z/manifest.json",
-      "source_sha256": "3ea97ec112259f7911af46fe41302f1bf3b234a8050fcde06feb0c23d8b211b3",
-      "source_size": 1276,
-      "sha256": "54b5780d085b0823240852b8266b6a5e813a2e4d398a3135089d087f4b9ce0ba",
-      "size": 1244,
+      "source": "runs/cycles/F-20261219T033134Z/manifest.json",
+      "source_sha256": "6e2e828eaac1e59e7538782ed5b91a9e09b97ac227aa380f0dd7d28ad10740f1",
+      "source_size": 1264,
+      "sha256": "2b043743308d3e931a50abcb54814dc8a43ee97215aed0f4beb9487372965dd8",
+      "size": 1232,
       "rewritten": [
         "artifacts[].relative_path",
         "artifacts[].sha256",
         "artifacts[].size"
       ],
-      "run_id": "F-20261218T101608Z-d38838",
+      "run_id": "F-20261219T033134Z-a944b9",
       "track": "F",
       "profile": "cycle",
       "outcome": "fixed_verified",
-      "created_at": "2026-12-18T10:16:08.138535+00:00"
+      "created_at": "2026-12-19T03:31:34Z"
     },
     {
-      "path": "cycles/G-20261218T101610Z/cycle.json",
+      "path": "cycles/G-20261219T033136Z/cycle.json",
       "kind": "artifact",
-      "source": "runs/cycles/G-20261218T101610Z/cycle.json",
-      "source_sha256": "73393395c083a3f9e4fa4f87a8c1620bc55579381f6e420d475cf6319adf396c",
+      "source": "runs/cycles/G-20261219T033136Z/cycle.json",
+      "source_sha256": "b44e859371630c9bd2d6c2cc93f56894cb1018a19c0bcd8236fe7244d9a4070f",
       "source_size": 1069,
-      "sha256": "e18b155bec6a1238b538624b39c3bb49d5cd67ee97184979e24ae02cec93b4c7",
+      "sha256": "501439cb0cb68e566ff734548a95599695d9e41299f0894bf443ae9be06b2d21",
       "size": 1065,
       "rewritten": [
         "before.manifest",
@@ -203,90 +203,90 @@
       ]
     },
     {
-      "path": "cycles/G-20261218T101610Z/manifest.json",
+      "path": "cycles/G-20261219T033136Z/manifest.json",
       "kind": "run-manifest",
-      "source": "runs/cycles/G-20261218T101610Z/manifest.json",
-      "source_sha256": "c86a8d964dc2ce8bcdc87ea4b190ebfcefd6b0576a0449ba4d1d9017e6624f2e",
-      "source_size": 1261,
-      "sha256": "fe42faee533684f3ba249df1c27c42f2bb29d1b62998f62f733077a337b72eb0",
-      "size": 1230,
+      "source": "runs/cycles/G-20261219T033136Z/manifest.json",
+      "source_sha256": "6b4dca2857dab32331226a56160442d95803a94df968212dcbcec97aa86ec28b",
+      "source_size": 1252,
+      "sha256": "c756baf5e64079e1f8f03a05c4efdeec46ec0e7c14ff33100d0a87826a7669d3",
+      "size": 1221,
       "rewritten": [
         "artifacts[].relative_path",
         "artifacts[].sha256",
         "artifacts[].size"
       ],
-      "run_id": "G-20261218T101610Z-fcfcb5",
+      "run_id": "G-20261219T033136Z-297770",
       "track": "G",
       "profile": "cycle",
       "outcome": "fixed_verified",
-      "created_at": "2026-12-18T10:16:10.761496+00:00"
+      "created_at": "2026-12-19T03:31:36Z"
     },
     {
-      "path": "track-d/20261218T101603Z/comparison.json",
+      "path": "track-d/20261219T033129Z/comparison.json",
       "kind": "artifact",
-      "source": "runs/track-d/20261218T101603Z/comparison.json",
-      "source_sha256": "08e5c7ca61260d5450feee3ce7430fccb3253736ebf33c6b69ece69d4d08ce60",
-      "source_size": 379,
-      "sha256": "6f3df4d5f376f499b92f328645b797b843d498bd5ab70c7797e714833dba2e3c",
-      "size": 376,
+      "source": "runs/track-d/20261219T033129Z/comparison.json",
+      "source_sha256": "8de5f602a1788a32439e44a28d4540c7adae4c6347c37905814698c80d35677b",
+      "source_size": 399,
+      "sha256": "6d1fd3406b024f99a56817a07189edf5fb95f8d194ade2a40e9cd707220e16aa",
+      "size": 396,
       "rewritten": [
         "/D_missing_validation/run_dir"
       ]
     },
     {
-      "path": "track-d/20261218T101603Z/manifest.json",
+      "path": "track-d/20261219T033129Z/manifest.json",
       "kind": "run-manifest",
-      "source": "runs/track-d/20261218T101603Z/manifest.json",
-      "source_sha256": "d88604de5bffbe30639ebb5e9a7ae856843a38a8a0e7a36c2b420e599a8f7444",
-      "source_size": 1664,
-      "sha256": "76778f1e36ab5a9cb56f1d0f3e7b5b3b67b4f65ef2445fae2d728ac5ba2d7cc8",
-      "size": 1634,
+      "source": "runs/track-d/20261219T033129Z/manifest.json",
+      "source_sha256": "28fbb6d56edbd2dd38d46e3b84a8f9ab2433b40b235524fcf921e56bd30abe5b",
+      "source_size": 1652,
+      "sha256": "baefdfc1b002d9f20c0e7a6bf66b5df448d30805fa511351a1f833771a625da5",
+      "size": 1622,
       "rewritten": [
         "artifacts[].relative_path",
         "artifacts[].sha256",
         "artifacts[].size"
       ],
-      "run_id": "D-20261218T101603Z-08e5c7",
+      "run_id": "D-20261219T033129Z-8de5f6",
       "track": "D",
       "profile": "D_missing_validation",
       "outcome": "recovered",
-      "created_at": "2026-12-18T10:16:03.701924+00:00"
+      "created_at": "2026-12-19T03:31:29Z"
     },
     {
-      "path": "track-d/20261218T101604Z/comparison.json",
+      "path": "track-d/20261219T033130Z/comparison.json",
       "kind": "artifact",
-      "source": "runs/track-d/20261218T101604Z/comparison.json",
-      "source_sha256": "37e1807ab53834da4ea61e26b7211c9d215f5cd5d6c16ea029850f3f1c94a51c",
-      "source_size": 429,
-      "sha256": "abd9b9077fb5f7d0af081cf1467b5d2ecc134b230110a4c25192c94d21077b48",
-      "size": 426,
+      "source": "runs/track-d/20261219T033130Z/comparison.json",
+      "source_sha256": "2ad0a56854a643b07aa846b40721f31c0e61e58cbf4ae173a6c3ece17ef2f0b9",
+      "source_size": 439,
+      "sha256": "61d92fa06d542f0e03dbb0790c895656fc1f474321064ea08db4d644fd33940a",
+      "size": 436,
       "rewritten": [
         "/fixed/run_dir"
       ]
     },
     {
-      "path": "track-d/20261218T101604Z/manifest.json",
+      "path": "track-d/20261219T033130Z/manifest.json",
       "kind": "run-manifest",
-      "source": "runs/track-d/20261218T101604Z/manifest.json",
-      "source_sha256": "dc535de0aaae558b39b8e4686e9d47a1ce1d986906e46efd70d1b8a17475ad5e",
-      "source_size": 1590,
-      "sha256": "2ba069f3422323c6f6da65ccf590d3ee20c0fcf9f4a24cab937b8b6a49434eb9",
-      "size": 1560,
+      "source": "runs/track-d/20261219T033130Z/manifest.json",
+      "source_sha256": "bc797b1341aadeadd4d7528c22316ed70bed9b9d5bd84f14d661c5f39e44e75f",
+      "source_size": 1578,
+      "sha256": "5dc34c901cd960a32ed7c6caee0b307c17d245436fa2442b75f18f0f4c2a8664",
+      "size": 1548,
       "rewritten": [
         "artifacts[].relative_path",
         "artifacts[].sha256",
         "artifacts[].size"
       ],
-      "run_id": "D-20261218T101604Z-37e180",
+      "run_id": "D-20261219T033130Z-2ad0a5",
       "track": "D",
       "profile": "fixed",
       "outcome": "blocked",
-      "created_at": "2026-12-18T10:16:04.785905+00:00"
+      "created_at": "2026-12-19T03:31:30Z"
     },
     {
-      "path": "track-d/20261218T222138Z/sweep_q.json",
+      "path": "track-d/20261219T033546Z/sweep_q.json",
       "kind": "sweep",
-      "source": "runs/track-d/20261218T222138Z/sweep_q.json",
+      "source": "runs/track-d/20261219T033546Z/sweep_q.json",
       "source_sha256": "6a5fea93b279444a9f44395126fa66f37066af7d6044ffb6278a5603440d4669",
       "source_size": 1186,
       "sha256": "6a5fea93b279444a9f44395126fa66f37066af7d6044ffb6278a5603440d4669",
@@ -296,52 +296,28 @@
       "note": "sweep tham s\u1ed1 Q (ng\u00e2n s\u00e1ch truy v\u1ea5n oracle) c\u1ee7a Track D; kh\u00f4ng \u0111\u1ecdc deploy/profiles/*.yaml n\u00ean kh\u00f4ng c\u00f3 run manifest"
     },
     {
-      "path": "track-e/20261218T091003Z/sweep_n.json",
-      "kind": "sweep",
-      "source": "runs/track-e/20261218T091003Z/sweep_n.json",
-      "source_sha256": "9c54a3264d695033ee014d57ced408dc36cdb372a4bd1cc53eba61304d9a0284",
-      "source_size": 1631,
-      "sha256": "9c54a3264d695033ee014d57ced408dc36cdb372a4bd1cc53eba61304d9a0284",
-      "size": 1631,
-      "rewritten": [],
-      "manifest": null,
-      "note": "sweep tham s\u1ed1 N (kh\u00f4ng \u0111\u1ecdc deploy/profiles/*.yaml n\u00ean kh\u00f4ng c\u00f3 run manifest)"
-    },
-    {
-      "path": "track-e/20261218T094523Z/lattice_profile.json",
-      "kind": "lattice-profile",
-      "source": "runs/track-e/20261218T094523Z/lattice_profile.json",
-      "source_sha256": "c7b160a3197ac24379f680bb0a30ac852fdae6555470b8681063676b4d203ab4",
-      "source_size": 5313,
-      "sha256": "c7b160a3197ac24379f680bb0a30ac852fdae6555470b8681063676b4d203ab4",
-      "size": 5313,
-      "rewritten": [],
-      "manifest": null,
-      "note": "h\u1ed3 s\u01a1 lattice Track E (s\u1ed1 chi\u1ec1u / th\u1eddi gian / \u03b4), sinh b\u1edfi lab.track_e.experiments.lattice_profile"
-    },
-    {
-      "path": "track-e/20261218T101606Z-2/manifest.json",
+      "path": "track-e/20261219T033132Z-2/manifest.json",
       "kind": "run-manifest",
-      "source": "runs/track-e/20261218T101606Z-2/manifest.json",
-      "source_sha256": "1c7731090ed03eae5d109c9e38da1fd9ba9c4587b51fc393a9db56c002ee009e",
-      "source_size": 1579,
-      "sha256": "447bff17cea36c36da035da3c888b3130bb6943634ca374a7392e70c20964ce2",
-      "size": 1547,
+      "source": "runs/track-e/20261219T033132Z-2/manifest.json",
+      "source_sha256": "96114cf4c956edf82dc522e4230b5e2970af5db70c8bc256f7c9c052babc430b",
+      "source_size": 1567,
+      "sha256": "49da21a3abe397b36010b7e77f8c1fbdca82a4b3a6ec2ad6f89a50ec31ae8e9b",
+      "size": 1535,
       "rewritten": [
         "artifacts[].relative_path",
         "artifacts[].sha256",
         "artifacts[].size"
       ],
-      "run_id": "E-20261218T101606Z-5d3512",
+      "run_id": "E-20261219T033132Z-aa8fb0",
       "track": "E",
       "profile": "fixed",
       "outcome": "blocked",
-      "created_at": "2026-12-18T10:16:06.386992+00:00"
+      "created_at": "2026-12-19T03:31:32Z"
     },
     {
-      "path": "track-e/20261218T101606Z-2/sweep.json",
+      "path": "track-e/20261219T033132Z-2/sweep.json",
       "kind": "artifact",
-      "source": "runs/track-e/20261218T101606Z-2/sweep.json",
+      "source": "runs/track-e/20261219T033132Z-2/sweep.json",
       "source_sha256": "7d847fee0f7ea86c0e23f4460bbde8089a2a5fbeb247427bd9090cf78081f55a",
       "source_size": 1322,
       "sha256": "7d847fee0f7ea86c0e23f4460bbde8089a2a5fbeb247427bd9090cf78081f55a",
@@ -349,28 +325,28 @@
       "rewritten": []
     },
     {
-      "path": "track-e/20261218T101606Z/manifest.json",
+      "path": "track-e/20261219T033132Z/manifest.json",
       "kind": "run-manifest",
-      "source": "runs/track-e/20261218T101606Z/manifest.json",
-      "source_sha256": "aa76289d2dbe82b7a5c1b86d99cb44a24c537f6da5e62a5acdf5b5475b64f29e",
-      "source_size": 1629,
-      "sha256": "e9e2fe598e969a019baf7d949586b45ebede94cdf863a90a01a56e1d2a7447c3",
-      "size": 1599,
+      "source": "runs/track-e/20261219T033132Z/manifest.json",
+      "source_sha256": "be6d4c561c2d069b6854adc26f35a089eed1a51af05d3c31429aa209da4cceed",
+      "source_size": 1617,
+      "sha256": "104391bec5d26361d6bc4e4ce92659ecdfacc32993de4572775ffeb468d15f2e",
+      "size": 1587,
       "rewritten": [
         "artifacts[].relative_path",
         "artifacts[].sha256",
         "artifacts[].size"
       ],
-      "run_id": "E-20261218T101606Z-2d8599",
+      "run_id": "E-20261219T033132Z-26c486",
       "track": "E",
       "profile": "E_nonce_bias",
       "outcome": "recovered",
-      "created_at": "2026-12-18T10:16:06.360852+00:00"
+      "created_at": "2026-12-19T03:31:32Z"
     },
     {
-      "path": "track-e/20261218T101606Z/sweep.json",
+      "path": "track-e/20261219T033132Z/sweep.json",
       "kind": "artifact",
-      "source": "runs/track-e/20261218T101606Z/sweep.json",
+      "source": "runs/track-e/20261219T033132Z/sweep.json",
       "source_sha256": "30d829e2a65f18d83ae61e6cf5fd040fe91edeb8dfc3d94c658b92185ff82a81",
       "source_size": 1313,
       "sha256": "30d829e2a65f18d83ae61e6cf5fd040fe91edeb8dfc3d94c658b92185ff82a81",
@@ -378,9 +354,9 @@
       "rewritten": []
     },
     {
-      "path": "track-e/20261218T222034Z/sweep.json",
+      "path": "track-e/20261219T033612Z/sweep.json",
       "kind": "sweep",
-      "source": "runs/track-e/20261218T222034Z/sweep.json",
+      "source": "runs/track-e/20261219T033612Z/sweep.json",
       "source_sha256": "aae91c5f0e8097958510d7057c4714903cd96c3b7e37aff1850cf30a419611b1",
       "source_size": 2118,
       "sha256": "aae91c5f0e8097958510d7057c4714903cd96c3b7e37aff1850cf30a419611b1",
@@ -390,57 +366,159 @@
       "note": "l\u01b0\u1edbi E05 (model \u00d7 curve \u00d7 s\u1ed1 ch\u1eef k\u00fd) c\u1ee7a Track E; kh\u00f4ng \u0111\u1ecdc deploy/profiles/*.yaml n\u00ean kh\u00f4ng c\u00f3 run manifest"
     },
     {
-      "path": "track-f/20261218T091340Z/analysis.json",
-      "kind": "track-f-evidence",
-      "source": "runs/track-f/20261218T091340Z/analysis.json",
-      "source_sha256": "d6f5ee519cccea421511cd4b1128c57052d944c38b51f422c43e13cb906cd20f",
-      "source_size": 1627,
-      "sha256": "d6f5ee519cccea421511cd4b1128c57052d944c38b51f422c43e13cb906cd20f",
-      "size": 1627,
+      "path": "track-e/20261219T034636Z/sweep_n.json",
+      "kind": "sweep",
+      "source": "runs/track-e/20261219T034636Z/sweep_n.json",
+      "source_sha256": "9c54a3264d695033ee014d57ced408dc36cdb372a4bd1cc53eba61304d9a0284",
+      "source_size": 1631,
+      "sha256": "9c54a3264d695033ee014d57ced408dc36cdb372a4bd1cc53eba61304d9a0284",
+      "size": 1631,
       "rewritten": [],
       "manifest": null,
-      "note": "b\u1eb1ng ch\u1ee9ng Track F (holdout FP/FN + \u0111\u1ed1i ch\u1ee9ng P-256) c\u1ee7a run kh\u00f4ng c\u00f3 manifest"
+      "note": "sweep tham s\u1ed1 N (kh\u00f4ng \u0111\u1ecdc deploy/profiles/*.yaml n\u00ean kh\u00f4ng c\u00f3 run manifest)"
     },
     {
-      "path": "track-f/20261218T091340Z/analysis_ct.json",
-      "kind": "track-f-evidence",
-      "source": "runs/track-f/20261218T091340Z/analysis_ct.json",
-      "source_sha256": "bdb0ae1c2dc1676ab863a70526ff46d614bb1ad8d1b0fdb46f10676c83e7c15c",
-      "source_size": 1750,
-      "sha256": "bdb0ae1c2dc1676ab863a70526ff46d614bb1ad8d1b0fdb46f10676c83e7c15c",
-      "size": 1750,
+      "path": "track-e/20261219T034702Z/lattice_profile.json",
+      "kind": "lattice-profile",
+      "source": "runs/track-e/20261219T034702Z/lattice_profile.json",
+      "source_sha256": "ec519a1fa1b6dae71007dfe3c88c70631c9a81fafca6ba44eb02d32278ff85c9",
+      "source_size": 5874,
+      "sha256": "ec519a1fa1b6dae71007dfe3c88c70631c9a81fafca6ba44eb02d32278ff85c9",
+      "size": 5874,
       "rewritten": [],
       "manifest": null,
-      "note": "b\u1eb1ng ch\u1ee9ng Track F (holdout FP/FN + \u0111\u1ed1i ch\u1ee9ng P-256) c\u1ee7a run kh\u00f4ng c\u00f3 manifest"
+      "note": "h\u1ed3 s\u01a1 lattice Track E (s\u1ed1 chi\u1ec1u / th\u1eddi gian / \u03b4), sinh b\u1edfi lab.track_e.experiments.lattice_profile"
     },
     {
-      "path": "track-f/20261218T091340Z/collection.json",
-      "kind": "track-f-evidence",
-      "source": "runs/track-f/20261218T091340Z/collection.json",
-      "source_sha256": "a19f45b62e6b7ae468785f794eafbfdf9d7715140f97701ea6e7a519b11e90d1",
+      "path": "track-f/20261219T033133Z/analysis.json",
+      "kind": "artifact",
+      "source": "runs/track-f/20261219T033133Z/analysis.json",
+      "source_sha256": "a3f042facf5f39e77cc43398714fde6cc52a34dd7f1eddf04116eeb531d02952",
+      "source_size": 1628,
+      "sha256": "a3f042facf5f39e77cc43398714fde6cc52a34dd7f1eddf04116eeb531d02952",
+      "size": 1628,
+      "rewritten": []
+    },
+    {
+      "path": "track-f/20261219T033133Z/collection.json",
+      "kind": "artifact",
+      "source": "runs/track-f/20261219T033133Z/collection.json",
+      "source_sha256": "72db318099951df8983e9316f928548c455bb1b88651b8fe3baf651c3b549109",
       "source_size": 450,
-      "sha256": "a19f45b62e6b7ae468785f794eafbfdf9d7715140f97701ea6e7a519b11e90d1",
+      "sha256": "72db318099951df8983e9316f928548c455bb1b88651b8fe3baf651c3b549109",
+      "size": 450,
+      "rewritten": []
+    },
+    {
+      "path": "track-f/20261219T033133Z/manifest.json",
+      "kind": "run-manifest",
+      "source": "runs/track-f/20261219T033133Z/manifest.json",
+      "source_sha256": "15260ce505ac1c7ab36f4b183f34b31cd19abd12b9cea805e3445f02de2621a5",
+      "source_size": 1928,
+      "sha256": "182229c77cbcd029e251a66f94e0ebad8ee9c58ebb12617e160bccc395fafbef",
+      "size": 1868,
+      "rewritten": [
+        "artifacts[].relative_path",
+        "artifacts[].sha256",
+        "artifacts[].size"
+      ],
+      "run_id": "F-20261219T033133Z-a21620",
+      "track": "F",
+      "profile": "F_vulnerable_build",
+      "outcome": "detected",
+      "created_at": "2026-12-19T03:31:33Z"
+    },
+    {
+      "path": "track-f/20261219T033134Z/analysis.json",
+      "kind": "artifact",
+      "source": "runs/track-f/20261219T033134Z/analysis.json",
+      "source_sha256": "c920f397a958b6aad62c34f0656de197ae11e61b3b03cd8574f76cde58b20c70",
+      "source_size": 1765,
+      "sha256": "c920f397a958b6aad62c34f0656de197ae11e61b3b03cd8574f76cde58b20c70",
+      "size": 1765,
+      "rewritten": []
+    },
+    {
+      "path": "track-f/20261219T033134Z/collection.json",
+      "kind": "artifact",
+      "source": "runs/track-f/20261219T033134Z/collection.json",
+      "source_sha256": "16ce3ce48b74d904b1e7dae9dc721648710356c2364d70b1ba2dabe1fd51f249",
+      "source_size": 448,
+      "sha256": "16ce3ce48b74d904b1e7dae9dc721648710356c2364d70b1ba2dabe1fd51f249",
+      "size": 448,
+      "rewritten": []
+    },
+    {
+      "path": "track-f/20261219T033134Z/manifest.json",
+      "kind": "run-manifest",
+      "source": "runs/track-f/20261219T033134Z/manifest.json",
+      "source_sha256": "d95c505d6b1ef47dff3ef4d7fb6b0ac21f2739ee5a360bf951d4bffb23c44b66",
+      "source_size": 1867,
+      "sha256": "2779798037de74f003bac65dc24e3ac80c5a185f463816cc09010fb9af3feffe",
+      "size": 1807,
+      "rewritten": [
+        "artifacts[].relative_path",
+        "artifacts[].sha256",
+        "artifacts[].size"
+      ],
+      "run_id": "F-20261219T033134Z-240294",
+      "track": "F",
+      "profile": "fixed",
+      "outcome": "not_detected",
+      "created_at": "2026-12-19T03:31:34Z"
+    },
+    {
+      "path": "track-f/20261219T034715Z/analysis.json",
+      "kind": "track-f-evidence",
+      "source": "runs/track-f/20261219T034715Z/analysis.json",
+      "source_sha256": "e31896c22e8d5dfca5849fd07f5ba5f113695a01db10389b3b6eb9fbd3c3f1f4",
+      "source_size": 1628,
+      "sha256": "e31896c22e8d5dfca5849fd07f5ba5f113695a01db10389b3b6eb9fbd3c3f1f4",
+      "size": 1628,
+      "rewritten": [],
+      "manifest": null,
+      "note": "b\u1eb1ng ch\u1ee9ng Track F (holdout FP/FN + \u0111\u1ed1i ch\u1ee9ng P-256) c\u1ee7a run kh\u00f4ng c\u00f3 manifest"
+    },
+    {
+      "path": "track-f/20261219T034715Z/analysis_ct.json",
+      "kind": "track-f-evidence",
+      "source": "runs/track-f/20261219T034715Z/analysis_ct.json",
+      "source_sha256": "2cf75996aca6d391fc48e4fe02c98d25d72a934761a060616337f5faaafa123c",
+      "source_size": 1762,
+      "sha256": "2cf75996aca6d391fc48e4fe02c98d25d72a934761a060616337f5faaafa123c",
+      "size": 1762,
+      "rewritten": [],
+      "manifest": null,
+      "note": "b\u1eb1ng ch\u1ee9ng Track F (holdout FP/FN + \u0111\u1ed1i ch\u1ee9ng P-256) c\u1ee7a run kh\u00f4ng c\u00f3 manifest"
+    },
+    {
+      "path": "track-f/20261219T034715Z/collection.json",
+      "kind": "track-f-evidence",
+      "source": "runs/track-f/20261219T034715Z/collection.json",
+      "source_sha256": "b8811694b6ccfce069301f747a29ee8edc47ff7bc224594cac7e4a4e3c312f95",
+      "source_size": 450,
+      "sha256": "b8811694b6ccfce069301f747a29ee8edc47ff7bc224594cac7e4a4e3c312f95",
       "size": 450,
       "rewritten": [],
       "manifest": null,
       "note": "b\u1eb1ng ch\u1ee9ng Track F (holdout FP/FN + \u0111\u1ed1i ch\u1ee9ng P-256) c\u1ee7a run kh\u00f4ng c\u00f3 manifest"
     },
     {
-      "path": "track-f/20261218T091340Z/collection_ct.json",
+      "path": "track-f/20261219T034715Z/collection_ct.json",
       "kind": "track-f-evidence",
-      "source": "runs/track-f/20261218T091340Z/collection_ct.json",
-      "source_sha256": "b801a86a42af4104b413aa1720681a37041a9490e182c0f9bb0d0d153f5e7a57",
+      "source": "runs/track-f/20261219T034715Z/collection_ct.json",
+      "source_sha256": "10bdd8dbef24097524eda40497a9556c8c621c89b4033817336715bcf14ec11b",
       "source_size": 448,
-      "sha256": "b801a86a42af4104b413aa1720681a37041a9490e182c0f9bb0d0d153f5e7a57",
+      "sha256": "10bdd8dbef24097524eda40497a9556c8c621c89b4033817336715bcf14ec11b",
       "size": 448,
       "rewritten": [],
       "manifest": null,
       "note": "b\u1eb1ng ch\u1ee9ng Track F (holdout FP/FN + \u0111\u1ed1i ch\u1ee9ng P-256) c\u1ee7a run kh\u00f4ng c\u00f3 manifest"
     },
     {
-      "path": "track-f/20261218T091340Z/fixed_retest.json",
+      "path": "track-f/20261219T034715Z/fixed_retest.json",
       "kind": "track-f-evidence",
-      "source": "runs/track-f/20261218T091340Z/fixed_retest.json",
+      "source": "runs/track-f/20261219T034715Z/fixed_retest.json",
       "source_sha256": "1df2709860301968a2aee0a223052a52cdca861b17a8bb6cede5a97c79251329",
       "source_size": 356,
       "sha256": "1df2709860301968a2aee0a223052a52cdca861b17a8bb6cede5a97c79251329",
@@ -450,25 +528,25 @@
       "note": "b\u1eb1ng ch\u1ee9ng Track F (holdout FP/FN + \u0111\u1ed1i ch\u1ee9ng P-256) c\u1ee7a run kh\u00f4ng c\u00f3 manifest"
     },
     {
-      "path": "track-f/20261218T091340Z/holdout.json",
+      "path": "track-f/20261219T034715Z/holdout.json",
       "kind": "track-f-evidence",
-      "source": "runs/track-f/20261218T091340Z/holdout.json",
-      "source_sha256": "04e23082f5536db82c7662aa5b45f457dcb157a94e8053cc314081f3d1c863bb",
-      "source_size": 5155,
-      "sha256": "04e23082f5536db82c7662aa5b45f457dcb157a94e8053cc314081f3d1c863bb",
-      "size": 5155,
+      "source": "runs/track-f/20261219T034715Z/holdout.json",
+      "source_sha256": "2a9de402c2aa3a996fc1545699c6de8eea07f472bab64b0bbe5f71ebfd3b512e",
+      "source_size": 5178,
+      "sha256": "2a9de402c2aa3a996fc1545699c6de8eea07f472bab64b0bbe5f71ebfd3b512e",
+      "size": 5178,
       "rewritten": [],
       "manifest": null,
       "note": "b\u1eb1ng ch\u1ee9ng Track F (holdout FP/FN + \u0111\u1ed1i ch\u1ee9ng P-256) c\u1ee7a run kh\u00f4ng c\u00f3 manifest"
     },
     {
-      "path": "track-f/20261218T091340Z/p256_control.json",
+      "path": "track-f/20261219T034715Z/p256_control.json",
       "kind": "track-f-evidence",
-      "source": "runs/track-f/20261218T091340Z/p256_control.json",
-      "source_sha256": "9348a5b48bbfff0884ec6a019af8e70f4666b75446d147042b68ef9b7e680d9e",
-      "source_size": 18693,
-      "sha256": "e16006f215ea570726ddda9ba3e1e5dcf2d9e7608a5dfaace5f90fd471693e99",
-      "size": 18690,
+      "source": "runs/track-f/20261219T034715Z/p256_control.json",
+      "source_sha256": "6a7112157b3d2e84930b9c4b924864823ad8a8b3a75e2f7bd629101044793ec9",
+      "source_size": 18673,
+      "sha256": "c439472c474075e7623b2464ba96fed672b9ad03882277638847c194f9f617d0",
+      "size": 18670,
       "rewritten": [
         "/timer/calibrated_by"
       ],
@@ -476,13 +554,13 @@
       "note": "b\u1eb1ng ch\u1ee9ng Track F (holdout FP/FN + \u0111\u1ed1i ch\u1ee9ng P-256) c\u1ee7a run kh\u00f4ng c\u00f3 manifest"
     },
     {
-      "path": "track-f/20261218T091340Z/probe.json",
+      "path": "track-f/20261219T034715Z/probe.json",
       "kind": "track-f-evidence",
-      "source": "runs/track-f/20261218T091340Z/probe.json",
-      "source_sha256": "6bcfe30351fbfc694c17ce085e4e2bc64ce825852471cfa18960cf9ef00fbf0a",
-      "source_size": 1523,
-      "sha256": "79b6605f8f68e390c51d3ad13f6e8857e25fa7bf895365c38dee3e48e1372606",
-      "size": 1517,
+      "source": "runs/track-f/20261219T034715Z/probe.json",
+      "source_sha256": "a0410fd6a01cf60e3911cf2837fd01b78a60461c8f0b9c8fa7882aa8503b15d6",
+      "source_size": 1526,
+      "sha256": "cd21a60249ba48f676365208f2d1f7f13aca6b64c2deb50333aa8427ef711858",
+      "size": 1520,
       "rewritten": [
         "/probe_binary",
         "/timer/calibrated_by"
@@ -491,87 +569,9 @@
       "note": "b\u1eb1ng ch\u1ee9ng Track F (holdout FP/FN + \u0111\u1ed1i ch\u1ee9ng P-256) c\u1ee7a run kh\u00f4ng c\u00f3 manifest"
     },
     {
-      "path": "track-f/20261218T101607Z/analysis.json",
+      "path": "track-g/20261219T033136Z-2/before_after.json",
       "kind": "artifact",
-      "source": "runs/track-f/20261218T101607Z/analysis.json",
-      "source_sha256": "b146ddc4cc146f502d842d092d30be74c23c9e34d3a25d027c42f0a495d43e47",
-      "source_size": 1629,
-      "sha256": "b146ddc4cc146f502d842d092d30be74c23c9e34d3a25d027c42f0a495d43e47",
-      "size": 1629,
-      "rewritten": []
-    },
-    {
-      "path": "track-f/20261218T101607Z/collection.json",
-      "kind": "artifact",
-      "source": "runs/track-f/20261218T101607Z/collection.json",
-      "source_sha256": "064ce56154e80ad05ffa144741727b3cb646c63c4244e484473f7f227b283e0b",
-      "source_size": 450,
-      "sha256": "064ce56154e80ad05ffa144741727b3cb646c63c4244e484473f7f227b283e0b",
-      "size": 450,
-      "rewritten": []
-    },
-    {
-      "path": "track-f/20261218T101607Z/manifest.json",
-      "kind": "run-manifest",
-      "source": "runs/track-f/20261218T101607Z/manifest.json",
-      "source_sha256": "d36f8af4cefdcdff1cb10627746ab5389c84aaa52377713bc66367158b3cb223",
-      "source_size": 1940,
-      "sha256": "e4eac10b392e376330d98067708bb1a41c4809ad6fdbb84a377d8413f17db801",
-      "size": 1880,
-      "rewritten": [
-        "artifacts[].relative_path",
-        "artifacts[].sha256",
-        "artifacts[].size"
-      ],
-      "run_id": "F-20261218T101607Z-2a8da9",
-      "track": "F",
-      "profile": "F_vulnerable_build",
-      "outcome": "detected",
-      "created_at": "2026-12-18T10:16:07.907675+00:00"
-    },
-    {
-      "path": "track-f/20261218T101608Z/analysis.json",
-      "kind": "artifact",
-      "source": "runs/track-f/20261218T101608Z/analysis.json",
-      "source_sha256": "c8b354477f743ee364739519b2468bf21e4f260f3071dc446bcc5ae0692fde0f",
-      "source_size": 1763,
-      "sha256": "c8b354477f743ee364739519b2468bf21e4f260f3071dc446bcc5ae0692fde0f",
-      "size": 1763,
-      "rewritten": []
-    },
-    {
-      "path": "track-f/20261218T101608Z/collection.json",
-      "kind": "artifact",
-      "source": "runs/track-f/20261218T101608Z/collection.json",
-      "source_sha256": "d3a33095ad30bc9fde688bd71ad1d89ae3ba4d9e5f87ba5659083759f1cfed73",
-      "source_size": 448,
-      "sha256": "d3a33095ad30bc9fde688bd71ad1d89ae3ba4d9e5f87ba5659083759f1cfed73",
-      "size": 448,
-      "rewritten": []
-    },
-    {
-      "path": "track-f/20261218T101608Z/manifest.json",
-      "kind": "run-manifest",
-      "source": "runs/track-f/20261218T101608Z/manifest.json",
-      "source_sha256": "42dc4024e903414ea67eb4443530f1e2373143443058deb81a169bb9b68a2824",
-      "source_size": 1879,
-      "sha256": "dca528d1d8e1d6d9bd4ed8b2bac0feb039b17c07b6361efc5f1de873f232da58",
-      "size": 1819,
-      "rewritten": [
-        "artifacts[].relative_path",
-        "artifacts[].sha256",
-        "artifacts[].size"
-      ],
-      "run_id": "F-20261218T101608Z-e0e8b8",
-      "track": "F",
-      "profile": "fixed",
-      "outcome": "not_detected",
-      "created_at": "2026-12-18T10:16:08.136673+00:00"
-    },
-    {
-      "path": "track-g/20261218T101610Z-2/before_after.json",
-      "kind": "artifact",
-      "source": "runs/track-g/20261218T101610Z-2/before_after.json",
+      "source": "runs/track-g/20261219T033136Z-2/before_after.json",
       "source_sha256": "ee43a500ddde14045af1885dfa21e6520024436cbf5f91eacce32bdac93b3ab1",
       "source_size": 962,
       "sha256": "ee43a500ddde14045af1885dfa21e6520024436cbf5f91eacce32bdac93b3ab1",
@@ -579,28 +579,28 @@
       "rewritten": []
     },
     {
-      "path": "track-g/20261218T101610Z-2/manifest.json",
+      "path": "track-g/20261219T033136Z-2/manifest.json",
       "kind": "run-manifest",
-      "source": "runs/track-g/20261218T101610Z-2/manifest.json",
-      "source_sha256": "859f350cdec95136c127adbfe100aef3774d6667d2a9977212629e7d754214be",
-      "source_size": 1648,
-      "sha256": "8e06df9c3f939cb127e850f32cc2f9c0a52822244806965c160c44b1dc98a636",
-      "size": 1616,
+      "source": "runs/track-g/20261219T033136Z-2/manifest.json",
+      "source_sha256": "f8edef5776b02b67accb61b364ae7cd018aec6a1ef51464456cbf75b838a5b0a",
+      "source_size": 1639,
+      "sha256": "9c79ab42262bf69f4d228d45205fb2355ccf70e656c6059db4a4fe7c51d6e28b",
+      "size": 1607,
       "rewritten": [
         "artifacts[].relative_path",
         "artifacts[].sha256",
         "artifacts[].size"
       ],
-      "run_id": "G-20261218T101610Z-4f066f",
+      "run_id": "G-20261219T033136Z-dca4a1",
       "track": "G",
       "profile": "fixed",
       "outcome": "enforced",
-      "created_at": "2026-12-18T10:16:10.759848+00:00"
+      "created_at": "2026-12-19T03:31:36Z"
     },
     {
-      "path": "track-g/20261218T101610Z/before_after.json",
+      "path": "track-g/20261219T033136Z/before_after.json",
       "kind": "artifact",
-      "source": "runs/track-g/20261218T101610Z/before_after.json",
+      "source": "runs/track-g/20261219T033136Z/before_after.json",
       "source_sha256": "a95e8d005c82e2e74dbe2888a0bd7affe87c5081e1fe915b36d3cadd7a32793b",
       "source_size": 1042,
       "sha256": "a95e8d005c82e2e74dbe2888a0bd7affe87c5081e1fe915b36d3cadd7a32793b",
@@ -608,24 +608,23 @@
       "rewritten": []
     },
     {
-      "path": "track-g/20261218T101610Z/manifest.json",
+      "path": "track-g/20261219T033136Z/manifest.json",
       "kind": "run-manifest",
-      "source": "runs/track-g/20261218T101610Z/manifest.json",
-      "source_sha256": "71604ceb11c61627123a14eecafdf088103fa54e628ebcc96bf39f57446b7395",
-      "source_size": 1713,
-      "sha256": "a210e26f83d8ed212a275fc9efc04c909451301a62a5d4baf145a57158236786",
-      "size": 1683,
+      "source": "runs/track-g/20261219T033136Z/manifest.json",
+      "source_sha256": "08386470acaf2387fbfde5ba198231976315a05c4f8836b39182ac6905ab9b5a",
+      "source_size": 1704,
+      "sha256": "69011d5a2e05e0e5e529cd36b2ae74ae7531e824e615f04421bd18fa41803b62",
+      "size": 1674,
       "rewritten": [
         "artifacts[].relative_path",
         "artifacts[].sha256",
         "artifacts[].size"
       ],
-      "run_id": "G-20261218T101610Z-98950f",
+      "run_id": "G-20261219T033136Z-0a7b25",
       "track": "G",
       "profile": "G_weak_policy",
       "outcome": "accepted_invalid",
-      "created_at": "2026-12-18T10:16:10.680519+00:00"
+      "created_at": "2026-12-19T03:31:36Z"
     }
-  ],
-  "schema_validation_skipped": "ModuleNotFoundError: No module named 'referencing'"
+  ]
 }

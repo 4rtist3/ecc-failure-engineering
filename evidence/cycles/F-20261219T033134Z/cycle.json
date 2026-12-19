@@ -1,0 +1,27 @@
+{
+  "track": "F",
+  "verdict": "fixed_verified",
+  "verdict_vi": "T\u1ea5n c\u00f4ng th\u00e0nh c\u00f4ng \u1edf b\u1ea3n l\u1ed7i v\u00e0 b\u1ecb ch\u1eb7n \u1edf b\u1ea3n v\u00e1",
+  "before": {
+    "track": "F",
+    "profile": "F_vulnerable_build",
+    "status": "completed",
+    "outcome": "detected",
+    "attack_succeeded": true,
+    "manifest": "../../track-f/20261219T033133Z/manifest.json",
+    "curve": "none (synthetic timing target, no EC arithmetic)",
+    "build": "lab/track_f/probe/probe.c timing.build=vuln"
+  },
+  "after": {
+    "track": "F",
+    "profile": "fixed",
+    "status": "completed",
+    "outcome": "not_detected",
+    "attack_succeeded": false,
+    "manifest": "../../track-f/20261219T033134Z/manifest.json",
+    "curve": "none (synthetic timing target, no EC arithmetic)",
+    "build": "lab/track_f/probe/probe.c timing.build=fixed"
+  },
+  "attack_unchanged": true,
+  "parameter_changed": "deploy/profiles/F_vulnerable_build.yaml \u2192 deploy/profiles/fixed.yaml"
+}

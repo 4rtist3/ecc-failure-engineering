@@ -155,7 +155,7 @@ ví dev của DApp ở Track E), đúng với mô hình "lab nghiên cứu, khô
 |---|---|---|---|---|---|
 | **D — Invalid-curve / small-subgroup** lên receiver ECDH tĩnh (CVE-2015-7940, CVE-2026-26007) | Gửi `epk` không nằm trên P-256 có bậc nhỏ `q`; quan sát 400/202 (`ENVELOPE_REJECTED` vs vượt qua GCM) → học `d mod q` → CRT khôi phục `d` | Khoá receiver → giải mã mọi envelope chụp được (không có quyền ký ví) | **SEC-C01**: kiểm tra `isOnP256(x, y)` trước khi chạm khoá; chuẩn hoá khoá header JWE (I8, API03); `/receiver-key` chỉ trả JWK công khai (API15) | `test/unit/envelope-legacy.test.ts` (oracle cấp 2 chỉ hiện khi tắt control), `test/faults-live.test.ts` (`D_missing_validation`: 400 `INVALID_REQUEST` khi đoán đúng, `fixed`: luôn `ENVELOPE_REJECTED`) | Dùng thư viện chuẩn (jose/WebCrypto) cho đường mã hoá; thêm **subgroup check** (P-256 có bậc nguyên tố nên tương đương, nhưng cần kiểm chứng khi đổi đường cong); giới hạn tỷ lệ truy vấn theo `kid`; cân nhắc ECDH **tạm thời** (forward secrecy) thay khoá tĩnh |
 | **E — Nonce ECDSA bị thiên lệch** (CVE-2024-31497 PuTTY) | Thu `(r, s, hash)` công khai; biết `k` có bit cao bằng 0 → HNP → LLL/BKZ khôi phục khoá ví | Private key ví → ký order/giao dịch thay chủ ví | **SEC-N01**: nonce RFC 6979 deterministic (không bias) | `packages/crypto-vectors/test/signer.test.ts` (bản lỗi: `k < 2^248` ở 24 chữ ký; bản chuẩn: khớp chữ ký viem), `test/faults-live.test.ts` | Không bao giờ tự viết bộ ký trong sản phẩm; dùng thư viện đã kiểm định (viem/@noble có audit); **khoá đã lộ phải xoay** (vá signer không làm khoá cũ bí mật trở lại) |
-| **F — Kênh phụ thời gian** (Minerva, TPM-FAIL, CVE-2024-13176) | Cùng host, đo thời gian nhân vô hướng theo bit của scalar | Khoá lab signer | **SEC-F01**: bản dựng constant-time (double-and-add constant-time / ladder Montgomery) | `lab/track_f` — **snapshot của run 16/12/2026** (`runs/track-f/20261216T120421Z` + `…T120422Z`, chỉ có trên host đo, probe tổng hợp, độ phân giải 40 ns, n = 200/200 mỗi bên): bản lỗi `detected` — median **2 000 ns vs 3 960 ns** (chênh 1 960 ns, CI bootstrap `[1960, 1960]` loại 0, p ≈ 2,6·10⁻⁷⁷, FP/FN 0/0) → bản vá `not_detected` (chênh 0, p = 0,46, giới hạn cảm biến 40 ns). **Không phải số hiện hành** — số của run mới nhất đọc từ `evidence/track-f/20261218T091340Z/` (18/12/2026) và `docs/experiments/track-f.md`; 100.000 vết D6 (workload stand-in tổng hợp, đo bằng probe C); cặp OpenSSL thật: xem "Bằng chứng" | Đo trên host x86_64 pin core (hiện đo trên aarch64); thêm blinding khi ký; dùng triển khai constant-time đã audit |
+| **F — Kênh phụ thời gian** (Minerva, TPM-FAIL, CVE-2024-13176) | Cùng host, đo thời gian nhân vô hướng theo bit của scalar | Khoá lab signer | **SEC-F01**: bản dựng constant-time (double-and-add constant-time / ladder Montgomery) | `lab/track_f` — **snapshot của run 16/12/2026** (`runs/track-f/20261216T120421Z` + `…T120422Z`, chỉ có trên host đo, probe tổng hợp, độ phân giải 40 ns, n = 200/200 mỗi bên): bản lỗi `detected` — median **2 000 ns vs 3 960 ns** (chênh 1 960 ns, CI bootstrap `[1960, 1960]` loại 0, p ≈ 2,6·10⁻⁷⁷, FP/FN 0/0) → bản vá `not_detected` (chênh 0, p = 0,46, giới hạn cảm biến 40 ns). **Không phải số hiện hành** — số của run mới nhất đọc từ `evidence/track-f/20261219T034715Z/` (19/12/2026) và `docs/experiments/track-f.md`; 100.000 vết D6 (workload stand-in tổng hợp, đo bằng probe C); cặp OpenSSL thật: xem "Bằng chứng" | Đo trên host x86_64 pin core (hiện đo trên aarch64); thêm blinding khi ký; dùng triển khai constant-time đã audit |
 | **G — Chữ ký không chuẩn / malleability** (CVE-2026-33895 node-forge) | Biến đổi `(r,s,v)` → `(r, n−s, v')` (high-s) hoặc DER không chuẩn; replay | Backend nhận chữ ký "khác" cho cùng order → griefing/khóa `orderHash` | **SEC-V01**: backend từ chối high-s (`ORDER_REJECTED` 422); Router on-chain (OZ ECDSA, cùng với SEC-L01 nonce/domain) cũng từ chối | `test/faults-live.test.ts` (`G_weak_policy`: 202, relayer → `rejected` on-chain; `fixed`: 422), `SC12_high_s_bad_length_bad_v`, `test_replay_with_mutated_signature_bytes` | Luôn chuẩn hoá chữ ký về một dạng duy nhất trước khi lưu; chặn sớm ở biên (đã làm ở `fixed`); theo dõi `sigHash` riêng khỏi `orderHash` |
 
 ### b.2) Rủi ro giao thức / logic
@@ -182,14 +182,15 @@ ví dev của DApp ở Track E), đúng với mô hình "lab nghiên cứu, khô
 
 - **Đã đóng (có bằng chứng tự động):** SEC-C01 (validate điểm), SEC-N01 (nonce RFC 6979), SEC-V01 (verifier lệnh + JWT) và SEC-F01 (bản dựng constant-time) ở profile `standard`/`fixed`; ba control không bao giờ tắt: SEC-L01 (nonce/domain ở Router), SEC-E01 (manifest + hash + tách ground truth), SEC-S01 (secret mount theo service);
   replay/domain/nonce/min-out ở Router; lock/genesis/simulate ở relayer; giới hạn API; tách bí mật; zoning; relayer chỉ mount đúng một tệp `relayer.key` (từ `e385fa5`, guard `lab/tests/test_ops_config.py`).
-  Vòng lặp đề bài chạy thật cho cả 4 track đều cho `fixed_verified` (chạy lại 18/12/2026, xem "Bằng chứng").
+  Vòng lặp đề bài chạy thật cho cả 4 track đều cho `fixed_verified` (chạy lại 19/12/2026, xem "Bằng chứng").
 - **Còn mở (ghi nhận trung thực):**
   1. **Forward secrecy**: receiver dùng khoá ECDH tĩnh → nếu `d` lộ, mọi envelope đã chụp đều giải được.
   2. **Chứng chỉ self-signed**; CSP đã bỏ `'unsafe-inline'` khỏi `script-src` và thêm `frame-ancestors`/`base-uri`/`object-src` (17/12/2026); `style-src` vẫn cần `'unsafe-inline'` cho style inline của React.
   3. **Rate limit trong bộ nhớ** của một tiến trình — không dùng được khi chạy nhiều bản sao api.
   4. **MEV/front-running** ngoài phạm vi (ghi trong threat model §4).
   5. **Timing** mới đo trên aarch64; cần đo lại trên x86_64 pin core (ADR 0010). 18/12/2026 đã bổ sung âm tính đối chứng
-     trên số học P-256 thật và bảng holdout, nhưng **không** thay thế được host x86_64.
+     trên số học P-256 thật và bảng holdout (đo lại 19/12/2026 bằng cùng pipeline), nhưng **không** thay thế được
+     host x86_64.
   6. **Stack compose**: 18/12/2026 đã dựng và chạy thật stack đã hardening trên host này (9 container, chỉ `edge`
      publish `127.0.0.1:8443`, `/api/health/ready` → `{"ready":true,"problems":[]}`, E2E DApp `OK`). Phần còn mở là
      **CI không dựng stack** (job `compose-smoke` chưa từng chạy trên runner GitHub) và các phép đo cô lập chi tiết
@@ -199,15 +200,17 @@ ví dev của DApp ở Track E), đúng với mô hình "lab nghiên cứu, khô
   8. **Least-privilege ở cấp container** (17/12/2026): đã thêm `cap_drop: [ALL]` (kèm `cap_add` tối thiểu cho db/edge),
      `read_only`, `no-new-privileges`, tmpfs cho các đường ghi, và `deployer` chuyển sang `${UIDGID:-1000:1000}`.
      Phần này **đã được chạy lại bằng Docker ngày 18/12/2026** (stack 9 container healthy, `make verify-images` →
-     `image provenance OK`); các số đo cô lập chi tiết trong bảng dưới vẫn là của phiên 16/12 (trước hardening) và
+     `image provenance OK`); ngày 19/12/2026 `make verify-images` chạy lại trên chính stack đó (không dựng lại stack) và
+     vẫn `image provenance OK`; các số đo cô lập chi tiết trong bảng dưới vẫn là của phiên 16/12 (trước hardening) và
      được đánh dấu như vậy.
 
 ### Bằng chứng (số đo thật, 2026-12-16) — *snapshot lịch sử*
 
 > **Khối này là ảnh chụp của phiên 16/12/2026 và được giữ nguyên để đối chiếu.** Số hiện hành nằm ở khối
-> **“Đo lại 18/12/2026”** bên dưới. Riêng dòng `forge test` ghi `48/48` là số của bộ đếm forge dùng ở phiên đó;
+> **“Đo lại 19/12/2026”** bên dưới. Riêng dòng `forge test` ghi `48/48` là số của bộ đếm forge dùng ở phiên đó;
 > khi đo lại 18/12 bằng Foundry 1.11.0 (native) và forge 1.5.1 (image `ecclab/foundry`) thì cùng một tập test cho
-> **47** và **49** — xem ghi chú đếm ở khối 18/12.
+> **47** và **49**, và ở phiên 19/12 (tập test có thêm 1 unit + 3 invariant) cùng cách đếm đó cho **48** và **53** —
+> xem ghi chú đếm ở khối 19/12.
 
 Đo trên nhánh `revised-alignment` sau audit độc lập + sửa A–E (máy aarch64, Docker 29.1.3). Mọi số dưới đây lấy từ
 log chạy thật của phiên đó, không lấy lại từ tài liệu cũ. Host = bộ lệnh tương đương `make test-host` +
@@ -231,7 +234,9 @@ C compiler để dựng probe (không phải lỗi logic); backend unit `vitest 
 probe Track F thật. Lưu ý: bằng chứng `runs/` (manifest/cycle/log phiên, kể cả log JWT E2E 15/15) chỉ nằm trên host
 đo và bị `.gitignore`; repo chứa artifact công khai tái sinh được (corpus, dossier, figure, báo cáo).
 
-### Bằng chứng (đo lại 18/12/2026 — số hiện hành)
+### Bằng chứng (đo lại 18/12/2026) — *snapshot lịch sử*
+
+> **Khối này là ảnh chụp của phiên 18/12/2026, giữ nguyên để đối chiếu; số hiện hành là khối 19/12/2026 bên dưới.**
 
 Đo trên cây làm việc cuối cùng của nhánh `revised-alignment` (máy aarch64, Docker, Foundry 1.11.0 native, gcc).
 Container = đúng các lệnh `make test-*` chạy trong image `ecclab/*`; host = `forge test` native và `make test-backend`
@@ -260,6 +265,37 @@ tài liệu không dùng con số `48/48` của phiên 16/12 nữa.
 Dockerfile này cho một image id khác — pin mô tả một image không ai chạy. Recipe nay bỏ `--build` ở bước `up` (build
 đã xong ở bước trước) và tự gọi `make verify-images` trước khi in `up`, nên sai lệch bị báo ngay lúc dựng stack thay
 vì im lặng đến lần kiểm sau. Bảng trên là của lần `make lab-up` cuối cùng, sau khi sửa: cả bốn service `OK`.
+
+**Còn mở ở phiên này:** job `compose-smoke` chưa từng chạy trên runner GitHub; hai test
+`tests/integration/lab-signer-swap/test_onchain_impact.py` vẫn skip trong `make test-py-c` vì image `ecclab/lab`
+thiếu toolchain Foundry (chúng đã chạy xanh khi mount toolchain của host — xem bảng); `make test-*` trên máy dev vẫn mount cả
+repo (CI dùng mount hẹp read-only — `docs/ops/ci.md`).
+
+### Bằng chứng (đo lại 19/12/2026 — số hiện hành)
+
+Đo trên cây làm việc cuối cùng của phiên — mã nguồn `d756ad1` (commit sửa lỗi sau đợt rà soát độc lập; không tệp mã nào thay đổi sau đó), bộ bằng chứng `evidence/`
+và tài liệu đã tái sinh (máy aarch64, Docker, Foundry
+1.11.0 native, image `ecclab/foundry` với forge 1.5.1, gcc). Container = đúng các lệnh `make test-*` chạy trong image
+`ecclab/*`; host = `forge test` native và `make test-backend` (anvil + Postgres thật của stack đang chạy). Log thô của
+lần đo cuối: `docs/report/verification/final-measurement-2026-12-19.txt`.
+
+| Bộ kiểm thử | Lệnh | Kết quả |
+|---|---|---|
+| Python fast | `make test-py-c` → `pytest -q lab/tests` | **636 passed / 1 skipped / 5 deselected** (160,60 s) — skip = đo OpenSSL cần image `ecclab/openssl` |
+| Python slow | `make test-py-c` → `pytest -q -m slow lab/tests tests/integration` | **6 passed / 2 skipped / 637 deselected** (211,32 s) — 2 skip = `tests/integration/lab-signer-swap/test_onchain_impact.py`: image `ecclab/lab` không có `anvil`/`forge`/`cast` để fixture `lab_chain` tự dựng chain |
+| 2 test on-chain (chạy riêng) | cùng image `ecclab/lab`, mount thêm Foundry của host | **2 passed** (3,32 s) trên anvil do fixture tự dựng (không phải chain của stack); lệnh + log thô ở `docs/report/verification/onchain-impact-2026-12-19.txt` |
+| `forge test` (Router/Pool/Token/Order, 9 suite) | `make test-sol-c` (forge 1.5.1) · `forge test` (native 1.11.0) | **53 test pass** · **48 test pass** |
+| TS trong container | `make test-ts-c` | DApp **193 test / 32 tệp** + typecheck; backend unit `vitest.nolive.config.ts` **94 test / 11 tệp** + typecheck; `packages/crypto-vectors` **14 test / 2 tệp** · `packages/schemas` **25 test / 2 tệp** |
+| Backend live | `make test-backend` (anvil + Postgres) | **190 test / 25 tệp** |
+| Smoke on-chain | `make smoke` | `SMOKE OK router=0x5FbDB2315678afecb367f032d93F642f64180aa3 pool=0xDc64a140Aa3E981100a9becA4E685f962f0cF6C9` |
+| Vòng lặp đề bài | `make cycle TRACK=D\|E\|F\|G` | **4/4 `fixed_verified`**, `attack_unchanged = true` (bản biên tập trong `evidence/cycles/*-20261219T03*`) |
+| Bộ bằng chứng | `evidence/extract_evidence.py` | **45 artifact** trong `evidence/index.json`; `git_commit = d756ad1` (lần trích xuất), `source_runs_git_commit = 2b6c806` (commit mà runner ghi lúc chạy; không run nào chạy lại sau đó), `schema_validated = true` |
+| Stack sống | `make verify-images` trên stack `ecclab-standard` (không dựng lại) | 9 container (8 đang chạy + `deployer` one-shot `Exited (0)`), chỉ `edge` publish `127.0.0.1:8443`, `/api/health/ready` → `{"ready":true,"problems":[]}`, `image provenance OK` |
+
+**Vì sao forge báo 53 ở nơi này và 48 ở nơi khác.** Vẫn là khác biệt **cách đếm**, không phải test bị bỏ: image
+`ecclab/foundry` (forge 1.5.1) đếm từng invariant thành một test, còn Foundry 1.11.0 native gộp cả chiến dịch
+invariant thành một. `forge test --list` cho **cùng 53 test** (47 `test_*` + 6 `invariant_*`, 9 suite) ở cả hai nơi.
+So với phiên 18/12 (46 unit + 3 invariant ⇒ 47 native / 49 container), phiên này thêm 4 test (1 unit + 3 invariant).
 
 **Còn mở ở phiên này:** job `compose-smoke` chưa từng chạy trên runner GitHub; hai test
 `tests/integration/lab-signer-swap/test_onchain_impact.py` vẫn skip trong `make test-py-c` vì image `ecclab/lab`
