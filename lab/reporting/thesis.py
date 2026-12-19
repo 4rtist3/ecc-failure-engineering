@@ -231,6 +231,21 @@ def _fixed(x: object, ndigits: int) -> str:
     return f"{float(x):.{ndigits}f}".replace(".", ",")
 
 
+def _fixed_or_dash(x: object, ndigits: int) -> str:
+    """`_fixed`, or an em dash when the artifact left the value null.
+
+    Every numeric column of the lattice table goes through this, so a null in any of them renders as `—`
+    instead of raising `TypeError` out of `build_thesis()` (the eighth review wave found two columns guarded
+    and four not).
+    """
+    return "—" if x is None else _fixed(x, ndigits)
+
+
+def _cell(x: object) -> str:
+    """An integer cell of the lattice table, or an em dash when the artifact left the value null."""
+    return "—" if x is None else str(x)
+
+
 def _lattice_model(row: dict) -> str:
     """`msb_zero`, or `window` (4+4) when the artifact's own `leak_params` split the window."""
     params = row.get("leak_params") or {}
@@ -244,11 +259,15 @@ def _lattice_profile_table(root: Path) -> str:
     """Bảng hồ sơ lattice của Track E (§4.2), sinh từ artifact đã biên tập trong `evidence/`.
 
     Chỉ đọc `evidence/`: `runs/` bị `.gitignore`, nên bảng phải dựng lại được từ một bản clone sạch — và cột mô
-    hình rò rỉ lấy `leak_params` của chính artifact thay vì chú thích gõ tay.
+    hình rò rỉ lấy `leak_params` của chính artifact thay vì chú thích gõ tay. Artifact thiếu khoá, hoặc có giá
+    trị không phải số ở cột số, thì bị bỏ qua và bảng rơi về thông báo “chưa có …”; giá trị `null` hợp lệ thì
+    hiện `—` (`_fixed_or_dash` / `_cell`).
     """
     root = Path(root)
     required = {"curve", "model", "leak_params", "n_signatures", "leaked_bits", "lattice_dim", "seconds",
                 "lll_delta", "root_hermite_factor", "key_row_log2_norm", "key_row_root_hermite", "recovered"}
+    numeric = ("n_signatures", "leaked_bits", "lattice_dim", "seconds", "lll_delta", "root_hermite_factor",
+               "key_row_log2_norm", "key_row_root_hermite")
     for path in sorted(root.glob("evidence/track-e/*/lattice_profile.json"), reverse=True):
         try:
             data = json.loads(path.read_text())
@@ -256,18 +275,22 @@ def _lattice_profile_table(root: Path) -> str:
             continue
         rows = data.get("rows") if isinstance(data, dict) else None
         if not (isinstance(rows, list) and rows
-                and all(isinstance(r, dict) and required <= set(r) for r in rows)):
+                and all(isinstance(r, dict) and required <= set(r)
+                        and all(r[k] is None or isinstance(r[k], (int, float)) for k in numeric)
+                        for r in rows)):
             continue
         table = ["| Đường cong | Mô hình rò rỉ | `m` | Bit rò | Chiều | Thời gian (s) | `δ` (LLL) | "
                  "`δ` đo (vector ngắn nhất) | `‖hàng khoá‖` (bit) | `δ` hàng khoá | Kết quả |",
                  "|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---|"]
         for r in rows:
-            norm = "—" if r["key_row_log2_norm"] is None else _fixed(r["key_row_log2_norm"], 1)
-            hermite = "—" if r["key_row_root_hermite"] is None else _fixed(r["key_row_root_hermite"], 4)
+            norm = _fixed_or_dash(r["key_row_log2_norm"], 1)
+            hermite = _fixed_or_dash(r["key_row_root_hermite"], 4)
             verdict = "thu hồi" if r["recovered"] else "**không** thu hồi"
-            table.append(f"| {r['curve']} | {_lattice_model(r)} | {r['n_signatures']} | {r['leaked_bits']} | "
-                         f"{r['lattice_dim']} | {_fixed(r['seconds'], 4)} | {_fixed(r['lll_delta'], 2)} | "
-                         f"{_fixed(r['root_hermite_factor'], 4)} | {norm} | {hermite} | {verdict} |")
+            table.append(f"| {r['curve']} | {_lattice_model(r)} | {_cell(r['n_signatures'])} | "
+                         f"{_cell(r['leaked_bits'])} | {_cell(r['lattice_dim'])} | "
+                         f"{_fixed_or_dash(r['seconds'], 4)} | "
+                         f"{_fixed_or_dash(r['lll_delta'], 2)} | "
+                         f"{_fixed_or_dash(r['root_hermite_factor'], 4)} | {norm} | {hermite} | {verdict} |")
         return "\n".join(table)
     return ("_(chưa có `evidence/track-e/*/lattice_profile.json` — chạy "
             "`python -m lab.track_e.experiments.lattice_profile` rồi `python evidence/extract_evidence.py`)_")

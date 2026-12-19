@@ -274,10 +274,11 @@ repo (CI dùng mount hẹp read-only — `docs/ops/ci.md`).
 ### Bằng chứng (đo lại 19/12/2026 — số hiện hành)
 
 Đo trên cây mã `3a86616` (commit bỏ hai dạng hex không tiền tố của phép quét khoá và siết guard tham chiếu sau đợt rà
-soát độc lập thứ năm; commit mã duy nhất sau đó là `0894981`, chỉ sửa `lab/tests/test_no_dangling_refs.py`, và bộ canh +
-bộ fast được chạy lại trên cây `c4700ee` và trên cây đóng đợt này (mục 6 của
-`docs/report/verification/final-tree-guard-2026-12-19.txt`)), bộ bằng chứng `evidence/` đã trích xuất trên `45eb7f4` và
-tài liệu đã tái sinh (máy aarch64, Docker, Foundry 1.11.0 native, image `ecclab/foundry` với forge 1.5.1, gcc).
+soát độc lập thứ năm; sau đó còn hai commit mã — `0894981` chỉ sửa `lab/tests/test_no_dangling_refs.py` và `de9473e`
+của đợt rà soát thứ bảy — cùng commit đóng đợt tám; bộ canh + bộ fast được chạy lại trên `617f636`, `c4700ee`,
+`de9473e` (mục 6 của `docs/report/verification/final-tree-guard-2026-12-19.txt`), trên `3313ad0` và trên cây đóng đợt
+tám (mục 7 của cùng tệp)), bộ bằng chứng `evidence/` đã trích xuất trên `45eb7f4` và tài liệu đã tái sinh (máy
+aarch64, Docker, Foundry 1.11.0 native, image `ecclab/foundry` với forge 1.5.1, gcc).
 Container = đúng các lệnh `make test-*` chạy trong image `ecclab/*`; host = `forge test` native và `make test-backend`
 (anvil + Postgres thật của stack đang chạy). Log thô của lần đo cuối:
 `docs/report/verification/final-measurement-2026-12-19.txt`.

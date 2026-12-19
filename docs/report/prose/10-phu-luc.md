@@ -100,3 +100,31 @@ Ghi chú đầy đủ nằm ở `docs/report/responsible-use.md`; dưới đây 
 | Malleability | Tính dẻo của chữ ký: nhiều chữ ký hợp lệ cho cùng một thông điệp (ví dụ `s` và `n − s`). |
 | Low-s | Quy tắc chuẩn hoá `s` về nửa nhỏ của bậc đường cong; một control của Track G. |
 | CSPRNG | Bộ sinh số ngẫu nhiên mật mã; đối chứng âm trong D8. |
+
+### 10.7 Tài liệu tham khảo
+
+Đề bài (bản Revised, mục 19 "References and Technical Sources") liệt kê 19 nguồn và yêu cầu ghi lại ngày truy xuất cùng phiên bản affected/fixed chính xác của những gì dùng trong thí nghiệm. Bảng dưới đối chiếu từng nguồn với báo cáo này; nguồn không được dùng vẫn nằm trong danh sách và được ghi rõ là không dùng.
+
+| # | Nguồn (theo đề bài) | URL | Dùng ở đâu trong báo cáo này |
+|---|---|---|---|
+| [1] | RFC 6090 — McGrew, Igoe, Salter (IETF, 2011) | https://www.rfc-editor.org/rfc/rfc6090 | không dùng |
+| [2] | FIPS 186-5 — NIST (2023) | https://doi.org/10.6028/NIST.FIPS.186-5 | mục 2.3 |
+| [3] | SP 800-186 — NIST (2023) | https://doi.org/10.6028/NIST.SP.800-186 | không dùng |
+| [4] | SP 800-56A Rev.3 — NIST (2018) | https://csrc.nist.gov/pubs/sp/800/56/a/r3/final | không dùng |
+| [5] | RFC 7748 — Langley, Hamburg, Turner (IETF, 2016) | https://www.rfc-editor.org/rfc/rfc7748 | mục 3.7 |
+| [6] | RFC 6979 — Pornin (IETF, 2013) | https://www.rfc-editor.org/rfc/rfc6979 | mục 4.2, 7.2, 7.8, 10.6 |
+| [7] | RFC 8032 — Josefsson, Liusvaara (IETF, 2017) | https://www.rfc-editor.org/rfc/rfc8032 | không dùng |
+| [8] | CVE-2015-7940 — NVD (Bouncy Castle) | https://nvd.nist.gov/vuln/detail/CVE-2015-7940 | bảng đầu chương 6, mục 6.1, 6.2, 10.1 |
+| [9] | CVE-2016-9121 — NVD (go-jose) | https://nvd.nist.gov/vuln/detail/CVE-2016-9121 | bảng đầu chương 6, mục 6.1, 6.3, 7.8, 10.1 |
+| [10] | CVE-2019-9155 — NVD (OpenPGP.js) | https://nvd.nist.gov/vuln/detail/CVE-2019-9155 | bảng đầu chương 6, mục 6.1, 6.5, 6.7, 7.8, 10.2 |
+| [11] | CVE-2024-31497 — NVD/CERT-EU (PuTTY) | https://nvd.nist.gov/vuln/detail/CVE-2024-31497 | bảng mốc công bố, mục 4.2, 4.6, bảng đầu chương 6, 6.1, 6.3, 7.2, 7.8 |
+| [12] | CVE-2024-13176 — OpenSSL Security Advisory (2025) | https://www.openssl.org/news/vulnerabilities/ | mục 4.3, bảng đầu chương 6, 6.1, 6.4, 6.7, 7.2, 8.7 |
+| [13] | CVE-2024-1544 — NVD (wolfSSL) | https://nvd.nist.gov/vuln/detail/CVE-2024-1544 | mục 4.2 (nhắc theo đề bài; không dựng, không đo) |
+| [14] | CVE-2026-26007 — GitHub Advisory / pyca cryptography | https://github.com/advisories/GHSA-r6ph-v2qm-q3c2 | mục 2.1, 3.4, bảng đầu chương 6, 6.1, 6.3, 7.2, 7.8, 10.1, 10.2 |
+| [15] | CVE-2026-33895 — CVE/GitHub Advisory (node-forge) | https://www.cve.org/CVERecord?id=CVE-2026-33895 | mục 2.5, 4.4, bảng đầu chương 6, 6.1, 6.2, 10.1 |
+| [16] | Antipa, Brown, Menezes, Struik, Vanstone — PKC 2003 | — (đề bài không ghi URL) | không dùng |
+| [17] | Brumley & Tuveri — ESORICS 2011 | — (đề bài không ghi URL) | không dùng |
+| [18] | Minerva research line (CVE-2019-14318, CVE-2019-13628/13629) | — (đề bài không ghi URL) | bảng mốc công bố, mục 1.7, 4.0, 4.6, 8.1, 8.6, 10.5 |
+| [19] | OpenSSL doc; libsecp256k1; libsodium; pyca/cryptography | — (đề bài không ghi URL) | OpenSSL: chương 1, 4, 6, 7, 8 và Kết luận · pyca/cryptography: chương 1, 3, 4, 6, 7, 8, 9, 10 · libsecp256k1, libsodium: không dùng |
+
+Ngày truy xuất: bảy bản ghi CVE có trong corpus ([8]–[12], [14], [15]) được đối chiếu lại ngày **19/12/2026** bằng NVD API 2.0 (`https://services.nvd.nist.gov/rest/json/cves/2.0?cveId=<CVE>`), riêng [10] đối chiếu thêm bằng OSV (`GHSA-77jf-fjjf-xcww`) và packument npm của `openpgp`; log đối chiếu ở `docs/report/verification/cve-reference-check-2026-12-19.txt`. Phiên bản affected/fixed chính xác của từng hồ sơ nằm trong `data/public-corpus/D7/<CVE>.json` (`affected`, `fixed`) cùng URL nguồn trong `provenance.sources`; nguồn [13] không có hồ sơ trong corpus nên không có phiên bản nào được dùng.

@@ -68,6 +68,8 @@ Hình `figures/track-d-success-vs-q.png` vẽ đúng dữ liệu của bảng tr
 
 Năm mô hình rò rỉ được phân biệt trong taxonomy của track: `msb_zero` (các bit cao nhất của `k` bằng 0), `msb_known` (các bit cao bằng một giá trị đã biết), `lsb_known` (các bit thấp đã biết), `window` (biết cả hai đầu) và `linear` (`k₁ = A·k₀ + C` với `A, C` đã biết). Mô hình `msb_zero` được chọn đầu tiên vì nó tương ứng trực tiếp với lỗi của PuTTY; mô hình tái sử dụng nonce thuộc về baseline C (công thức đóng), không phải lattice.
 
+Đề bài (bản Revised, mục 7) nêu hai con đường khác nhau dẫn tới `k` thiên lệch: CVE-2024-31497 (PuTTY, nonce P-521 thiên lệch) và CVE-2024-1544 (wolfSSL, nonce thiên lệch do kênh phụ lộ luồng điều khiển — mô tả ở nguồn [13] của mục 19). Đồ án chỉ tái hiện lớp lỗi của PuTTY (mục 4.2.3–4.2.5 và mục 6.3.2); CVE-2024-1544 **không** được dựng, đo hay tái hiện ở đây; nó chỉ được nhắc tới ở mục này và trong bảng nguồn ở mục 10.7.
+
 Hai quy ước cần được ghi lại vì chúng quyết định tính đúng của toàn bộ chuỗi tính toán: giá trị băm `z` là `SHA-256(msg)` cắt còn `bitlen(n)` bit cao nhất (đúng quy tắc leftmost-bits của ECDSA), và scalar được mã hoá big-endian modulo `n`.
 
 Sự tách biệt giữa các đường cong là một nguyên tắc thiết kế, không phải chi tiết kỹ thuật: ví của ứng dụng ký bằng **secp256k1**, còn lỗ hổng lịch sử của PuTTY là một tập dữ liệu **P-521** riêng biệt. Một khoá P-521 khôi phục được không bao giờ được dùng để ký một đơn hàng EVM. Mỗi tập dữ liệu được gắn đúng một mô hình rò rỉ, và chúng không dùng chung một phép nhúng.
@@ -226,7 +228,7 @@ Thiết lập: đường cong lấy từ `lab/common/curves.py::load_d1()`, nonc
 | lớp 0 = nonce có 128 bit đỉnh bằng 0 | `ct` | 107 200 / 107 200 ns | 0 ns | [0,0; 20,5] | 0,0553 | không (giới hạn nhạy 40 ns) | 0,54 ([0,443; 0,634]) / 0,592 / 0,333 | `unverified` |
 | lớp 0 = nonce có 128 bit đỉnh bằng 0 | `nct` | 247 501 / 496 163 ns | 248 662 ns | [245 462,5; 252 961,0] | 2,56·10⁻³⁴ | **có** | 1,0 ([0,963; 1,0]) / 0,0 / 0,0 | `nonce_msb` (validated) |
 
-Nguồn: `p256_control.json` của đợt 19/12/2026 (artifact trong `runs/`, số liệu ghi lại trong `docs/experiments/track-f.md`).
+Nguồn: `p256_control.json` của đợt 19/12/2026; tệp nằm trong `evidence/track-f/20261219T034715Z/` (bản biên tập đi kèm repo) và `runs/track-f/20261219T034715Z/` (bản gốc trên host đo); số liệu được ghi lại trong `docs/experiments/track-f.md`.
 
 Ba kết luận đọc được từ bảng:
 

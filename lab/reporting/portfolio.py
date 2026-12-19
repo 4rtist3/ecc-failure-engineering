@@ -180,7 +180,7 @@ def write_report(root: Path, out: Path | None = None) -> Path:
     out.parent.mkdir(parents=True, exist_ok=True)
     from lab.reporting.charts import write_charts
     write_charts(root)
-    out.write_text(build_document(root))
+    out.write_text(build_document(root), encoding="utf-8")
     return out
 
 

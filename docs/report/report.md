@@ -1,6 +1,6 @@
 # Báo cáo: ECC Cryptanalysis & Implementation Failure Engineering
 
-**Khung báo cáo 40–60 trang** — cấu trúc + bảng số **thật** từ artifact. Văn xuôi diễn giải do tác giả biên soạn; các mục còn mở được đánh dấu `<!-- PENDING:… -->` và liệt kê ở phụ lục 10.2 để tác giả hoàn thiện. Mọi số liệu truy được tới `evidence/` và `data/public-corpus/`; không chứa private key. Báo cáo dài **37 964 từ** (`wc -w`); số trang phụ thuộc định dạng nộp nên báo cáo không tự nhận một con số trang — cách quy đổi và số đo hiện hành ghi ở `docs/report/README.md`, và repo chưa xuất PDF cho `report.md` (chỉ `security-architecture.md` có đường xuất `.docx`/`.pdf`).
+**Khung báo cáo 40–60 trang** — cấu trúc + bảng số **thật** từ artifact. Văn xuôi diễn giải do tác giả biên soạn; các mục còn mở được đánh dấu `<!-- PENDING:… -->` và liệt kê ở phụ lục 10.2 để tác giả hoàn thiện. Mọi số liệu truy được tới `evidence/` và `data/public-corpus/`; không chứa private key. Báo cáo dài **38 777 từ** (`wc -w`); số trang phụ thuộc định dạng nộp nên báo cáo không tự nhận một con số trang — cách quy đổi và số đo hiện hành ghi ở `docs/report/README.md`, và repo chưa xuất PDF cho `report.md` (chỉ `security-architecture.md` có đường xuất `.docx`/`.pdf`).
 
 
 ## Mở đầu
@@ -442,6 +442,8 @@ Hình `figures/track-d-success-vs-q.png` vẽ đúng dữ liệu của bảng tr
 
 Năm mô hình rò rỉ được phân biệt trong taxonomy của track: `msb_zero` (các bit cao nhất của `k` bằng 0), `msb_known` (các bit cao bằng một giá trị đã biết), `lsb_known` (các bit thấp đã biết), `window` (biết cả hai đầu) và `linear` (`k₁ = A·k₀ + C` với `A, C` đã biết). Mô hình `msb_zero` được chọn đầu tiên vì nó tương ứng trực tiếp với lỗi của PuTTY; mô hình tái sử dụng nonce thuộc về baseline C (công thức đóng), không phải lattice.
 
+Đề bài (bản Revised, mục 7) nêu hai con đường khác nhau dẫn tới `k` thiên lệch: CVE-2024-31497 (PuTTY, nonce P-521 thiên lệch) và CVE-2024-1544 (wolfSSL, nonce thiên lệch do kênh phụ lộ luồng điều khiển — mô tả ở nguồn [13] của mục 19). Đồ án chỉ tái hiện lớp lỗi của PuTTY (mục 4.2.3–4.2.5 và mục 6.3.2); CVE-2024-1544 **không** được dựng, đo hay tái hiện ở đây; nó chỉ được nhắc tới ở mục này và trong bảng nguồn ở mục 10.7.
+
 Hai quy ước cần được ghi lại vì chúng quyết định tính đúng của toàn bộ chuỗi tính toán: giá trị băm `z` là `SHA-256(msg)` cắt còn `bitlen(n)` bit cao nhất (đúng quy tắc leftmost-bits của ECDSA), và scalar được mã hoá big-endian modulo `n`.
 
 Sự tách biệt giữa các đường cong là một nguyên tắc thiết kế, không phải chi tiết kỹ thuật: ví của ứng dụng ký bằng **secp256k1**, còn lỗ hổng lịch sử của PuTTY là một tập dữ liệu **P-521** riêng biệt. Một khoá P-521 khôi phục được không bao giờ được dùng để ký một đơn hàng EVM. Mỗi tập dữ liệu được gắn đúng một mô hình rò rỉ, và chúng không dùng chung một phép nhúng.
@@ -610,7 +612,7 @@ Thiết lập: đường cong lấy từ `lab/common/curves.py::load_d1()`, nonc
 | lớp 0 = nonce có 128 bit đỉnh bằng 0 | `ct` | 107 200 / 107 200 ns | 0 ns | [0,0; 20,5] | 0,0553 | không (giới hạn nhạy 40 ns) | 0,54 ([0,443; 0,634]) / 0,592 / 0,333 | `unverified` |
 | lớp 0 = nonce có 128 bit đỉnh bằng 0 | `nct` | 247 501 / 496 163 ns | 248 662 ns | [245 462,5; 252 961,0] | 2,56·10⁻³⁴ | **có** | 1,0 ([0,963; 1,0]) / 0,0 / 0,0 | `nonce_msb` (validated) |
 
-Nguồn: `p256_control.json` của đợt 19/12/2026 (artifact trong `runs/`, số liệu ghi lại trong `docs/experiments/track-f.md`).
+Nguồn: `p256_control.json` của đợt 19/12/2026; tệp nằm trong `evidence/track-f/20261219T034715Z/` (bản biên tập đi kèm repo) và `runs/track-f/20261219T034715Z/` (bản gốc trên host đo); số liệu được ghi lại trong `docs/experiments/track-f.md`.
 
 Ba kết luận đọc được từ bảng:
 
@@ -865,7 +867,7 @@ Bốn trạng thái hiện tại là: `reproduced` (2 hồ sơ), `partially_repr
 
 #### 6.1.2 Provenance từ advisory gốc
 
-Phiên bản bị ảnh hưởng và phiên bản đã vá của từng CVE được lấy từ advisory gốc (NVD, CERT, vendor), **không** lấy từ đề xuất. Một đính chính quan trọng đã được thực hiện: go-jose vá ở **1.0.4**, không phải 1.0.5 như đề xuất ghi — con số 1.0.5 là phiên bản đóng gói của Debian, không phải ranh giới vá của thư viện.
+Phiên bản bị ảnh hưởng và phiên bản đã vá của từng CVE được lấy từ advisory gốc (NVD, CERT, vendor), **không** lấy từ đề xuất. Một đính chính quan trọng đã được thực hiện: go-jose vá ở **1.0.4**, không phải 1.0.5 như đề xuất ghi — con số 1.0.5 là phiên bản đóng gói của Debian, không phải ranh giới vá của thư viện. Bảy hồ sơ đã được đối chiếu lại với bản ghi NVD ngày 19/12/2026 (mục 6.7).
 
 Bảng provenance (rút gọn từ `docs/experiments/track-h.md`):
 
@@ -877,7 +879,7 @@ Bảng provenance (rút gọn từ `docs/experiments/track-h.md`):
 | CVE-2024-13176 | OpenSSL (C) | 1.0.2 < 1.0.2zl · 1.1.1 < 1.1.1zb · 3.0.0 < 3.0.16 · 3.1.0 < 3.1.8 · 3.2.0 < 3.2.4 · 3.3.0 < 3.3.3 · 3.4.0 < 3.4.1 | 1.0.2zl, 1.1.1zb, 3.0.16, 3.1.8, 3.2.4, 3.3.3, 3.4.1 | timing ECDSA ~300 ns | F |
 | CVE-2026-26007 | pyca/cryptography (Python) | < 46.0.5 | 46.0.5 | thiếu kiểm tra nhóm con cho SECT | D |
 | CVE-2026-33895 | node-forge (JS) | 0.7.4–1.3.3 | 1.4.0 | Ed25519 chấp nhận `S ≥ L` | G |
-| CVE-2019-9155 | OpenPGP.js (JS) | ≤ 4.2.0 | 4.2.1 (một số advisory ghi 4.3.0) | ECDH invalid-curve + phản hồi giải mã | D |
+| CVE-2019-9155 | OpenPGP.js (JS) | ≤ 4.2.0 | 4.2.1 (OSV `GHSA-77jf-fjjf-xcww` ghi 4.3.0; NVD không nêu bản vá) | ECDH invalid-curve + phản hồi giải mã | D |
 
 #### 6.1.3 Trạng thái được suy ra, không được khẳng định
 
@@ -945,7 +947,7 @@ Cần nhấn mạnh điều báo cáo **không** nói: kết quả null ở mứ
 
 Hồ sơ này được ghi nhận từ bảng của bản Revised và các advisory công khai; **không** có bản dựng OpenPGP.js nào được dựng trong lab, cũng không có oracle nào được chạy. Lớp lỗi là ECDH invalid-curve kết hợp với phản hồi giải mã: thông điệp giả mạo cộng với phản hồi thành công/thất bại tạo thành một oracle thích ứng để khôi phục khoá ECDH.
 
-Có một điểm cần ghi lại về sự không chắc chắn của nguồn: một số advisory ghi phiên bản vá là 4.2.1, trong khi OSV gắn bản vá với 4.3.0. Hồ sơ ghi cả hai, thay vì chọn một cách âm thầm.
+Có một điểm cần ghi lại về sự không chắc chắn của nguồn, và nó đã được đối chiếu lại ngày 19/12/2026: bản ghi NVD (API 2.0) chỉ nêu `≤ 4.2.0` bị ảnh hưởng mà không nêu bản vá, còn OSV (`GHSA-77jf-fjjf-xcww`, cùng alias CVE-2019-9155) ghi khoảng `introduced 0 → fixed 4.3.0`; npm có cả 4.2.1 lẫn 4.2.2 trước 4.3.0. Hồ sơ giữ `fixed = 4.2.1` (bản phát hành kế tiếp theo cách đọc NVD) kèm ghi chú OSV, thay vì chọn một cách âm thầm; log đối chiếu ở `docs/report/verification/cve-reference-check-2026-12-19.txt`.
 
 Hạng mục còn mở tương ứng là dựng bản dựng OpenPGP.js và một oracle thật: <!-- PENDING:cve-2019-9155-build -->.
 
@@ -969,7 +971,7 @@ Thứ nhất, bằng chứng của chương này là **hỗn hợp** giữa bả
 
 Thứ hai, một số verdict dựa trên cache đã commit thay vì chạy lại: đánh giá độc lập ghi rõ rằng verdict của Bouncy Castle không được chạy lại trong phiên đó, mà chỉ kiểm cache đã commit.
 
-Thứ ba, nội dung dossier chưa được đối chiếu đầy đủ với advisory công khai bởi một bên thứ ba; đánh giá độc lập ghi nhận điều này trong danh sách "chưa kiểm chứng", đặc biệt là ranh giới phiên bản của CVE-2024-13176.
+Thứ ba, ranh giới phiên bản của cả bảy hồ sơ **đã** được đối chiếu lại với bản ghi NVD (API 2.0) ngày 19/12/2026: sáu hồ sơ khớp hoàn toàn, kể cả bảy khoảng phiên bản của CVE-2024-13176, riêng CVE-2019-9155 còn bất đồng giữa NVD và OSV (mục 6.5); bốn hồ sơ dùng `CWE-20` trong khi NVD ghi `CWE-200`, `CWE-326`, `CWE-327` và `CWE-345`+`CWE-354` — khác phân loại, không khác phiên bản. Việc đối chiếu do chính tác giả làm trong đợt rà soát thứ tám, **không** phải một bên thứ ba độc lập, và nó không dựng lại bản nào; log ở `docs/report/verification/cve-reference-check-2026-12-19.txt`.
 
 Cuối cùng, toàn bộ chương này nằm trong phạm vi một phòng thí nghiệm môn học chạy cục bộ. Đồ án không nhắm vào hệ thống thật, không phát hành exploit cho sản phẩm thật, và mọi mô tả về hành vi lỗi đều nhằm mục đích giải thích cơ chế và kiểm chứng bản vá.
 
@@ -1212,7 +1214,7 @@ Hai lưu ý về cách đọc bảng. Thứ nhất, số test trong từng gate 
 
 ### 8.5 Kiểm chứng gần nhất
 
-**Phiên 19/12/2026 — số hiện hành** (host Linux aarch64 có Docker + Foundry + gcc; các lệnh `make test-*` chạy trong image `ecclab/*`). Toàn bộ bộ kiểm thử được chạy lại trên cây mã `3a86616` (commit bỏ hai dạng hex không tiền tố của phép quét khoá và siết guard tham chiếu sau đợt rà soát độc lập thứ năm; commit mã duy nhất sau đó là `0894981`, chỉ sửa `lab/tests/test_no_dangling_refs.py`, và bộ canh + bộ fast được chạy lại trên cây `c4700ee` và trên cây đóng đợt này, log ở mục 6 của `docs/report/verification/final-tree-guard-2026-12-19.txt`; bộ bằng chứng `evidence/` đã trích xuất lại trên `45eb7f4` và tài liệu đã tái sinh; so với lần đo trước (commit `5232844`) corpus chỉ đổi ở D2/D3/D5 cộng `registry.json` — D3/D5 được sinh lại bằng chính writer đã commit để thêm `spec_field_mapping` (chạy lại hai writer cho tệp trùng byte với tệp đã commit, log ở `docs/report/verification/corpus-regeneration-2026-12-19.txt`), D2 chỉ chèn `spec_field_mapping` tại chỗ vì D2 không bao giờ được sinh lại, còn `registry.json` đổi `generated_at` cùng `sha256`/`size` của ba tệp kia). Log thô của lần đo cuối: `docs/report/verification/final-measurement-2026-12-19.txt`:
+**Phiên 19/12/2026 — số hiện hành** (host Linux aarch64 có Docker + Foundry + gcc; các lệnh `make test-*` chạy trong image `ecclab/*`). Toàn bộ bộ kiểm thử được chạy lại trên cây mã `3a86616` (commit bỏ hai dạng hex không tiền tố của phép quét khoá và siết guard tham chiếu sau đợt rà soát độc lập thứ năm; sau đó còn hai commit mã (`0894981` chỉ sửa `lab/tests/test_no_dangling_refs.py`, và `de9473e` của đợt rà soát thứ bảy) cùng commit đóng đợt tám; bộ canh + bộ fast được chạy lại trên `617f636`, `c4700ee`, `de9473e` (mục 6 của `docs/report/verification/final-tree-guard-2026-12-19.txt`), trên `3313ad0` và trên cây đóng đợt tám (mục 7 của cùng tệp); bộ bằng chứng `evidence/` đã trích xuất lại trên `45eb7f4` và tài liệu đã tái sinh; so với lần đo trước (commit `5232844`) corpus chỉ đổi ở D2/D3/D5 cộng `registry.json` — D3/D5 được sinh lại bằng chính writer đã commit để thêm `spec_field_mapping` (chạy lại hai writer cho tệp trùng byte với tệp đã commit, log ở `docs/report/verification/corpus-regeneration-2026-12-19.txt`), D2 chỉ chèn `spec_field_mapping` tại chỗ vì D2 không bao giờ được sinh lại, còn `registry.json` đổi `generated_at` cùng `sha256`/`size` của ba tệp kia). Log thô của lần đo cuối: `docs/report/verification/final-measurement-2026-12-19.txt`:
 
 | Bộ | Lệnh | Kết quả |
 |---|---|---|
@@ -1485,3 +1487,31 @@ Ghi chú đầy đủ nằm ở `docs/report/responsible-use.md`; dưới đây 
 | Malleability | Tính dẻo của chữ ký: nhiều chữ ký hợp lệ cho cùng một thông điệp (ví dụ `s` và `n − s`). |
 | Low-s | Quy tắc chuẩn hoá `s` về nửa nhỏ của bậc đường cong; một control của Track G. |
 | CSPRNG | Bộ sinh số ngẫu nhiên mật mã; đối chứng âm trong D8. |
+
+### 10.7 Tài liệu tham khảo
+
+Đề bài (bản Revised, mục 19 "References and Technical Sources") liệt kê 19 nguồn và yêu cầu ghi lại ngày truy xuất cùng phiên bản affected/fixed chính xác của những gì dùng trong thí nghiệm. Bảng dưới đối chiếu từng nguồn với báo cáo này; nguồn không được dùng vẫn nằm trong danh sách và được ghi rõ là không dùng.
+
+| # | Nguồn (theo đề bài) | URL | Dùng ở đâu trong báo cáo này |
+|---|---|---|---|
+| [1] | RFC 6090 — McGrew, Igoe, Salter (IETF, 2011) | https://www.rfc-editor.org/rfc/rfc6090 | không dùng |
+| [2] | FIPS 186-5 — NIST (2023) | https://doi.org/10.6028/NIST.FIPS.186-5 | mục 2.3 |
+| [3] | SP 800-186 — NIST (2023) | https://doi.org/10.6028/NIST.SP.800-186 | không dùng |
+| [4] | SP 800-56A Rev.3 — NIST (2018) | https://csrc.nist.gov/pubs/sp/800/56/a/r3/final | không dùng |
+| [5] | RFC 7748 — Langley, Hamburg, Turner (IETF, 2016) | https://www.rfc-editor.org/rfc/rfc7748 | mục 3.7 |
+| [6] | RFC 6979 — Pornin (IETF, 2013) | https://www.rfc-editor.org/rfc/rfc6979 | mục 4.2, 7.2, 7.8, 10.6 |
+| [7] | RFC 8032 — Josefsson, Liusvaara (IETF, 2017) | https://www.rfc-editor.org/rfc/rfc8032 | không dùng |
+| [8] | CVE-2015-7940 — NVD (Bouncy Castle) | https://nvd.nist.gov/vuln/detail/CVE-2015-7940 | bảng đầu chương 6, mục 6.1, 6.2, 10.1 |
+| [9] | CVE-2016-9121 — NVD (go-jose) | https://nvd.nist.gov/vuln/detail/CVE-2016-9121 | bảng đầu chương 6, mục 6.1, 6.3, 7.8, 10.1 |
+| [10] | CVE-2019-9155 — NVD (OpenPGP.js) | https://nvd.nist.gov/vuln/detail/CVE-2019-9155 | bảng đầu chương 6, mục 6.1, 6.5, 6.7, 7.8, 10.2 |
+| [11] | CVE-2024-31497 — NVD/CERT-EU (PuTTY) | https://nvd.nist.gov/vuln/detail/CVE-2024-31497 | bảng mốc công bố, mục 4.2, 4.6, bảng đầu chương 6, 6.1, 6.3, 7.2, 7.8 |
+| [12] | CVE-2024-13176 — OpenSSL Security Advisory (2025) | https://www.openssl.org/news/vulnerabilities/ | mục 4.3, bảng đầu chương 6, 6.1, 6.4, 6.7, 7.2, 8.7 |
+| [13] | CVE-2024-1544 — NVD (wolfSSL) | https://nvd.nist.gov/vuln/detail/CVE-2024-1544 | mục 4.2 (nhắc theo đề bài; không dựng, không đo) |
+| [14] | CVE-2026-26007 — GitHub Advisory / pyca cryptography | https://github.com/advisories/GHSA-r6ph-v2qm-q3c2 | mục 2.1, 3.4, bảng đầu chương 6, 6.1, 6.3, 7.2, 7.8, 10.1, 10.2 |
+| [15] | CVE-2026-33895 — CVE/GitHub Advisory (node-forge) | https://www.cve.org/CVERecord?id=CVE-2026-33895 | mục 2.5, 4.4, bảng đầu chương 6, 6.1, 6.2, 10.1 |
+| [16] | Antipa, Brown, Menezes, Struik, Vanstone — PKC 2003 | — (đề bài không ghi URL) | không dùng |
+| [17] | Brumley & Tuveri — ESORICS 2011 | — (đề bài không ghi URL) | không dùng |
+| [18] | Minerva research line (CVE-2019-14318, CVE-2019-13628/13629) | — (đề bài không ghi URL) | bảng mốc công bố, mục 1.7, 4.0, 4.6, 8.1, 8.6, 10.5 |
+| [19] | OpenSSL doc; libsecp256k1; libsodium; pyca/cryptography | — (đề bài không ghi URL) | OpenSSL: chương 1, 4, 6, 7, 8 và Kết luận · pyca/cryptography: chương 1, 3, 4, 6, 7, 8, 9, 10 · libsecp256k1, libsodium: không dùng |
+
+Ngày truy xuất: bảy bản ghi CVE có trong corpus ([8]–[12], [14], [15]) được đối chiếu lại ngày **19/12/2026** bằng NVD API 2.0 (`https://services.nvd.nist.gov/rest/json/cves/2.0?cveId=<CVE>`), riêng [10] đối chiếu thêm bằng OSV (`GHSA-77jf-fjjf-xcww`) và packument npm của `openpgp`; log đối chiếu ở `docs/report/verification/cve-reference-check-2026-12-19.txt`. Phiên bản affected/fixed chính xác của từng hồ sơ nằm trong `data/public-corpus/D7/<CVE>.json` (`affected`, `fixed`) cùng URL nguồn trong `provenance.sources`; nguồn [13] không có hồ sơ trong corpus nên không có phiên bản nào được dùng.

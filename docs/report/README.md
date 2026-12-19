@@ -23,13 +23,13 @@ các marker `PENDING` còn lại chỉ đánh dấu những con số **chưa đo
 > `lab-runner`; `make verify-images` đối chiếu digest đó với container **đang chạy** (ảnh build lại sau lần `lab-up`
 > gần nhất sẽ báo `DRIFT` thay vì âm thầm ghi manifest cho một image khác).
 
-**Độ dài báo cáo (đo 19/12/2026):** `report.md` có **37 964 từ** (phần đầu đề 117 từ; thân chính chương 1–9: 34 664 từ;
-phụ lục chương 10: 3 183 từ), 314 dòng bảng và 9 hình. Số trang **phụ thuộc định dạng nộp**, nên báo cáo không tự nhận
-một con số trang: ở định dạng kỹ thuật dày đặc (A4, 11pt, giãn dòng đơn, lề 2 cm, ≈ 650 từ/trang) báo cáo dài **≈ 58
-trang**, tức vẫn nằm trong dải 40–60 trang của đề bài; ở định dạng luận văn 13pt/giãn dòng 1,5 (≈ 330 từ/trang) thì dài
-**≈ 115 trang** — khi đó phải cắt bớt hoặc tách bảng bằng chứng ra phụ lục riêng. Cách đếm: `len(md.split())` cho tổng
-số từ, cắt tại tiêu đề `## Phụ lục: bằng chứng` cho phần phụ lục, và đếm mọi dòng bắt đầu bằng `|` cho số dòng bảng (kể
-cả dòng tiêu đề và dòng phân cách).
+**Độ dài báo cáo (đo 19/12/2026):** `report.md` có **38 777 từ** (phần đầu đề 117 từ; thân chính chương 1–9: 34 909 từ;
+phụ lục chương 10: 3 751 từ), 335 dòng bảng và 9 hình. Số trang **phụ thuộc định dạng nộp**, nên báo cáo không tự nhận
+một con số trang: ở định dạng kỹ thuật dày đặc (A4, 11pt, giãn dòng đơn, lề 2 cm, ≈ 650 từ/trang) báo cáo dài **≈ 60
+trang**, tức đúng ở cận trên của dải 40–60 trang của đề bài; ở định dạng luận văn 13pt/giãn dòng 1,5 (≈ 330 từ/trang)
+thì dài **≈ 118 trang** — khi đó phải cắt bớt hoặc tách bảng bằng chứng ra phụ lục riêng. Cách đếm: `len(md.split())`
+cho tổng số từ, cắt tại tiêu đề `## Phụ lục: bằng chứng` cho phần phụ lục, và đếm mọi dòng bắt đầu bằng `|` cho số dòng
+bảng (kể cả dòng tiêu đề và dòng phân cách).
 
 ## Vòng lặp đề bài (mục tiêu gốc)
 - Xem lỗi đang bật ở đâu: `cat deploy/profiles/D_missing_validation.yaml` (một file parameter cho mỗi profile; sáu profile: standard, fixed, D_missing_validation, E_nonce_bias, F_vulnerable_build, G_weak_policy).
@@ -44,10 +44,11 @@ cả dòng tiêu đề và dòng phân cách).
   mục này là REQ-31; trong `docs/requirements/requirements-map.md` yêu cầu về raw log/bằng chứng là REQ-30, còn REQ-31
   là mục tiêu gốc của vòng lặp.
 - Kiểm chứng gần nhất (**19/12/2026**, host Linux/aarch64 có Docker + Foundry + gcc; số hiện hành, đo trên cây mã
-  `3a86616`; commit mã duy nhất sau đó là `0894981`, chỉ sửa `lab/tests/test_no_dangling_refs.py`, và bộ canh + bộ fast
-  được chạy lại trên cây `c4700ee` và trên cây đóng đợt này (mục 6 của
-  `docs/report/verification/final-tree-guard-2026-12-19.txt`); bộ bằng chứng `evidence/` đã trích xuất lại trên
-  `45eb7f4` và tài liệu đã tái sinh; log thô ở `docs/report/verification/final-measurement-2026-12-19.txt`): Python
+  `3a86616`; sau đó còn hai commit mã (`0894981` chỉ sửa `lab/tests/test_no_dangling_refs.py`, `de9473e` của đợt rà
+  soát thứ bảy) cùng commit đóng đợt tám; bộ canh + bộ fast được chạy lại trên `617f636`, `c4700ee`, `de9473e` (mục 6
+  của `docs/report/verification/final-tree-guard-2026-12-19.txt`), trên `3313ad0` và trên cây đóng đợt tám (mục 7 của
+  cùng tệp); bộ bằng chứng `evidence/` đã trích xuất lại trên `45eb7f4` và tài liệu đã tái sinh; log thô ở
+  `docs/report/verification/final-measurement-2026-12-19.txt`): Python
   `make test-py-c` → fast **644 passed / 1 skipped / 5 deselected** (164,05 s; skip = đo OpenSSL cần image
   `ecclab/openssl`) và slow **6 passed / 2 skipped / 645 deselected** (247,53 s; 2 skip =
   `tests/integration/lab-signer-swap/test_onchain_impact.py` vì image `ecclab/lab` không có `anvil`/`forge`/`cast` —
@@ -77,11 +78,13 @@ cả dòng tiêu đề và dòng phân cách).
 - `security-architecture.md` — bài Lựa chọn 2 (kiến trúc, thành phần bảo mật, rủi ro & giảm thiểu);
   bản gộp `.docx`/`.pdf` được sinh từ file này, không lưu trong repo.
 - `verification/` — log kiểm chứng đã commit (18–19/12/2026): đo lại mọi bộ kiểm thử
-  (`final-measurement-2026-12-19.txt`), chạy lại bộ canh + bộ fast trên cây tài liệu đã commit kèm phép thử mutation của
-  guard (`final-tree-guard-2026-12-19.txt`), chứng minh hai test hợp đồng không rỗng (`mutation-check-2026-12-19.txt`),
-  tái sinh corpus trùng byte (`corpus-regeneration-2026-12-19.txt`), hai test on-chain (`onchain-impact-2026-12-18.txt`
-  và `onchain-impact-2026-12-19.txt`), phần dư của phép quét khoá (`secret-scan-coincidence-2026-12-19.txt`), đo lại chi
-  phí dò cache P-256 (`p256-cache-search-2026-12-19.txt`) và chu kỳ CPU của corpus D2 (`d2-cpu-cycles-2026-12-18.txt`).
+  (`final-measurement-2026-12-19.txt`), chạy lại bộ canh + bộ fast trên cây tài liệu đã commit kèm phép thử mutation
+  của guard (`final-tree-guard-2026-12-19.txt`), chứng minh hai test hợp đồng không rỗng
+  (`mutation-check-2026-12-19.txt`), tái sinh corpus trùng byte (`corpus-regeneration-2026-12-19.txt`), hai test
+  on-chain (`onchain-impact-2026-12-18.txt` và `onchain-impact-2026-12-19.txt`), phần dư của phép quét khoá
+  (`secret-scan-coincidence-2026-12-19.txt`), đo lại chi phí dò cache P-256 (`p256-cache-search-2026-12-19.txt`), đối
+  chiếu lại bảy hồ sơ CVE với NVD/OSV (`cve-reference-check-2026-12-19.txt`) và chu kỳ CPU của corpus D2
+  (`d2-cpu-cycles-2026-12-18.txt`).
 - Kịch bản demo theo profile (6 profile, control tắt, bằng chứng, giới hạn) ở `docs/demo/demo-15-20.md`.
 
 ## Hạ tầng bàn giao

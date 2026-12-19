@@ -219,10 +219,12 @@ Các mục dưới đây đã được sửa và kiểm lại bằng test cục 
 > `45eb7f4` → `792ce68` → `0753512` → `dd88b8d` → `0494c8c` → `c4e7d80` → `3a86616` → `68c10a6` (tài liệu đóng đợt rà
 > soát độc lập thứ năm) → `c0bf0b9` (mục 4 của `docs/report/verification/final-tree-guard-2026-12-19.txt`) → `0894981`
 > (mã của đợt rà soát độc lập thứ sáu, §8.13) → `725e2b1` (tài liệu đóng đợt thứ sáu) → `617f636` (mục 5 của tệp log
-> canh) → `c4700ee` (một câu ở §8.13) → commit đóng đợt rà soát độc lập thứ bảy (§8.14; hash của nó ghi ở mục 6 của tệp
-> log canh, được thêm sau khi commit ấy đã tồn tại); mô tả từng commit ở §8.7–§8.14. Bộ bằng chứng được **trích xuất
-> lại** trên `45eb7f4` mà không chạy lại run nào, tài liệu cập nhật theo bộ bằng chứng đó và toàn bộ bộ kiểm thử được đo
-> lại (lần đo m7) — số hiện hành ở §8.7, còn §8.6 là snapshot lịch sử.
+> canh) → `c4700ee` (một câu ở §8.13) → `de9473e` (commit đóng đợt rà soát độc lập thứ bảy, §8.14; hash của nó ghi ở mục
+> 6 của tệp log canh, được thêm sau khi commit ấy đã tồn tại) → `3313ad0` (commit chỉ thêm mục 6 vào tệp log canh) →
+> commit đóng đợt rà soát độc lập thứ tám (§8.15; hash của nó ghi ở mục 7 của tệp log canh, được thêm sau khi commit ấy
+> đã tồn tại); mô tả từng commit ở §8.7–§8.15. Bộ bằng chứng được **trích xuất lại** trên `45eb7f4` mà không chạy lại
+> run nào, tài liệu cập nhật theo bộ bằng chứng đó và toàn bộ bộ kiểm thử được đo lại (lần đo m7) — số hiện hành ở §8.7,
+> còn §8.6 là snapshot lịch sử.
 
 Phiên 18/12/2026 chạy trên host Linux **aarch64** có **Docker, Foundry 1.11.0 và gcc** — khác hẳn phiên 17/12
 (không Docker/forge/compiler). Những mục ở §7 ghi "chưa chạy được vì thiếu công cụ" đã được chạy thật ở đây;
@@ -887,3 +889,115 @@ sau bởi một chữ cái sau dấu phân cách. Thông báo lỗi nay ghi kèm
   `docs/report/portfolio.md` và `docs/report/figures/` không bị đụng tới; không con số nào bị bịa: mọi con số trong mục
   này hoặc đọc được từ artifact và tệp test đã commit, hoặc là số lượng phát hiện của chính hai bản rà soát (hai báo cáo
   ấy không commit; mục này chỉ tóm tắt).
+
+### 8.15 Đợt rà soát độc lập thứ tám (19/12/2026) — trên `c4700ee..3313ad0`
+
+Sau commit `3313ad0` (commit chỉ thêm mục 6 vào tệp log canh), hai agent rà soát **chỉ đọc** chạy độc lập: 8-A trên `git
+diff c4700ee..3313ad0` (hai commit `de9473e` và `3313ad0`) và 8-B trên toàn bộ cây mã lẫn tài liệu, đối chiếu với hai
+tệp `.docx` của đề bài do chính 8-B trích xuất. Kết quả: 8-A **0 BLOCKER / 1 MAJOR / 2 MINOR / 3 NIT**, 8-B **0 BLOCKER
+/ 0 MAJOR / 5 MINOR / 3 NIT**. Kết luận: 8-A cho rằng phần đóng đợt bảy đúng về bản chất nhưng còn một lỗ hổng thật đúng
+loại lỗi mà nó sinh ra để đóng; 8-B cho rằng nộp được kèm năm MINOR. Cả hai chạy trong bản sao riêng và đều chạy bộ canh
+báo cáo lẫn bộ fast trong bản sao ấy; log của chúng **không** được commit, nên mục này không trích số đo nào từ chúng —
+bằng chứng đo của đợt này nằm ở mục 7 của `docs/report/verification/final-tree-guard-2026-12-19.txt`. Mọi phát hiện đều
+được kiểm lại trên cây trước khi sửa.
+
+- **MAJOR (8-A1) — lỗ hổng lớp E7 chỉ được đóng một nửa.** Ba mutation một dòng (thêm `or True` vào điều kiện bỏ qua của
+  `_tracked_text_files()`, thay thân `_missing_verification_refs()` bằng `return []`, thêm `"docs/report/"` vào
+  `EXEMPT_PREFIXES`) làm chết cả ba quy tắc trong khi bộ canh vẫn xanh, vì ghim dây nối chỉ monkeypatch chính lần duyệt
+  nên không chứng minh được lần duyệt thật còn sinh ra tệp. Đã sửa: ghim chính lần duyệt thật (`len(read) > 400`, năm
+  tệp bắt buộc có mặt, và không đường dẫn nào bị cắt được lọt vào); `_missing_verification_refs()` và `_hits()` nhận
+  tham số `files` và được ghim trên đầu vào tổng hợp; `_hits(OLD_PROFILE, …)` được ghim ở test thứ hai; ghim dây nối nay
+  phủ cả ba quy tắc. Bảy phép thử của đợt này (một tệp thử nghiệm chưa track và sáu mutation một dòng) đều đỏ — ghi ở
+  mục 7 của tệp log canh, trong đó tên của tệp thử nghiệm và của ghim tổng hợp được che phần ngày bằng `XX`.
+
+- **MINOR (8-A2) — docstring của guard nói ngược với mã.** Nó nói hai lần duyệt chạy trên cùng một phần cây với “một bộ
+  lọc, không phải hai”, trong khi lần duyệt READ còn bỏ bốn tiền tố miễn trừ, đường dẫn chứa `pnpm-lock`, tệp trên 2 MB
+  và tệp không giải mã được UTF-8 (142 tệp tồn tại nhưng không bao giờ được đọc). Mã thì đúng — một tên nằm trên đĩa thì
+  có tồn tại — nên chỉ sửa docstring: nay nó nói hai lần duyệt chạy trên cùng phần cây **đã cắt** (`_pruned` là bộ lọc
+  chung) và liệt kê bốn điểm khác biệt có chủ đích.
+
+- **MINOR (8-A3) — `_lattice_profile_table` kiểm tra có khoá nhưng không kiểm `null`.** Một dòng có `"seconds": null`
+  lọt qua cổng hợp lệ rồi ném `TypeError` ra khỏi `build_thesis()` thay vì rơi về thông báo “chưa có …”. Đã sửa: cổng
+  hợp lệ nay đòi mọi cột số là số hoặc `null`, và mọi ô đi qua `_fixed_or_dash` / `_cell` nên `null` hiện `—`; bảng sinh
+  ra vẫn trùng từng byte với bảng cũ (11 cột, 9 dòng).
+
+- **NIT (8-A5) — `build_document()` không phát hiện được một hình lẽ ra phải biến mất.** Nó đọc đúng các PNG đang nằm
+  trong `docs/report/figures/`, còn `write_report()` gọi `write_charts()` trước khi ghi; nếu một artifact đầu vào biến
+  mất thì hình sinh ra khác đi trong khi test vẫn so với các PNG đã commit. Đây là giới hạn của bảo đảm trùng byte (hình
+  đã commit), không phải lỗi; ghi lại, không sửa.
+
+- **NIT (8-A6) — `write_report()` và assert đọc `portfolio.md` thiếu `encoding="utf-8"`.** Đã sửa cả hai chỗ. Trên stack
+  hỗ trợ thì không chạy tới được (CPython 3.12 bật UTF-8 mode dưới `LC_ALL=C`), nhưng nay mọi lần đọc/ghi trong phần mã
+  đã đổi đều tường minh.
+
+- **MINOR (8-B1, trùng 8-A4) — che `XX` ở mục 6.5 của tệp log canh chưa trọn.** Mục 6.5 nói phần ngày tháng của hai tên
+  ấy được che bằng `XX`, nhưng dòng 502 còn sót dạng rút gọn mà pytest in ra (đuôi ngày bị cắt, ghi thành
+  `...XX-XX-XX.txt` trong mục này). Dạng ấy không khớp `DATED_ARTIFACT` nên cây vẫn xanh, nhưng câu của mục 6.5 mạnh hơn
+  thực tế. Mục 6 không sửa lại (mục đã đo, không bao giờ sửa); từ mục 7 trở đi tệp log canh che **cả** tên đầy đủ lẫn
+  đuôi ngày bị cắt.
+
+- **MINOR (8-B2) — bảy câu “cây đóng đợt này” lại cũ ở HEAD, và `3313ad0` chưa có lần chạy nào được commit.** Đã sửa:
+  bảy câu (năm tệp nguồn và bản `report.md` sinh lại) nay nêu thẳng `617f636`, `c4700ee`, `de9473e`, `3313ad0` và cây
+  đóng đợt tám, kèm mục 6 và mục 7 của tệp log canh; lần chạy trên `3313ad0` và lần chạy trên cây đóng đợt tám được ghi
+  ở mục 7.
+
+- **MINOR (8-B3) — con trỏ `runs/` còn sót ở §4.3.5.** Câu nguồn của bảng đối chứng P-256 nói artifact nằm trong
+  `runs/`, trong khi §1.7 nói mọi con số đọc được mà không cần `runs/`. Đã sửa: câu ấy nay nêu
+  `evidence/track-f/20261219T034715Z/` (bản biên tập đi kèm repo) và `runs/track-f/20261219T034715Z/` (bản gốc trên host
+  đo), giống hệt câu cùng kiểu ở §4.3.3.
+
+- **MINOR (8-B4) — §8.14 trích sai mục và nói quá.** Câu ở §8.14 nói cụm “quét mọi tệp văn bản trong repo” nằm ở mục 5.3
+  của tệp log canh và “chỉ đúng từ lần sửa này trở đi”; thực ra cụm ấy còn nằm ở mục 3 của cùng tệp, và câu ấy chưa bao
+  giờ đúng hoàn toàn — guard vẫn không đọc bốn tiền tố miễn trừ, đường dẫn chứa `pnpm-lock`, hai đường dẫn sinh
+  `contracts/lib/` và `runs/`, tệp trên 2 MB và tệp không giải mã được UTF-8. §8.14 không sửa lại (mục đã đóng); đính
+  chính nằm ở đây, còn danh sách điểm mù ở cuối §8.14 vẫn là bản chính xác.
+
+- **MINOR (8-B5) — báo cáo chưa có mục tài liệu tham khảo, chín nguồn của đề bài chưa được nhắc tới.** Đã thêm `### 10.7
+  Tài liệu tham khảo`: 19 nguồn của mục 19 bản Revised, kèm URL mà chính đề bài ghi, cột “dùng ở đâu trong báo cáo này”
+  được đối chiếu lại từng dòng với `report.md` đã tái sinh, và đoạn ghi ngày truy xuất. Nguồn chưa dùng vẫn nằm trong
+  bảng và được ghi rõ là không dùng. Ngoài ra CVE-2024-1544 (nguồn [13], được đề bài nhắc ở cả mục 19 lẫn thân đề bài)
+  nay được nhắc ở §4.2.1 như con đường thứ hai dẫn tới `k` thiên lệch, kèm câu nói rõ đồ án không dựng, không đo và
+  không tái hiện nó.
+
+- **NIT (8-B1) — §8.14 chỉ gắn nhãn tám NIT của 7-B.** Bốn NIT của 7-A (số 6–9) đã được xử lý nhưng không gắn nhãn: NIT
+  6 (`pnpm-lock` thiếu trong danh sách điểm mù) → đoạn điểm mù của §8.14; NIT 7 (bảy câu cũ) → mục MINOR (7-A2, 7-B3);
+  NIT 8 (dạng regex chưa được mô tả, thông báo lỗi chưa kèm số dòng) → đoạn điểm mù và câu “Thông báo lỗi nay ghi kèm số
+  dòng”; NIT 9 (guard duyệt đĩa, không phải `git ls-files`) → câu “Guard đọc tệp trên đĩa”.
+
+- **NIT (8-B2) — bốn tài liệu dùng ba cách đếm khác nhau cho cùng ba phép thử.** Cách đọc đúng: phép thử 1 là một tệp
+  tạm chưa track (không phải mutation của guard), phép thử 2 và 3 mới là hai mutation, nên tiêu đề “Ba phép thử
+  mutation” của mục 6.5 lệch một đơn vị so với chính thân mục ấy. Mục 6 không sửa lại; từ mục 7 trở đi số phép thử được
+  ghi kèm loại của từng phép thử.
+
+- **NIT (8-B3) — chưa có tài liệu nào ánh xạ mục 13 “Security Testing and Evaluation” của bản Revised.** Đã thêm bảng
+  đối chiếu sáu chiều (Cryptanalytic complexity, Exploit effort, System impact, Mitigation, Operational correctness,
+  Negative controls) vào `docs/spec/checklist.md` dưới “## Ghi chú”, mỗi chiều kèm nơi hiện thực và tệp test kiểm nó.
+
+- **Đối chiếu lại bảy hồ sơ CVE (19/12/2026).** Mục 19 của bản Revised yêu cầu ghi ngày truy xuất cùng phiên bản
+  affected/fixed chính xác. Đã truy xuất bảy bản ghi NVD (API 2.0), đối chiếu với `data/public-corpus/D7/*.json` và ghi
+  ở `docs/report/verification/cve-reference-check-2026-12-19.txt`: sáu hồ sơ khớp ranh giới phiên bản, kể cả bảy khoảng
+  của CVE-2024-13176; CVE-2019-9155 còn bất đồng — NVD chỉ nêu `≤ 4.2.0` mà không nêu bản vá, OSV `GHSA-77jf-fjjf-xcww`
+  ghi `fixed 4.3.0`, npm có 4.2.1 và 4.2.2 trước 4.3.0 — nên corpus **giữ nguyên** `fixed = 4.2.1` và báo cáo ghi cả hai
+  cách đọc; CVE-2026-33895 có cận dưới `0.7.4` không có trong bản ghi NVD. Bốn hồ sơ dùng `CWE-20` trong khi NVD gán CWE
+  khác — khác phân loại, không khác phiên bản. Việc đối chiếu do chính tác giả làm trong đợt này, **không** phải một bên
+  thứ ba độc lập, và không dựng lại bản nào.
+
+- **Commit message của `de9473e` nói “three files” trong khi năm tệp lab thay đổi.** Lịch sử git không sửa lại được;
+  đính chính ở đây: `de9473e` đổi `lab/tests/test_no_dangling_refs.py`, `lab/reporting/portfolio.py`,
+  `lab/tests/test_portfolio.py`, `lab/reporting/thesis.py` và `lab/tests/test_thesis.py`.
+
+- **Độ dài báo cáo sau khi tái sinh.** `report.md` dài 38 777 từ (đầu đề 117 + thân chính chương 1–9: 34 909 + phụ lục
+  chương 10: 3 751), 335 dòng bảng và 9 hình; ở định dạng dày đặc ≈ 60 trang — đúng cận trên của dải 40–60 trang của đề
+  bài — và ở định dạng luận văn ≈ 118 trang. Số đo được cập nhật ở `docs/report/README.md` và
+  `docs/experiments/acceptance.md`.
+
+- **Đã kiểm lại và không đổi:** bộ canh vẫn 44 test (không thêm hàm test nào; `test_no_dangling_refs.py` vẫn có đúng ba
+  `def test_`); bộ fast vẫn 644 passed / 1 skipped / 5 deselected; số quy tắc của extractor vẫn là 8;
+  `docs/report/portfolio.md` và `docs/report/figures/` không bị đụng tới; `evidence/` và `data/` không đổi; ba marker
+  `PENDING` vẫn mở; bảng lattice sinh ra vẫn trùng từng byte với bảng cũ.
+
+- **Những gì đợt này không sửa hoặc không kiểm được.** Mục 6 của tệp log canh giữ nguyên, kể cả đoạn che `XX` chưa trọn;
+  `runs/` bị `.gitignore` nên bản gốc đứng sau bảng đối chứng P-256 không kiểm lại được (chỉ bản `evidence/` được đối
+  chiếu); bảy phản hồi thô của NVD không commit (nằm ngoài repo, tệp log ghi sha256 của từng phản hồi); hai bản rà soát
+  8-A và 8-B chạy trong bản sao riêng và log của chúng không commit; CI `compose-smoke` vẫn chưa bao giờ chạy trên
+  runner GitHub thật; phép đo Track F x86_64 ghim lõi vẫn không làm được trên host aarch64.

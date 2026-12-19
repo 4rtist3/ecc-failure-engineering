@@ -68,7 +68,7 @@ def test_build_report_sections_no_secret_and_committed_portfolio_is_current(tmp_
     assert "## Runs" in text and "## CVE" in text and "## Corpus" in text
     assert "timed_out" in text  # failed/timed_out runs are shown (UI10)
     assert "SECRET_PRIVATE_KEY_123" not in text  # aggregator never surfaces raw observation payloads
-    committed = (ROOT / "docs" / "report" / "portfolio.md").read_text()
+    committed = (ROOT / "docs" / "report" / "portfolio.md").read_text(encoding="utf-8")
     assert committed == build_document(ROOT), "docs/report/portfolio.md lệch với bản dựng lại từ run-index"
 
 

@@ -8,14 +8,17 @@ The profile set is standard / fixed / D_missing_validation / E_nonce_bias / F_vu
 a profile literally named `vulnerable` no longer exists. (The words vulnerable/fixed are still fine for CVE
 versions, e.g. "vulnerable 3.0.15 vs patched 3.0.16".)
 
-Two walks answer two different questions, over the same part of the tree (the seventh review wave asked for
-exactly this — one filter, not two):
+Two walks answer two different questions over the same *pruned* part of the tree — `_pruned` is the one
+filter both share:
   * what is READ — every UTF-8 text file on disk under 2 MB, tracked or not (the mutation probes recorded in
     `docs/report/verification/final-tree-guard-2026-12-19.txt` rely on untracked files being read), minus the
     EXEMPT_PREFIXES, any path containing `pnpm-lock`, the SKIP_DIRS and the GENERATED_PATHS;
-  * what EXISTS — the basename of every file in that same part of the tree, whatever its size or encoding, so a
-    reference to an artifact that really is under `data/` or `apps/dapp/src/lib/` is never reported as dangling,
-    while a name that exists only under `runs/` (gitignored) or a build directory still counts as missing.
+  * what EXISTS — the basename of every file in that pruned part of the tree, whatever its size, encoding or
+    prefix, so a reference to an artifact that really is on disk (under `data/`, `apps/dapp/src/lib/`, or in a
+    file the READ walk skips) is never reported as dangling, while a name that exists only under `runs/`
+    (gitignored) or a build directory still counts as missing.
+The two walks differ on purpose: READ additionally skips the four EXEMPT_PREFIXES, `pnpm-lock` paths, files
+over 2 MB and non-UTF-8 files; EXISTS skips none of those, because a name that is on disk does exist.
 
 The blind spots are listed in §8.14 of docs/report/independent-review.md.
 """
@@ -105,20 +108,31 @@ def _tracked_text_files():
                 continue  # binary (png/docx/pdf)
 
 
-def _hits(patterns):
+def _hits(patterns, files=None):
+    """Every line of a read file that matches one of `patterns`, as `rel:line: line`.
+
+    `files` defaults to the whole tree and exists so the rule can be pinned on synthetic input: a test that
+    only checked the regexes would not notice if this function stopped reporting anything.
+    """
     rx = re.compile("|".join(patterns))
+    files = _tracked_text_files() if files is None else files
     found = []
-    for rel, text in _tracked_text_files():
+    for rel, text in files:
         for i, line in enumerate(text.splitlines(), 1):
             if rx.search(line):
                 found.append(f"{rel}:{i}: {line.strip()[:120]}")
     return found
 
 
-def _missing_verification_refs():
-    """Every `docs/report/verification/<file>` a text file names must exist on disk."""
+def _missing_verification_refs(files=None):
+    """Every `docs/report/verification/<file>` a text file names must exist on disk.
+
+    `files` defaults to the whole tree and exists so the rule can be pinned on synthetic input, exactly like
+    `_missing_dated_artifacts`.
+    """
+    files = _tracked_text_files() if files is None else files
     missing = set()
-    for rel, text in _tracked_text_files():
+    for rel, text in files:
         for i, line in enumerate(text.splitlines(), 1):
             for name in VERIFICATION_REF.findall(line):
                 if not (REPO_ROOT / "docs" / "report" / "verification" / name).is_file():
@@ -127,10 +141,11 @@ def _missing_verification_refs():
 
 
 def _existing_names():
-    """Basenames of every file in the part of the tree the guard reads — what "exists" means here.
+    """Basenames of every file in the pruned part of the tree — what "exists" means here.
 
-    Size and encoding do not matter (a 3 MB log still exists), but the pruned directories do: a name that lives
-    only under `runs/` or a build directory is not in a clean clone, so a reference to it is dangling.
+    Size, encoding and the READ walk's EXEMPT_PREFIXES / `pnpm-lock` filter do not matter (a 3 MB log or a
+    file under `lab/tests/` still exists), but the pruned directories do: a name that lives only under `runs/`
+    or a build directory is not in a clean clone, so a reference to it is dangling.
     """
     names = set()
     for dirpath, dirs, files in os.walk(REPO_ROOT):
@@ -160,31 +175,53 @@ def _missing_dated_artifacts(files=None, known=None):
 
 
 def test_no_dangling_doc_references(monkeypatch):
-    hits = _hits(DELETED_PATHS)
+    # One walk feeds all three rules, and the walk itself is pinned: the eighth review wave showed that a
+    # guard whose walk silently stops yielding (an `or True` in the skip condition, an EXEMPT_PREFIX that
+    # swallows `docs/report/`) leaves every rule dead with a green suite.
+    files = list(_tracked_text_files())
+    known = _existing_names()
+    read = {rel for rel, _ in files}
+    assert len(read) > 400, f"the walk yields only {len(read)} files"
+    for rel in ("docs/report/report.md", "data/public-corpus/D6/openssl-cve-2024-13176-timing.json",
+                "apps/dapp/src/lib/amount.ts", "scripts/lib/process.sh",
+                "docs/experiments/data/baseline-a-20261202T032300Z.csv"):
+        assert rel in read, f"the walk no longer reads {rel}"
+    assert not any(rel.startswith(("contracts/lib/", "runs/")) for rel in read), "a pruned path leaked in"
+
+    hits = _hits(DELETED_PATHS, files)
     assert not hits, "references to deleted paths:\n" + "\n".join(hits)
-    missing = _missing_verification_refs()
+    missing = _missing_verification_refs(files)
     assert not missing, "references to verification logs that do not exist:\n" + "\n".join(missing)
-    dated = _missing_dated_artifacts()
+    dated = _missing_dated_artifacts(files, known)
     assert not dated, "date-stamped artifacts named but absent from the tree:\n" + "\n".join(dated)
     # The bare-filename shape is the one VERIFICATION_REF cannot see, so pin it on synthetic lines …
     assert DATED_ARTIFACT.findall("xem `zz-2026-12-19.txt`") == ["zz-2026-12-19.txt"]
     assert DATED_ARTIFACT.findall("xem `docs/report/verification/*-2026-12-19.txt`") == []
     assert DATED_ARTIFACT.findall("xem `zz-2026-12-19.txt.bak`") == []  # the lookahead, not just the shape
-    # … and pin the rule itself: a regex that still matches says nothing about a function that stopped
-    # reporting, which is how the seventh review wave silenced it (a `return []` left the suite green).
+    # … and pin every rule on synthetic input: a regex that still matches says nothing about a function that
+    # stopped reporting. That is how the seventh review wave silenced the dated-name rule (a `return []` left
+    # the suite green) and how the eighth found the same hole one level up, in the walk and in the other two.
     probe = [("probe.md", "xem `zz-2026-12-19.txt`")]
     assert _missing_dated_artifacts(probe, set()) == ["probe.md:1: zz-2026-12-19.txt"]
     assert _missing_dated_artifacts(probe, {"zz-2026-12-19.txt"}) == []
-    assert _missing_dated_names("xem `final-measurement-2026-12-19.txt`", _existing_names()) == []
-    # … including the wiring: the no-argument call this test makes must read the module's own walks.
-    monkeypatch.setattr(sys.modules[__name__], "_tracked_text_files", lambda: probe)
+    assert _missing_dated_names("xem `final-measurement-2026-12-19.txt`", known) == []
+    assert _missing_verification_refs([("probe.md", "xem docs/report/verification/zz-nope.txt")]) == [
+        "probe.md:1: zz-nope.txt"]
+    assert _hits(DELETED_PATHS, [("probe.md", "xem docs/plans/old.md")]) == ["probe.md:1: xem docs/plans/old.md"]
+    # … including the wiring: the no-argument calls must read the module's own walks.
+    wiring = [("probe.md", "xem docs/plans/old.md\nxem docs/report/verification/zz-nope.txt\n"
+                           "xem `zz-2026-12-19.txt`")]
+    monkeypatch.setattr(sys.modules[__name__], "_tracked_text_files", lambda: wiring)
     monkeypatch.setattr(sys.modules[__name__], "_existing_names", lambda: set())
-    assert _missing_dated_artifacts() == ["probe.md:1: zz-2026-12-19.txt"]
+    assert _missing_dated_artifacts() == ["probe.md:3: zz-2026-12-19.txt"]
+    assert _missing_verification_refs() == ["probe.md:2: zz-nope.txt"]
+    assert _hits(DELETED_PATHS) == ["probe.md:1: xem docs/plans/old.md"]
 
 
 def test_no_old_vulnerable_profile_vocabulary():
     hits = _hits(OLD_PROFILE)
     assert not hits, "docs/code still describe a `vulnerable` profile:\n" + "\n".join(hits)
+    assert _hits(OLD_PROFILE, [("probe.md", "PROFILE=vulnerable")]) == ["probe.md:1: PROFILE=vulnerable"]
 
 
 def test_deleted_files_stay_deleted():
