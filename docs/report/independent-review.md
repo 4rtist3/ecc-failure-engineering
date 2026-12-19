@@ -1457,3 +1457,9 @@ chứng đo của cây mang các sửa đổi ấy là mục 9 của tệp log c
   cây đã commit sinh ra `report.md`; log của lần chạy ấy là
   mục 9 của tệp log canh (do commit đóng đợt thêm vào sau commit sinh ra tệp này), được thêm ở commit đóng ngay sau
   đó cùng một gạch đầu dòng nói rằng cây đóng tự nó không có lần chạy nào được commit.
+- **Commit đóng đợt mười một.** Ở chính commit này, mục 9 của tệp log canh được nối vào: nó chép nguyên văn hai tệp
+  log thô của lần chạy trên cây `b40bf9f` (bộ canh báo cáo 47 test, bộ fast 652 test, bộ corpus 49 test, bộ canh
+  thử đột biến 45 mutation không escape, ba phép thử §10.7 đỏ cả ba) cùng bảy đính chính của mục 8. Cây đóng này tự
+  nó không có lần chạy nào được commit: nó chỉ thêm mục 9 ấy và chính gạch đầu dòng này vào một cây đã đo, nên
+  `report.md` không được tái sinh ở đây. Mười chín dòng mang dấu ấn của mục 8 vẫn nguyên, vì mục 8 là hồ sơ đã
+  đóng; dấu ấn ấy không còn cần thiết, vì mục 9 nay đã có thật.
