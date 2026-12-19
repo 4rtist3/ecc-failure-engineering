@@ -26,9 +26,17 @@ def test_thesis_embeds_real_counts():
     n_cve = _cve_count(ROOT / "data" / "public-corpus" / "D7")
     assert f"## CVE historical ({n_cve} CVE)" in md  # the count comes from the dossiers on disk, never from a constant
     assert "Sáu CVE" not in md
-    assert "reproduced" in md
-    # the real reproduced count (2) appears in the CVE status table
-    assert "| reproduced | 2 |" in md or "reproduced | 2" in md
+    # The whole status table is compared against the dossier summary, located by its header instead of
+    # searched for cell by cell: the loose `or "reproduced | 2"` variant the tenth wave found was satisfied by
+    # the appendix prose, and a cell that also appears in another table would satisfy a search (11-A NIT-4).
+    counts = json.loads((ROOT / "data" / "public-corpus" / "D7" / "summary.json").read_text())["counts"]
+    assert sum(counts.values()) == n_cve
+    header = "| trạng thái | số CVE |"
+    assert header in md, "the CVE status table is gone"
+    lines = md.splitlines()
+    start = lines.index(header)
+    assert lines[start + 2:start + 2 + len(counts)] == [f"| {status} | {n} |" for status, n in sorted(counts.items())], \
+        "the status rows do not match summary.json"
 
 
 def test_thesis_marks_author_prose():
@@ -293,3 +301,42 @@ def test_lattice_verdict_is_type_checked_and_null_renders_a_dash(tmp_path):
     assert table([dict(row, recovered=None, key_row_log2_norm=None)]).rstrip().endswith("| — |")
     for bad in (dict(row, recovered="false"), dict(row, n_signatures=True), dict(row, seconds="0,3")):
         assert "chưa có" in table([bad]), bad
+
+
+def test_p256_crt_table_rejects_a_malformed_or_unredacted_summary(tmp_path):
+    """Bảng §4.1.4 chỉ in một bản tóm tắt đủ khoá, đúng kiểu và đã biên tập `d`; thiếu thì rơi về thông báo.
+
+    Trước đợt này bảng này không kiểm khoá nào: một artifact hỏng ném `KeyError` ra khỏi `build_thesis()`, và
+    một bản tóm tắt còn giữ `d` (thứ `extract_evidence.py` cố ý bỏ) sẽ in residue đó thẳng vào báo cáo.
+    """
+    from lab.reporting.thesis import _p256_crt_table
+
+    def table(receivers, orders=(2, 3, 5)):
+        root = tmp_path / f"r{len(list(tmp_path.iterdir()))}"
+        (root / "evidence" / "track-d" / "20260101T000000Z").mkdir(parents=True)
+        (root / "evidence" / "track-d" / "20260101T000000Z" / "p256_crt_summary.json").write_text(
+            json.dumps({"attack_orders": list(orders), "receivers": receivers}))
+        return _p256_crt_table(root)
+
+    def receiver(**over):
+        base = {"oracle_queries": 680, "key_bits": 256, "residues_recovered": 19, "ambiguous": [],
+                "rejected": [], "modulus_covered": "20994620263333847806005330", "modulus_covered_bits": 84.118,
+                "d": None}
+        base.update(over)
+        return base
+
+    names = ("vulnerable_full_point", "vulnerable_x_only", "fixed")
+    good = {name: receiver() for name in names}
+    text = table(good)
+    assert "| `vulnerable_full_point`" in text and "| `null` |" in text
+    assert "680 truy vấn oracle cho mỗi receiver" in text and "| 19/3 |" in text
+    # a summary that still carries the residue the extractor drops is never printed
+    assert "chưa có" in table({**good, "fixed": receiver(d="12345")})
+    # a missing key, a wrong type and a null number fall back instead of raising
+    assert "chưa có" in table({**good, "fixed": {k: v for k, v in receiver().items() if k != "rejected"}})
+    for bad in (receiver(modulus_covered_bits=None), receiver(ambiguous="none"), receiver(key_bits=True),
+                receiver(modulus_covered=2), receiver(residues_recovered="19"), receiver(oracle_queries="680")):
+        assert "chưa có" in table({**good, "fixed": bad}), bad
+    # one receiver missing, and an empty order list, are both refused
+    assert "chưa có" in table({name: good[name] for name in names[:2]})
+    assert "chưa có" in table(good, orders=[])

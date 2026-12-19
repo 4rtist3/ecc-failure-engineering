@@ -273,9 +273,12 @@ repo (CI dùng mount hẹp read-only — `docs/ops/ci.md`).
 
 ### Bằng chứng (đo lại 19/12/2026 — số hiện hành)
 
-Bộ canh báo cáo, bộ fast, bộ slow, hai test on-chain và `make test-ts-c` được đo lại trên **cây đóng đợt chín** (đợt
+Bộ canh báo cáo, bộ fast, bộ slow, hai test on-chain và `make test-ts-c` được đo lại trên **cây `d8a0cfc`** (đợt
 rà soát độc lập thứ chín; mục 8 của `docs/report/verification/final-tree-guard-2026-12-19.txt`, kèm hash của cây đó)
-— `make test-ts-c` chạy lại vì đợt này sửa `packages/schemas/cve/cve-dossier.schema.json`. Các bộ còn lại giữ số của
+— đó là nguồn của bảng dưới đây, và `make test-ts-c` chạy lại vì đợt ấy sửa `packages/schemas/cve/cve-dossier.schema.json`.
+Lần chạy mới nhất là mục 9 của tệp log canh (do commit đóng đợt thêm vào sau commit sinh ra tệp này): đợt rà soát thứ mười một sửa mã và corpus, tái sinh `report.md` rồi chạy lại chính
+các bộ ấy trên cây đã commit sinh ra `report.md`; cây hiện hành có thêm bốn test ở bộ fast và một test ở bộ canh so với
+bảng. Các bộ còn lại giữ số của
 lần đo cuối có log thô đã commit trên cây mã `3a86616` (commit bỏ hai dạng hex không tiền tố của phép quét khoá và
 siết guard tham chiếu sau đợt rà soát độc lập thứ năm; sau đó còn hai commit mã — `0894981` chỉ sửa
 `lab/tests/test_no_dangling_refs.py` và `de9473e` của đợt rà soát thứ bảy — cùng commit đóng đợt tám `03afaeb`) vì

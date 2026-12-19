@@ -3,10 +3,15 @@
 Affected/fixed versions are taken from NVD / CERT-EU / vendor advisories, NOT from the
 proposal. Notably go-jose's fix is 1.0.4 (the proposal's 1.0.5 was a Debian packaging
 version, not the upstream fix). Precondition/root-cause/impact follow the Revised spec §12 D7.
-`cwe` is the weakness the PRIMARY source assigns (NVD where NVD has one); where the report's own
-failure-class taxonomy uses a different CWE for the same class, `note` says so instead of leaving
-the two to be read as a contradiction. `inference` marks a value that no source states, so it is
-never read as a source claim.
+`cwe` is the value the dossier keeps — NVD's where the report adopts NVD's class, the report's own
+taxonomy (`CWE-20`) for the four entries whose failure class is input validation. Every entry's `note`
+names every CWE value the NVD record lists, the type (`Primary`/`Secondary`) of each weakness group and
+the source that attributed it, so the two classifications are never read as a contradiction —
+`lab/tests/test_cve_dossier.py` checks that promise against the seven committed NVD responses.
+`inference` marks a value that no source states, so it is never read as a source claim; no entry declares
+one today, because the one field that used to be the student's own reading (CVE-2019-9155's `fixed`) now
+carries the value its own cited advisory states, and the lower bound of CVE-2026-33895's `affected` is
+now sourced from CERT/CC VU#725167.
 """
 
 from dataclasses import dataclass
@@ -50,6 +55,8 @@ CATALOG: list[CveMeta] = [
         precondition="Attacker can supply an ECDH public point to a Bouncy Castle <=1.50 receiver.",
         root_cause="No point-on-curve validation before scalar multiplication.",
         impact="Private-key recovery through an invalid-curve CRT oracle.",
+        note="The NVD record lists CWE-200 and CWE-310 (both NVD Primary); the report's failure-class "
+             "taxonomy uses CWE-20 (improper input validation) for the missing-point-validation class.",
     ),
     CveMeta(
         cve="CVE-2016-9121",
@@ -67,6 +74,8 @@ CATALOG: list[CveMeta] = [
         precondition="JWE with an attacker-controlled epk is processed by go-jose <1.0.4.",
         root_cause="ECDH-ES skips the same-curve check on the ephemeral public key.",
         impact="Decryption oracle leading to static ECDH key recovery.",
+        note="The NVD record lists CWE-326 (NVD Primary, inadequate encryption strength); the report's "
+             "failure-class taxonomy uses CWE-20 (improper input validation) for the missing-curve-check class.",
     ),
     CveMeta(
         cve="CVE-2024-31497",
@@ -85,8 +94,10 @@ CATALOG: list[CveMeta] = [
         precondition="PuTTY 0.68-0.80 signs with a P-521 key; about 60 signatures are observable.",
         root_cause="Deterministic nonce generation leaves the top 9 bits of the 512-bit nonce zero.",
         impact="ECDSA private-key recovery via lattice HNP; affected keys must be replaced.",
-        note="NVD (primary) assigns CWE-338 (cryptographic weak PRNG); the report's failure-class "
-             "taxonomy uses CWE-330 (insufficiently random values) for the biased-nonce class. "
+        note="The dossier keeps the value the NVD record lists: CWE-338 (cryptographic weak PRNG), "
+             "assigned by NVD as Primary and repeated by `134c704f-9b21-4f2e-91b3-4a467353bcc0` as "
+             "Secondary. The report's own failure-class taxonomy (§3.4, Lớp 3) uses CWE-330 "
+             "(insufficiently random values) for the biased-nonce class, so §3.4 prints both codes. "
              "NVD's structured range is 0.68 to before 0.81.",
     ),
     CveMeta(
@@ -107,9 +118,11 @@ CATALOG: list[CveMeta] = [
         precondition="Local timing measurement of OpenSSL ECDSA signing on an affected build, especially P-521.",
         root_cause="Signing time varies with the top word of the nonce inverse.",
         impact="Partial nonce leakage; key recovery with enough local measurements.",
-        note="NVD assigns CWE-385 (covert timing channel); the report's failure-class taxonomy uses "
-             "CWE-208 (observable timing discrepancy) for the same timing class. The seven affected "
-             "branches are NVD's structured ranges; the vendor advisory names the 3.0-3.4 fixes.",
+        note="The dossier keeps the value the NVD record lists: CWE-385 (covert timing channel), "
+             "attributed to the OpenSSL CNA as Secondary. The report's own failure-class taxonomy "
+             "(§3.4, Lớp 4) uses CWE-208 (observable timing discrepancy) for the same timing class, so "
+             "§3.4 prints both codes. The seven affected branches are NVD's structured ranges; the "
+             "vendor advisory names the 3.0-3.4 fixes.",
     ),
     CveMeta(
         cve="CVE-2026-26007",
@@ -127,6 +140,12 @@ CATALOG: list[CveMeta] = [
         precondition="A SECT public key outside the prime-order subgroup is accepted by pyca/cryptography <46.0.5.",
         root_cause="Missing prime-order subgroup validation for binary (SECT) curves.",
         impact="Small-subgroup attack leaks key bits; ECDSA can be forged in the small subgroup.",
+        note="The NVD record lists CWE-345 (Secondary, the GitHub advisory) and CWE-354 (Secondary, "
+             "`0b0ca135-0b70-47e7-9f44-1890c2a1c46c`); the report's failure-class taxonomy uses CWE-20 "
+             "(improper input validation) for the missing-subgroup-validation class. The record's CPE "
+             "configuration lists only `cpe:2.3:a:cryptography.io:cryptography` (< 46.0.5): the Red Hat "
+             "products come from the `affected` block that `0b0ca135-0b70-47e7-9f44-1890c2a1c46c` "
+             "contributes (73 entries, all vendor Red Hat) and from its 23 Red Hat references.",
     ),
     CveMeta(
         cve="CVE-2026-33895",
@@ -139,18 +158,31 @@ CATALOG: list[CveMeta] = [
         sources=(
             "https://nvd.nist.gov/vuln/detail/CVE-2026-33895",
             "https://kb.cert.org/vuls/id/725167",
+            "https://github.com/digitalbazaar/forge/security/advisories/GHSA-q67f-28xg-22rw",
         ),
         cwe="CWE-347",
         precondition="node-forge 0.7.4-1.3.3 verifies an Ed25519 signature with S >= L.",
         root_cause="Non-canonical scalar S is accepted.",
         impact="Signature malleability; replay/dedup policy bypass, not private-key recovery.",
+        # The NVD record carries only the upper bound (versionEndIncluding 1.3.3) and names no fix. The
+        # lower bound and the fix come from two other sources, and `note` says which — both raw responses
+        # are committed evidence: `docs/report/verification/cert-2026-12-19/VU-725167.html` (CERT/CC) and
+        # `docs/report/verification/ghsa-2026-12-19/GHSA-q67f-28xg-22rw.json` (the repository advisory,
+        # which the NVD record itself lists twice).
+        note="The dossier keeps the value the NVD record lists: CWE-347, assigned twice as Secondary — by "
+             "the GitHub advisory (`security-advisories@github.com`) and by "
+             "`0b0ca135-0b70-47e7-9f44-1890c2a1c46c`. The record's CPE configuration carries only the "
+             "upper bound (versionEndIncluding 1.3.3) and names no fix; the lower bound `0.7.4` and the fix "
+             "`1.4.0` come from CERT/CC VU#725167 (\"0.7.4 through 1.3.3 for Ed25519\", resolved in v1.4.0 "
+             "released 2026-04-05) and from the repository advisory GHSA-q67f-28xg-22rw (`< 1.4.0`, first "
+             "patched version 1.4.0, CWE-347).",
     ),
     CveMeta(
         cve="CVE-2019-9155",
         component="OpenPGP.js",
         language="javascript",
         affected="<=4.2.0",
-        fixed="4.2.1",
+        fixed="4.3.0",
         vuln_class="invalid-curve attack on ECDH decryption: forged messages + decryption feedback form a key-recovery oracle",
         track="D",
         sources=(
@@ -161,12 +193,17 @@ CATALOG: list[CveMeta] = [
         precondition="Attacker can submit forged OpenPGP messages with off-curve ECDH points and observe whether decryption succeeds or fails.",
         root_cause="Forged messages plus decryption feedback enabled an invalid-curve attack (point not validated against the expected curve).",
         impact="Application feedback turns malformed-point handling into a practical adaptive oracle for recovering the ECDH private key.",
-        # NVD states only `versionEndIncluding = 4.2.0` and names no fix; OSV records `fixed 4.3.0` and
-        # npm ships 4.2.1 and 4.2.2 in between, so 4.2.1 is the next release after the NVD bound, not a
-        # value any source gives.
-        inference=(
-            ("fixed", "next release after the NVD upper bound 4.2.0; OSV GHSA-77jf-fjjf-xcww records the "
-                      "fix as 4.3.0 and npm also ships 4.2.2 in between"),
-        ),
+        # The two version fields come from two different sources, and `note` says so rather than blending
+        # them: NVD states only `versionEndIncluding = 4.2.0` and names no fix, OSV records `fixed 4.3.0`,
+        # and npm ships 4.2.1 and 4.2.2 in between — so those two releases are affected per OSV and outside
+        # NVD's bound. Both raw responses are committed evidence, next to the seven NVD ones:
+        # `docs/report/verification/osv-2026-12-19/GHSA-77jf-fjjf-xcww.json` and
+        # `docs/report/verification/npm-2026-12-19/openpgp-packument.json`.
+        note="The NVD record lists CWE-327 (NVD Primary); the report's failure-class taxonomy uses CWE-20 "
+             "(improper input validation) for the invalid-curve class. Versions come from two sources: NVD "
+             "states only versionEndIncluding 4.2.0 and names no fix (its reference list points at the "
+             "v4.3.0 release tag), while OSV GHSA-77jf-fjjf-xcww records `fixed 4.3.0`; npm ships 4.2.1 and "
+             "4.2.2 in between, so those two releases are affected per OSV and outside NVD's bound — "
+             "`affected` keeps NVD's bound and `fixed` keeps OSV's value instead of closing the gap silently.",
     ),
 ]

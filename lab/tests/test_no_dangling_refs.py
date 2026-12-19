@@ -1,5 +1,6 @@
 """Task 17 guard — no file in the tree may point at a path that was deleted, revive the old `vulnerable`
-profile, or name a verification log / a date-stamped artifact that does not exist.
+profile, name a verification log / a date-stamped artifact that does not exist, or cite a section of a
+verification log that the log does not have.
 
 Deleted on purpose: docs/plans/ (superseded by docs/superpowers/plans), lab/spikes (promoted to lab/track_e/hnp.py),
 the binary security-architecture.docx/.pdf (regenerate with scripts/docs/export_security_doc.py), the
@@ -61,8 +62,33 @@ OLD_PROFILE = [
     r"standard\s+/\s+vulnerable",
 ]
 # A path under docs/report/verification/ named by any text file must exist: the 18/12 review wave found the
-# report pointing at a log that had never been committed, and nothing else caught it.
-VERIFICATION_REF = re.compile(r"docs/report/verification/([A-Za-z0-9._-]+\.(?:txt|log|json|md))")
+# report pointing at a log that had never been committed, and nothing else caught it. The eleventh wave
+# found the same defect one level down — evidence committed later, in dated sub-directories, that no rule
+# could see — so the path may carry sub-directories, and a `..` component is always a violation.
+VERIFICATION_REF = re.compile(r"docs/report/verification/([A-Za-z0-9._/-]+\.(?:txt|log|json|md|html))")
+# A section of a verification log named by a text file must exist in it: the eleventh wave found twelve
+# places claiming "mục 9 của …final-tree-guard-2026-12-19.txt" while the file ended at §8. The docs write
+# the reference three ways — the log's path in backticks (sometimes on the next line, behind a blockquote
+# marker), the nickname only that log has ("tệp log canh"), and a nickname that means "the log named above"
+# ("tệp log ấy", "cùng tệp") — and a reference to a section the closing commit has yet to append is only
+# allowed on a line that says so (`CLOSING_COMMIT_MARK`). A sub-section ("mục 8.5") is a section too.
+# The same claim is also written `§9`, with a closing quote or bracket right after the number
+# (“mục 9” của …), with an opening quote before the log (của “tệp log canh”) and with another preposition
+# (mục 9 trong / trên / tại / ở …); every one of those is the same reference, so every one is seen. A blank
+# line still ends the sentence: the gaps allow one line break, never two.
+TREE_GUARD_LOG = "docs/report/verification/final-tree-guard-2026-12-19.txt"
+_GAP = r"[ \t]*(?:\n[ \t]*)?"  # one optional line break, never a blank line
+_CLOSER = r"[”\"'’)\]]?"  # a closing quote or bracket the prose may put right after the number
+_OPENER = r"[“\"'‘(\[]?"  # an opening quote or bracket the prose may put before the log
+_PREP = r"(?:của|trong|trên|tại|ở)"  # the prepositions the docs write the reference with
+_PREFIX = r"(?:mục[ \t]+§?[ \t]*|§[ \t]*)"  # "mục 9", "mục §9" and "§9" all name a section
+_LOG_PATH = r"docs/report/verification/[A-Za-z0-9._/-]+\.(?:txt|log|md)"
+LOG_SECTION_REF = re.compile(
+    rf"{_PREFIX}(?P<number>\d+(?:\.\d+)*){_CLOSER}{_GAP}{_PREP}[ \t]*{_OPENER}{_GAP}"
+    rf"(?:`?(?P<path>{_LOG_PATH})`?|(?P<nick>tệp{_GAP}log{_GAP}canh|tệp{_GAP}log ấy|cùng{_GAP}tệp))"
+)
+ANY_LOG_PATH = re.compile(_LOG_PATH)
+CLOSING_COMMIT_MARK = "do commit đóng đợt thêm vào"
 # The same defect in its bare-filename shape: a date-stamped artifact name written without its directory
 # (`final-tree-guard-2026-12-19.txt`) must exist somewhere in the tree.
 #
@@ -153,15 +179,70 @@ def _missing_verification_refs(files=None):
     """Every `docs/report/verification/<file>` a text file names must exist on disk.
 
     `files` defaults to the whole tree and exists so the rule can be pinned on synthetic input, exactly like
-    `_missing_dated_artifacts`.
+    `_missing_dated_artifacts`. A name with a `..` component is reported whatever exists above the directory:
+    a reference may name a file inside `docs/report/verification/`, never climb out of it.
     """
     files = _tracked_text_files() if files is None else files
     missing = set()
     for rel, text in files:
         for i, line in enumerate(text.splitlines(), 1):
             for name in VERIFICATION_REF.findall(line):
+                if ".." in name.split("/"):
+                    missing.add(f"{rel}:{i}: {name}")
+                    continue
                 if not (REPO_ROOT / "docs" / "report" / "verification" / name).is_file():
                     missing.add(f"{rel}:{i}: {name}")
+    return sorted(missing)
+
+
+def _has_section(body, number):
+    """True when `body` carries a `## N.` / `### N.M` heading for `number` — and not merely a longer one.
+
+    `## 8. Lần chạy` satisfies "mục 8" and `### 8.1 Bộ canh` satisfies "mục 8.1", but `### 8.1` never
+    satisfies "mục 8": the number has to be followed by the end of the heading, by a dot that is not a
+    decimal point, or by white space.
+    """
+    return re.search(rf"^#{{2,4}} {re.escape(number)}(?:[ \t]|$|\.(?!\d))", body, re.M) is not None
+
+
+def _missing_log_sections(files=None):
+    """Every `mục N của <verification log>` a text file names must exist as a heading in that log.
+
+    The file existing is not enough — the eleventh review wave found the report citing a section the file
+    never had. A reference names the log by path, by the nickname only the tree-guard log has, or by a
+    nickname that means "the log named above" (resolved to the nearest path named earlier in the same file);
+    it may straddle one line break. A section the closing commit has yet to append is allowed only on the
+    line that says so, a path with a `..` component never is, and a nickname with no path above it is
+    reported because it cannot be checked. `files` defaults to the whole tree, as in the rules above.
+    """
+    files = _tracked_text_files() if files is None else files
+    missing = set()
+    for rel, text in files:
+        lines = [line.lstrip("> \t") for line in text.splitlines()]  # a blockquote marker is not part of the sentence
+        flat = "\n".join(lines)
+        for m in LOG_SECTION_REF.finditer(flat):
+            i = flat.count("\n", 0, m.start())
+            number, log, nickname = m.group("number"), m.group("path"), ""
+            if log is None:
+                nickname = re.sub(r"\s+", " ", m.group("nick"))
+                if nickname == "tệp log canh":
+                    log = TREE_GUARD_LOG
+                else:
+                    before = list(ANY_LOG_PATH.finditer(flat, 0, m.start()))
+                    log = before[-1].group(0) if before else None
+            if log is None:
+                missing.add(f"{rel}:{i + 1}: mục {number} của {nickname} (chưa nêu đường dẫn tệp log)")
+                continue
+            if ".." in log.split("/"):
+                missing.add(f"{rel}:{i + 1}: mục {number} của {log}")
+                continue
+            try:
+                body = (REPO_ROOT / log).read_text(encoding="utf-8")
+            except OSError:
+                body = ""
+            if _has_section(body, number) or CLOSING_COMMIT_MARK in lines[i]:
+                continue
+            missing.add(f"{rel}:{i + 1}: mục {number} của {log}")
     return sorted(missing)
 
 
@@ -228,6 +309,8 @@ def test_no_dangling_doc_references(monkeypatch):
     assert not missing, "references to verification logs that do not exist:\n" + "\n".join(missing)
     dated = _missing_dated_artifacts(files, known)
     assert not dated, "date-stamped artifacts named but absent from the tree:\n" + "\n".join(dated)
+    sections = _missing_log_sections(files)
+    assert not sections, "references to log sections that do not exist:\n" + "\n".join(sections)
 
     # A name that exists only under the gitignored `runs/` must not count as existing — the property the
     # module docstring promises. Plant one and require both the name set and the dated rule to ignore it.
@@ -259,6 +342,54 @@ def test_no_dangling_doc_references(monkeypatch):
     two = [("docs/a.md", "1\n2\n3\n4\nxem docs/report/verification/aa-nope.txt"),
            ("lab/b.py", "1\n2\n3\n4\nxem docs/report/verification/bb-nope.txt")]
     assert _missing_verification_refs(two) == ["docs/a.md:5: aa-nope.txt", "lab/b.py:5: bb-nope.txt"]
+    # … the sub-directory shape the eleventh wave added, one that resolves, and a path that climbs out of
+    # the directory (it would resolve to a real file if `..` were followed).
+    assert _missing_verification_refs([("p.md", "xem docs/report/verification/zz-sub/zz-nope.txt")]) == [
+        "p.md:1: zz-sub/zz-nope.txt"]
+    assert _missing_verification_refs([("p.md", "xem docs/report/verification/nvd-2026-12-19/CVE-2015-7940.json")]) == []
+    assert _missing_verification_refs([("p.md", "xem docs/report/verification/../README.md")]) == [
+        "p.md:1: ../README.md"]
+    # … and the section anchor: a file that exists may still lack the section a text cites.
+    log = TREE_GUARD_LOG
+    two = [("docs/a.md", f"1\n2\n3\n4\nxem mục 99 của `{log}`"),
+           ("lab/b.py", f"1\n2\n3\n4\nxem mục 8 của `{log}`")]
+    assert _missing_log_sections(two) == [f"docs/a.md:5: mục 99 của {log}"]
+    # the nickname only that log has, a reference split across a blockquote line, and the promise the
+    # closing commit is allowed to make — the shapes the eleventh wave had to tell apart
+    assert _missing_log_sections([("p.md", "xem mục 99 của tệp log canh")]) == [f"p.md:1: mục 99 của {log}"]
+    assert _missing_log_sections([("p.md", "xem mục 5 của tệp\n> log canh")]) == []
+    assert _missing_log_sections([("p.md", "xem mục 99 của\n> `" + log + "`")]) == [f"p.md:1: mục 99 của {log}"]
+    assert _missing_log_sections([("p.md", f"xem mục 99 của `{log}` ({CLOSING_COMMIT_MARK})")]) == []
+    # the promise belongs to the line that carries the reference, not to the file around it
+    assert _missing_log_sections([("p.md", f"xem mục 99 của `{log}`\n({CLOSING_COMMIT_MARK})")]) == [
+        f"p.md:1: mục 99 của {log}"]
+    # the nicknames that mean "the log named above" resolve to that path, and are reported when no path
+    # was named above them
+    assert _missing_log_sections([("p.md", f"xem `{log}`\nxem mục 8 của cùng tệp")]) == []
+    assert _missing_log_sections([("p.md", f"xem `{log}`\nxem mục 99 của tệp log ấy")]) == [
+        f"p.md:2: mục 99 của {log}"]
+    assert _missing_log_sections([("p.md", "xem mục 8 của cùng tệp")]) == [
+        "p.md:1: mục 8 của cùng tệp (chưa nêu đường dẫn tệp log)"]
+    # a sub-section is a section, and a longer number never satisfies a shorter one
+    assert _missing_log_sections([("p.md", "xem mục 8.5 của tệp log canh")]) == []
+    assert _missing_log_sections([("p.md", "xem mục 8.9 của tệp log canh")]) == [f"p.md:1: mục 8.9 của {log}"]
+    assert _has_section("## 8. Lần chạy\n", "8") and not _has_section("### 8.1 Bộ canh\n", "8")
+    assert _has_section("### 8.1 Bộ canh\n", "8.1") and not _has_section("## 8. Lần chạy\n", "8.1")
+    # another log's section is not this rule's business, and a path that climbs out of the directory is
+    # reported even when the line carries the promise
+    assert _missing_log_sections([("p.md", "xem mục 2 của tệp kiểm chứng")]) == []
+    assert _missing_log_sections([("p.md", f"xem mục 9 của `docs/report/verification/../README.md` ({CLOSING_COMMIT_MARK})")]) == [
+        "p.md:1: mục 9 của docs/report/verification/../README.md"]
+    # the shapes the same sentence takes in prose — a closing quote or bracket right after the number, an
+    # opening quote before the log, the § notation, another preposition — and the two that are not a
+    # reference to a log at all: another object, and a blank line that ends the sentence
+    assert _missing_log_sections([("p.md", f"xem “mục 99” của `{log}`")]) == [f"p.md:1: mục 99 của {log}"]
+    assert _missing_log_sections([("p.md", "xem mục 99 của “tệp log canh”")]) == [f"p.md:1: mục 99 của {log}"]
+    assert _missing_log_sections([("p.md", f"xem §99 của `{log}`")]) == [f"p.md:1: mục 99 của {log}"]
+    assert _missing_log_sections([("p.md", f"xem mục 99 trong `{log}`")]) == [f"p.md:1: mục 99 của {log}"]
+    assert _missing_log_sections([("p.md", "xem mục 99 ở tệp log canh")]) == [f"p.md:1: mục 99 của {log}"]
+    assert _missing_log_sections([("p.md", "xem mục 99 của báo cáo")]) == []
+    assert _missing_log_sections([("p.md", "xem mục 99 của\n\ntệp log canh")]) == []
     two = [("docs/a.md", "1\n2\n3\n4\nxem docs/plans/old.md"),
            ("lab/b.py", "1\n2\n3\n4\nxem docs/plans/old.md")]
     assert _hits(DELETED_PATHS, two) == ["docs/a.md:5: xem docs/plans/old.md",
@@ -271,13 +402,14 @@ def test_no_dangling_doc_references(monkeypatch):
     assert _missing_dated_names("xem `final-measurement-2026-12-19.txt`", known) == []
     # … including the wiring: the no-argument calls must read the module's own walks.
     wiring = [("docs/a.md", "xem docs/plans/old.md\nxem docs/report/verification/aa-nope.txt\n"
-                            "xem `aa-2026-12-19.txt`"),
+                            "xem `aa-2026-12-19.txt`\nxem mục 99 của tệp log canh"),
               ("lab/b.py", "xem docs/plans/old.md\nxem docs/report/verification/bb-nope.txt\n"
-                           "xem `bb-2026-12-19.txt`")]
+                           "xem `bb-2026-12-19.txt`\nxem mục 99 của tệp log canh")]
     monkeypatch.setattr(sys.modules[__name__], "_tracked_text_files", lambda: wiring)
     monkeypatch.setattr(sys.modules[__name__], "_existing_names", lambda: set())
     assert _missing_dated_artifacts() == ["docs/a.md:3: aa-2026-12-19.txt", "lab/b.py:3: bb-2026-12-19.txt"]
     assert _missing_verification_refs() == ["docs/a.md:2: aa-nope.txt", "lab/b.py:2: bb-nope.txt"]
+    assert _missing_log_sections() == [f"docs/a.md:4: mục 99 của {log}", f"lab/b.py:4: mục 99 của {log}"]
     assert _hits(DELETED_PATHS) == ["docs/a.md:1: xem docs/plans/old.md", "lab/b.py:1: xem docs/plans/old.md"]
 
 

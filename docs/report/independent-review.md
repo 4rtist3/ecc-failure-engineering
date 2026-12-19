@@ -1142,3 +1142,318 @@ chính cây đóng đợt chín. Mọi phát hiện đều được kiểm lại
   trang và ngưỡng mật độ trang còn 650–973 từ/trang; các con số ấy đã được cập nhật trong `docs/report/README.md`,
   `docs/experiments/acceptance.md` và ở chính mục này. Cây này không có lần chạy nào được commit trong repo: mục 8 ghi
   lần chạy trên `d8a0cfc`, đúng quy ước mà mục 7 đã dùng cho `be2f052`.
+
+### 8.17 Đợt rà soát độc lập thứ mười (19/12/2026) — trên `cd9a179` và các sửa đổi của đợt mười
+
+Sau commit `cd9a179` (commit đóng đợt chín), hai agent rà soát **chỉ đọc** chạy độc lập: 10-A trên phần đóng đợt
+chín (`d8a0cfc` cộng `cd9a179`), đối chiếu từng dòng của mục 8 với log thô trên host; 10-B trên toàn nhánh
+`61bb18a..cd9a179`, đối chiếu hai tệp `.docx` của đề bài với báo cáo, truy vết mọi số đo, kiểm lại
+`evidence/index.json` và quét mã đã đổi. Kết quả: 10-A **0 BLOCKER / 1 MAJOR / 3 MINOR / 4 NIT**, 10-B
+**0 BLOCKER / 2 MAJOR / 6 MINOR / 7 NIT**. Cả hai kết luận cây chưa nộp được nguyên trạng: 10-A vì một nhãn sai
+làm hỏng đường truy ngược số liệu → log; 10-B vì hai khẳng định sai nằm trong chính văn bản (một trong nhật ký
+rà soát, một trong bản báo cáo được nộp). Log của hai bản rà soát **không** được commit (chúng nằm ngoài repo),
+nên mục này không trích số đo nào từ chúng; bằng chứng đo của cây mang các sửa đổi ấy là
+mục 9 của tệp log canh (do commit đóng đợt thêm vào sau commit sinh ra tệp này), đo trên chính cây đã commit sinh
+ra `report.md`. Mọi phát hiện đều được kiểm lại trên cây trước khi sửa.
+
+- **Đính chính §8.16 (10-B MAJOR-1) — câu “cả 46 mục … đều có tệp nguồn trong `runs/` … (46/46)” là sai.**
+  §8.16 không bao giờ được sửa lại, nên đính chính nằm ở đây: chỉ **39** mục có `source` trong `runs/`
+  (`source_sha256` và `source_size` khớp 39/39); bảy mục `cve-raw-log` tự nguồn — `source` của chúng chính là
+  tệp stdout thô trong `evidence/cve/` (quy tắc 8 của `evidence/extract_evidence.py`), nên `source_sha256` trùng
+  `sha256` và `source_size` trùng `size`. Điều vẫn đúng cho cả 46 mục là tệp đã commit khớp `sha256` và `size`
+  của chính nó (46/46). Ngoặc đơn “`source_sha256` (tệp gốc trong `runs/`)” ở `docs/report/prose/10-phu-luc.md`
+  (10-B MINOR-1) vì thế cũng được sửa.
+
+- **Đính chính §8.16 (10-B NIT-4) — danh sách “còn lại: `lab/cve/run_h.py` và các tệp test” là thiếu.** Ngoài
+  hai mô-đun đã sửa (`lab/reporting/thesis.py` và `lab/reporting/portfolio.py`, nay không còn lời gọi nào thiếu
+  encoding), còn nhiều mô-đun **không phải test** dùng encoding mặc định của nền tảng:
+  `lab/reporting/charts.py`, `lab/reporting/before_after.py`, `lab/reporting/dashboard.py`,
+  `lab/reporting/report.py`, `lab/cve/reproductions/*`, `scripts/docs/gen_cve_reference_log.py`,
+  `scripts/docs/export_security_doc.py`, `evidence/extract_evidence.py`, cùng các mô-đun `lab/common`,
+  `lab/corpus`, `lab/track_d`, `lab/track_e`, `lab/track_f`, `lab/track_g`. Không sửa trong đợt này: vô hại
+  trên CPython 3.12 với UTF-8 mode, và đụng tới đường ghi artifact của các bản đo đã commit.
+
+- **MAJOR (10-A MAJOR-1) — `docs/requirements/requirements-map.md:19` gán các số `644 / 164,05 s` và
+  `6+2 / 247,53 s` cho “lần đo m6 trên `3a86616`”, trong khi log thô ghi đó là lần đo m7 (m6 nằm trên
+  `dd88b8d`).** Đã sửa: ô REQ-10 nay ghi “lần đo m7 trên `3a86616`”.
+
+- **MAJOR (10-B MAJOR-2) — bản `report.md` được nộp khẳng định bộ canh đã chạy trên chính nó, trong khi nó được
+  tái sinh sau lần chạy ấy.** Đã sửa bằng cách đổi quy ước đóng đợt: `report.md` được tái sinh **trước**, commit
+  cùng với mã và văn xuôi, rồi bộ canh báo cáo và bộ fast được chạy lại trên chính cây đã commit sinh ra nó.
+  Văn xuôi ở `docs/report/prose/08-danh-gia-thong-ke.md` và `docs/report/prose/10-phu-luc.md` vì thế không còn
+  nói “lần chạy trên cây trước đó” cho bản báo cáo hiện hành; bảng ở mục 8.5 vẫn trích lần chạy trên `d8a0cfc`
+  nhưng được gắn nhãn, và
+  mục 9 của tệp log canh (do commit đóng đợt thêm vào sau commit sinh ra tệp này) giữ lần chạy mới nhất. Hệ quả cần
+  nói thẳng: cây của commit đóng tự nó không có lần chạy nào được commit, vì commit ấy chỉ thêm chính tệp log.
+
+- **MINOR (10-B MINOR-2) — bộ canh thử đột biến có thể báo “0 escape” một cách rỗng.** Đã sửa
+  `scripts/tests/guard_mutation_harness.py`: một lần chạy chỉ được tính là đỏ khi chính test của guard đỏ vì
+  `AssertionError` (`is_assertion_red()`, `state()`); mọi lần chạy đỏ vì lý do khác (thiếu docker, thiếu image,
+  lỗi thu thập, đỏ ở tệp test khác) là `broken`, không phải bắt được; 36 lần chạy đối chứng phải đỏ thật; và
+  script thoát mã khác 0 khi có escape, có `broken`, hoặc có đối chứng không đỏ.
+
+- **MINOR (10-B MINOR-3) — ba phép thử §10.7 không thể báo lỗi.** Đã sửa `scripts/tests/reference_table_probes.py`:
+  một phép thử chỉ được tính là đỏ khi `test_reference_table_usage_claims_match_the_report` là test hỏng duy
+  nhất và thông điệp khẳng định nêu đúng token mà phép thử đã phá (`is_red()`); script in `NOT RED` và thoát mã
+  khác 0 khi có phép thử không đỏ.
+
+- **MINOR (10-B MINOR-4) — `_p256_crt_table` không kiểm khoá hay kiểu, khác hẳn bảng anh em.** Đã sửa
+  `lab/reporting/thesis.py`: `_P256_REQUIRED`, `_P256_NUMERIC` và `_p256_receiver_ok()` áp dụng hợp đồng của
+  `_lattice_profile_table` (đủ khoá, cột số là số thật và không phải `bool`, hai danh sách residue là `list`) và
+  **chặt hơn** ở hai chỗ — không nhận `null` ở cột số (bảng này không có cột hiển thị `—`) và buộc `d` là `None`
+  — nên một bản tóm tắt hỏng rơi về thông báo “chưa có …” thay vì ném `KeyError` ra khỏi `build_thesis()`. Cột `d`
+  không còn in giá trị: một bản tóm tắt còn giữ `d` làm **cả bảng** rơi về thông báo ấy, và bảng chỉ in `null`
+  (10-B NIT-6). Test mới `test_p256_crt_table_rejects_a_malformed_or_unredacted_summary` ghim các lớp từ chối ấy —
+  thiếu khoá, sai kiểu, còn giữ `d`, thiếu receiver, danh sách order rỗng.
+
+- **MINOR (10-B MINOR-5) — docstring của `lab/cve/catalog.py` hứa một quy tắc CWE mà bốn hồ sơ không theo.** Đã
+  sửa: docstring nay nói `cwe` là lớp điểm yếu mà **báo cáo** gán cho mục ấy, và `note` ghi lại những gì bản
+  ghi NVD liệt kê cùng nguồn gán; bốn mục `CWE-20` (CVE-2015-7940, CVE-2016-9121, CVE-2019-9155, CVE-2026-26007)
+  có `note`, và note của CVE-2024-13176 nêu rõ nguồn gán là OpenSSL CNA. Test mới
+  `test_every_cwe_divergence_from_the_nvd_record_carries_a_note` đọc bảy phản hồi NVD đã commit và đòi `note`
+  cho mọi mục có `cwe` không nằm trong bản ghi ấy.
+
+- **MINOR (10-B MINOR-6) — `fixed = "4.2.1"` của CVE-2019-9155 bị chính nguồn mà hồ sơ trích dẫn phủ định.** Đã
+  sửa: `fixed = "4.3.0"` (giá trị mà advisory OSV `GHSA-77jf-fjjf-xcww` ghi), `inference` bị bỏ nên không mục
+  nào còn khai báo suy luận, và `note` nói rõ hai trường phiên bản đến từ hai nguồn: NVD chỉ nêu
+  `versionEndIncluding 4.2.0` và không nêu bản vá (danh sách tham chiếu của nó trỏ tới thẻ phát hành `v4.3.0`),
+  OSV ghi `fixed 4.3.0`, còn npm phát hành 4.2.1 và 4.2.2 ở giữa — hai bản ấy bị ảnh hưởng theo OSV nhưng nằm
+  ngoài cận của NVD. Hai phản hồi thô được commit làm bằng chứng ở `docs/report/verification/osv-2026-12-19/`
+  và `docs/report/verification/npm-2026-12-19/`; năm hồ sơ D7, `registry.json` và tệp log đối chiếu được sinh
+  lại (tệp log đối chiếu dài 208 dòng, không dòng nào quá 120 cột). Cơ chế `inference` vẫn được test bằng một
+  mục giả lập, nên nó không mất đi cùng giá trị đã bị phủ định.
+
+- **Đính chính §8.15 và §8.16 (11-A NIT-5) — hai câu ở `:980` và `:1045` vẫn viết ở thời hiện tại rằng corpus
+  “giữ nguyên” `fixed = 4.2.1`.** Hai mục ấy đã đóng nên không sửa; đính chính nằm ở đây: từ đợt mười corpus giữ
+  `fixed = "4.3.0"` (MINOR 10-B MINOR-6 ở trên), còn `4.2.1` và `4.2.2` chỉ là hai bản npm nằm giữa hai nguồn.
+
+- **MINOR (10-A MINOR-1) — mục 8.3 che phần ngày của hai chuỗi probe mà không công bố.** Mục 8 là log đã đo và
+  không bao giờ được sửa; đính chính nằm ở
+  mục 9 của tệp log canh (do commit đóng đợt thêm vào sau commit sinh ra tệp này): hai dòng `pin:` của M11 và M12
+  ghi phần ngày là `XX`, còn 32 dòng `pin:` kia khớp nguyên văn `results.json` sau khi gộp khoảng trắng.
+
+- **MINOR (10-A MINOR-2) — hàng V05 của `docs/experiments/acceptance.md` còn số độ dài cũ `38 777`.** Đã sửa:
+  hàng ấy nay ghi số đo hiện hành, cùng số với khối độ dài bên dưới trong cùng tệp.
+
+- **MINOR (10-A MINOR-3) — đoạn “Hai con số cần đọc đúng” ở `prose/08` vẫn trỏ về log on-chain của lần chạy
+  trước.** Đã sửa: đoạn ấy trỏ về mục 8 của tệp log canh cho lần chạy trên `d8a0cfc` và gắn nhãn
+  `onchain-impact-2026-12-19.txt` là log của lần chạy trên `3a86616`.
+
+- **NIT (10-A NIT-1…NIT-4) — bốn lệch nhỏ trong mục 8 của tệp log canh.** Không sửa (mục 8 đã đóng); đính chính ở
+  mục 9 của tệp log canh (do commit đóng đợt thêm vào sau commit sinh ra tệp này): (1) bốn dòng TS dài ở dòng 1396,
+  1398, 1401 và 1409 mất ba khoảng trắng đầu dòng do chính bộ ghép xuống dòng, nên câu “nội dung không đổi” của
+  mục 8.2 đúng ở mức token chứ không đúng ở mức byte; (2) cửa sổ
+  thời gian 15:28:49–15:36:45 của mục 8.2 không bao gồm lần chạy corpus lúc 15:37:19 được trình bày ngay trong
+  cùng mục; (3) tệp log canh kết thúc bằng một dòng trống; (4) hai khối dòng tổng kết ở mục 8.3 và 8.4 được
+  viết lại thành hai dòng `sha256` cho dễ đọc, không phải nguyên văn log thô (giá trị thì đúng).
+
+- **NIT (10-B NIT-1, NIT-2, NIT-3) — `import json` thừa trong `_registry_table`, ghi tệp guard đột biến trước
+  khi `compile()`, và khẳng định đếm `reproduced` quá lỏng.** Đã sửa cả ba: bỏ import thừa; `compile()` chạy
+  trước khi ghi; `test_thesis_embeds_real_counts` nay so từng hàng trạng thái của bảng CVE với
+  `data/public-corpus/D7/summary.json` dưới dạng ô trọn vẹn, vì vế `or "reproduced | 2"` cũ khớp cả văn xuôi phụ
+  lục (câu “bảng trạng thái có `reproduced | 2`”), nên test có thể xanh ngay cả khi bảng trạng thái không còn
+  trong báo cáo.
+
+- **NIT (10-B NIT-5) — một tệp đang được theo dõi nằm trong thư mục bị `.gitignore`.** Đã sửa: bỏ theo dõi
+  `.superpowers/sdd/2026-12-15-revised-alignment/task-2-report.md`; tệp vẫn nằm trên đĩa và không nơi nào trong
+  repo tham chiếu tới nó.
+
+- **NIT (10-B NIT-7) — kết quả solver trên D8 chỉ nằm ở test, không có artifact trong `evidence/`.** Không sửa
+  trong đợt này, và đây là hạn chế có chủ đích: thêm một artifact sẽ đổi số mục của `evidence/index.json` (46)
+  và các quy tắc của extractor, trong khi khẳng định vẫn kiểm được qua `lab/tests/test_corpus_d8.py` và bộ fast.
+
+- **Tự phát hiện khi chạy kiểm tra trước commit (đợt mười) — một test còn ghim giá trị cũ.** Bộ fast đỏ ở
+  `test_cve_2019_9155_dossier_exists` (`lab/tests/test_corpus_d1_d6.py`) vì test còn đòi `fixed = 4.2.1` sau khi
+  hồ sơ đổi sang giá trị OSV `4.3.0`. Đã sửa test cho khớp hồ sơ, và ghim thêm việc `provenance.note` phải nêu
+  khoảng trống 4.2.1/4.2.2 giữa hai nguồn. Bảng H01 trong `docs/experiments/track-h.md` cũng còn ghi
+  `4.2.1 (một số advisory ghi 4.3.0)` nên được làm mới theo hồ sơ.
+
+- **Tự phát hiện khi chạy kiểm tra trước commit (đợt mười) — bộ canh thử đột biến báo bốn đối chứng “không đỏ”
+  trên một cây khoẻ.** Sau khi siết `is_assertion_red()` (MINOR-2 ở trên), bốn đối chứng của thư mục `evidence/`
+  bị xếp `not red` và script thoát mã khác 0: cắm một tệp probe vào `evidence/` làm hỏng cả test của guard lẫn
+  `test_committed_evidence_bundle_is_self_consistent` của `lab/tests/test_manifest.py` (test này đòi
+  `evidence/index.json` liệt kê đúng những gì được commit), nên điều kiện “mọi test hỏng đều thuộc guard” không
+  bao giờ đúng ở thư mục ấy. Đã sửa bằng `COLLATERAL`: chỉ những test mà chính probe làm hỏng theo cấu trúc mới
+  được phép hỏng cùng guard, mọi thứ khác vẫn là `broken`; docstring của script cũng sửa cú pháp `--ids` không
+  tồn tại. Số đo của lần chạy lại nằm ở
+  mục 9 của tệp log canh (do commit đóng đợt thêm vào sau commit sinh ra tệp này).
+
+- **Độ dài báo cáo sau khi tái sinh (đợt mười).** `report.md` dài **39 083 từ** (đầu đề 117 + thân chính chương
+  1–9: 35 126 + phụ lục chương 10: 3 840), 335 dòng bảng và 9 hình — dài hơn 130 từ so với cây `cd9a179`
+  (38 953), vì đợt này thêm các câu dẫn về mục 8 và về
+  mục 9 của tệp log canh (do commit đóng đợt thêm vào sau commit sinh ra tệp này). Ở định dạng dày đặc còn ≈ 60
+  trang (59,94 ở 652 từ/trang) và ngưỡng mật độ trang còn 652–977 từ/trang; các con số ấy đã được cập nhật trong
+  `docs/report/README.md` và `docs/experiments/acceptance.md`, và đợt mười một cập nhật lại chúng theo cây hiện
+  hành (§8.18).
+
+- **Đã kiểm lại và không đổi:** `data/public-corpus/D7/summary.json` trùng byte với bản đã commit (số lượng vẫn
+  là 2 `reproduced` / 3 `partially_reproduced` / 1 `literature_only` / 1 `blocked` trên bảy CVE); `evidence/`
+  không đổi (46 mục; 39 mục có nguồn `runs/` khớp băm và kích thước, bảy mục `cve-raw-log` tự nguồn); ba marker
+  `PENDING` vẫn mở; `docs/report/portfolio.md` và `docs/report/figures/` không bị đụng tới.
+
+- **Những gì đợt này không sửa hoặc không kiểm được.** Job `compose-smoke` vẫn chưa bao giờ chạy trên runner
+  GitHub thật; phép đo Track F x86_64 ghim lõi vẫn không làm được trên host aarch64; hai bản rà soát 10-A và
+  10-B chạy ngoài repo nên log của chúng không commit; các mô-đun nêu ở đính chính NIT-4 vẫn dùng encoding mặc
+  định; artifact D8 vẫn không có (NIT-7).
+
+- **Commit của đợt mười.** Commit này sửa mã (`lab/cve/catalog.py`, `lab/cve/run_h.py`,
+  `lab/reporting/thesis.py`, `lab/tests/test_thesis.py`, `lab/tests/test_cve_dossier.py`,
+  `lab/tests/test_corpus_d1_d6.py`, `scripts/docs/gen_cve_reference_log.py`,
+  `scripts/tests/guard_mutation_harness.py`, `scripts/tests/reference_table_probes.py`), sinh lại năm hồ sơ D7,
+  `registry.json` và tệp log đối chiếu, thêm hai thư mục bằng chứng OSV và npm, sửa văn xuôi ba chương, tái sinh
+  `report.md`, làm mới các con số gõ tay trong `docs/report/README.md`, `docs/report/security-architecture.md`,
+  `docs/requirements/requirements-map.md`, `docs/experiments/acceptance.md` và bảng H01 của
+  `docs/experiments/track-h.md`, bỏ theo dõi một tệp rác quy trình, rồi ghi chính mục này. Cây này có thêm hai
+  test ở bộ fast và một test ở bộ canh báo cáo so với cây `d8a0cfc`. Bộ canh báo cáo và bộ fast được chạy lại trên
+  chính cây đã commit sinh ra `report.md`; log của lần chạy ấy là
+  mục 9 của tệp log canh (do commit đóng đợt thêm vào sau commit sinh ra tệp này), được thêm ở commit đóng ngay
+  sau đó cùng một gạch đầu dòng nói rằng cây đóng tự nó không có lần chạy nào được commit.
+
+### 8.18 Đợt rà soát độc lập thứ mười một (19/12/2026) — trên `cd9a179` và các sửa đổi của đợt mười một
+
+Sau commit `cd9a179` (commit đóng đợt chín), hai agent rà soát **chỉ đọc** chạy độc lập trên cây mang các sửa đổi của
+đợt mười (chưa commit): 11-A trên toàn repo (trừ `contracts/out`, `node_modules`, `.superpowers`), 11-B trên chính
+cây bẩn ấy (HEAD `cd9a179` cộng các sửa đổi chưa commit) và chạy pytest trên một bản sao `cp -a`. Kết quả: 11-A
+**0 BLOCKER / 3 MAJOR / 5 MINOR / 8 NIT**, 11-B **0 BLOCKER / 3 MAJOR / 5 MINOR / 5 NIT**. Cả hai kết luận cây chưa
+nộp được nguyên trạng. Hai MAJOR trùng nhau giữa hai bản: tệp log canh không có mục 9 (nó kết thúc ở §8.5) và hai thư
+mục bằng chứng OSV/npm chưa được theo dõi; MAJOR thứ ba của mỗi bản là riêng của bản ấy (11-A: docstring `cwe` cùng
+§3.4 của báo cáo nói sai; 11-B: cận dưới `0.7.4` của CVE-2026-33895 không nguồn nào trong bằng chứng đã commit nêu).
+Log của hai bản rà soát **không** được commit (chúng nằm ngoài repo), nên mục này không trích số đo nào từ chúng; bằng
+chứng đo của cây mang các sửa đổi ấy là mục 9 của tệp log canh (do commit đóng đợt thêm vào sau commit sinh ra tệp này),
+đo trên chính cây đã commit sinh ra `report.md`. Mọi phát hiện đều được kiểm lại trên cây trước khi sửa.
+
+- **MAJOR (11-A MAJOR-1, 11-B M1) — mười hai chỗ khẳng định tệp log canh có mục 9 trong khi tệp ấy kết thúc ở
+  §8.5.** Đây là lần thứ hai liên tiếp cùng một lỗi (10-B MAJOR-2 → 11-A MAJOR-1), và lần này nó lan tới cả ba
+  đính chính mà chính §8.17 hứa ở mục ấy. Đã sửa bằng hai việc. Thứ nhất, `lab/tests/test_no_dangling_refs.py` có
+  thêm một quy tắc mới: mọi câu dạng “mục N của <tệp log kiểm chứng>” trong một tệp văn bản phải trỏ tới một tiêu đề
+  `## N.` / `### N.M` có thật trong tệp log ấy. Quy tắc nhận ba cách nêu tệp (đường dẫn trong dấu nháy, biệt danh
+  riêng của tệp log canh, và biệt danh “tệp log ấy”/“cùng tệp” được giải về đường dẫn gần nhất phía trên trong cùng
+  tệp), cho phép câu tham chiếu ngắt đúng một dòng và đứng sau dấu `>` của khối trích, coi một mục con (“mục 8.5”) là
+  một mục, từ chối mọi thành phần `..`, và chỉ tha cho một mục chưa có khi chính dòng mang tham chiếu ghi rõ nó sẽ
+  được thêm ở commit đóng. Quy tắc còn được siết thêm trong chính đợt này, sau khi tôi tự thấy nó có thể bị lách:
+  cùng một câu ấy viết bằng `§9`, bằng một dấu nháy đóng ngay sau số, bằng một dấu nháy mở trước tệp log hay bằng
+  một giới từ khác (trong / trên / tại / ở) đều là cùng một khẳng định, nên tất cả đều bị thấy; một dòng trống vẫn
+  kết thúc câu. Mười hai chỗ ấy được viết lại thành một câu hứa ở thì hiện tại mang đúng dấu ấy, mỗi chỗ nằm trên
+  một dòng vật lý; cả cây hiện có 19 dòng mang dấu ấy, kể cả hai câu của chính mục này.
+
+- **MAJOR (11-A MAJOR-2, 11-B M3) — bằng chứng OSV/npm mà cây gọi là “đã commit” đang chưa được theo dõi, và không
+  quy tắc nào giữ được tham chiếu vào thư mục con.** Đã sửa: `VERIFICATION_REF` khớp cả đường dẫn có thư mục con
+  (thêm `/` vào lớp ký tự và thêm đuôi `html`) và từ chối mọi thành phần `..`; test mới
+  `test_the_quoted_values_are_in_the_committed_evidence` đọc thẳng bốn phản hồi thô (OSV, npm, CERT/CC, GHSA) và đòi
+  đúng những giá trị mà hồ sơ và `note` của nó trích; và bốn thư mục `osv-`, `npm-`, `cert-`, `ghsa-2026-12-19/`
+  được `git add` trong chính commit này. Hệ quả cần nói thẳng: `git` không chạy được bên trong container, nên
+  “mọi tệp dưới `docs/report/verification/` đều được git theo dõi” không thể là một test container; việc ấy được
+  kiểm trên host ở lần đo của commit đóng.
+
+- **MAJOR (11-A MAJOR-3) — docstring `cwe` của `lab/cve/catalog.py` sai cho 2/7 hồ sơ và §3.4 in mã CWE khác với
+  hồ sơ.** Đã sửa: docstring nay nói `cwe` là giá trị mà hồ sơ giữ — của NVD ở những mục báo cáo theo phân loại của
+  NVD, và phân loại riêng của báo cáo (`CWE-20`) ở bốn mục còn lại; `prose/03` in ở Lớp 3 và Lớp 4 cả hai mã (của
+  phân loại và của hồ sơ), Lớp 2 có thêm dòng `CWE-20`, và câu dẫn của §3.4 nói rõ quy ước ấy. Câu “docstring nay
+  nói `cwe` là lớp điểm yếu mà báo cáo gán” ở mục MINOR (10-B MINOR-5) của §8.17 mô tả đúng việc của đợt mười nhưng
+  không còn đúng với mã hiện hành.
+
+- **MAJOR (11-B M2) — cận dưới `0.7.4` của CVE-2026-33895 không nguồn nào trong bằng chứng đã commit nêu.** Đã sửa
+  bằng bằng chứng chứ không phải bằng cách khai báo suy luận: phản hồi thô của CERT/CC VU#725167 và của advisory
+  GHSA-q67f-28xg-22rw được commit, `note` của hồ sơ nêu đúng câu “0.7.4 through 1.3.3 for Ed25519” cùng
+  `vulnerable_version_range` `< 1.4.0` và `first_patched_version` `1.4.0`, và `provenance.sources` có thêm URL
+  advisory. `inference` vì thế vẫn rỗng ở cả bảy mục, và điều ấy vẫn được ghim bằng test.
+
+- **MINOR (11-A MINOR-1) — §8.17 nêu sai lý do sửa `test_thesis_embeds_real_counts`.** Đã sửa ngay trong §8.17: vế
+  `or "reproduced | 2"` cũ khớp cả văn xuôi phụ lục, nên test có thể xanh ngay cả khi bảng trạng thái biến mất.
+
+- **MINOR (11-A MINOR-2, 11-B m1) — `note` chỉ được ghim về sự tồn tại.** Đã sửa: test đọc bảy phản hồi NVD và đòi
+  `note` nêu đủ mọi mã CWE mà bản ghi liệt kê, loại (`Primary`/`Secondary`) của từng nhóm điểm yếu và nguồn gán;
+  test cũng không còn bỏ qua những mục mà `cwe` trùng đúng giá trị NVD. Test ấy là bản viết lại của
+  `test_every_cwe_divergence_from_the_nvd_record_carries_a_note` mà §8.17 ghi cho đợt mười: nó đổi tên và siết lại,
+  nên tên cũ trong §8.17 không còn tồn tại trong cây.
+
+- **MINOR (11-A MINOR-3) — không test nào ghim hồ sơ D7 đã commit với `catalog.py`.** Đã thêm
+  `test_committed_dossiers_match_the_catalog`, so `cwe`, `affected`, `fixed`, `provenance.note` và
+  `provenance.sources` của từng tệp trong `data/public-corpus/D7/` với catalog.
+
+- **MINOR (11-A MINOR-4) — `_p256_receiver_ok()` không “cùng hợp đồng” với `_lattice_profile_table`.** Đã sửa
+  docstring và câu tương ứng của §8.17: hợp đồng của bảng P-256 **chặt hơn** (không nhận `null` ở cột số, vì bảng
+  này không có cột in `—`).
+
+- **MINOR (11-A MINOR-5, 11-B m5) — bộ canh thử đột biến in “controls not red: 0” ngay cả khi không đối chứng nào
+  chạy, và in “0 escape” cho một lần chạy chưa hoàn tất.** Đã sửa: lần chạy tập con in `controls: SKIPPED`, lần
+  chạy không đủ số mutation in `INCOMPLETE` và thoát mã khác 0, và docstring nói đúng điều đó.
+
+- **MINOR (11-B m2) — note của CVE-2026-26007 dễ bị đọc là bản ghi NVD liệt kê sản phẩm Red Hat trong cấu hình
+  CPE.** Đã viết lại: cấu hình CPE chỉ liệt kê `cpe:2.3:a:cryptography.io:cryptography`, còn nguồn
+  `0b0ca135-0b70-47e7-9f44-1890c2a1c46c` đóng góp khối `affected` 73 mục (đều vendor Red Hat) và 23 tham chiếu Red
+  Hat. Tôi tự đếm lại cả hai con số trên phản hồi NVD đã commit trước khi viết.
+
+- **MINOR (11-B m3) — sáu URL nguồn không phải NVD không có phản hồi thô và không nằm trong tham chiếu của bản ghi
+  NVD.** Đã sửa: hai trong sáu URL ấy (CERT/CC VU#725167 và advisory GHSA-q67f-28xg-22rw) nay có phản hồi thô được
+  commit; danh sách “không kiểm” của tệp log đối chiếu liệt kê bốn URL còn lại; và khối OSV nói rõ URL
+  `https://github.com/advisories/GHSA-77jf-fjjf-xcww` được dẫn xuất từ trường `id` của bản ghi OSV chứ không xuất
+  hiện nguyên văn trong phản hồi.
+
+- **MINOR (11-B m4) — bộ canh thử đột biến bỏ qua dòng `ERROR` của pytest.** Đã sửa: `run()` đọc cả `FAILED` lẫn
+  `ERROR`, và một lần chạy có `ERROR` là `broken` bất kể nó còn nói gì.
+
+- **NIT (11-A NIT-1, NIT-2, NIT-8; 11-B n1) — ba điểm yếu của hai script tự kiểm.** Đã sửa: việc chấm đỏ đọc khối
+  traceback của chính test mong đợi chứ không phải dòng `E` đầu tiên của cả lần chạy; `extra` của M17 và M25 bị bỏ
+  vì nó là mã chết (cả hai mutation đều bị ghim bắt trước khi probe chạy); và `reference_table_probes.py` khớp token
+  trên toàn bộ khối `E` thay vì 220 ký tự đầu của dòng đầu tiên.
+
+- **NIT (11-A NIT-3, NIT-4, NIT-7) — ba test còn lỏng.** Đã sửa: thêm ca sai kiểu cho `oracle_queries`; pin bảng
+  trạng thái CVE được định vị bằng tiêu đề bảng thay vì tìm từng ô; và test `note` đòi thư mục NVD chứa đúng bảy tệp.
+
+- **NIT (11-A NIT-5, NIT-6) — hai câu của §8.17.** Đã thêm gạch đầu dòng đính chính §8.15 và §8.16 cho
+  `fixed = 4.2.1` (NIT-5), và sửa câu “bị bỏ qua” thành “cả bảng rơi về thông báo” (NIT-6).
+
+- **NIT (11-B n2, n3, n4, n5) — bốn điểm nhỏ.** Đã sửa: hai `note` của CVE-2024-31497 và CVE-2024-13176 không còn
+  mô tả một bất đồng không tồn tại; tệp log đối chiếu không còn in “trùng NVD” cho CVE-2024-13176 mà nêu nguồn gán
+  (OpenSSL CNA, Secondary); đầu đề báo cáo và `docs/report/README.md` dùng cùng một cách đếm từ (`len(md.split())`);
+  và cột `d` của bảng §4.1.4 đổi tiêu đề thành “`d` (đã biên tập, luôn `null`)”.
+
+- **Bộ canh thử đột biến sau đợt này.** Quy tắc mục-log có mười phép thử đột biến riêng (A01–A10): sáu phép thử tấn
+  công chính quy tắc (A01–A06) và bốn phép thử tấn công phần siết thêm (A07–A10, mỗi phép thử bỏ đúng một dung
+  thức). Bộ canh vì thế có **45 mutation** và **45 lần chạy đối chứng** (9 thư mục × 5 quy tắc). Trước khi commit, mỗi
+  phép thử mới được kiểm rằng mẫu của nó xuất hiện đúng một lần trong tệp canh, rằng bản đột biến biên dịch được, và
+  rằng nó thật sự làm mất hình dạng mà probe của nó cấy vào — nếu không, phép thử ấy chỉ là một dòng chữ.
+
+- **Độ dài báo cáo sau khi tái sinh (đợt mười một).** `report.md` dài **39 239 từ** (đầu đề 124 + thân chính chương
+  1–9: 35 263 + phụ lục chương 10: 3 852), 335 dòng bảng và 9 hình — dài hơn 286 từ so với cây `cd9a179` (38 953 từ),
+  trong đó 156 từ là của riêng đợt mười một, đo bằng diff với bản chụp cây đợt mười mà 11-B đã sao (39 083 từ): §3.4
+  +107 từ (các mã CWE và câu dẫn), §8.5 +25, §10.3 +12, §4.1 +5 và đầu đề +7; phần còn lại thuộc các sửa đổi của đợt
+  mười vốn chưa được commit. Ở định dạng dày đặc (652 từ/trang) báo cáo dài 60,18 trang, tức vượt cận trên của dải
+  40–60 trang 0,18 trang; ngưỡng mật độ trang còn 654–980 từ/trang. Các con số ấy đã được cập nhật trong
+  `docs/report/README.md` và `docs/experiments/acceptance.md`.
+
+- **Tái sinh ổn định.** `report.md` và tệp log đối chiếu đều được sinh lại hai lần liên tiếp và cho cùng một tệp byte
+  (`report.md` 39 239 từ; tệp log đối chiếu 258 dòng, 22 716 byte tức 20 573 ký tự, dòng dài nhất 118 cột), nên cây
+  đã commit không phụ thuộc vào thứ tự sinh. Trong chính đợt này `gen_cve_reference_log.py` cũng được sửa: nó in
+  `len(text)` (số ký tự) mà gọi con số ấy là byte, nên bản nháp đầu tiên của mục này đã chép nhầm; nay nó in cả hai.
+
+- **Đã kiểm lại và không đổi:** `data/public-corpus/D7/summary.json` trùng byte với bản đã commit (vẫn là 2
+  `reproduced` / 3 `partially_reproduced` / 1 `literature_only` / 1 `blocked`); `evidence/` không đổi (46 mục,
+  `git_commit` vẫn là `45eb7f4`); ba marker `PENDING` có tên vẫn mở; `docs/report/portfolio.md` và
+  `docs/report/figures/` không bị đụng tới; và các mục đã đóng của chính tệp này (dòng 1–1144) trùng byte với
+  `cd9a179`, dòng 1145 là dòng trống mà đợt mười thêm vào để ngăn cách §8.16 với §8.17.
+
+- **Những gì đợt này không sửa hoặc không kiểm được.** Job `compose-smoke` vẫn chưa bao giờ chạy trên runner GitHub
+  thật; phép đo Track F x86_64 ghim lõi vẫn không làm được trên host aarch64; kết quả solver trên D8 vẫn chỉ nằm ở
+  test (10-B NIT-7); hai bản rà soát 11-A và 11-B chạy ngoài repo nên log của chúng không commit; và mười chỗ của
+  §8.17 (61 dòng, đo bằng diff với bản chụp cây mà 11-B đã sao) là toàn bộ phần của đợt mười bị đụng tới trong đợt
+  này — các câu trỏ tới mục 9, lý do sửa test, hai câu về P-256, gạch đầu dòng đính chính §8.15/§8.16.
+
+- **Commit của đợt mười một.** Commit này chứa cả các sửa đổi của đợt mười (mà §8.17 ghi, và cho tới lúc này chưa
+  được commit) lẫn của đợt mười một: mã (`lab/cve/catalog.py`, `lab/cve/run_h.py`, `lab/reporting/thesis.py`,
+  `lab/tests/test_corpus_d1_d6.py`, `lab/tests/test_cve_dossier.py`, `lab/tests/test_no_dangling_refs.py`,
+  `lab/tests/test_thesis.py`, `scripts/docs/gen_cve_reference_log.py`, `scripts/tests/guard_mutation_harness.py`,
+  `scripts/tests/reference_table_probes.py`), bảy hồ sơ D7 và `registry.json` được sinh lại, tệp log đối chiếu được
+  sinh lại, bốn thư mục bằng chứng OSV/npm/CERT/GHSA được thêm, bốn chương văn xuôi (`prose/03`, `prose/06`,
+  `prose/08`, `prose/10`) được sửa, `report.md` được tái sinh, các con số gõ tay được làm mới trong
+  `docs/report/README.md`, `docs/report/security-architecture.md`, `docs/requirements/requirements-map.md`,
+  `docs/experiments/acceptance.md` và `docs/experiments/track-h.md`, và chính mục này. Cây này có thêm bốn test so
+  với cây `cd9a179`:
+  `test_p256_crt_table_rejects_a_malformed_or_unredacted_summary` (đợt mười, thuộc cả bộ canh lẫn bộ fast),
+  `test_every_note_names_what_the_nvd_record_lists` (đợt mười, đổi tên ở đợt mười một),
+  `test_committed_dossiers_match_the_catalog` và `test_the_quoted_values_are_in_the_committed_evidence` (đợt mười
+  một); bộ canh báo cáo vẫn gồm 47 test (16 + 3 + 14 + 6 + 8). Bộ canh báo cáo và bộ fast được chạy lại trên chính
+  cây đã commit sinh ra `report.md`; log của lần chạy ấy là
+  mục 9 của tệp log canh (do commit đóng đợt thêm vào sau commit sinh ra tệp này), được thêm ở commit đóng ngay sau
+  đó cùng một gạch đầu dòng nói rằng cây đóng tự nó không có lần chạy nào được commit.

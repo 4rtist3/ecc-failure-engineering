@@ -1,6 +1,6 @@
 ### 10.1 Chỉ mục bằng chứng trong `evidence/`
 
-`evidence/` là bản biên tập của `runs/` (mục 7.7). Bảng dưới đây **không được gõ tay**: `lab/reporting/thesis.py` sinh nó trực tiếp từ `evidence/index.json` khi chạy `python -m lab.reporting.thesis`, nên nó không thể lệch khỏi index. {{EVIDENCE_SUMMARY}} Người đọc có thể kiểm lại bằng `sha256sum` trên từng tệp; `evidence/index.json` ghi cả `source_sha256` (tệp gốc trong `runs/`) và `sha256` (bản sao đã biên tập).
+`evidence/` là bản biên tập của `runs/` (mục 7.7). Bảng dưới đây **không được gõ tay**: `lab/reporting/thesis.py` sinh nó trực tiếp từ `evidence/index.json` khi chạy `python -m lab.reporting.thesis`, nên nó không thể lệch khỏi index. {{EVIDENCE_SUMMARY}} Người đọc có thể kiểm lại bằng `sha256sum` trên từng tệp; `evidence/index.json` ghi cả `source_sha256` (băm tệp nguồn: trong `runs/` với 39 mục, chính tệp stdout thô trong `evidence/cve/` với bảy mục `cve-raw-log`, quy tắc 8) lẫn `sha256` (bản đã biên tập; trùng `source_sha256` ở bảy mục ấy).
 
 {{EVIDENCE_TABLE}}
 
@@ -37,7 +37,7 @@ sudo -n docker run --rm --init --user 1001:1001 -v "$PWD":/w -w /w \
 
 `test_thesis.py` kiểm đủ mười tiêu đề chương, tiêu đề chương CVE được suy ra từ số dossier trên đĩa, bảng trạng thái có `reproduced | 2`, bảng mốc công bố kèm phạm vi trung thực, và báo cáo không chứa chuỗi khoá riêng. `test_no_dangling_refs.py` quét **mọi** tệp văn bản trong repo — kể cả văn xuôi và `report.md` — để chặn tham chiếu tới các đường dẫn đã xoá và chặn từ vựng hồ sơ cũ.
 
-Hai tệp đó hiện có {{GUARD_TESTS}}; con số này do generator đếm từ chính hai tệp test trên đĩa (`def test_`) chứ không gõ tay, nên nó không thể lệch khỏi tệp test. Kết quả của lần chạy cuối cùng trong phiên — container `ecclab/lab`, **sau khi `report.md` đã được sinh lại và commit** — được ghi ở mục 8 của `docs/report/verification/final-tree-guard-2026-12-19.txt`, kèm hash của cây mà nó đo (cây đóng đợt chín, tức commit ngay trước commit chỉ thêm chính mục 8 ấy); tệp đó ghi cả lần chạy lại của bộ fast trên cùng cây, và không có test nào bị bỏ qua.
+Hai tệp đó hiện có {{GUARD_TESTS}}; con số này do generator đếm từ chính hai tệp test trên đĩa (`def test_`) chứ không gõ tay, nên nó không thể lệch khỏi tệp test. Kết quả của lần chạy trên cây đã commit sinh ra chính tệp này — container `ecclab/lab`, sau khi `report.md` đã được sinh lại và commit — được ghi ở mục 9 của `docs/report/verification/final-tree-guard-2026-12-19.txt` (do commit đóng đợt thêm vào sau commit sinh ra tệp này), kèm hash của cây mà nó đo; mục 8 là lần chạy trước đó trên `d8a0cfc`. Cả hai mục đều ghi lần chạy lại của bộ fast trên cùng cây, và bộ canh báo cáo không bỏ qua test nào.
 
 Nếu corpus được tái sinh (`python -m lab.corpus.d2_benchmark`, `python -m lab.corpus.d6_timing`, `python -m lab.corpus.d8_low_entropy`, `python -m lab.corpus.registry`), báo cáo phải được sinh lại theo lệnh trên, vì bảng registry và các số đếm được đọc từ artifact.
 

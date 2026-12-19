@@ -20,9 +20,10 @@ _TIER_TO_EVIDENCE = {"real_build": "real_build", "class_synthetic": "class_synth
 _LITERATURE_ONLY: dict[str, dict] = {
     "CVE-2019-9155": {"tier": "literature_only",
                       "reason": "documented from the Revised spec table and public advisories; NVD names no "
-                                "fixed version (affected <=4.2.0) and OSV GHSA-77jf-fjjf-xcww records the fix "
-                                "as 4.3.0, so `fixed` is the student's own reading (provenance.inference); "
-                                "no OpenPGP.js build or oracle was run in this lab"},
+                                "fixed version (affected <=4.2.0) while OSV GHSA-77jf-fjjf-xcww records the "
+                                "fix as 4.3.0, so `fixed` is OSV's value and the two npm releases in between "
+                                "(4.2.1, 4.2.2) stay in the gap (provenance.note); no OpenPGP.js build or "
+                                "oracle was run in this lab"},
 }
 
 

@@ -200,7 +200,6 @@ def _evidence_table(root: Path) -> str:
 
 
 def _registry_table(reg_path: Path) -> str:
-    import json
     try:
         reg = json.loads(reg_path.read_text(encoding="utf-8"))
     except (OSError, ValueError):
@@ -396,11 +395,35 @@ _P256_RECEIVER_LABELS = {
 }
 
 
+#: Every key the P-256 table reads out of a receiver, and the ones that must be numbers.
+_P256_REQUIRED = {"oracle_queries", "key_bits", "residues_recovered", "ambiguous", "rejected",
+                  "modulus_covered", "modulus_covered_bits", "d"}
+_P256_NUMERIC = ("oracle_queries", "key_bits", "residues_recovered", "modulus_covered_bits")
+
+
+def _p256_receiver_ok(r: object) -> bool:
+    """A receiver row the §4.1.4 table may print.
+
+    Tighter than the contract of `_lattice_profile_table`, on purpose: every key present, every numeric column
+    a real number (`bool` is an `int` in Python and does not count) with **no** `null` — this table has no
+    column that prints `—`, so a `null` would drop the whole table instead of one cell — the two residue lists
+    actual lists, `modulus_covered` a string, and `d` still `null`: the summary in `evidence/` drops `d mod M`
+    on purpose, so one that carries it is not the redacted artifact this table is allowed to read and the
+    whole table falls back to the "chưa có …" notice instead of printing a residue into the report.
+    """
+    return (isinstance(r, dict) and _P256_REQUIRED <= set(r)
+            and all(isinstance(r[k], (int, float)) and not isinstance(r[k], bool) for k in _P256_NUMERIC)
+            and isinstance(r["ambiguous"], list) and isinstance(r["rejected"], list)
+            and isinstance(r["modulus_covered"], str)
+            and r["d"] is None)
+
+
 def _p256_crt_table(root: Path) -> str:
     """Bảng §4.1.4 (CRT trên receiver P-256 thật), sinh từ bản tóm tắt đã biên tập trong `evidence/`.
 
     Chỉ đọc `evidence/`: `runs/` bị `.gitignore` và giữ `d mod M`, nên bảng phải dựng lại được từ một bản
-    clone sạch.
+    clone sạch. Bản tóm tắt thiếu khoá, sai kiểu ở cột số, hoặc còn giữ `d`, thì bị bỏ qua và bảng rơi về
+    thông báo “chưa có …” (`_p256_receiver_ok`) thay vì ném `KeyError` ra khỏi `build_thesis()`.
     """
     root = Path(root)
     for path in sorted(root.glob("evidence/track-d/*/p256_crt_summary.json"), reverse=True):
@@ -412,22 +435,22 @@ def _p256_crt_table(root: Path) -> str:
         orders = data.get("attack_orders")
         if not (isinstance(receivers, dict) and isinstance(orders, list) and orders):
             continue
-        rows = [receivers[n] for n in _P256_RECEIVER_ORDER if isinstance(receivers.get(n), dict)]
-        if len(rows) != len(_P256_RECEIVER_ORDER):
+        if not all(_p256_receiver_ok(receivers.get(name)) for name in _P256_RECEIVER_ORDER):
             continue
+        rows = [receivers[name] for name in _P256_RECEIVER_ORDER]
         n = len(orders)
         queries = sorted({int(r["oracle_queries"]) for r in rows})
         q_text = (f"{queries[0]} truy vấn oracle cho mỗi receiver" if len(queries) == 1
                   else "truy vấn oracle mỗi receiver: " + ", ".join(str(q) for q in queries))
         head = f"Nguồn: `{path.relative_to(root)}` — {n} bậc nguyên tố, {q_text}.\n\n"
-        table = [f"| Receiver | Residue ghim | Mơ hồ | Bị từ chối | Modulus phủ | Bit phủ / {rows[0]['key_bits']} | `d` |",
+        table = [f"| Receiver | Residue ghim | Mơ hồ | Bị từ chối | Modulus phủ | Bit phủ / {rows[0]['key_bits']} "
+                 f"| `d` (đã biên tập, luôn `null`) |",
                  "|---|---:|---:|---:|---|---:|---|"]
         for name in _P256_RECEIVER_ORDER:
             r = receivers[name]
-            d_cell = "`null`" if r["d"] is None else f"`{r['d']}`"
             table.append(f"| `{name}` ({_P256_RECEIVER_LABELS[name]}) | {r['residues_recovered']}/{n} | "
                          f"{len(r['ambiguous'])} | {len(r['rejected'])} | `{r['modulus_covered']}` | "
-                         f"{_num(r['modulus_covered_bits'])} | {d_cell} |")
+                         f"{_num(r['modulus_covered_bits'])} | `null` |")
         return head + "\n".join(table)
     return ("_(chưa có `evidence/track-d/*/p256_crt_summary.json` — chạy `python evidence/extract_evidence.py`)_")
 
@@ -529,7 +552,8 @@ def build_thesis(root: Path) -> str:
            "\n**Khung báo cáo 40–60 trang** — cấu trúc + bảng số **thật** từ artifact. Văn xuôi diễn giải "
            "do tác giả biên soạn; các mục còn mở được đánh dấu `<!-- PENDING:… -->` và liệt kê ở phụ lục 10.2 "
            "để tác giả hoàn thiện. Mọi số liệu truy được tới `evidence/` và `data/public-corpus/`; không chứa "
-           "private key. Báo cáo dài **{{REPORT_WORDS}} từ** (`wc -w`); số trang phụ thuộc định dạng nộp nên "
+           "private key. Báo cáo dài **{{REPORT_WORDS}} từ** (đếm bằng `len(md.split())`, cùng cách đếm mà "
+           "`docs/report/README.md` ghi); số trang phụ thuộc định dạng nộp nên "
            "báo cáo không tự nhận một con số trang — cách quy đổi và số đo hiện hành ghi ở `docs/report/README.md`, "
            "và repo chưa xuất PDF cho `report.md` (chỉ `security-architecture.md` có đường xuất `.docx`/`.pdf`).\n"]
 
@@ -627,7 +651,7 @@ def build_thesis(root: Path) -> str:
         md = md.replace(token, value)
     # Self-consistent word count: the placeholder stands for the grouped number, which is one whitespace-
     # delimited token below 1 000 words and two above it, so the count is iterated to its fixed point instead
-    # of assumed — the header states what `wc -w` would really print.
+    # of assumed — the header states the number `len(md.split())` really gives on the finished text.
     words = len(md.split())
     for _ in range(4):
         final = md.replace("{{REPORT_WORDS}}", _group_int(words))
