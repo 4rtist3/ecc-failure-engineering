@@ -308,7 +308,8 @@ những mục vẫn không làm được thì ghi rõ là giới hạn, không s
 - **Track D (mục 1.a.5 — CRT trên receiver P-256 thật)** — chi tiết ở `docs/experiments/track-d.md` §D06 và
   `docs/adr/0014-track-d-real-p256-crt.md`:
   - 19 điểm bậc nguyên tố **thật** trên các đường cong invalid cùng trường `p` và cùng `a = -3` của P-256
-    (`lab/track_d/p256_points.py`, cache JSON commit kèm vì dò lại mất 1927,3 s); 680 truy vấn oracle cho mỗi receiver;
+    (`lab/track_d/p256_points.py`, cache JSON commit kèm vì dò lại mất 1831,6 s — log
+    `docs/report/verification/p256-cache-search-2026-12-19.txt`); 680 truy vấn oracle cho mỗi receiver;
     solver là subprocess chỉ nhận `{"accept": bool}`.
   - Kết quả (đo 18/12/2026, đo lại 19/12/2026 — `runs/track-d/20261219T033549Z/p256_crt.json`):
     `vulnerable_full_point` ghim **19/19** residue (modulus `20994620263333847806005330` ≈ 2^84,118),
@@ -471,7 +472,9 @@ native và `make test-backend` (anvil + Postgres thật) chạy trên host. Log 
 
 Sau khi `2b6c806` đóng phiên 19/12, một đợt rà soát độc lập **chỉ đọc** đã chạy lại trên `05d97b0..2b6c806`: mã nguồn
 cho 0 BLOCKER / 2 MAJOR / 9 MINOR / 9 NIT, bộ bằng chứng và vệ sinh git cho 0 BLOCKER / 1 MAJOR / 1 MINOR / 3 NIT.
-Mọi phát hiện đều được kiểm lại trên mã trước khi sửa, và mỗi sửa đổi đi kèm một test sẽ đỏ nếu thiếu nó:
+Mọi phát hiện đều được kiểm lại trên mã trước khi sửa. Phần lớn các sửa đổi đi kèm một test sẽ đỏ nếu thiếu nó; sáu
+ngoại lệ — ba sửa đổi chưa có test đỏ (#3, #4, #15) và ba sửa đổi chỉ là chú thích/docstring (#11 `scan.ts`, #13
+`limits.ts`, #19 `useOrderPoll.ts`) — được ghi ở phần **Hiệu chỉnh** cuối mục này:
 
 - **MAJOR (mã)** — `lab/tests/test_portfolio.py` không còn so cả chỉ mục đã commit với toàn bộ lần quét `runs/` trực
   tiếp (cách đó hỏng ngay trên máy đo khi có thêm một run); nay mọi dòng đã commit mà run còn trên đĩa phải khớp
@@ -504,3 +507,121 @@ Mọi phát hiện đều được kiểm lại trên mã trước khi sửa, v�
 nguyên sha256, và diff của bộ bằng chứng chỉ gồm `git_commit` + `extracted_at` của `evidence/index.json` cùng
 `git_commit` của `evidence/run-index.json`. Lý do từng thay đổi chạm tới mã sinh run đều không thể ảnh hưởng tới một
 run đã ghi nằm ở `evidence/README.md` §8.
+
+**Hiệu chỉnh (19/12/2026, đợt rà soát thứ ba).** Thông điệp của commit `d756ad1` viết "mọi sửa đổi đều có một test
+đỏ nếu thiếu nó" — điều đó **không đúng** tại thời điểm commit đó, và thông điệp commit là lịch sử nên không được
+viết lại; sự thật được ghi ở đây:
+
+- Ba sửa đổi khi đó **không** có test đỏ: #3 (nhãn `generator` của `lab/tools/gen_toy_curves.py` — không test nào
+  chạy generator), #4 (`SwapFlow.replaySigned` — test replay duy nhất bấm nút khi ví vẫn đang kết nối) và #15
+  (median `cpu_cycles` của `d2_benchmark`). Cả ba đã được bổ sung test ở đợt thứ ba (mục 8.9), và mỗi test đó đã
+  được **chạy đỏ** trên bản hoàn lại của sửa đổi rồi xanh lại trên bản sửa.
+- Ba sửa đổi là **chú thích/docstring** (#11 `scan.ts`, #13 `limits.ts`, #19 `useOrderPoll.ts`) — không thể có test
+  đỏ.
+- Sửa đổi #15 là **phòng vệ, không phải sửa lỗi**: `measure_cell` chạy tiến trình con với
+  `check=True`, nên một nhóm không bao giờ trộn dòng đo được với dòng không đo được; trên mọi đầu vào tới được, biểu
+  thức mới và cũ cho cùng kết quả (đã kiểm lại trên 120 dòng đã commit). Nó chỉ khác đi nếu sau này `measure_cell`
+  cho phép đo từng phần.
+
+### 8.9 Đợt rà soát độc lập thứ ba (19/12/2026) — trên `5232844`
+
+Sau commit `5232844`, hai agent rà soát **chỉ đọc** chạy song song trên `05d97b0..5232844` (289 tệp, +9991 / −2503):
+một cho mã nguồn, một cho tài liệu, spec và bộ bằng chứng. Cả hai không chạy lệnh nào ghi vào repo — không test, không
+container, không `make` — nên mọi kết luận "test sẽ đỏ nếu thiếu sửa đổi" của chúng là **đọc mã**, không phải quan sát.
+Phần sửa do phiên này làm. Sáu lần hoàn lại sửa đổi (bảy test đỏ) đã được **chạy đỏ** rồi xanh lại, mỗi lần khôi
+phục tệp nguyên trạng và đối chiếu `sha256`; chúng được đánh dấu "(đỏ: …)" dưới đây. Hai phép thử D1 và D2 đã được
+**chạy lại** ở cuối phiên để xác nhận đúng số test đỏ (nhãn `generator`: 2 đỏ; median trên mọi dòng: 1 đỏ, còn
+`test_d2_summary_is_recomputed_from_the_committed_trials` vẫn xanh vì trên dữ liệu đã commit hai công thức cho cùng kết
+quả). Ba test mới còn lại
+(`test_d2_summary_is_recomputed_from_the_committed_trials`, `test_d2_d3_d5_record_their_spec_field_mapping` và bước
+`chown` trong `test_d2_cycle_measurement_has_a_committed_entry_point`) **không** được chạy đỏ: chúng ghim dữ liệu và
+cấu hình đã commit, không bắt một lỗi đã biết.
+
+Kết quả: mã nguồn 0 BLOCKER / 1 MAJOR / 5 MINOR / 4 NIT; tài liệu + bộ bằng chứng 0 BLOCKER / 2 MAJOR / 6 MINOR /
+3 NIT.
+
+**Mã nguồn**
+
+- **MAJOR — thông điệp commit `d756ad1` nói quá** ("mọi sửa đổi đều có test đỏ"): sai cho 3/19 sửa đổi (#3, #4, #15)
+  và không thể đúng cho 3 sửa đổi chỉ là chú thích (#11, #13, #19). Đã xử lý bằng tài liệu (phần **Hiệu chỉnh** ở mục
+  8.8 — thông điệp commit là lịch sử nên không viết lại) và bằng các test mới: nhãn `generator` của D1 được ghim bởi
+  cả `test_d1_toy_curves_are_regenerated_by_the_committed_generator` lẫn
+  `test_d1_is_rebuilt_byte_for_byte_by_the_documented_two_step_pipeline`; `SwapFlow.replaySigned` bởi ca `a replay
+  probe with the wallet disconnected never POSTs the signed order` trong `App.swapSession.test.tsx`; median
+  `cpu_cycles` bởi `test_d2_medians_skip_rows_that_were_not_measured`.
+- **MINOR — `lab/common/oracle_runner.py`**: một run hỏng vì dòng request sai định dạng không ghi `oracle_queries` /
+  `solver_seconds` (bộ đếm chỉ nằm trên đường thành công, nên manifest của một run hỏng nói dối về lưu lượng oracle đã
+  phục vụ). Đã sửa: `_broker` nhận `counters` và ghi số truy vấn trong `finally`; thời gian trôi qua được ghi trước
+  khi lỗi được ném lại. Test `test_a_failed_run_still_records_the_queries_it_served` (đỏ: `oracle_queries` về 0).
+- **MINOR — median `cpu_cycles` của `d2_benchmark` là no-op** (mục 8.8). Đã giữ nó như phòng vệ, sửa chú thích cho đúng
+  sự thật, tách phần tổng hợp thành hàm thuần `summarize_groups(rows)` và thêm hai test:
+  `test_d2_medians_skip_rows_that_were_not_measured` (đỏ khi `median_cpu_seconds` lấy median trên **mọi** dòng của
+  nhóm như bản `d756ad1` từng làm: `KeyError: 'cpu_seconds'`) và `test_d2_summary_is_recomputed_from_the_committed_trials`
+  (tính lại toàn bộ `summary` từ 120 dòng đã commit).
+- **MINOR — `useOrderPoll.refresh()`** xoá cờ `stalled` mà không kiểm lại thế hệ, nên một câu trả lời muộn của order cũ
+  có thể xoá cảnh báo "chưa settle" của order hiện tại. Đã sửa (bắt `expected = generation.current`, chỉ xoá khi thế hệ
+  chưa đổi). Test `a refresh that lands after the hash changed cannot clear the new order's stalled flag` (đỏ:
+  `stalled` bị xoá).
+- **MINOR — `make corpus-d2-perf`** chạy `--user 0:0` và để lại tệp corpus **được theo dõi** thuộc quyền root. Đã sửa:
+  recipe chown trả `data/public-corpus/D2` và `runtime/d2` về người gọi; `test_ops_config.py` ghim luôn bước chown.
+- **MINOR — `lab/cycle.py::_attack_unchanged`**: các nhánh `None` không tới được từ `run_cycle` và docstring cũ hứa hẹn
+  điều không còn đúng. Đã sửa docstring (nói rõ `run_cycle` từ chối trước; các nhánh `None` chỉ bảo vệ lời gọi trực
+  tiếp mà `test_ops_config.py` ghim).
+- **NIT — `reconcile.giveUp`** đánh dấu mọi attempt là `dropped` *trước* khi biết order có chuyển trạng thái hay không.
+  Đã sửa theo đúng hình dạng của `settleAttempt` (chuyển trạng thái trước, không ghi gì nếu order không chuyển). Test
+  `a spent gas nonce on an order that is no longer settleable leaves every attempt untouched` (đỏ:
+  `UPDATE transaction_attempts` vẫn chạy).
+- **NIT — `PoolInvariant.t.sol`**: invariant "fuzzed swaps reach the pool" có thể không bao giờ được khẳng định vì không
+  có gì ghim cỡ chiến dịch. Đã sửa: `contracts/foundry.toml` ghim `[invariant] runs = 256 / depth = 500 /
+  fail_on_revert = false` (đúng giá trị mặc định của forge, nên việc ghim không đổi run nào), `setUp` giới hạn fuzzer
+  vào **ba** mutator bằng `targetSelector`, ngưỡng 100 thành hằng `SWAP_ATTEMPTS_REQUIRED` (binomial(500, 1/3): xác
+  suất dưới 100 lần gọi `swap` ≈ 1,4·10⁻¹¹). Chiến dịch chạy lại: 256 run × 500 call, cả sáu invariant xanh (số lần
+  gọi từng selector thay đổi theo seed fuzz của forge).
+- **NIT — `oracle_runner`**: deadline được neo trong `_broker` còn `solver_seconds` đo từ `t0` (trước khi spawn solver).
+  Đã sửa: `deadline = t0 + budget_seconds`, nên ngân sách bị ép buộc và ngân sách được ghi là cùng một đại lượng
+  (không có test đỏ riêng; các test deadline sẵn có vẫn xanh).
+- **NIT — `Faucet.tsx`**: `shortError(state.message)` áp lên chuỗi đã được `useTx` định dạng. Đã bỏ lần áp thứ hai.
+
+**Tài liệu, spec và bộ bằng chứng**
+
+- **MAJOR — §10.3 ghi "8 passed"** trong khi hai tệp canh báo cáo có 15 test (12 + 3) tại `5232844`, và con số đã sai từ
+  trước phạm vi rà soát. Đã thay bằng token `{{GUARD_TESTS}}` do generator đếm từ chính hai tệp test; token tự đổi
+  theo tệp test (sau đợt này có thêm `test_evidence_provenance_is_generated_not_typed`, tức 16 = 13 + 3).
+- **MAJOR — §10.3 nói "không con số nào là hằng số gõ tay"** trong khi còn ba con số gõ tay không có artifact đã commit.
+  Đã viết lại: bảng và token sinh tự động thì không có hằng số gõ tay; văn xuôi thì gõ tay nhưng mỗi con số phải kèm
+  nguồn đọc lại được — artifact đã commit, bảng sinh tự động ngay trên đó, hoặc một log trong
+  `docs/report/verification/`.
+- **MINOR — bảng CRT P-256 ở §4.1.4** chỉ dựng lại được từ `runs/` (bị `.gitignore`). Đã thêm `p256_crt_summary()` vào
+  `evidence/extract_evidence.py` — danh sách trường **cho phép**, không phải danh sách chặn; `d = null`; không có
+  residue `d mod M` — và bảng trong văn xuôi nay là token `{{P256_CRT_TABLE}}`.
+- **MINOR — D5 thiếu `encoding_class`/`canonical` trên từng dòng `matrix[]`** (spec §12 đòi tám trường tối thiểu; hai
+  trường đó chỉ nằm trên `fixtures[]`, và `matrix[].library`/`version` là thư viện của adapter chứ không phải năm thư
+  viện dưới phép thử sai khác). Đã chọn phương án **ghi lại cách đọc** thay vì phi chuẩn hoá: `spec_field_mapping`
+  (chuỗi, theo đúng quy ước của D6) nói rõ hai trường đó mô tả fixture, nằm ở `fixtures[]`, cách nối
+  `matrix[].fixture_id → fixtures[].id`, và năm thư viện dưới phép thử là khoá của `library_verdicts` cùng `libraries[]`.
+  D5 được tái sinh bằng chính writer đã commit.
+- **MINOR — D2 và D3 đổi tên hoặc tách trường spec mà không ghi lại** (`wall_time → wall_time_s`, `memory →
+  memory_bytes`; D3 tách `sets[]` / `sets[].signatures[]`). Đã thêm `spec_field_mapping` cho cả hai: D2 chỉ **chèn
+  khoá** (không tái sinh — D2 không bao giờ được tái sinh), D3 tái sinh bằng writer đã commit.
+  `test_d2_d3_d5_record_their_spec_field_mapping` ghim cả ba tệp.
+- **MINOR — D1 là đường ống hai bước** mà không tài liệu nào nói tới, và §7.4 không có dòng D1. Đã thêm mục 6 cho
+  `docs/experiments/corpus.md`, dòng D1 cho §7.4 và `test_d1_is_rebuilt_byte_for_byte_by_the_documented_two_step_pipeline`.
+- **MINOR — §8.5 trích hai lần đo timing** trên cùng một cây nhưng chỉ có một log. Đã rút còn đúng lần đo có log.
+- **MINOR — chi phí dò cache điểm bậc nhỏ P-256 ("1927,3 s")** được khẳng định ở ba tài liệu mà không có log hay artifact
+  nào đứng sau. Đã đo lại trong container: 1831,6 s, và bản dò lại khớp từng byte với cache đã commit — ghi ở
+  `docs/report/verification/p256-cache-search-2026-12-19.txt`; ba nơi kia (cùng §4.1.4) nay trỏ về log đó.
+- **NIT — `evidence/README.md` §5.1** tóm tắt khoảng chuyển tiếp khác với báo cáo. Đã ghi quy ước một lần (hai hàng
+  `0 < tỉ lệ < 1` là `N ∈ {68, 72}`; khoảng chuyển tiếp nằm giữa `N = 64` và `N = 76`).
+- **NIT — `P521_N_GRID`** chỉ có 7 giá trị trong khi sweep đã commit chạy 11 giá trị. Đã mở rộng hằng số về đúng 11 giá
+  trị đã commit, nên `--sweep-n` không `--ns` tái sinh đúng artifact.
+- **NIT — `evidence/__pycache__/`** nằm trên đĩa (bị `.gitignore`, không commit). Đã xoá.
+
+**Bổ sung ngoài đợt rà soát.** Ô bằng chứng ở §8.5 từng gõ tay số mục và `git_commit` / `source_runs_git_commit` của
+`evidence/index.json` — đúng loại con số lệch mà chính đợt này vừa bắt được ở §10.3. Nay ô đó là hai token
+`{{EVIDENCE_COUNTS}}` và `{{EVIDENCE_PROVENANCE}}` sinh từ chính index, ghim bởi
+`test_evidence_provenance_is_generated_not_typed`; ba tài liệu còn lại ngoài báo cáo (`security-architecture.md`,
+`independent-review.md` §8.7, `requirements-map.md`, `docs/report/README.md`) vẫn ghi tay và được cập nhật mỗi lần
+trích xuất lại.
+
+**Chưa kiểm trong đợt này.** Hai agent không đọc dòng-dòng `lab/reporting/*`, `lab/track_e|f|g`, `lab/ops`,
+`scripts/ops`, `packages/*` và phần lớn ~2000 dòng test được thêm trong phạm vi; chúng cũng không chạy suite nào.

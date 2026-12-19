@@ -68,7 +68,8 @@ thành 32 byte 0. `validate=True` tương ứng receiver nghiêm ngặt (gọi `
 | điểm `(x, 0)` với `b' = −x³ − a·x`, `x ≠ 0` | 2 |
 | đa thức chia `ψ_r(x0; a, Y − c) = 0` theo `Y = y²`, nghiệm trong F_p | 11, 17, 19, 23, 29, 31, 37, 41, 43, 47, 53, 59, 61 |
 
-Dò lại toàn bộ cache mất 1927.3 s trong container (`python -m lab.track_d.p256_points`); test chỉ đọc
+Dò lại toàn bộ cache mất 1831.6 s trong container (đo 19/12/2026, log
+`docs/report/verification/p256-cache-search-2026-12-19.txt`; bản dò lại khớp từng byte với cache đã commit); test chỉ đọc
 cache, không dò lại. Cách "chọn ngẫu nhiên `(b', x, y)` rồi thử `r·P = O`" không khả thi: xác suất mỗi
 phép thử là ≈ O(1)/p, không phải 1/r² (đo: 0 hit / 2000 phép thử với r = 3).
 

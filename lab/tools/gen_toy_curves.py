@@ -123,21 +123,29 @@ def find_prime_order_curve(bits: int, rng: random.Random) -> dict:
                 "p": p, "a": a, "b": b, "Gx": x, "Gy": y, "n": n, "h": 1}
 
 
+def build_toy_curves(bits: list[int], seed: int) -> dict:
+    """The payload `main` writes: the generated toy curves plus the standard ones, integers as strings.
+
+    Step 1 of the two-step D1 regeneration (`lab.corpus.d1_enrich` is step 2 and adds the teaching curves
+    and every derived field). Kept separate from `main` so a test can run the documented pipeline without
+    touching the tracked corpus file.
+    """
+    rng = random.Random(seed)
+    curves = [find_prime_order_curve(b, rng) for b in bits]
+    entries = [{k: (str(v) if isinstance(v, int) else v) for k, v in e.items()} for e in curves + STANDARD]
+    return {"description": "D1: curve parameters (toy and standard). Integers are decimal strings.",
+            "seed": seed, "curves": entries}
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--bits", default="16,20,24,28,32")
     ap.add_argument("--seed", type=int, default=2026)
     args = ap.parse_args()
-    rng = random.Random(args.seed)
-    curves = [find_prime_order_curve(int(b), rng) for b in args.bits.split(",")]
-    entries = []
-    for e in curves + STANDARD:
-        entries.append({k: (str(v) if isinstance(v, int) else v) for k, v in e.items()})
-    out = {"description": "D1: curve parameters (toy and standard). Integers are decimal strings.",
-           "seed": args.seed, "curves": entries}
+    out = build_toy_curves([int(b) for b in args.bits.split(",")], args.seed)
     D1_PATH.parent.mkdir(parents=True, exist_ok=True)
     D1_PATH.write_text(json.dumps(out, indent=2) + "\n")
-    print(f"wrote {len(entries)} curves to {D1_PATH}")
+    print(f"wrote {len(out['curves'])} curves to {D1_PATH}")
 
 
 if __name__ == "__main__":

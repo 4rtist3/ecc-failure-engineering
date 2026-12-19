@@ -1,8 +1,8 @@
 # Corpus công khai D1–D8 — phép đo và trạng thái (18/12/2026)
 
-> Bản ghi của phiên 18/12/2026 (nhánh `polish-2026-12-18`). Tài liệu này chỉ nói về
-> **D8 (low-entropy/PRNG)**, **D6 (timestamp + đo xen kẽ)** và **D2 (`cpu_cycles`/`cpu_seconds`/`memory_bytes`)**;
-> các corpus còn lại giữ nguyên như `docs/spec/README.md` mô tả.
+> Bản ghi của phiên 18/12/2026 (nhánh `polish-2026-12-18`), bổ sung mục 6 ngày 19/12/2026. Tài liệu này nói về
+> **D8 (low-entropy/PRNG)**, **D6 (timestamp + đo xen kẽ)**, **D2 (`cpu_cycles`/`cpu_seconds`/`memory_bytes`)**
+> và **D1 (tái sinh hai bước)**; các corpus còn lại giữ nguyên như `docs/spec/README.md` mô tả.
 
 Mọi số dưới đây là số **đo thật trong container `ecclab/lab`** (Linux aarch64,
 `Linux-7.0.0-1013-oracle-aarch64-with-glibc2.36`, Python 3.12.16, `gcc (Debian 12.2.0-14+deb12u1) 12.2.0`).
@@ -178,3 +178,31 @@ pytest -q -p no:cacheprovider lab/tests/test_corpus_registry.py lab/tests/test_c
 Không chạy lại các test ngoài phạm vi corpus; các tài liệu dùng chung
 (`docs/spec/README.md`, `docs/report/*`, `docs/experiments/acceptance.md`) **không** được sửa trong phiên này,
 nên những câu nói về D2/D6 trong đó có thể đã cũ (ví dụ "`cpu_cycles`/`memory_bytes` vẫn `null` ở cả 121 dòng").
+
+---
+
+## 6. D1 — tái sinh là **hai bước** (19/12/2026)
+
+`data/public-corpus/D1/curves.json` không được sinh bởi một lệnh duy nhất:
+
+```
+python -m lab.tools.gen_toy_curves --bits 16,20,24,28,32 --seed 2026   # bước 1
+python -m lab.corpus.d1_enrich                                          # bước 2
+```
+
+- **Bước 1** (`lab/tools/gen_toy_curves.py`) sinh các đường cong toy bậc nguyên tố (tìm bậc bằng BSGS trên
+  khoảng Hasse; với `p < 2^20` còn đối chiếu bằng đếm brute-force nên nhãn `generator` là
+  `bsgs-hasse+brute`, còn lại là `bsgs-hasse`) cộng ba đường cong chuẩn `P-256`, `secp256k1`, `P-521`, và ghi
+  thẳng `D1_PATH` — tệp lúc này **chưa** có trường nào của Revised spec §12 D1.
+- **Bước 2** (`lab/corpus/d1_enrich.py`) thêm bốn đường cong dạy học (`unsafe-smooth20`, `unsafe-anomalous13`,
+  `unsafe-singular14`, `unsafe-supersingular14` — chỉ phân loại, không hiện thực tấn công) và mọi trường dẫn
+  xuất: `#E`, `subgroup_n`, `cofactor_h`, `largest_prime_factor`, `category`, `discriminant_ok`,
+  `generator_on_curve`, `n_prime`, `generic_security_bits`, `anomalous`, `embedding_degree`.
+
+Chạy **một mình** bước 1 sẽ để lại corpus thiếu cả bốn đường cong dạy học lẫn các trường bắt buộc, nên tài liệu
+này ghi rõ cả hai lệnh. Ngày 19/12/2026 cả hai bước đã được chạy lại trong container `ecclab/lab`: tệp thu được
+**trùng byte** với bản đã commit (`sha256` `01967ead8c508186…`, 11 126 byte). Tính chất đó được khoá bằng
+`lab/tests/test_corpus_d1_d6.py::test_d1_is_rebuilt_byte_for_byte_by_the_documented_two_step_pipeline`
+(bước 1 dựng vào thư mục tạm, bước 2 làm giàu, rồi so với tệp đã commit), còn
+`test_d1_toy_curves_are_regenerated_by_the_committed_generator` giữ riêng nhãn `generator` của từng đường cong
+toy. D1 là corpus **dữ liệu**, nên "tái lập" ở đây là bit-for-bit — khác với D2 và D6 là corpus phép đo.

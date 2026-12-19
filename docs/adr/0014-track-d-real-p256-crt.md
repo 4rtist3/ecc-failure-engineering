@@ -69,5 +69,6 @@ thật (cùng trường `p` 256-bit, cùng `a = -3`) thay vì chỉ oracle toy, 
   nhưng vẫn nhận điểm hợp lệ trên P-256 (đường đi ECDH trung thực).
 - Nhánh P-256 KHÔNG thay thế nhánh toy của ADR 0007; cả hai cùng tồn tại, dùng chung runner,
   evaluator và quy ước artifact.
-- Dò lại cache (`python -m lab.track_d.p256_points`) mất 1927.3 s trong container vì đa thức chia bậc
-  lớn, nên cache JSON được commit kèm; test chỉ đọc cache, không dò lại.
+- Dò lại cache (`python -m lab.track_d.p256_points`) mất 1831.6 s trong container vì đa thức chia bậc
+  lớn, nên cache JSON được commit kèm; test chỉ đọc cache, không dò lại. Đo lại 19/12/2026
+  (`docs/report/verification/p256-cache-search-2026-12-19.txt`): bản dò lại khớp từng byte với cache đã commit.

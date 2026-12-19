@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { faucetAbi } from "../abis.js";
 import type { TokenInfo } from "../lib/config.js";
-import { shortError } from "../lib/tx.js";
 import { useTx } from "../lib/useTx.js";
 import type { Hash, Hex } from "viem";
 import { Card, Icon, shortAddr } from "../ui.js";
@@ -39,7 +38,7 @@ export function Faucet({ faucet, owner, tokens, onDripped, embedded }: FaucetPro
       </button>
       {state.kind === "done" && <p className="ok" data-testid="faucet-done">Đã nhận token. Tx: <code className="mono wrap">{state.hash}</code></p>}
       {state.kind === "unknown" && <p className="alert" role="alert" data-testid="faucet-unknown">{state.message}</p>}
-      {state.kind === "error" && <p className="alert" role="alert" data-testid="faucet-error">{shortError(state.message)}</p>}
+      {state.kind === "error" && <p className="alert" role="alert" data-testid="faucet-error">{state.message}</p>}
     </>
   );
   if (embedded) return <section aria-label="faucet">{body}</section>;

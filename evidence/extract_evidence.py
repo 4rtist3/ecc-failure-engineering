@@ -32,7 +32,9 @@ Quy tắc (xem `evidence/README.md`):
    tên file nằm trong danh sách cho phép riêng (`sweep_n.json`, `sweep_q.json`, `lattice_profile.json`, lưới E05
    `sweep.json` lọc theo hình dạng, và bộ bằng chứng Track F `TRACK_F_EVIDENCE_FILES`); đường dẫn tuyệt đối trỏ
    vào repo được viết lại thành tương đối và ghi vào `rewritten`. File không có gì để viết lại được sao chép
-   **nguyên byte**.
+   **nguyên byte**. Ngoại lệ duy nhất của "sao chép" là `p256_crt.json` (Track D, nhánh P-256): file nguồn giữ
+   `d mod M` mà kẻ tấn công thu được nên **không** được sao chép — script chỉ ghi một bản tóm tắt đã biên tập
+   (`p256_crt_summary.json`) lấy theo danh sách trường cho phép, không giữ residue nào.
 7. `evidence/run-index.json`: phép chiếu **đã commit** của `runs/**/manifest.json` (chỉ trường được phép, giữ cả
    run failed/timed_out). Đây là thứ `lab.reporting.thesis` / `portfolio` đọc — `runs/` bị `.gitignore` nên báo
    cáo không thể đọc nó và vẫn tái lập được từ một bản clone sạch.
@@ -385,6 +387,71 @@ def index_cve_raw_logs() -> list[dict]:
     return out
 
 
+# Trường của một receiver trong `p256_crt.json` được phép sang bản công khai (danh sách CHO PHÉP, không phải
+# danh sách cấm: một trường mới trong artifact nguồn không thể tự lọt sang `evidence/`).
+P256_CRT_RECEIVER_FIELDS = (
+    "receiver", "profile", "point_validation", "x_only", "run_id", "run_dir", "status", "outcome",
+    "oracle_queries", "residues_recovered", "ambiguous", "rejected", "modulus_covered",
+    "modulus_covered_bits", "key_bits", "key_bits_covered", "key_bits_remaining", "candidates_in_range",
+    "d", "breaks", "not",
+)
+P256_CRT_SCOPE_FIELDS = ("full_key_recovered", "d", "modulus_covered_bits", "key_bits", "key_bits_remaining",
+                         "statement")
+
+
+def p256_crt_summary(data: dict) -> dict:
+    """Biên tập `p256_crt.json` (Track D, nhánh P-256) thành bản tóm tắt công khai: số đếm, không residue.
+
+    Artifact nguồn giữ `receivers[].d_mod_modulus` — chính là `d mod M` mà kẻ tấn công thu được — nên nó
+    không bao giờ được sao chép vào `evidence/`. Bản tóm tắt này chỉ giữ số đếm, modulus phủ và phạm vi
+    trung thực, đủ để tái dựng bảng ở báo cáo §4.1.4 từ một bản clone sạch.
+    """
+    receivers = {}
+    for name, r in data["receivers"].items():
+        missing = [f for f in P256_CRT_RECEIVER_FIELDS if f not in r]
+        if missing:
+            raise SystemExit(f"p256_crt.json: receiver {name} thiếu trường {missing}")
+        receivers[name] = {f: r[f] for f in P256_CRT_RECEIVER_FIELDS}
+    scope = data["honest_scope"]
+    missing = [f for f in P256_CRT_SCOPE_FIELDS if f not in scope]
+    if missing:
+        raise SystemExit(f"p256_crt.json: honest_scope thiếu trường {missing}")
+    return {
+        "track": data["track"],
+        "branch": data["branch"],
+        "curve": {"name": data["curve"]["name"], "n_bits": data["curve"]["n_bits"]},
+        "receiver_model": data["receiver_model"],
+        "attack_orders": [int(p["order"]) for p in data["attack_points"]],
+        "receivers": receivers,
+        "honest_scope": {f: scope[f] for f in P256_CRT_SCOPE_FIELDS},
+        "redaction": ("Bản tóm tắt đã biên tập của runs/track-d/<stamp>/p256_crt.json: chỉ giữ số đếm và "
+                      "modulus phủ; `d_mod_modulus` (residue kẻ tấn công thu được) KHÔNG có trong file này."),
+    }
+
+
+def extract_p256_crt_summary() -> list[dict]:
+    """Bản tóm tắt đã biên tập của lần chạy CRT P-256 mới nhất (`runs/track-d/*/p256_crt.json`)."""
+    def is_crt(d) -> bool:
+        return (isinstance(d, dict) and isinstance(d.get("receivers"), dict)
+                and {"vulnerable_full_point", "vulnerable_x_only", "fixed"} <= set(d["receivers"])
+                and isinstance(d.get("attack_points"), list) and isinstance(d.get("honest_scope"), dict))
+
+    src = _newest_standalone("track-d/*/p256_crt.json", is_crt)
+    if src is None:
+        return []
+    dst_dir = EVIDENCE / src.parent.relative_to(RUNS)
+    dst_dir.mkdir(parents=True, exist_ok=True)
+    dst = dst_dir / "p256_crt_summary.json"
+    edited: list[str] = []
+    dump(relativize_paths(p256_crt_summary(json.loads(src.read_text())), edited), dst)
+    bad = scan(json.loads(dst.read_text()), dst.name)
+    if bad:
+        raise SystemExit(f"{dst}: bản tóm tắt vi phạm quy tắc: {bad}")
+    return [entry(dst, src, edited, "p256-crt-summary", manifest=None,
+                  note="bản tóm tắt đã biên tập của p256_crt.json (Track D, nhánh P-256): số đếm + modulus phủ, "
+                       "không giữ `d mod M`; file nguồn nằm trong runs/ và không được sao chép")]
+
+
 def main() -> int:
     if not RUNS.is_dir():
         raise SystemExit(f"không có {RUNS}")
@@ -412,6 +479,10 @@ def main() -> int:
     entries += raw_logs
     if raw_logs:
         print(f"raw log CVE: {len(raw_logs)} file")
+    p256 = extract_p256_crt_summary()
+    entries += p256
+    if p256:
+        print(f"P-256 CRT summary: {p256[0]['path']}")
     profile = extract_lattice_profile(commit)
     entries += profile
     if profile:
@@ -429,7 +500,8 @@ def main() -> int:
         "source_root": "runs",
         "selection": "cycle mới nhất theo tên của mỗi track D/E/F/G + hai run phía của nó + sweep N P-521 mới nhất"
                      " + sweep Q Track D mới nhất + lưới E05 Track E mới nhất + hồ sơ lattice Track E mới nhất"
-                     " + bằng chứng Track F của run không có manifest mới nhất + stdout thô của các CVE reproduction",
+                     " + bằng chứng Track F của run không có manifest mới nhất + stdout thô của các CVE reproduction"
+                     " + bản tóm tắt đã biên tập của lần chạy CRT P-256 mới nhất",
         "source_runs_git_commit": src_commit,
         "source_runs_git_commit_basis": src_basis,
         "schema_validated": validate is not None,

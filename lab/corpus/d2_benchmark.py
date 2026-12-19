@@ -59,6 +59,15 @@ TICK_LIBRARY_ENV = "ECCLAB_D2_TICK_LIBRARY"
 #: environment variable that tells the isolated child to open a real CPU-cycle counter
 CYCLES_ENV = "ECCLAB_D2_CYCLES"
 
+#: How the spec's flat minimum-field row is stored (same convention as D6's `spec_field_mapping`).
+SPEC_FIELD_MAPPING = (
+    "Revised spec §12 D2 minimum fields: curve_id, algorithm, n_bits, trial, operations, cpu_cycles, "
+    "wall_time, memory, recovered. Every spec name is kept on every row of `trials[]`; the spec's "
+    "`wall_time` is stored as `wall_time_s` and `memory` as `memory_bytes` (unit suffix, the same "
+    "convention as D6's `timestamp_ns`). `cpu_cycles` is a per-row measurement — the corpus-level "
+    "`measurement.cpu_cycles` stays null because no single aggregate is defined for the corpus."
+)
+
 
 def _cell_key(n: int, curve_id: str, algorithm: str, trial: int) -> int:
     """Deterministic private key of one cell: sha256('D2|curve|algorithm|trial') mod (n-1) + 1."""
@@ -129,6 +138,50 @@ def measure_cell(curve_id: str, algorithm: str, trial: int, tick_library: str | 
         [sys.executable, "-m", "lab.corpus.d2_benchmark", "--measure-cell", curve_id, algorithm, str(trial)],
         check=True, capture_output=True, text=True, timeout=900, env=env)
     return json.loads(proc.stdout)
+
+
+def median_measured(rows: list[dict], key: str):
+    """Median of `key` over the rows that actually measured it; `None` when no row did.
+
+    A row that was not measured carries no value for the column (`timer_ticks` is null on a host with no tick
+    counter, `cpu_cycles` is null without CAP_PERFMON), so the median skips it instead of reading a missing
+    column as a number.
+    """
+    values = [r[key] for r in rows if r.get(key) is not None]
+    return statistics.median(values) if values else None
+
+
+def summarize_groups(rows: list[dict]) -> list[dict]:
+    """One summary row per (curve, algorithm) group — pure: no measurement, no file access.
+
+    The historical columns (`operations`, `wall_time_s`, `operations_per_sqrt_n`) exist on every row, so their
+    medians cover the whole group; the container columns exist only on rows that were measured, so their medians
+    cover those rows alone.
+    """
+    groups: dict[tuple[str, str], list[dict]] = defaultdict(list)
+    for r in rows:
+        groups[(r["curve_id"], r["algorithm"])].append(r)
+    summary = []
+    for (curve_id, algorithm), rs in sorted(groups.items()):
+        measured = [x for x in rs if "cpu_seconds" in x]
+        summary.append({
+            "curve_id": curve_id,
+            "algorithm": algorithm,
+            "n_bits": rs[0]["n_bits"],
+            "trials": len(rs),
+            "successes": sum(1 for x in rs if x["recovered"]),
+            "success_rate": round(sum(1 for x in rs if x["recovered"]) / len(rs), 4),
+            "median_operations": statistics.median([x["operations"] for x in rs]),
+            "median_wall_time_s": round(statistics.median([x["wall_time_s"] for x in rs]), 6),
+            "median_operations_per_sqrt_n": round(statistics.median([x["operations_per_sqrt_n"] for x in rs]), 4),
+            "median_timer_ticks": median_measured(measured, "timer_ticks"),
+            "median_cpu_cycles": median_measured(measured, "cpu_cycles"),
+            "median_cpu_seconds": round(statistics.median([x["cpu_seconds"] for x in measured]), 9) if measured else None,
+            "median_memory_bytes": statistics.median([x["memory_bytes"] for x in measured]) if measured else None,
+            "container_success_rate": (round(sum(1 for x in measured if x["container_recovered"]) / len(measured), 4)
+                                       if measured else None),
+        })
+    return summary
 
 
 def build_d2(csv_path: Path = CSV_PATH, d1_path: Path = D1_PATH, measure: bool = False) -> dict:
@@ -215,37 +268,7 @@ def build_d2(csv_path: Path = CSV_PATH, d1_path: Path = D1_PATH, measure: bool =
             r["cpu_cycles_counter"] = None
             r["cpu_cycles_null_reason"] = null_reason
 
-    groups: dict[tuple[str, str], list[dict]] = defaultdict(list)
-    for r in rows:
-        groups[(r["curve_id"], r["algorithm"])].append(r)
-    summary = []
-    for (curve_id, algorithm), rs in sorted(groups.items()):
-        ops = [x["operations"] for x in rs]
-        measured = [x for x in rs if "cpu_seconds" in x]
-        # `measured` selects on cpu_seconds, which every measured row has; timer_ticks is null on a host
-        # with no tick counter (the cntvct helper is aarch64-only), so the median must skip those rows
-        # instead of calling statistics.median on None.
-        ticks = [x["timer_ticks"] for x in measured if x.get("timer_ticks") is not None]
-        # Same selection as the other measured medians: a row that was not measured carries no cycle count
-        # at all, so a median over every row of the group would read a missing column as a number.
-        cycles = [x["cpu_cycles"] for x in measured if x.get("cpu_cycles") is not None]
-        summary.append({
-            "curve_id": curve_id,
-            "algorithm": algorithm,
-            "n_bits": rs[0]["n_bits"],
-            "trials": len(rs),
-            "successes": sum(1 for x in rs if x["recovered"]),
-            "success_rate": round(sum(1 for x in rs if x["recovered"]) / len(rs), 4),
-            "median_operations": statistics.median(ops),
-            "median_wall_time_s": round(statistics.median(x["wall_time_s"] for x in rs), 6),
-            "median_operations_per_sqrt_n": round(statistics.median(x["operations_per_sqrt_n"] for x in rs), 4),
-            "median_timer_ticks": statistics.median(ticks) if ticks else None,
-            "median_cpu_cycles": statistics.median(cycles) if cycles else None,
-            "median_cpu_seconds": round(statistics.median(x["cpu_seconds"] for x in rs), 9) if measured else None,
-            "median_memory_bytes": statistics.median(x["memory_bytes"] for x in rs) if measured else None,
-            "container_success_rate": (round(sum(1 for x in measured if x["container_recovered"]) / len(measured), 4)
-                                       if measured else None),
-        })
+    summary = summarize_groups(rows)
     scope_tail = (
         "cpu_cycles is measured per row with perf_event_open(PERF_COUNT_HW_CPU_CYCLES) in an isolated child that "
         "holds CAP_PERFMON; cpu_seconds and memory_bytes are measured for real (see *_source)."
@@ -304,6 +327,7 @@ def build_d2(csv_path: Path = CSV_PATH, d1_path: Path = D1_PATH, measure: bool =
                             + scope_tail,
             "note": note,
         },
+        "spec_field_mapping": SPEC_FIELD_MAPPING,
         "trials": rows,
         "summary": summary,
     }

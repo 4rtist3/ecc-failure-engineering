@@ -99,9 +99,12 @@ def _attack_unchanged(before: dict, after: dict) -> bool | None:
     """Whether both sides recorded the SAME attack — measured from their manifests, never asserted.
 
     `None` when a side recorded too little to tell (an unreadable manifest, or one without the attack fields):
-    an unrecorded identity is unknown, and unknown must not be written as "unchanged". The seed / seed policy /
-    budget the aggregate manifest needs are read by `_attack_identity`, which still fails loudly when they are
-    missing or disagree.
+    an unrecorded identity is unknown, and unknown must not be written as "unchanged".
+
+    `run_cycle` never gets `None` from a missing or unreadable manifest — `_attack_identity` reads the same two
+    files first and raises — and `write_manifest` always records `track`/`source_type`/`curve`, so a cycle's
+    `attack_unchanged` is `True` or `False`. The `None` branches guard a direct caller
+    (`lab/tests/test_ops_config.py` pins both).
     """
     recorded = []
     for side in (before, after):

@@ -151,11 +151,16 @@ async function settleAttempt(
   return moved;
 }
 
-/** The order will not be relayed again: every attempt of it is `dropped` and the order is rejected, atomically. 1 when it moved. */
+/** The order will not be relayed again: it is rejected and every attempt of it is `dropped`, atomically. 1 when it moved.
+ *
+ * Nothing is written when the order did not move: marking an attempt `dropped` releases a gas nonce that may still
+ * be in flight (the invariant `settleAttempt` keeps, and migration 0005's unique index relies on). */
 async function giveUp(deps: Deps, r: PendingRow, reason: string): Promise<number> {
   const moved = await withTransaction(deps.db, async (tx) => {
+    const ok = await transition(tx, r.id, ["submitted", "pending_unknown"], "rejected", reason);
+    if (!ok) return false;
     await tx.query("UPDATE transaction_attempts SET status = 'dropped' WHERE order_id = $1 AND status <> 'mined'", [r.id]);
-    return transition(tx, r.id, ["submitted", "pending_unknown"], "rejected", reason);
+    return true;
   });
   return moved ? 1 : 0;
 }

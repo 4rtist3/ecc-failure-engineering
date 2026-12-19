@@ -87,4 +87,34 @@ describe("reconcile writes attempts only when the order really moves", () => {
     expect(log.some((sql) => /UPDATE transaction_attempts/.test(sql))).toBe(false);
     expect(log.filter((sql) => sql === "BEGIN" || sql === "COMMIT")).toEqual(["BEGIN", "COMMIT"]);
   });
+
+  test("a spent gas nonce on an order that is no longer settleable leaves every attempt untouched", async () => {
+    const TX = "0x" + "8".repeat(64);
+    const log: string[] = [];
+    const db: any = {
+      async query(sql: string) {
+        log.push(sql);
+        if (/FROM orders o JOIN LATERAL/.test(sql)) {
+          return {
+            rowCount: 1,
+            rows: [{
+              id: 1, payload: payload(5), attemptId: 9, txHash: TX, raw: "0x02", gasNonce: 3,
+              genesis: GENESIS.toLowerCase(), rebroadcasts: 0, gasPrice: "1", olderHashes: [],
+            }],
+          };
+        }
+        return { rows: [], rowCount: 0 }; // the transition matches nothing: the order is already terminal
+      },
+    };
+    // No receipt, not in the mempool, and the gas nonce already spent by another transaction: nothing this order
+    // signed can ever land, so reconcile gives up — but only if the order really moves.
+    const spentNonce: any = {
+      ...rpc,
+      getTransactionReceipt: async () => null,
+      isKnownTransaction: async () => false,
+      getTransactionCount: async () => 4,
+    };
+    expect(await reconcile({ db, rpc: spentNonce, cfg })).toBe(0);
+    expect(log.some((sql) => /UPDATE transaction_attempts/.test(sql))).toBe(false);
+  });
 });

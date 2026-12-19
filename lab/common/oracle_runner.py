@@ -86,13 +86,18 @@ def _read_line(fd: int, buf: bytearray, deadline: float) -> bytes | None | _Clos
         buf += chunk  # keep every byte: the next line may already be in this chunk
 
 
-def _broker(proc, req_r: int, resp_w: int, oracle, run_dir: Path, *, budget: float, max_queries: int) -> tuple[str, int]:
-    """Serve oracle queries until the solver exits or a budget is spent. Returns (status, queries)."""
+def _broker(proc, req_r: int, resp_w: int, oracle, run_dir: Path, *, deadline: float, max_queries: int,
+            counters: dict) -> str:
+    """Serve oracle queries until the solver exits or a budget is spent. Returns the status.
+
+    `deadline` is anchored by the caller on the same `t0` the run records as `solver_seconds`, so the budget
+    that is enforced is the budget the manifest reports. `counters` receives the query count on EVERY exit
+    path — a run that dies on a malformed request line still records how many queries it served.
+    """
     wf = os.fdopen(resp_w, "w")
     transcript = open(run_dir / "oracle_transcript.jsonl", "a")
     buf = bytearray()
     queries = 0
-    deadline = time.monotonic() + budget
     status = "running"
     try:
         while True:
@@ -119,7 +124,8 @@ def _broker(proc, req_r: int, resp_w: int, oracle, run_dir: Path, *, budget: flo
         transcript.close()
         wf.close()
         os.close(req_r)
-    return status, queries
+        counters["oracle_queries"] = queries
+    return status
 
 
 def run_oracle_experiment(cfg: RunConfig, adapter: Adapter, oracle_factory: OracleFactory,
@@ -168,8 +174,9 @@ def run_oracle_experiment(cfg: RunConfig, adapter: Adapter, oracle_factory: Orac
             os.close(req_w)
             os.close(resp_r)
             try:
-                solver_status, queries = _broker(proc, req_r, resp_w, oracle, run_dir,
-                                                 budget=cfg.budget_seconds, max_queries=max_queries)
+                solver_status = _broker(proc, req_r, resp_w, oracle, run_dir,
+                                        deadline=t0 + cfg.budget_seconds, max_queries=max_queries,
+                                        counters=metrics)
                 try:
                     rc = proc.wait(timeout=5)
                 except subprocess.TimeoutExpired:
@@ -182,8 +189,10 @@ def run_oracle_experiment(cfg: RunConfig, adapter: Adapter, oracle_factory: Orac
                 # is reaped — so this is safe even when the solver had already exited on its own.
                 proc.kill()
                 proc.wait()
+                # A failed run still records what it measured: the query count is written by `_broker`'s
+                # finally, the elapsed time here — before the error reaches the run's own handler.
+                metrics["solver_seconds"] = round(time.monotonic() - t0, 6)
                 raise
-        metrics["oracle_queries"] = queries
         metrics["solver_seconds"] = round(time.monotonic() - t0, 6)
         solver_metrics = scrub_solver_metrics(run_dir)
         if solver_metrics:

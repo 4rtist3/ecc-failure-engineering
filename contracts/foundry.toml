@@ -13,3 +13,12 @@ remappings = [
   "forge-std/=lib/forge-std/src/",
   "@openzeppelin/contracts/=lib/openzeppelin-contracts/contracts/",
 ]
+
+# The invariant campaign size is part of the claim: PoolInvariant.t.sol waits for 100 fuzzed swap() attempts
+# before asserting that fuzzed swaps reach the Pool, and that threshold is only meaningful against a committed
+# depth. These are forge's own defaults — pinning them changes no run, it only makes the campaign reproducible
+# from the repo.
+[invariant]
+runs = 256
+depth = 500
+fail_on_revert = false

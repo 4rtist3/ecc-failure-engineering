@@ -34,6 +34,26 @@ time.sleep(120)
 # Same, but it exits at once: the reap path must stay idempotent when the child is already gone.
 EXITING_SOLVER = LEAKY_SOLVER.replace("time.sleep(120)\n", "")
 
+# Serves two real queries, reads their two answers, then sends a line the broker cannot parse. The run fails —
+# and must still record what it measured: a broker error used to leave `oracle_queries` at its initial 0 and
+# `solver_seconds` unwritten, so the manifest of a failed run understated the oracle traffic it actually served.
+COUNTING_SOLVER = '''\
+import argparse, json, os
+from pathlib import Path
+
+ap = argparse.ArgumentParser()
+ap.add_argument("--input", required=True)
+ap.add_argument("--out", required=True)
+args = ap.parse_args()
+Path(args.input, "solver.pid").write_text(str(os.getpid()))
+req, resp = int(os.environ["LAB_ORACLE_REQ_FD"]), int(os.environ["LAB_ORACLE_RESP_FD"])
+p = json.loads((Path(args.input) / "points.json").read_text())["points"][0]
+for _ in range(2):
+    os.write(req, (json.dumps({"point": [p["x"], p["y"]], "guess": 1}) + "\\n").encode())
+    os.read(resp, 4096)
+os.write(req, b"not json\\n")
+'''
+
 # Sends a BLANK line — a protocol violation, not a clean end — then exits 0 with a candidate file, which is
 # what makes the difference visible: treated as EOF, the session ends quietly and the run is evaluated as
 # complete; treated as a request line, the broker fails loudly and no verdict is written.
@@ -139,5 +159,20 @@ def test_a_blank_line_is_a_protocol_error_not_a_clean_end(tmp_path, monkeypatch)
         assert res.status == "failed"
         assert res.outcome == "inconclusive"  # nothing was evaluated
         assert "[oracle_runner]" in (res.run_dir / "stderr.log").read_text()
+    finally:
+        _kill_if_alive(pid)
+
+
+def test_a_failed_run_still_records_the_queries_it_served(tmp_path, monkeypatch):
+    """The counters are written on the error path too: a run that served N queries before a protocol error must
+    not record `oracle_queries: 0` and no `solver_seconds`."""
+    import json
+
+    res, pid = _run_with_fake_solver(tmp_path, monkeypatch, COUNTING_SOLVER)
+    try:
+        assert res.status == "failed"
+        metrics = json.loads((res.run_dir / "metrics.json").read_text())
+        assert metrics["oracle_queries"] == 2
+        assert isinstance(metrics["solver_seconds"], float) and metrics["solver_seconds"] >= 0
     finally:
         _kill_if_alive(pid)

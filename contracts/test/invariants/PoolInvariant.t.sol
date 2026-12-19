@@ -114,11 +114,24 @@ contract PoolHandler is Test {
 
 contract PoolInvariantTest is Test {
     address constant DEAD = 0x000000000000000000000000000000000000dEaD;
+    /// `contracts/foundry.toml` pins `[invariant] depth = 500` and `setUp` restricts the fuzzer to the handler's
+    /// three mutators, so one run makes ~depth/3 = 167 `swap()` attempts: this threshold is always reached
+    /// (binomial(500, 1/3): fewer than 100 attempts has probability < 1e-9), which is what makes the assertion
+    /// in `invariant_SC21_fuzzed_swaps_reach_the_pool` non-vacuous.
+    uint256 constant SWAP_ATTEMPTS_REQUIRED = 100;
     PoolHandler h;
 
     function setUp() public {
         h = new PoolHandler();
         targetContract(address(h));
+        // Only the three mutators are fuzzed. The 13 getters cannot change any state, and a campaign that spent
+        // its budget on them would make fewer swap() attempts than SWAP_ATTEMPTS_REQUIRED — the reach-the-pool
+        // invariant would then never assert anything.
+        bytes4[] memory selectors = new bytes4[](3);
+        selectors[0] = PoolHandler.add.selector;
+        selectors[1] = PoolHandler.remove.selector;
+        selectors[2] = PoolHandler.swap.selector;
+        targetSelector(FuzzSelector({ addr: address(h), selectors: selectors }));
     }
 
     function invariant_SC21_k_never_decreases_on_swap() public view {
@@ -147,11 +160,11 @@ contract PoolInvariantTest is Test {
     }
 
     /// Forge evaluates invariants after every fuzzed call, so "at the end of the campaign" is
-    /// expressed as: once the fuzzer has driven 100 swap attempts, at least one of them must have
-    /// gone through the Pool. Without this, a campaign in which every fuzzed swap reverted would
+    /// expressed as: once the fuzzer has driven SWAP_ATTEMPTS_REQUIRED swap attempts, at least one of them must
+    /// have gone through the Pool. Without this, a campaign in which every fuzzed swap reverted would
     /// still be green on the strength of the seed swap alone.
     function invariant_SC21_fuzzed_swaps_reach_the_pool() public view {
-        if (h.swapCalls() < 100) return;
+        if (h.swapCalls() < SWAP_ATTEMPTS_REQUIRED) return;
         assertGt(h.fuzzSwaps(), 0, "100 fuzzed swap attempts, none succeeded in the Pool");
     }
 

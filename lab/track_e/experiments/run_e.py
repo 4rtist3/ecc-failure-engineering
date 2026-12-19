@@ -117,8 +117,10 @@ def sweep(seeds: list[int], runs_root: Path | None = None) -> list[dict]:
 
 # P-521 with PuTTY's 9 zero top nonce bits: each signature leaks ~9 bits, so the information-theoretic
 # bound is ~521/9 ≈ 58 signatures. The grid spans it AND the practical LLL threshold (~68-76), so the curve crosses 0 -> 1.
+# These 11 values are exactly what the COMMITTED sweep ran with
+# (evidence/track-e/20261219T034636Z/sweep_n.json): `--sweep-n` without `--ns` reproduces that artifact.
 P521_ZERO_MSB_BITS = 9
-P521_N_GRID = [56, 60, 64, 68, 72, 76, 80]
+P521_N_GRID = [24, 32, 40, 48, 56, 60, 64, 68, 72, 76, 80]
 
 
 def _trial_p521(n_sigs: int, seed: int) -> bool:

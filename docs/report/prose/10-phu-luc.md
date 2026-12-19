@@ -23,7 +23,9 @@ sudo -n docker run --rm --init --user 1001:1001 -v "$PWD":/w -w /w \
   ecclab/lab python -m lab.reporting.thesis
 ```
 
-Generator đọc `docs/report/prose/*.md` theo tiền tố số của tên tệp (một tệp cho mỗi chương), thay các token dữ liệu trong văn xuôi — phạm vi corpus, số hồ sơ CVE, số hồ sơ theo từng trạng thái — bằng số đọc từ `data/public-corpus/registry.json` và `data/public-corpus/D7/`, dựng bảng ở mục 10.2 từ chính các marker còn lại trong văn xuôi, rồi **dừng lại với lỗi** nếu còn sót bất kỳ token nào chưa được thay. Nhờ vậy một con số trong báo cáo không bao giờ là hằng số gõ tay: nó đến từ artifact, và nếu artifact đổi thì báo cáo đổi theo. Các bảng số ở đầu mỗi chương (run summary, vòng lặp `cycle`, mốc công bố, work factor, trạng thái CVE, so sánh vulnerable/fixed, registry, hình) được sinh từ artifact và giữ nguyên; văn xuôi nằm **sau** chúng nên đọc như lời bình cho các bảng đó.
+Generator đọc `docs/report/prose/*.md` theo tiền tố số của tên tệp (một tệp cho mỗi chương), thay các token dữ liệu trong văn xuôi — phạm vi corpus, số hồ sơ CVE, số hồ sơ theo từng trạng thái — bằng số đọc từ `data/public-corpus/registry.json` và `data/public-corpus/D7/`, dựng bảng ở mục 10.2 từ chính các marker còn lại trong văn xuôi, rồi **dừng lại với lỗi** nếu còn sót bất kỳ token nào chưa được thay. Nhờ vậy **không con số nào trong các bảng và token sinh tự động** là hằng số gõ tay: nó đến từ artifact, và nếu artifact đổi thì báo cáo đổi theo. Các bảng số ở đầu mỗi chương (run summary, vòng lặp `cycle`, mốc công bố, work factor, trạng thái CVE, so sánh vulnerable/fixed, registry, hình) được sinh từ artifact và giữ nguyên; văn xuôi nằm **sau** chúng nên đọc như lời bình cho các bảng đó.
+
+Văn xuôi vẫn **gõ tay** các con số của lời bình, nên mỗi con số như vậy phải kèm nguồn đọc lại được: một artifact đã commit, một bảng sinh tự động ở ngay trên đó, hoặc một log trong `docs/report/verification/`. Bảng CRT P-256 ở mục 4.1.4 trước đây chỉ dựng lại được từ `runs/` (bị `.gitignore`); nay nó được sinh tự động từ `evidence/track-d/*/p256_crt_summary.json` — bản tóm tắt đã biên tập mà `evidence/extract_evidence.py` lấy theo danh sách trường cho phép — và khi bản tóm tắt chưa có trong `evidence/` thì generator in dòng báo thiếu chứ không in số. Số test canh báo cáo ở cuối mục này cũng vậy: generator đếm nó từ chính tệp test.
 
 Hai tệp test canh báo cáo:
 
@@ -35,7 +37,7 @@ sudo -n docker run --rm --init --user 1001:1001 -v "$PWD":/w -w /w \
 
 `test_thesis.py` kiểm đủ mười tiêu đề chương, tiêu đề chương CVE được suy ra từ số dossier trên đĩa, bảng trạng thái có `reproduced | 2`, bảng mốc công bố kèm phạm vi trung thực, và báo cáo không chứa chuỗi khoá riêng. `test_no_dangling_refs.py` quét **mọi** tệp văn bản trong repo — kể cả văn xuôi và `report.md` — để chặn tham chiếu tới các đường dẫn đã xoá và chặn từ vựng hồ sơ cũ.
 
-Kết quả của lần chạy cuối cùng trong phiên viết báo cáo này (container `ecclab/lab`, sau khi `report.md` đã được sinh lại): **8 passed** — 5 test của `test_thesis.py` và 3 test của `test_no_dangling_refs.py`, không có test nào bị bỏ qua. Con số này là ảnh chụp của phiên, không phải bảo đảm: nó thay đổi khi văn xuôi, generator hoặc tệp test thay đổi.
+Hai tệp đó hiện có {{GUARD_TESTS}}; con số này do generator đếm từ chính hai tệp test trên đĩa (`def test_`) chứ không gõ tay, nên nó không thể lệch khỏi tệp test. Kết quả của lần chạy cuối cùng trong phiên (container `ecclab/lab`, sau khi `report.md` đã được sinh lại) được ghi trong `docs/report/verification/final-measurement-2026-12-19.txt`, không có test nào bị bỏ qua.
 
 Nếu corpus được tái sinh (`python -m lab.corpus.d2_benchmark`, `python -m lab.corpus.d6_timing`, `python -m lab.corpus.d8_low_entropy`, `python -m lab.corpus.registry`), báo cáo phải được sinh lại theo lệnh trên, vì bảng registry và các số đếm được đọc từ artifact.
 

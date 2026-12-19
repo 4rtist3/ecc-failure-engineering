@@ -2,6 +2,7 @@
   "schema_version": 1,
   "description": "D3: biased-nonce ECDSA signature corpus (Track E / CVE-2024-31497 class) with a negative control (RFC 6979 no-bias) and a positive algebraic control (nonce reuse).",
   "source_type": "synthetic",
+  "spec_field_mapping": "Revised spec §12 D3 minimum fields: key_id, curve, msg_hash, r, s, nonce_class, repeated_r, leaked_bits_class, signer_version. One set carries many signatures, so the spec's flat row is split across two levels: key_id, curve, nonce_class, leaked_bits_class and signer_version live on `sets[]`; msg_hash, r, s and repeated_r live on `sets[].signatures[]`.",
   "sets": [
     {
       "set_id": "D3-p521-msb9-80",

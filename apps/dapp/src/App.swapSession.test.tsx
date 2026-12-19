@@ -2,13 +2,16 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { toFunctionSelector } from "viem";
+import { toFunctionSelector, type Hex } from "viem";
 import { WagmiProvider } from "wagmi";
 import { mock } from "wagmi/connectors";
 import { App } from "./App.js";
+import type { OrderPoll } from "./history/useOrderPoll.js";
 import { minAmountOut } from "./lib/amount.js";
+import { parseConfig } from "./lib/config.js";
 import { buildDomain, buildOrder, orderDigest, type SwapOrder } from "./lib/order.js";
-import { clearAllSessions } from "./swap/session.js";
+import { SwapFlow } from "./swap/SwapFlow.js";
+import { clearAllSessions, patchSession, sessionKey } from "./swap/session.js";
 import { createAppConfig } from "./wagmi.js";
 
 const h = vi.hoisted(() => ({
@@ -267,5 +270,36 @@ describe("App swap session (M05/M06: one signed order per session, whatever the 
     expect(screen.queryAllByTestId("order-hash")).toHaveLength(0);
     expect(screen.queryByLabelText("submit")).toBeNull();
     expect(screen.queryByLabelText("review")).toBeNull();
+  });
+});
+
+describe("SwapFlow replay probe (M06/M07: every POST re-checks the wallet)", () => {
+  it("a replay probe with the wallet disconnected never POSTs the signed order", async () => {
+    // The session belongs to OWNER, but nothing ever connects a wallet: the replay must refuse before the POST.
+    // (App would also invalidate the session on a wallet change; this pins the component's own contract.)
+    const key = sessionKey(OWNER, CONFIG.chainId, ROUTER);
+    patchSession(key, {
+      phase: "submitted",
+      orderHash: EXPECTED_DIGEST,
+      backendStatus: "received",
+      canReplay: true,
+      replay: { state: "idle", note: null },
+      signState: "signed",
+      signed: { order: EXPECTED_ORDER, signature: SIGNATURE as Hex, digest: EXPECTED_DIGEST },
+    });
+    const poll: OrderPoll = { status: "received", txHash: null, reason: null, offline: false, stalled: false, refresh: async () => {} };
+    render(
+      <WagmiProvider config={createAppConfig([mock({ accounts: [OWNER] })], null)}>
+        <QueryClientProvider client={new QueryClient()}>
+          <SwapFlow owner={OWNER} config={parseConfig(CONFIG)} sessionKey={key} poll={poll} />
+        </QueryClientProvider>
+      </WagmiProvider>,
+    );
+
+    fireEvent.click(screen.getByTestId("replay-button"));
+    // The envelope was built, then the wallet re-check refused: nothing reaches the backend.
+    expect(await screen.findByTestId("replay-note")).toHaveTextContent(/ngắt kết nối/i);
+    expect(h.envelopePayloads).toHaveLength(1);
+    expect(orderPosts).toBe(0);
   });
 });

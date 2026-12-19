@@ -31,6 +31,17 @@ OUT_PATH = ROOT / "data" / "public-corpus" / "D5" / "verification.json"
 _ED_SEED = sha256_bytes(b"D5-ed25519-seed")[:32]
 _ED_MSG = b"ecclab D5 ed25519 message"
 
+#: How the spec's flat minimum-field row is stored (same convention as D6's `spec_field_mapping`).
+SPEC_FIELD_MAPPING = (
+    "Revised spec §12 D5 minimum fields: scheme, library/version, encoding_class, canonical, expected, "
+    "actual, CVE_tag. Every `matrix[]` row carries scheme, library, version, expected, actual and cve_tag "
+    "(the spec's `library/version` is stored as `library` + `version`, and `CVE_tag` as `cve_tag`); "
+    "encoding_class and canonical describe the FIXTURE rather than the row, so they live on `fixtures[]` and "
+    "a reader joins `matrix[].fixture_id` -> `fixtures[].id`. `matrix[].library`/`version` name the "
+    "adapter's own backing library; the five libraries under differential test are the keys of "
+    "`library_verdicts` and the entries of `libraries[]`."
+)
+
 
 def _ed25519_fixtures() -> list[dict]:
     sk = Ed25519PrivateKey.from_private_bytes(_ED_SEED)
@@ -198,6 +209,7 @@ def build_d5() -> dict:
                              "which rule; `expected_policy` keeps the strict fixed-policy target). library_verdicts are RAW "
                              "library validity (no low-s/range/alg/exp policy); N/A = library does not support the scheme or is "
                              "unavailable (reason in library_na_reasons); error = library crashed, never folded into reject.",
+        "spec_field_mapping": SPEC_FIELD_MAPPING,
         "fixtures": fixtures,
         "matrix": rows,
     }

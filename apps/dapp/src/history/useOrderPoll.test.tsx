@@ -6,6 +6,8 @@ import { useOrderPoll } from "./useOrderPoll.js";
 const H = "0x" + "ab".repeat(32);
 const T = "0x" + "cd".repeat(32);
 const res = (status: string, tx: string | null = null) => new Response(JSON.stringify({ orderHash: H, status, txHash: tx, createdAt: "t" }));
+const resFor = (hash: string, status: string, tx: string | null = null) =>
+  new Response(JSON.stringify({ orderHash: hash, status, txHash: tx, createdAt: "t" }));
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -77,6 +79,31 @@ describe("useOrderPoll (UI05/UI06)", () => {
     await waitFor(() => expect(fetchMock).toHaveBeenCalled());
     await act(async () => { await result.current.refresh(); });
     expect(fetchMock.mock.calls.every((c) => c[0] === `http://api/orders/${H}`)).toBe(true);
+  });
+
+  it("a refresh that lands after the hash changed cannot clear the new order's stalled flag", async () => {
+    let openGate = () => {};
+    const gate = new Promise<void>((resolve) => { openGate = resolve; });
+    // A settles, but only when the test says so; B never settles.
+    const fetchMock = vi.fn(async (url: string) => {
+      if (url.endsWith(H)) { await gate; return resFor(H, "confirmed", T); }
+      return resFor(T, "pending_unknown");
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const { result, rerender } = renderHook(
+      ({ hash }: { hash: string }) => useOrderPoll(hash, "http://api", { baseMs: 1, maxMs: 2, maxAttempts: 2 }),
+      { initialProps: { hash: H } as { hash: string } },
+    );
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith(`http://api/orders/${H}`));
+    let late!: Promise<void>;
+    await act(async () => { late = result.current.refresh(); }); // a manual refresh for A, still in flight
+
+    rerender({ hash: T }); // the user moves on to an order that never settles
+    await waitFor(() => expect(result.current.stalled).toBe(true), { timeout: 3000 });
+
+    await act(async () => { openGate(); await late; });
+    expect(result.current.status).toBe("pending_unknown"); // B's own status, never A's
+    expect(result.current.stalled).toBe(true); // B is still unsettled: A's late answer must not vouch for it
   });
 
   it("N02: seeds the status the backend already reported, and a new hash never inherits the old order's state", async () => {

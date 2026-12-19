@@ -84,8 +84,11 @@ export function useOrderPoll(
 
   const refresh = useCallback(async () => {
     if (!orderHash) return;
-    const s = await read(orderHash, generation.current);
-    if (s !== null && STATUS_VIEW[s]?.terminal) setStalled(false); // settled by hand: nothing left to watch
+    const expected = generation.current;
+    const s = await read(orderHash, expected);
+    // `read` drops its own writes when the hash changed meanwhile; clearing `stalled` obeys the same guard, or a
+    // late answer for the previous order would silently clear the CURRENT order's "still unsettled" warning.
+    if (generation.current === expected && s !== null && STATUS_VIEW[s]?.terminal) setStalled(false);
   }, [orderHash, read]);
   return { status, txHash, reason, offline, stalled, refresh };
 }

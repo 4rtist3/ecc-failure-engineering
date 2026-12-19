@@ -47,6 +47,7 @@ def test_thesis_no_secret(tmp_path):
     planted_payload = "PLANTED-OBSERVATION-PAYLOAD"
     (tmp_path / "data").symlink_to(ROOT / "data", target_is_directory=True)
     (tmp_path / "docs").symlink_to(ROOT / "docs", target_is_directory=True)
+    (tmp_path / "lab").symlink_to(ROOT / "lab", target_is_directory=True)  # the report counts its own guard tests
     ev = tmp_path / "evidence"
     ev.mkdir()
     (ev / "extract_evidence.py").symlink_to(ROOT / "evidence" / "extract_evidence.py")  # a clone ships the extractor
@@ -105,6 +106,17 @@ def test_thesis_evidence_appendix_is_generated_from_the_index():
     assert index["extracted_at"] in md
 
 
+def test_evidence_provenance_is_generated_not_typed():
+    """The §8.5 evidence row quotes the extraction commit; it must come from `evidence/index.json`, never from
+    the prose — `git_commit` changes on every re-extraction, so a typed value goes stale silently."""
+    chapter8 = _load_prose(ROOT)[8]
+    assert "{{EVIDENCE_COUNTS}}" in chapter8 and "{{EVIDENCE_PROVENANCE}}" in chapter8
+    idx = json.loads((ROOT / "evidence" / "index.json").read_text())
+    md = build_thesis(ROOT)
+    assert f"`git_commit = {idx['git_commit'][:8]}…" in md
+    assert f"`source_runs_git_commit = {idx['source_runs_git_commit'][:8]}…" in md
+
+
 def test_committed_report_is_exactly_what_the_generator_produces():
     """`report.md` is generated, never hand-edited: a rebuild must be byte-identical."""
     assert (ROOT / "docs" / "report" / "report.md").read_text() == build_thesis(ROOT)
@@ -113,10 +125,11 @@ def test_committed_report_is_exactly_what_the_generator_produces():
 def test_report_is_reproducible_from_a_clean_clone(tmp_path):
     """A clean clone has no `runs/` (gitignored) — the report must not depend on it.
 
-    The temp root symlinks every committed input (data/docs/evidence) and deliberately has no `runs/`,
-    so this fails the moment the generator reaches for a live run directory again.
+    The temp root symlinks every committed input (data/docs/evidence/lab — `lab/` because §10.3 counts the
+    guard tests from disk) and deliberately has no `runs/`, so this fails the moment the generator reaches
+    for a live run directory again.
     """
-    for name in ("data", "docs", "evidence"):
+    for name in ("data", "docs", "evidence", "lab"):
         (tmp_path / name).symlink_to(ROOT / name, target_is_directory=True)
     assert not (tmp_path / "runs").exists()
     assert build_thesis(tmp_path) == build_thesis(ROOT)

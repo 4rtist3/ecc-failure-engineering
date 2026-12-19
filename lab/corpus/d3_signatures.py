@@ -28,6 +28,14 @@ from lab.track_e.hnp import biased_signatures
 ROOT = Path(__file__).resolve().parents[2]
 OUT_PATH = ROOT / "data" / "public-corpus" / "D3" / "biased-signatures.json"
 
+#: How the spec's flat minimum-field row is stored (same convention as D6's `spec_field_mapping`).
+SPEC_FIELD_MAPPING = (
+    "Revised spec §12 D3 minimum fields: key_id, curve, msg_hash, r, s, nonce_class, repeated_r, "
+    "leaked_bits_class, signer_version. One set carries many signatures, so the spec's flat row is split "
+    "across two levels: key_id, curve, nonce_class, leaked_bits_class and signer_version live on `sets[]`; "
+    "msg_hash, r, s and repeated_r live on `sets[].signatures[]`."
+)
+
 # (set_id, curve, count, zero_msb_bits, seed)
 SETS = [
     ("D3-p521-msb9-80", "P-521", 80, 9, 20240415),
@@ -178,6 +186,7 @@ def build_d3() -> dict:
         "schema_version": 1,
         "description": "D3: biased-nonce ECDSA signature corpus (Track E / CVE-2024-31497 class) with a negative control (RFC 6979 no-bias) and a positive algebraic control (nonce reuse).",
         "source_type": "synthetic",
+        "spec_field_mapping": SPEC_FIELD_MAPPING,
         "sets": [build_set(*s) for s in SETS] + [build_rfc6979_control(), build_nonce_reuse_control()],
     }
 

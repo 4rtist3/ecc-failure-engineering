@@ -6,10 +6,10 @@ each chapter is read from `docs/report/prose/NN-*.md` (one file per chapter, sor
 numeric prefix) and appended where the author-prose marker used to sit. Prose may use the
 tokens `{{CORPUS_RANGE}}`, `{{REGISTRY_GENERATED_AT}}`, `{{REGISTRY_ARTIFACTS}}`, `{{N_CVE}}`,
 `{{N_REPRODUCED}}`, `{{N_PARTIAL}}`, `{{N_LITERATURE}}`, `{{N_BLOCKED}}`, `{{PENDING_TABLE}}`,
-`{{TRACK_D_Q_SWEEP}}`, `{{EVIDENCE_RULES}}` and the evidence tokens `{{EVIDENCE_TABLE}}`,
-`{{EVIDENCE_SUMMARY}}`, `{{EVIDENCE_COUNTS}}`; every one of them is resolved from the data on disk, and an
-unresolved `{{` aborts the build. Numbers come only from real artifacts — nothing is fabricated, and no
-private key is surfaced.
+`{{TRACK_D_Q_SWEEP}}`, `{{P256_CRT_TABLE}}`, `{{GUARD_TESTS}}`, `{{EVIDENCE_RULES}}` and the evidence
+tokens `{{EVIDENCE_TABLE}}`, `{{EVIDENCE_SUMMARY}}`, `{{EVIDENCE_COUNTS}}`; every one of them is resolved
+from the data on disk, and an unresolved `{{` aborts the build. Numbers come only from real artifacts —
+nothing is fabricated, and no private key is surfaced.
 """
 
 import json
@@ -141,12 +141,31 @@ def _group_int(n: int) -> str:
     return f"{n:,}".replace(",", " ")
 
 
+def _short_commit(commit: object) -> str:
+    """`d756ad16b4a1…` -> `d756ad16…` (the prose quotes the first eight hex digits, never the whole hash)."""
+    text = str(commit or "")
+    return f"{text[:8]}…" if len(text) > 8 else (text or "_(không ghi)_")
+
+
 def _evidence_counts(idx: dict | None) -> str:
     if idx is None:
         return _EVIDENCE_MISSING
     kinds = Counter(str(e.get("kind", "?")) for e in idx["entries"])
     detail = ", ".join(f"{n} `{k}`" for k, n in sorted(kinds.items(), key=lambda kv: (-kv[1], kv[0])))
     return f"**{len(idx['entries'])} mục** ({detail})"
+
+
+def _evidence_provenance(idx: dict | None) -> str:
+    """Provenance của index cho ô bảng §8.5 — sinh từ `index.json`, không bao giờ gõ tay.
+
+    `git_commit` đổi mỗi lần trích xuất lại; nếu văn xuôi tự gõ thì báo cáo sẽ lệch khỏi index đã commit.
+    """
+    if idx is None:
+        return _EVIDENCE_MISSING
+    return (f"`git_commit = {_short_commit(idx.get('git_commit'))}` (lần trích xuất), "
+            f"`source_runs_git_commit = {_short_commit(idx.get('source_runs_git_commit'))}` "
+            f"(commit mà runner ghi lúc chạy), "
+            f"`schema_validated = {str(idx.get('schema_validated')).lower()}`")
 
 
 def _evidence_summary(root: Path) -> str:
@@ -156,14 +175,10 @@ def _evidence_summary(root: Path) -> str:
         return _EVIDENCE_MISSING
     total = sum(int(e.get("size", 0)) for e in idx["entries"])
 
-    def short(commit: object) -> str:
-        text = str(commit or "")
-        return f"{text[:8]}…" if len(text) > 8 else (text or "_(không ghi)_")
-
     return (f"Index có {_evidence_counts(idx)}, tổng dung lượng **{_group_int(total)} byte**; "
-            f"`extracted_at = {idx.get('extracted_at')}`, `git_commit = {short(idx.get('git_commit'))}` "
+            f"`extracted_at = {idx.get('extracted_at')}`, `git_commit = {_short_commit(idx.get('git_commit'))}` "
             f"(nguồn `{idx.get('git_commit_source')}`), "
-            f"`source_runs_git_commit = {short(idx.get('source_runs_git_commit'))}`, "
+            f"`source_runs_git_commit = {_short_commit(idx.get('source_runs_git_commit'))}`, "
             f"`schema_validated = {str(idx.get('schema_validated')).lower()}`. "
             f"Chuỗi `selection` của index ghi: “{idx.get('selection')}”.")
 
@@ -262,6 +277,69 @@ def _track_d_q_sweep(root: Path) -> str:
         return head + "\n".join(table) + _q_transition_note(rows)
     return ("_(chưa có `evidence/track-d/*/sweep_q.json` — chạy "
             "`python -m lab.track_d.experiments.run_d --sweep-q --seeds 10` rồi `python evidence/extract_evidence.py`)_")
+
+
+_GUARD_TEST_FILES = ("lab/tests/test_thesis.py", "lab/tests/test_no_dangling_refs.py")
+
+
+def _guard_tests(root: Path) -> str:
+    """Số test canh báo cáo, đếm từ `def test_` trên đĩa.
+
+    Văn xuôi không gõ tay con số này: thêm hay bớt một test trong hai tệp canh thì báo cáo đổi theo, nên
+    phụ lục không thể lệch khỏi tệp test như nó đã từng lệch.
+    """
+    counts = []
+    for rel in _GUARD_TEST_FILES:
+        try:
+            src = (Path(root) / rel).read_text(encoding="utf-8")
+        except OSError as exc:
+            raise ValueError(f"không đọc được {rel}: {exc}") from exc
+        counts.append(len(re.findall(r"^def test_", src, re.M)))
+    return f"{sum(counts)} test ({counts[0]} trong `test_thesis.py` và {counts[1]} trong `test_no_dangling_refs.py`)"
+
+
+_P256_RECEIVER_ORDER = ("vulnerable_full_point", "vulnerable_x_only", "fixed")
+_P256_RECEIVER_LABELS = {
+    "vulnerable_full_point": "so sánh cả điểm",
+    "vulnerable_x_only": "đúng hình dạng backend",
+    "fixed": "bản vá SEC-C01",
+}
+
+
+def _p256_crt_table(root: Path) -> str:
+    """Bảng §4.1.4 (CRT trên receiver P-256 thật), sinh từ bản tóm tắt đã biên tập trong `evidence/`.
+
+    Chỉ đọc `evidence/`: `runs/` bị `.gitignore` và giữ `d mod M`, nên bảng phải dựng lại được từ một bản
+    clone sạch.
+    """
+    root = Path(root)
+    for path in sorted(root.glob("evidence/track-d/*/p256_crt_summary.json"), reverse=True):
+        try:
+            data = json.loads(path.read_text())
+        except (OSError, ValueError):
+            continue
+        receivers = data.get("receivers")
+        orders = data.get("attack_orders")
+        if not (isinstance(receivers, dict) and isinstance(orders, list) and orders):
+            continue
+        rows = [receivers[n] for n in _P256_RECEIVER_ORDER if isinstance(receivers.get(n), dict)]
+        if len(rows) != len(_P256_RECEIVER_ORDER):
+            continue
+        n = len(orders)
+        queries = sorted({int(r["oracle_queries"]) for r in rows})
+        q_text = (f"{queries[0]} truy vấn oracle cho mỗi receiver" if len(queries) == 1
+                  else "truy vấn oracle mỗi receiver: " + ", ".join(str(q) for q in queries))
+        head = f"Nguồn: `{path.relative_to(root)}` — {n} bậc nguyên tố, {q_text}.\n\n"
+        table = [f"| Receiver | Residue ghim | Mơ hồ | Bị từ chối | Modulus phủ | Bit phủ / {rows[0]['key_bits']} | `d` |",
+                 "|---|---:|---:|---:|---|---:|---|"]
+        for name in _P256_RECEIVER_ORDER:
+            r = receivers[name]
+            d_cell = "`null`" if r["d"] is None else f"`{r['d']}`"
+            table.append(f"| `{name}` ({_P256_RECEIVER_LABELS[name]}) | {r['residues_recovered']}/{n} | "
+                         f"{len(r['ambiguous'])} | {len(r['rejected'])} | `{r['modulus_covered']}` | "
+                         f"{_num(r['modulus_covered_bits'])} | {d_cell} |")
+        return head + "\n".join(table)
+    return ("_(chưa có `evidence/track-d/*/p256_crt_summary.json` — chạy `python evidence/extract_evidence.py`)_")
 
 
 def _work_factor_table() -> str:
@@ -433,6 +511,7 @@ def build_thesis(root: Path) -> str:
 
     # Every token in the prose is resolved from the data on disk; an unresolved one is a build error,
     # never a placeholder shipped into the report.
+    idx = _evidence_index(root)
     tokens = {
         "{{CORPUS_RANGE}}": corpus_range,
         "{{REGISTRY_GENERATED_AT}}": reg_generated_at,
@@ -444,10 +523,13 @@ def build_thesis(root: Path) -> str:
         "{{N_BLOCKED}}": str(csum.get("blocked", 0)),
         "{{PENDING_TABLE}}": _pending_table(prose),
         "{{TRACK_D_Q_SWEEP}}": _track_d_q_sweep(root),
+        "{{P256_CRT_TABLE}}": _p256_crt_table(root),
+        "{{GUARD_TESTS}}": _guard_tests(root),
         "{{EVIDENCE_RULES}}": _evidence_rules(root),
         "{{EVIDENCE_TABLE}}": _evidence_table(root),
         "{{EVIDENCE_SUMMARY}}": _evidence_summary(root),
-        "{{EVIDENCE_COUNTS}}": _evidence_counts(_evidence_index(root)),
+        "{{EVIDENCE_COUNTS}}": _evidence_counts(idx),
+        "{{EVIDENCE_PROVENANCE}}": _evidence_provenance(idx),
     }
     for token, value in tokens.items():
         md = md.replace(token, value)

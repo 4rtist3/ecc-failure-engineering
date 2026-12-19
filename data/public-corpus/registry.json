@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-19T00:13:51Z",
+  "generated_at": "2026-12-19T06:13:58Z",
   "entries": [
     {
       "id": "D1",
@@ -25,8 +25,8 @@
         {
           "artifact_id": "D2-ecdlp-benchmarks",
           "relative_path": "data/public-corpus/D2/ecdlp-benchmarks.json",
-          "sha256": "53073eb9ee9f1effc1c86631e7652b8297f0781ee58b9ae3a872af293a635f17",
-          "size": 102775,
+          "sha256": "9ccdc2909cf25801b6a784cc1bf2e5221e087f1e1d7c122f148b41aab77b6726",
+          "size": 103271,
           "media_type": "application/json"
         }
       ]
@@ -40,8 +40,8 @@
         {
           "artifact_id": "D3-biased-signatures",
           "relative_path": "data/public-corpus/D3/biased-signatures.json",
-          "sha256": "39971709a9cc815e88e91539dced22d3cb6ae5cfc9a7bad90bda1604b50e9b39",
-          "size": 59573,
+          "sha256": "feac3954f24cf9847b7b75c15af6e2a99167df21782158d473e5c557993a7a30",
+          "size": 59956,
           "media_type": "application/json"
         }
       ]
@@ -70,8 +70,8 @@
         {
           "artifact_id": "D5-verification",
           "relative_path": "data/public-corpus/D5/verification.json",
-          "sha256": "03ccdbad94eed753d800d61fa0aad3df3a2f1c257030c217a35a2f946b29b472",
-          "size": 32257,
+          "sha256": "8c468429f945200cc252ba07635515052534ef3e9436077fbcbc6e7586dc75dc",
+          "size": 32921,
           "media_type": "application/json"
         }
       ]

@@ -113,9 +113,10 @@ giá độc lập yêu cầu, thêm 60/68/72/76):
 | 76 | 10 | 1.0 | [0.7225, 1.0] |
 | 80 | 10 | 1.0 | [0.7225, 1.0] |
 
-Tỷ lệ bằng 0 ở mọi N ≤ 64, khác 0 từ N = 68 và đạt 1.0 từ N = 76: đường cong cắt 0 → 1 quanh ngưỡng 68–76 chữ ký
-(số đo, không diễn giải thêm). Hình `docs/report/figures/track-e-success-vs-n.png` được sinh từ đúng file này bởi
-`python -m lab.reporting.charts`.
+Tỷ lệ bằng 0 ở mọi N ≤ 64, khác 0 từ N = 68 và đạt 1.0 từ N = 76 (số đo, không diễn giải thêm). Quy ước dùng chung
+cho cả báo cáo: hai hàng có `0 < tỉ lệ < 1` là `N ∈ {68, 72}`; **khoảng chuyển tiếp** là giữa `N = 64` (hàng 0/10
+cuối cùng) và `N = 76` (hàng 10/10 đầu tiên). Hình `docs/report/figures/track-e-success-vs-n.png` được sinh từ đúng
+file này bởi `python -m lab.reporting.charts`.
 
 ### 5.2 Sweep Q Track D (`track-d/20261219T033546Z/sweep_q.json`)
 

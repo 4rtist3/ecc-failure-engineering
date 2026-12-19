@@ -44,12 +44,13 @@ Mỗi corpus có một lệnh tái sinh riêng, đều chạy trong container `e
 
 | Corpus | Lệnh | Ghi chú |
 |---|---|---|
+| D1 | `python -m lab.tools.gen_toy_curves --bits 16,20,24,28,32 --seed 2026 && python -m lab.corpus.d1_enrich` | **hai bước**: bước 1 sinh các đường cong toy cùng ba đường cong chuẩn, bước 2 thêm bốn đường cong dạy học và mọi trường dẫn xuất (`#E`, `subgroup_n`, `cofactor_h`, `largest_prime_factor`, `category`, `anomalous`, `embedding_degree`); tái lập **bit-for-bit** |
 | D2 | `python -m lab.corpus.d2_benchmark` | ~42 s cho 120 tiến trình con (đo 18/12/2026, container `--user 0:0 --cap-add PERFMON`) |
 | D6 | `python -m lab.corpus.d6_timing` | ~5 s |
 | D8 (phần mới) | `python -m lab.corpus.d8_low_entropy` | sinh 5 tệp low-entropy/PRNG |
 | Registry | `python -m lab.corpus.registry` | bắt buộc sau mỗi thay đổi corpus |
 
-`lab/tests/test_corpus_registry.py` dựng lại registry rồi so với bản đã commit, nên bước tái sinh registry là bắt buộc chứ không phải thói quen. Phiên 18/12/2026 đã chạy đúng bốn lệnh trên; bản ghi chi tiết nằm trong `docs/experiments/corpus.md`.
+`lab/tests/test_corpus_registry.py` dựng lại registry rồi so với bản đã commit, nên bước tái sinh registry là bắt buộc chứ không phải thói quen. Phiên 18/12/2026 đã chạy đúng bốn lệnh D2/D6/D8/registry; ngày 19/12/2026 lệnh hai bước của D1 được chạy lại trong container và cho tệp **trùng byte** với bản đã commit (`test_d1_is_rebuilt_byte_for_byte_by_the_documented_two_step_pipeline` khoá lại đúng tính chất đó). Bản ghi chi tiết nằm trong `docs/experiments/corpus.md`.
 
 Chữ "tái lập" ở đây cần được đọc đúng. Với các corpus **dữ liệu** (D1, D3, D4, D5, D7, D8), tái lập nghĩa là sinh lại được cùng cấu trúc, cùng nhãn, cùng ràng buộc, và — với các tệp đã commit — cùng băm SHA-256. Với các corpus **phép đo** (D2, D6), tái lập nghĩa là chạy lại được cùng quy trình đo trên cùng loại host, chứ **không** phải bit-for-bit. Bản ghi phiên 18/12 nêu rõ: `cpu_seconds`, `timer_ticks`, `memory_bytes` của D2 thay đổi giữa các lần chạy; và ở D6, median của ba lớp dài đã đổi từ 33 360 ns sang 26 680–26 681 ns trong khi checksum workload trùng hệt. Nguyên nhân của chênh lệch thời gian đó không được gán, và báo cáo này cũng không gán.
 

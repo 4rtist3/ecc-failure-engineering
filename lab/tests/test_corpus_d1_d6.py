@@ -76,6 +76,43 @@ def test_d1_toy_factorization_is_correct():
     assert factorize(2 * 3 * 5) == [2, 3, 5]
 
 
+def test_d1_toy_curves_are_regenerated_by_the_committed_generator():
+    """`lab.tools.gen_toy_curves` must reproduce the COMMITTED toy curves — the generator label included.
+
+    The label is a claim, not decoration: `bsgs-hasse+brute` says the Hasse-interval order was cross-checked
+    against a brute-force point count, and the corpus says so for toy16/toy20. A generator that silently
+    stopped reaching that label would leave the corpus asserting a cross-check that never ran.
+    """
+    import random
+
+    from lab.tools.gen_toy_curves import find_prime_order_curve
+
+    rng = random.Random(D1["seed"])
+    generated = {c["name"]: c for c in (find_prime_order_curve(bits, rng) for bits in (16, 20, 24, 28, 32))}
+    committed = {c["name"]: c for c in D1["curves"] if c["source"] == "generated"}
+    assert set(generated) == set(committed) == {"toy16", "toy20", "toy24", "toy28", "toy32"}
+    for name, got in generated.items():
+        want = committed[name]
+        assert got["generator"] == want["generator"], f"{name}: generator label drifted"
+        for key in ("p", "a", "b", "Gx", "Gy", "n", "h", "source"):
+            assert str(got[key]) == str(want[key]), f"{name}.{key} drifted"
+    assert [committed[n]["generator"] for n in ("toy16", "toy20")] == ["bsgs-hasse+brute", "bsgs-hasse+brute"]
+    assert {committed[n]["generator"] for n in ("toy24", "toy28", "toy32")} == {"bsgs-hasse"}
+
+
+def test_d1_is_rebuilt_byte_for_byte_by_the_documented_two_step_pipeline(tmp_path):
+    """The documented D1 regeneration is TWO steps: `gen_toy_curves` writes only the generated curves, then
+    `d1_enrich` adds the teaching curves and every derived field. Running the first step alone would leave a
+    corpus without them, so this pins the whole pipeline against the committed file."""
+    from lab.corpus.d1_enrich import build_d1
+    from lab.tools.gen_toy_curves import build_toy_curves
+
+    step1 = tmp_path / "curves.json"
+    step1.write_text(json.dumps(build_toy_curves([16, 20, 24, 28, 32], D1["seed"]), indent=2) + "\n")
+    rebuilt = json.dumps(build_d1(step1), indent=2, ensure_ascii=False) + "\n"
+    assert rebuilt == (ROOT / "data/public-corpus/D1/curves.json").read_text()
+
+
 def test_d2_is_benchmark_corpus_not_golden_vectors():
     for r in D2["trials"]:
         for k in ("curve_id", "algorithm", "n_bits", "trial", "operations", "cpu_cycles",
@@ -121,6 +158,35 @@ def test_d2_container_measurement_is_real_and_labelled():
 def test_d2_slope_grows_with_n():
     bsgs = {s["n_bits"]: s["median_operations"] for s in D2["summary"] if s["algorithm"] == "bsgs"}
     assert bsgs[16] < bsgs[20] < bsgs[24]
+
+
+def test_d2_summary_is_recomputed_from_the_committed_trials():
+    """The summary rows are a pure function of the trial rows: recomputing them from the committed corpus must
+    reproduce the committed summary exactly (6 groups, every field)."""
+    from lab.corpus.d2_benchmark import summarize_groups
+
+    assert summarize_groups(D2["trials"]) == D2["summary"]
+
+
+def test_d2_medians_skip_rows_that_were_not_measured():
+    """A group that mixes measured and unmeasured rows must median over the measured rows alone: reading a
+    missing column as a number would either crash or silently skew the median."""
+    from lab.corpus.d2_benchmark import summarize_groups
+
+    measured = [dict(D2["trials"][0], trial=t, cpu_cycles=100 * (t + 1), cpu_seconds=0.001 * (t + 1),
+                     memory_bytes=1000 * (t + 1), timer_ticks=10 * (t + 1)) for t in range(2)]
+    unmeasured = dict(D2["trials"][0], trial=2, cpu_cycles=None)
+    for key in ("timer_ticks", "timer_counter", "cpu_seconds", "cpu_user_seconds", "cpu_sys_seconds",
+                "memory_bytes", "memory_baseline_bytes", "container_operations", "container_recovered"):
+        unmeasured.pop(key, None)
+
+    (summary,) = summarize_groups(measured + [unmeasured])
+    assert summary["trials"] == 3  # the historical columns still cover the whole group
+    assert summary["median_cpu_cycles"] == 150  # (100 + 200) / 2 — the unmeasured row is not a 0
+    assert summary["median_timer_ticks"] == 15
+    assert summary["median_cpu_seconds"] == 0.0015
+    assert summary["median_memory_bytes"] == 1500
+    assert summary["container_success_rate"] == 1.0
 
 
 def test_d3_has_biased_sets_controls_and_no_ground_truth():
@@ -213,6 +279,30 @@ def test_d5_matrix_and_ed25519():
         if r["adapter"] in {"strict", "ed25519_strict", "jwt_es256_strict"}:
             assert r["expected"] == r["expected_policy"]
     assert all(r["match"] for r in D5["matrix"])
+
+
+def test_d2_d3_d5_record_their_spec_field_mapping():
+    """D2, D3 and D5 rename or split the spec's minimum fields, so each artifact states the mapping itself —
+    the convention D6 already used. The committed file must carry exactly the string its builder emits, so a
+    regeneration can never silently drop it."""
+    from lab.corpus.d2_benchmark import SPEC_FIELD_MAPPING as D2_MAP
+    from lab.corpus.d3_signatures import SPEC_FIELD_MAPPING as D3_MAP
+    from lab.corpus.d5_verification import SPEC_FIELD_MAPPING as D5_MAP
+
+    assert D2["spec_field_mapping"] == D2_MAP
+    assert D3["spec_field_mapping"] == D3_MAP
+    assert D5["spec_field_mapping"] == D5_MAP
+    # the mapping has to name what it explains, not just exist
+    assert "wall_time_s" in D2_MAP and "memory_bytes" in D2_MAP
+    assert "sets[].signatures[]" in D3_MAP
+    assert "encoding_class" in D5_MAP and "fixtures[].id" in D5_MAP
+    # every spec field the mapping claims is present really is
+    assert {"curve_id", "algorithm", "n_bits", "trial", "operations", "cpu_cycles", "wall_time_s",
+            "memory_bytes", "recovered"} <= set(D2["trials"][0])
+    assert {"key_id", "curve", "nonce_class", "leaked_bits_class", "signer_version"} <= set(D3["sets"][0])
+    assert {"msg_hash", "r", "s", "repeated_r"} <= set(D3["sets"][0]["signatures"][0])
+    assert {"scheme", "library", "version", "expected", "actual", "cve_tag"} <= set(D5["matrix"][0])
+    assert {"encoding_class", "canonical"} <= set(D5["fixtures"][0])
 
 
 def test_d6_has_100k_measured_traces_with_cycles_and_separation():

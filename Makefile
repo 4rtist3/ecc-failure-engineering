@@ -43,9 +43,12 @@ track-f-openssl: image-openssl
 # D2 `cpu_cycles` (perf_event_open(PERF_COUNT_HW_CPU_CYCLES)) needs CAP_PERFMON, and Docker only makes that
 # capability effective for root inside the container: the measurement runs as `--user 0:0 --cap-add PERFMON`
 # (an unprivileged user gets EACCES even with the capability). Without it the column stays null with the
-# verbatim EPERM reason — the benchmark never estimates it.
+# verbatim EPERM reason — the benchmark never estimates it. Root writes the TRACKED corpus file and
+# runtime/d2, so the recipe hands both back to the invoking user: left root-owned, the next non-root
+# regeneration fails with EACCES.
 corpus-d2-perf: images-ensure
 	$(DOCKER) run --rm --user 0:0 --cap-add PERFMON -v "$(CURDIR)":/w -w /w ecclab/lab python -m lab.corpus.d2_benchmark
+	$(DOCKER) run --rm --user 0:0 -v "$(CURDIR)":/w -w /w ecclab/lab chown -R $(UIDGID) /w/data/public-corpus/D2 /w/runtime/d2
 
 # Build only what is missing (cached layers make a rebuild cheap, but never rebuild per code change).
 images-ensure:

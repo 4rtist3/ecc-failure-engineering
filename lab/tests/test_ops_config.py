@@ -1003,10 +1003,12 @@ def test_d2_cycle_measurement_has_a_committed_entry_point():
     """The D2 `cpu_cycles` column only exists inside a `--user 0:0 --cap-add PERFMON` container.
 
     The requirement used to live in prose only, so the committed cycle numbers could not be reproduced from
-    the repo. The invocation must be a committed target, and it must be the one the docs describe.
+    the repo. The invocation must be a committed target, and it must be the one the docs describe. Running as
+    root leaves the TRACKED corpus file root-owned, so the recipe must also hand it back.
     """
     mk = (ROOT / "Makefile").read_text()
     assert re.search(r"^corpus-d2-perf:", mk, re.M), "Makefile must expose the D2 cycle measurement"
     block = mk.split("corpus-d2-perf:", 1)[1].split("\n\n", 1)[0]
     assert "--user 0:0" in block and "--cap-add PERFMON" in block
     assert "lab.corpus.d2_benchmark" in block
+    assert "chown -R $(UIDGID) /w/data/public-corpus/D2 /w/runtime/d2" in block, "root-created artifacts must be handed back"

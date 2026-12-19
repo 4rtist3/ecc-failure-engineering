@@ -1,0 +1,49 @@
+# Đo lại chi phí dò cache điểm bậc nhỏ P-256 (19/12/2026)
+
+Mục đích: con số "1927,3 s" từng được khẳng định trong `docs/experiments/track-d.md`,
+`docs/adr/0014-track-d-real-p256-crt.md` và `docs/report/independent-review.md` mà không có log hay artifact nào đứng
+sau. Lần đo này thay nó bằng một phép đo có log, đồng thời kiểm luôn tính tái lập của cache đã commit.
+
+Host: Linux aarch64, 4 core, image `ecclab/lab`. Phép đo chạy 06:10:36 → khoảng 06:41 UTC ngày 19/12/2026. **Máy không
+rảnh**: trong lúc đo có một chiến dịch invariant của forge (~39 s) và bốn lần kiểm "test đỏ" (pytest/vitest trong
+container) chạy xen kẽ, nên con số dưới đây là cận trên thực tế, không phải phép đo trên máy rảnh.
+
+Lệnh (container, `--user 1001:1001`; ghi ra `/tmp` **bên trong container**, không đụng tới cache đang được theo dõi):
+
+```bash
+sudo -n docker run --rm --init -i --user 1001:1001 -v "$PWD":/w -w /w ecclab/lab python - <<'PY'
+import json, time
+from pathlib import Path
+from lab.track_d.p256_points import CACHE_PATH, write_cache
+
+t0 = time.monotonic()
+out = write_cache(Path("/tmp/p256_rerun.json"))
+dt = time.monotonic() - t0
+new, old = Path(out).read_bytes(), CACHE_PATH.read_bytes()
+print(json.dumps({"seconds": round(dt, 1), "identical_to_committed_cache": new == old,
+                  "bytes": len(new), "points": len(json.loads(new)["points"])}))
+PY
+```
+
+Kết quả (stdout, nguyên văn):
+
+```
+{"seconds": 1831.6, "identical_to_committed_cache": true, "bytes": 10823, "points": 19}
+```
+
+Đối chiếu trên host sau khi container thoát:
+
+| Mục | Giá trị |
+|---|---|
+| Thời gian dò lại toàn bộ cache | 1831,6 s (≈ 30,5 phút) |
+| Bản dò lại có khớp từng byte với cache đã commit không | có (`identical_to_committed_cache: true`) |
+| Kích thước | 10 823 byte, 19 điểm |
+| `sha256` của `lab/track_d/p256_small_order_points.json` sau lần đo | `034bb1d34c51c6bc1f22f41ee4739d5381f3ccb7d89fa02c4427e447b2170661` |
+| `git status --porcelain lab/track_d/` sau lần đo | rỗng (cache không đổi) |
+
+Ghi chú: `lab/track_d/p256_points.py::write_cache(path, *, orders, seed=20261218)` tất định — không có timestamp trong
+payload — nên bản dò lại khớp từng byte với bản đã commit. Module **không** được chạy trực tiếp trong lần đo này
+(`__main__` ghi vào `CACHE_PATH` đang được theo dõi); lời gọi `write_cache` truyền đường dẫn tạm trong container.
+
+Hệ quả cho tài liệu: ba nơi từng ghi "1927,3 s" nay ghi 1831,6 s kèm đường dẫn tới log này; con số cũ không còn xuất
+hiện trong repo.
