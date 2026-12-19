@@ -162,3 +162,109 @@ Log thô sau khi xoá tệp thử:
 44 passed in 2.96s
 exit=0
 ```
+
+## 5. Lần chạy lại sau đợt rà soát độc lập thứ sáu (cây `725e2b1`)
+
+Sau khi `0894981` (mã) và commit tài liệu `725e2b1` đóng đợt rà soát thứ sáu, bộ canh báo cáo và bộ fast được chạy
+lại trên chính cây đã commit đó. Cây đo: `725e2b17dd48ee077f35d107f68ae2cf01913975`;
+`git status --porcelain` sạch ở cả đầu và cuối lần chạy. Commit kế sau chỉ bổ sung **chính mục này** vào tệp log
+này, nên cây mà lần chạy này đo đúng bằng `725e2b1`.
+
+Lệnh: đúng như mục 1 và mục 2 (cùng image `ecclab/lab`, cùng tham số). Nhật ký lần chạy:
+
+```
+=== tree at start 11:13:13 ===
+725e2b17dd48ee077f35d107f68ae2cf01913975
+=== guard start 11:13:13 ===
+=== fast start 11:13:18 ===
+=== tree at end 11:16:04 ===
+725e2b17dd48ee077f35d107f68ae2cf01913975
+=== mutation red start 11:16:04 ===
+=== mutation green start 11:16:09 ===
+=== tree after mutation 11:16:13 ===
+725e2b17dd48ee077f35d107f68ae2cf01913975
+=== ALL DONE 11:16:13 ===
+```
+
+### 5.1 Bộ canh báo cáo (5 tệp test)
+
+```
+............................................                             [100%]
+44 passed in 3.13s
+exit=0
+```
+
+### 5.2 Bộ fast đầy đủ
+
+```
+........................................................................ [ 11%]
+........................................................................ [ 22%]
+........................................................................ [ 33%]
+........................................................................ [ 44%]
+........................................................................ [ 55%]
+........................................................................ [ 66%]
+........................................................................ [ 78%]
+.............................................s.......................... [ 89%]
+.....................................................................    [100%]
+644 passed, 1 skipped, 5 deselected in 164.06s (0:02:44)
+exit=0
+```
+
+### 5.3 Đối chiếu
+
+- Bộ fast cho **cùng số lượng test** với lần đo m7 trên cây mã `3a86616` và với mục 4
+  (`644 passed / 1 skipped / 5 deselected`): thời gian khác nhau vài giây, số
+  lượng thì không đổi.
+- `test_thesis.py` giữ `report.md` trùng byte với bản dựng mới từ `lab/reporting/thesis.py` (`report.md` đã được tái
+  sinh ở commit tài liệu này); `test_portfolio.py` giữ `portfolio.md` trùng byte với bản dựng mới;
+  `test_no_dangling_refs.py` quét mọi tệp văn bản trong repo để tìm đường dẫn đã xoá, từ vựng profile cũ, tệp log kiểm
+  chứng không tồn tại và tên tệp dạng ngày tháng không tồn tại; `test_manifest.py` kiểm bộ bằng chứng `evidence/` tự
+  nhất quán; `test_ecdlp.py` chạy lại phép quét khoá bí mật đã siết ở `dd88b8d`.
+- Ở cây này phép kiểm dạng tên trần của `0894981` đã có mặt. Nó được thử bằng mutation ngay trên cây này, sau khối
+  "tree at end" — log thô ở mục 5.4.
+- `0894981` chỉ sửa `lab/tests/test_no_dangling_refs.py`; không tệp mã, corpus, bằng chứng hay run nào khác thay đổi.
+
+### 5.4 Phép thử mutation của phép kiểm dạng tên trần
+
+Phép thử chạy trên chính cây `725e2b1`, ngay sau khối "tree at end" của lần chạy ở trên (nên không làm bẩn cây mà
+lần chạy ấy đo): một tệp tạm không theo dõi `docs/report/zz-mutation-probe.txt` chứa đúng một dòng nhắc tới một tệp
+dạng ngày tháng không tồn tại, bộ canh được chạy lại, rồi tệp tạm bị xoá và bộ canh chạy lại lần nữa. Khối "tree
+after mutation" ở trên cho thấy cây trở lại đúng `725e2b1` với `git status --porcelain` sạch.
+
+Tên thật của tệp thiếu **không** được viết ra ở đây: chính tệp log này cũng nằm trong phạm vi quét của guard, nên viết
+nó ra sẽ tự tạo một tham chiếu treo dạng tên trần trong cây đã commit — đúng lớp lỗi mà phép kiểm mới sinh ra để bắt.
+Tệp thử nằm ở `docs/report/`, ngoài thư mục `verification/`, và phần ngày tháng của tên thiếu trong log thô dưới đây
+được che bằng `XX` (`zz-probe-2026-XX-XX.txt`).
+
+Log thô khi tệp thử còn nguyên — đúng một test đỏ, và đúng test ấy:
+
+```
+.............F..............................                             [100%]
+=================================== FAILURES ===================================
+_______________________ test_no_dangling_doc_references ________________________
+
+    def test_no_dangling_doc_references():
+        hits = _hits(DELETED_PATHS)
+        assert not hits, "references to deleted paths:\n" + "\n".join(hits)
+        missing = _missing_verification_refs()
+        assert not missing, "references to verification logs that do not exist:\n" + "\n".join(missing)
+        dated = _missing_dated_artifacts()
+>       assert not dated, "date-stamped artifacts named but absent from the tree:\n" + "\n".join(dated)
+E       AssertionError: date-stamped artifacts named but absent from the tree:
+E         docs/report/zz-mutation-probe.txt: zz-probe-2026-XX-XX.txt
+E       assert not ['docs/report/zz-mutation-probe.txt: zz-probe-2026-XX-XX.txt']
+
+lab/tests/test_no_dangling_refs.py:125: AssertionError
+=========================== short test summary info ============================
+FAILED lab/tests/test_no_dangling_refs.py::test_no_dangling_doc_references - ...
+1 failed, 43 passed in 3.25s
+exit=1
+```
+
+Log thô sau khi xoá tệp thử:
+
+```
+............................................                             [100%]
+44 passed in 3.19s
+exit=0
+```
