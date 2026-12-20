@@ -344,13 +344,19 @@ M("M01", "_pruned(): drop the sub-directory named `prose`",
   [(PRUNED_RET, PRUNED_RET[:-1] + ' and d != "prose"]')], "docs/report/prose")
 M("M02", "EXEMPT_PREFIXES gains `docs/report/prose/`",
   [(EXEMPT, EXEMPT[:-1] + ', "docs/report/prose/")')], "docs/report/prose")
+# M03 and M06 plant in `docs/report/verification`, a closed record the numeric-claim rule never reads, so a
+# `claim` probe there can never be red and declaring it would make the control matrix fail by construction (the
+# first full run of this table did exactly that). They declare the five rules the edit can silence; a rule that
+# cannot be probed in the mutation's own directory is left out rather than relocated, so a future mutation that
+# declares one fails loudly instead of being measured in a directory it does not plant in.
 M("M03", "EXEMPT_PREFIXES gains `docs/report/verification/`",
-  [(EXEMPT, EXEMPT[:-1] + ', "docs/report/verification/")')], "docs/report/verification")
+  [(EXEMPT, EXEMPT[:-1] + ', "docs/report/verification/")')], "docs/report/verification",
+  probes=["hits", "verif", "dated", "anchor", "profile"])
 M("M04", "EXEMPT_PREFIXES gains `evidence/`", [(EXEMPT, EXEMPT[:-1] + ', "evidence/")')], "evidence")
 M("M05", "GENERATED_DIRS gains `evidence` (both walks)", [(GEN_DIRS, GEN_DIRS + ' "evidence",')], "evidence")
 M("M06", "READ walk skips any path containing `verification`",
   [(WALK_SKIP, WALK_SKIP.replace('or "pnpm-lock" in rel', 'or "pnpm-lock" in rel or "verification" in rel'))],
-  "docs/report/verification")
+  "docs/report/verification", probes=["hits", "verif", "dated", "anchor", "profile"])
 M("M07", "_hits(): only the first 3 lines of each file",
   [(HITS_LOOP, HITS_LOOP.replace("for i, line in enumerate(text.splitlines(), 1)", FIRST_THREE))],
   "docs/report", probes=["hits", "profile"])
