@@ -10,6 +10,7 @@ from lab.common.oracle_runner import CLOSED, _read_line, run_oracle_experiment
 from lab.common.runner import RunConfig
 from lab.evaluator.key_recovery import evaluate_key_recovery
 from lab.tests.fakes.d_probe_target import DProbeTarget
+from lab.tests.secret_scan import published_secret_hits, solver_surface
 from lab.track_d.oracle import EcdhOracle
 from lab.track_d.target import DTarget
 
@@ -63,14 +64,41 @@ def test_broker_transcript_carries_only_accept_reject(tmp_path):
 def test_recovered_key_appears_only_in_candidate(tmp_path):
     # With the real solver, d is recovered into candidate.json (legitimate output). It must not
     # appear in the broker/runner-written public artifacts.
+    #
+    # The old version looked for d as a RAW SUBSTRING of three artifacts, so a short key whose digits sat
+    # inside an unrelated number turned it red on its own — 1 failure in 300 runs, the key being a
+    # substring of the date in the run_id (measured in
+    # docs/report/verification/secret-scan-coincidence-w14-2026-12-20.txt). This version pins the shape of
+    # every runner-written cell and scans the solver's surface token by token; the numbers the artifacts
+    # legitimately carry (n_bits, the query count, the pinned-order count) are the only values a key may
+    # coincide with, and the query count is pinned to the published input so a solver cannot pad it.
     res = run_oracle_experiment(_real_cfg(), DTarget(), _oracle, evaluate_key_recovery,
                                 runs_root=tmp_path / "runs", truth_root=tmp_path / "truth", max_queries=100000)
     d = (tmp_path / "truth" / res.run_dir.name / "private_key").read_text().strip()
-    assert d in (res.run_dir / "candidate.json").read_text()  # recovered
+    assert published_secret_hits((res.run_dir / "candidate.json").read_text(), int(d)) == [d]  # recovered
+
     # These runner/evaluator artifacts carry status, metadata and a fingerprint hash — never d.
     # (The transcript carries attacker points/guesses and is checked structurally above.)
-    for name in ("metrics.json", "evaluation.json", "report.md"):
-        assert d not in (res.run_dir / name).read_text()
+    m = json.loads((res.run_dir / "metrics.json").read_text())
+    assert set(m) == {"status_history", "oracle_queries", "n_bits", "solver_seconds", "solver"}
+    assert m["status_history"] == ["created", "preparing", "running", "evaluating", "completed"]
+    assert m["n_bits"] == 16
+    assert set(m["solver"]) == {"candidates"} and isinstance(m["solver"]["candidates"], int)
+    transcript = (res.run_dir / "oracle_transcript.jsonl").read_text().splitlines()
+    points = json.loads((res.run_dir / "points.json").read_text())["points"]
+    assert m["oracle_queries"] == len(transcript) == sum(int(p["order"]) for p in points) > 0
+    ev = json.loads((res.run_dir / "evaluation.json").read_text())
+    assert ev == {"outcome": "recovered", "verified": True,
+                  "detail": {"check": "dG == Q and fingerprint match", "curve": "toy-p256-shaped"}}
+
+    surface = solver_surface(res.run_dir, m)
+    hits = published_secret_hits(surface, int(d))
+    allowed = {str(m["n_bits"]), str(m["oracle_queries"]), *(str(v) for v in m["solver"].values())}
+    assert set(hits) <= allowed, (res.run_id, d, hits)
+    if d not in allowed:
+        # … and the assertion really would fire on a published key: the same surface, one leaked row.
+        leaked = surface + f"\n| leaked | {d} |"
+        assert not set(published_secret_hits(leaked, int(d))) <= allowed, (res.run_id, d)
 
 
 def test_truth_dir_is_private_and_run_completes(tmp_path):
