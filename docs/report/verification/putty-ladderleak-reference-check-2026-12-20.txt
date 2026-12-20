@@ -1,0 +1,126 @@
+Đối chiếu hai mục ngoài phạm vi log dblp-iacr-reference-check-2026-12-20.txt: mốc ~60 chữ ký của PuTTY
+    (CVE-2024-31497) và "dưới 1 bit" của LadderLeak — 20/12/2026.
+
+Tệp log: docs/report/verification/putty-ladderleak-reference-check-2026-12-20.txt
+Tệp đầu vào (không sửa): docs/spec/Proposal_Master_Topic14_ECC_Format_v2.docx — mục 3 (CVE-2024-31497), bảng 8.1
+    (hàng LadderLeak [10]), đoạn "Lưu ý phương pháp" của Track E và mục 8.4 (tài liệu tham khảo [10], [11]).
+Báo cáo dùng các con số này: docs/report/report.md — bảng mốc công bố ở mục 4.0.2, các đoạn ở mục 4.2.5 và mục
+    4.6, ghi chú ở mục 10.5 và bảng tóm tắt ở mục 10.8.
+Log trước đó: docs/report/verification/dblp-iacr-reference-check-2026-12-20.txt — ba tài liệu đánh dấu (†) và ba
+    con số Minerva 500/1200/2100, TPM-FAIL 40 000 và 900. Log này làm phần mà log trước ghi rõ là ngoài phạm vi:
+    con số của PuTTY và LadderLeak.
+
+CÁCH LÀM
+    Mỗi URL dưới đây được tải bằng curl (không dùng trình duyệt, không dùng bộ nhớ đệm) trong ngày 20/12/2026;
+    mã HTTP, số byte và thời điểm UTC lấy từ chính lần tải đó. Phản hồi thô nằm ở /tmp/opencode/w14/raw-b1/
+    (không commit, theo đúng quy ước của log trước); sha256 của từng phản hồi được ghi lại để nhận dạng. Không
+    con số nào được gõ từ trí nhớ.
+    Chuẩn hoá khi trích từ trang HTML: bỏ thẻ HTML (thay bằng một khoảng trắng), giải mã thực thể HTML, gộp
+    khoảng trắng liên tiếp. Vì vậy một câu trích có thể có khoảng trắng ở chỗ bản gốc đặt thẻ (ví dụ "present-in
+    : 0.68"); không từ nào bị đổi. Trích từ JSON là giá trị nguyên văn của trường.
+    Kiểm tra tự động khi sinh tệp này: mọi câu trích phải có mặt trong phản hồi thô tương ứng sau chuẩn hoá; nếu
+    một câu không có mặt thì script dừng lại. Câu trích dài được xuống dòng ở cột ≤ 112 và thụt đầu dòng; dấu
+    xuống dòng không có trong bản gốc. URL dài được xuống dòng tại dấu & hoặc tại biên %20: nối các dòng lại, bỏ
+    khoảng trắng thụt đầu dòng của dòng nối tiếp, sẽ ra đúng URL đã tải.
+
+PHẦN A — PuTTY, mốc ~60 chữ ký (CVE-2024-31497)
+    Điều đề bài và báo cáo nói: bảng 8.1 và mục 4 của bản đề xuất ghi "PuTTY khoảng 60 chữ ký"; báo cáo ghi "~60
+    chữ ký có thể lộ khóa" ở bảng mốc công bố, nói rõ đồ án không tái hiện PuTTY và chỉ so sánh cỡ mẫu.
+
+  Nguồn A1 — trang advisory của nhà phát hành (HTML):
+    URL    : https://www.chiark.greenend.org.uk/~sgtatham/putty/wishlist/vuln-p521-bias.html
+    HTTP   : 200 (text/html, 7537 byte)
+    UTC    : 2026-12-20T08:50:29Z
+    sha256 : 8107346ef4b0f61832681816e260363ccb53408a3797ef0ca10a7f77fd26d83b
+    Trích (nguyên văn sau chuẩn hoá):
+      "Every version of the PuTTY tools from 0.68 to 0.80 inclusive has a critical vulnerability in the code
+      that generates signatures from ECDSA private keys which use the NIST P521 curve."
+      "An attacker in possession of a few dozen signed messages and the public key has enough information to
+      recover the private key"
+      "you get a value of k whose top 9 bits are always zero"
+      "Apparently the number of signatures required is around 60."
+      "present-in : 0.68 0.69 0.70 0.71 0.72 0.73 0.74 0.75 0.76 0.77 0.78 0.79 0.80"
+      "fixed-in : c193fe9848f50a88a4089aac647fecc31ae96d27 (0.81)"
+    Verdict nguồn A1: dùng được — đây là trang advisory chính thức của nhà phát hành, ghi rõ CVE, các bản bị
+      ảnh hưởng, bản vá và cơ chế (512 bit mod q trên nhóm 521 bit ⇒ 9 bit cao của k luôn bằng 0).
+
+  Nguồn A2 — NVD, API CVE 2.0 (JSON):
+    URL    : https://services.nvd.nist.gov/rest/json/cves/2.0?cveId=CVE-2024-31497
+    HTTP   : 200 (application/json, 16804 byte)
+    UTC    : 2026-12-20T08:50:28Z (trường timestamp của phản hồi: 2026-12-20T08:50:27.961)
+    sha256 : 2f5b47d570e28f9cf38d9664c4f4284787d4d3c160f7f3c0158635363c7f2c79
+    Trích (trường descriptions[0].value, nguyên văn):
+      "In PuTTY 0.68 through 0.80 before 0.81, biased ECDSA nonce generation allows an attacker to recover a
+      user's NIST P-521 secret key via a quick attack in approximately 60 signatures."
+    Trường khác đọc được từ phản hồi:
+      id            : id : CVE-2024-31497 (published 2024-04-15T20:15:11.077, lastModified
+                      2026-06-17T07:28:32.987, vulnStatus Modified)
+      weaknesses    : weaknesses : CWE-338
+      CVSS v3.1     : CVSS v3.1 : 5.9 MEDIUM (CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:H/I:N/A:N)
+      CPE PuTTY     : CPE PuTTY : cpe:2.3:a:putty:putty:*:*:*:*:*:*:*:* từ 0.68 đến trước 0.81
+    Verdict nguồn A2: dùng được — mô tả của MITRE/NVD khớp với advisory của nhà phát hành.
+
+  Kết luận phần A: mốc "~60 chữ ký" KHỚP cả hai nguồn (advisory: "around 60"; NVD: "approximately 60").
+    Báo cáo nói "khoảng ~60" nên không cần sửa số. Ba chi tiết khác mà báo cáo dùng cũng khớp: cơ chế thiên
+    lệch 9 bit cao của nonce, khoảng phiên bản 0.68–0.80 và bản vá 0.81.
+    Lưu ý: advisory còn viết "a few dozen signed messages" (vài chục chữ ký) — cùng bậc độ lớn với 60.
+    Tài liệu [11] của bản đề xuất (CERT-EU 2024-039 và bài của LRQA) KHÔNG được tải trong lần này.
+
+PHẦN B — LadderLeak, "rò rỉ dưới 1 bit" (bảng 8.1, tài liệu [10])
+    Điều đề bài nói: bảng 8.1 ghi "LadderLeak [10] — ACM CCS 2020 — Rò rỉ dưới 1 bit nonce trong OpenSSL; giải
+    bằng phân tích Fourier kiểu Bleichenbacher, không phải LLL", và đoạn "Lưu ý phương pháp" của Track E nhắc
+    lại như ranh giới của hướng lattice khi tín hiệu rất yếu.
+    Báo cáo nhắc LadderLeak đúng một lần: ở câu giới hạn phạm vi của mục 10.8, vốn ghi rằng "phần còn lại của
+    bản đề xuất (bảng 8.1, các con số của PuTTY, LadderLeak và các bài CTF) nằm ngoài phạm vi lần này". Sau log
+    này câu ấy không còn đúng và phải sửa; không con số nào trong báo cáo phải đổi.
+
+  Nguồn B1 — Cryptology ePrint Archive, trang bản ghi 2020/615 (HTML):
+    URL    : https://eprint.iacr.org/2020/615
+    HTTP   : 200 (text/html; charset=utf-8, 18527 byte)
+    UTC    : 2026-12-20T08:50:29Z
+    sha256 : 7ed0bf829e56e215f79ac336cf85d45fd1ce491b77d5d644b8151f18d9ec7ef1
+    Trích (nguyên văn sau chuẩn hoá):
+      "LadderLeak: Breaking ECDSA With Less Than One Bit Of Nonce Leakage"
+      "Diego F. Aranha, Felipe Rodrigues Novaes, Akira Takahashi, Mehdi Tibouchi, and Yuval Yarom"
+      "The vulnerability is in particular present in several recent versions of OpenSSL."
+      "it leaks less than $1$ bit of information about the nonce, in the sense that it reveals the most
+      significant bit of the nonce, but with probability $<1$"
+      "we present a number of theoretical improvements of the Fourier analysis approach to solving the HNP (an
+      approach originally due to Bleichenbacher)"
+      "this lets us practically break LadderLeak-vulnerable ECDSA implementations instantiated over the
+      sect163r1 and NIST P-192 elliptic curves"
+      "Published elsewhere. ACM CCS 2020"
+      "10.1145/3372297.3417268"
+    Verdict nguồn B1: dùng được — trang bản ghi chính thức của ePrint (tệp PDF trên ePrint trả HTTP 403 như log
+      trước đã ghi, nên lần này chỉ dùng trang HTML của bản ghi).
+
+  Nguồn B2 — Crossref REST API (JSON), bản ghi đầu tiên của truy vấn:
+    URL    : https://api.crossref.org/works?query.bibliographic=LadderLeak%20Breaking%20ECDSA%20with%20Less%20
+             than%20One%20Bit%20of%20Nonce%20Leakage&rows=2&
+             select=title,container-title,DOI,page,published,author,URL
+    HTTP   : 200 (application/json, 2248 byte)
+    UTC    : 2026-12-20T08:50:30Z
+    sha256 : 1890831c7b195789c5dc0e3403f769428ad4324202d694feef329f95ded1fb10
+    Trích (nguyên văn):
+      "LadderLeak: Breaking ECDSA with Less than One Bit of Nonce Leakage"
+      "Proceedings of the 2020 ACM SIGSAC Conference on Computer and Communications Security"
+      DOI           : DOI : 10.1145/3372297.3417268
+      pages         : pages : 225-242
+      published     : published : 2020-10-30
+      authors       : authors : Diego F. Aranha; Felipe Rodrigues Novaes; Akira Takahashi; Mehdi Tibouchi; Yuval
+                      Yarom
+    Verdict nguồn B2: dùng được — bản ghi của nhà xuất bản xác nhận hội nghị, số trang và DOI.
+
+  Kết luận phần B: tên bài, tác giả, hội nghị (ACM CCS 2020), DOI và mệnh đề "leaks less than 1 bit of
+    information about the nonce" đều KHỚP bản gốc; cách giải là phân tích Fourier kiểu Bleichenbacher (không
+    phải LLL) cũng khớp. Một chi tiết mà bảng 8.1 của đề bài không nêu: bản gốc nói các bản dựng bị phá thực
+    tế là sect163r1 và NIST P-192. Báo cáo không trích con số nào của LadderLeak nên không có câu nào phải sửa
+    số; chỉ câu giới hạn phạm vi nêu trên phải đổi.
+
+PHẦN C — PHẠM VI CÒN LẠI CHƯA ĐỐI CHIẾU
+    Sau log trước và log này, các mục sau của bản đề xuất vẫn CHƯA được đối chiếu với bản gốc: các hàng [2]–[7]
+    của bảng 8.1 (Howgrave-Graham–Smart, Nguyen–Shparlinski, Breitner–Heninger, Albrecht–Heninger, Guessing
+    Bits), các bài CTF [12]–[17] (writeup của bên thứ ba), và hai nguồn trong tài liệu [11] (CERT-EU 2024-039,
+    LRQA). Không mục nào trong số đó đóng góp một con số mà báo cáo đang trích dẫn.
+    Giới hạn kỹ thuật của lần này: chỉ dùng curl; không mở tệp PDF nào (trang bản ghi ePrint đã đủ cho các
+    trường cần đối chiếu); không dùng DBLP nên không có bản ghi thứ hai cho LadderLeak ngoài Crossref.
