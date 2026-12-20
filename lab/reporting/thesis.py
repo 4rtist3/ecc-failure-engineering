@@ -6,8 +6,9 @@ each chapter is read from `docs/report/prose/NN-*.md` (one file per chapter, sor
 numeric prefix) and appended where the author-prose marker used to sit. Prose may use the
 tokens `{{CORPUS_RANGE}}`, `{{REGISTRY_GENERATED_AT}}`, `{{REGISTRY_ARTIFACTS}}`, `{{N_CVE}}`,
 `{{N_REPRODUCED}}`, `{{N_PARTIAL}}`, `{{N_LITERATURE}}`, `{{N_BLOCKED}}`, `{{PENDING_TABLE}}`,
-`{{TRACK_D_Q_SWEEP}}`, `{{P256_CRT_TABLE}}`, `{{LATTICE_PROFILE_TABLE}}`, `{{GUARD_TESTS}}`, `{{EVIDENCE_RULES}}`
-and the evidence tokens `{{EVIDENCE_TABLE}}`, `{{EVIDENCE_SUMMARY}}`, `{{EVIDENCE_COUNTS}}`; every one of them is
+`{{TRACK_D_Q_SWEEP}}`, `{{ABLATION_TABLE}}`, `{{P256_CRT_TABLE}}`, `{{LATTICE_PROFILE_TABLE}}`, `{{GUARD_TESTS}}`, `{{EVIDENCE_RULES}}`
+and the evidence tokens `{{EVIDENCE_TABLE}}`, `{{EVIDENCE_SUMMARY}}`, `{{EVIDENCE_COUNTS}}`, `{{EVIDENCE_PROVENANCE}}`;
+token `{{REPORT_WORDS}}` ở phần đầu báo cáo được giải quyết sau cùng, bằng cách lặp số từ tới điểm bất động. Every one of them is
 resolved from the data on disk, and an unresolved `{{` aborts the build. Numbers come only from real artifacts —
 nothing is fabricated, and no private key is surfaced.
 """
@@ -157,6 +158,8 @@ def _evidence_index(root: Path) -> dict | None:
     except (OSError, ValueError):
         return None
     if not isinstance(data, dict) or not isinstance(data.get("entries"), list):
+        return None
+    if not all(isinstance(e, dict) for e in data["entries"]):  # phần tử không phải dict: coi như chưa trích xuất
         return None
     return data
 
@@ -382,6 +385,9 @@ def _track_d_q_sweep(root: Path) -> str:
             continue
         rows = sorted(rows, key=lambda r: r["Q"])
         seeds = data.get("seeds") or []
+        if not (isinstance(seeds, list)
+                and all(isinstance(s, (int, str)) and not isinstance(s, bool) for s in seeds)):
+            continue  # seeds phải là list các scalar: seeds[0]..seeds[-1] được in thành một khoảng
         head = (f"Nguồn: `{path.relative_to(root)}` — {len(seeds)} seed công khai"
                 + (f" (`{seeds[0]}..{seeds[-1]}`)" if seeds else "") + ".\n\n")
         table = ["| Q (ngân sách truy vấn) | trials | recovered | tỉ lệ | CI 95% (Wilson) |",
@@ -464,6 +470,9 @@ def _p256_crt_table(root: Path) -> str:
             continue
         rows = [receivers[name] for name in _P256_RECEIVER_ORDER]
         n = len(orders)
+        key_bits = {int(r["key_bits"]) for r in rows}
+        if len(key_bits) != 1:  # tiêu đề bảng chỉ in một giá trị, nên các receiver phải cùng độ dài khoá
+            raise ValueError(f"{path.relative_to(root)}: key_bits khác nhau giữa các receiver ({sorted(key_bits)})")
         queries = sorted({int(r["oracle_queries"]) for r in rows})
         q_text = (f"{queries[0]} truy vấn oracle cho mỗi receiver" if len(queries) == 1
                   else "truy vấn oracle mỗi receiver: " + ", ".join(str(q) for q in queries))
@@ -539,7 +548,9 @@ def _figures_markdown(fig_dir: Path) -> str:
         return ""
     parts = []
     for p in sorted(fig_dir.glob("*.png")):
-        parts.append(f"![{captions.get(p.name, p.stem)}](figures/{p.name})\n\n*{captions.get(p.name, p.stem)}*\n")
+        if p.name not in captions:  # hình mới không có caption thì build dừng, không lên báo cáo với tên tệp
+            raise ValueError(f"{fig_dir}/{p.name}: chưa có caption trong _figures_markdown")
+        parts.append(f"![{captions[p.name]}](figures/{p.name})\n\n*{captions[p.name]}*\n")
     return "\n".join(parts)
 
 
@@ -547,11 +558,16 @@ def _ablation_table(root: Path) -> str:
     """The Track E ablation table, rendered from the committed result file — never typed by hand.
 
     `lab.track_e.ablation` imports `fpylll` lazily (only the functions that run an attack need it), so this
-    call works on a host without the C toolchain; a missing result file is a hard error, never an empty table.
+    call works on a host without the C toolchain. The file is found by glob (its name carries the run date,
+    so the newest run wins); a missing result file is a hard error, never an empty table.
     """
     from lab.track_e.ablation import ablation_table
 
-    return ablation_table(root / "docs" / "experiments" / "data" / "track-e-ablation-2026-12-20.json")
+    data_dir = Path(root) / "docs" / "experiments" / "data"
+    files = sorted(data_dir.glob("track-e-ablation-*.json"))
+    if not files:
+        raise FileNotFoundError(f"{data_dir}/track-e-ablation-*.json: chưa có kết quả ablation")
+    return ablation_table(files[-1])
 
 
 def _cve_count(d7: Path) -> int:

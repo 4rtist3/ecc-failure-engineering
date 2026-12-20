@@ -18,7 +18,10 @@ MAX_ANNOTATIONS = 8
 MAX_SUMMARY_LINES = 80
 TAIL_LINES = 150
 
-PYTEST = re.compile(r"^(FAILED|ERROR) (\S+?)(?: - (.*))?$")  # short test summary info (-q keeps FAILED/ERROR lines)
+# short test summary info (-q giữ các dòng FAILED/ERROR). Node id là các chuỗi không khoảng trắng cộng với
+# nhóm tham số trong ngoặc vuông, nhóm này có thể chứa khoảng trắng và dấu gạch (`test_y[16 20]`); một `[`
+# không khớp được nhánh ngoặc vuông thì id dừng ở đó, nên hai nhánh không thể thử cùng một cách (không quay lui).
+PYTEST = re.compile(r"^(FAILED|ERROR) ((?:[^\s\[]|\[[^\]]*\])+)(?: - (.*))?$")
 PYTEST_BLOCK = re.compile(r"^_+ (.+?) _+$")  # FAILURES section: "_______ test_name[param] _______", "_ ERROR collecting f.py _"
 PYTEST_E = re.compile(r"^E\s+(.*)$")  # the lines pytest marks as the error itself
 MAKE = re.compile(r"^make(?:\[\d+\])?: \*\*\* \[.*\] Error \d+")
@@ -46,6 +49,14 @@ def _title(value: str) -> str:
     return _escape(value.replace("::", ":").replace(",", ";")[:200])
 
 
+_MD = re.compile(r"([\\`*\[\]()<>|!#])")
+
+
+def _md(value: str) -> str:
+    """Escape ký tự dựng cấu trúc Markdown/HTML: dòng tóm tắt ghi vào job summary công khai."""
+    return _MD.sub(r"\\\1", value)
+
+
 def pytest_details(lines: list[str]) -> list[tuple[str, str]]:
     """(test name, error lines) per failure block of pytest's FAILURES/ERRORS section. With `-q` in an 80-column
     log the short summary truncates the reason ("A..."), so the `E` lines are the readable reason."""
@@ -55,7 +66,7 @@ def pytest_details(lines: list[str]) -> list[tuple[str, str]]:
 
     def flush() -> None:
         nonlocal name, errs
-        if name is not None and errs:
+        if name is not None:  # khối không có dòng E vẫn được giữ, để parse còn báo nó
             out.append((name, " | ".join(errs)[:900]))
         name, errs = None, []
 
@@ -88,7 +99,7 @@ def parse(lines: list[str]) -> list[tuple[str, str]]:
     details = pytest_details(lines)
 
     def add(title: str, message: str) -> None:
-        key = (title, message[:200])
+        key = (title, message)
         if key not in seen:
             seen.add(key)
             out.append((title, message))
@@ -105,7 +116,7 @@ def parse(lines: list[str]) -> list[tuple[str, str]]:
             add(name, (details[hit][1] if hit is not None else "") or reason or f"{m.group(1)} (no reason line in the log)")
     for i, (n, d) in enumerate(details):  # a failure block without a summary line (interrupted run)
         if i not in used:
-            add(n, d)
+            add(n, d or "(no E line in the log)")
     for ln in lines:
         if MAKE.match(ln):
             add("make", ln.strip())
@@ -128,7 +139,7 @@ def report(lines: list[str], summary_path: str | None) -> list[str]:
     printed = []
     if fails:
         headline = f"{len(fails)} recognised failure(s): " + "; ".join(f"{t}: {m[:100]}" for t, m in fails[:4])
-        printed.append(f"::error title={_title(headline[:255])}::see the other annotations and the job summary")
+        printed.append(f"::error title={_title(headline)}::see the other annotations and the job summary")
         for title, message in fails[:MAX_ANNOTATIONS]:
             printed.append(f"::error title={_title(title)}::{_escape(message[:900])}")
     else:
@@ -139,10 +150,13 @@ def report(lines: list[str], summary_path: str | None) -> list[str]:
         with open(summary_path, "a", encoding="utf-8") as f:
             f.write(f"## Failures ({len(fails)} recognised)\n\n")
             for title, message in fails[:MAX_SUMMARY_LINES]:
-                f.write(f"- **{title}** — {message}\n")
+                f.write(f"- **{_md(title)}** — {_md(message)}\n")
             if len(fails) > MAX_SUMMARY_LINES:
                 f.write(f"- … {len(fails) - MAX_SUMMARY_LINES} more\n")
-            f.write("\n<details><summary>log tail</summary>\n\n```\n" + "\n".join(lines[-TAIL_LINES:]) + "\n```\n\n</details>\n")
+            tail = "\n".join(lines[-TAIL_LINES:])
+            # hàng rào dài hơn mọi chuỗi backtick trong chính đuôi log, nên log không đóng hàng rào sớm
+            fence = "`" * max(3, max((len(m.group(0)) for m in re.finditer(r"`+", tail)), default=0) + 1)
+            f.write(f"\n<details><summary>log tail</summary>\n\n{fence}\n{tail}\n{fence}\n\n</details>\n")
     return printed
 
 

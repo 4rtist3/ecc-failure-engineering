@@ -88,7 +88,9 @@ def _measured(cve: str, d: dict, att: dict) -> tuple[str, str, str]:
 
 def _side(d: dict, att: dict) -> tuple[str, str, str]:
     """(vulnerable, fixed, note) for one dossier, including the tiers that measured nothing."""
-    reason = att.get("reason") or (d.get("evidence") or {}).get("notes") or ""
+    reason = att.get("reason") or att.get("error") or (d.get("evidence") or {}).get("notes") or ""
+    if att.get("error"):  # cùng thứ tự với lab/cve/dossier.py::_derive_status: attempt mang error là blocked
+        return "n/a", "n/a", f"blocked — {reason}"
     if att.get("tier") == "literature_only":
         return "n/a", "n/a", f"literature_only — {reason}"
     if att.get("ok") is False:

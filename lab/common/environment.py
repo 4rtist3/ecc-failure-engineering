@@ -47,12 +47,14 @@ def git_commit() -> tuple[str, str]:
 
 
 def describe_environment(seed: int) -> dict:
+    commit, source = git_commit()  # ghi cả nguồn: người đọc phân biệt được commit thật với override $GIT_COMMIT
     return {
         "python": platform.python_version(),
         "machine": platform.machine(),
         "system": platform.system(),
         "release": platform.release(),
         "cpu_model": _cpu_model(),
-        "git_commit": git_commit()[0],
+        "git_commit": commit,
+        "git_commit_source": source,
         "seed": seed,
     }
