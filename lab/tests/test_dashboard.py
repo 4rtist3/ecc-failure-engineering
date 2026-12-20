@@ -309,7 +309,7 @@ def test_dashboard_escapes_every_run_supplied_field(tmp_path):
 def test_dashboard_never_links_outside_the_evidence_tree(tmp_path):
     """Bản chỉ mục đã commit là dữ liệu: một `_rel_dir` trỏ ra ngoài cây thì không được thành liên kết."""
     idx = tmp_path / "evidence" / "run-index.json"
-    idx.parent.mkdir(parents=True)
+    (idx.parent / "D-1").mkdir(parents=True)  # run này ĐÃ được xuất bằng chứng
     idx.write_text(json.dumps({"runs": [
         {"run_id": "evil", "track": "D", "profile": "p", "status": "completed", "outcome": "o",
          "attack_succeeded": True, "_rel_dir": "../../etc"},
@@ -321,6 +321,34 @@ def test_dashboard_never_links_outside_the_evidence_tree(tmp_path):
     assert "evil" in html, "run vẫn phải hiện, chỉ là không có liên kết"
     assert 'href="../../evidence/D-1/"' in html
     assert "evidence/run-index.json" in html  # trang nói rõ nó đọc từ đâu
+
+
+def test_dashboard_marks_runs_whose_evidence_bundle_is_missing(tmp_path):
+    """Bản chỉ mục đã commit liệt kê cả run chưa được xuất bằng chứng: ô đó phải nói vậy, không phát liên kết 404."""
+    idx = tmp_path / "evidence" / "run-index.json"
+    (idx.parent / "published").mkdir(parents=True)
+    idx.write_text(json.dumps({"runs": [
+        {"run_id": "published-run", "track": "D", "profile": "p", "status": "completed", "outcome": "o",
+         "attack_succeeded": True, "_rel_dir": "published"},
+        {"run_id": "index-only-run", "track": "D", "profile": "p", "status": "completed", "outcome": "o",
+         "attack_succeeded": False, "_rel_dir": "not-extracted"}]}))
+    html = build_dashboard(tmp_path / "runs")  # không có runs/ → đọc bản chỉ mục đã commit
+
+    assert 'href="../../evidence/published/"' in html
+    assert "not-extracted" not in html, "không liên kết nào được trỏ tới thư mục không tồn tại"
+    assert "index-only-run" in html, "run vẫn phải hiện, chỉ là không có liên kết"
+    assert html.count("chưa xuất bằng chứng") == 1
+
+
+def test_dashboard_links_live_runs_that_exist_on_disk(tmp_path):
+    """Nguồn `runs/`: mọi run được quét từ đĩa thì thư mục của nó có thật, nên ô bằng chứng luôn là liên kết."""
+    runs = tmp_path / "runs"
+    _mk_manifest(runs, "A-1")
+    _mk_manifest(runs, "track-d/t1")
+    html = build_dashboard(runs)
+
+    assert 'href="../../runs/A-1/"' in html and 'href="../../runs/track-d/t1/"' in html
+    assert "chưa xuất bằng chứng" not in html
 
 
 def test_dashboard_gallery_is_lazy_and_captioned(tmp_path):

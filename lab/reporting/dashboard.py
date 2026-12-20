@@ -491,10 +491,22 @@ def _filters(runs: list[dict]) -> str:
             '<button type="button" id="reset" class="ghost">Đặt lại</button></div>')
 
 
-def _evidence_link(rel: str, base: str) -> str:
-    """Liên kết tới thư mục bằng chứng của run; bỏ liên kết khi đường dẫn không nằm gọn trong runs/."""
+def _evidence_link(rel: str, base: str, root: Path) -> str:
+    """Ô "bằng chứng" của một run: liên kết tới thư mục bằng chứng, hoặc nói rõ vì sao không có liên kết.
+
+    `../../{base}/{rel}/` là đường dẫn TƯƠNG ĐỐI so với trang (`<root>/runtime/dashboard/index.html`), nên nó
+    chỉ được phát khi `root / base / rel` thật sự là một thư mục trên đĩa: `evidence/run-index.json` liệt kê cả
+    những run chưa được xuất bằng chứng (78/90 run hiện tại), và một liên kết tới thư mục không tồn tại là một
+    404 im lặng. Đường dẫn không nằm gọn trong `runs/` vẫn bị chặn trước, như mọi khi.
+    """
     if not is_safe_rel(rel):
         return '<span class="muted">—</span>'
+    try:
+        published = (root / base / rel).is_dir()
+    except (OSError, ValueError):  # đường dẫn mà OS từ chối (ví dụ byte NUL trong `_rel_dir` đã commit)
+        published = False
+    if not published:
+        return '<span class="muted">chưa xuất bằng chứng</span>'
     return f'<a href="../../{base}/{escape(rel)}/">bằng chứng</a>'
 
 
@@ -508,7 +520,7 @@ def _details(r: dict) -> str:
     return "".join(items)
 
 
-def _run_rows(runs: list[dict], base: str) -> str:
+def _run_rows(runs: list[dict], base: str, root: Path) -> str:
     rows = []
     for r in runs:
         rid = escape(str(r.get("run_id", "")))
@@ -520,7 +532,7 @@ def _run_rows(runs: list[dict], base: str) -> str:
         rel = str(r.get("_rel_dir") or r.get("run_id", ""))
         # the `.s-timed_out/.s-failed/.s-cancelled` rules above style this cell — the class has to be on the element
         cells = [_cell(rid), _cell(track), _cell(profile), _cell(status, f"s-{status}"),
-                 _cell(escape(str(r.get("outcome", "")))), _cell(hit_cell), _cell(_evidence_link(rel, base))]
+                 _cell(escape(str(r.get("outcome", "")))), _cell(hit_cell), _cell(_evidence_link(rel, base, root))]
         rows.append(f'<tr class="run" data-track="{track}" data-profile="{profile}" data-status="{status}">'
                     + "".join(cells) + "</tr>")
         rows.append(f'<tr class="more"><td colspan="{len(COLUMNS)}"><details><summary>Chi tiết kỹ thuật</summary>'
@@ -530,7 +542,9 @@ def _run_rows(runs: list[dict], base: str) -> str:
 
 def build_dashboard(runs_root: Path, dash_fig: Path | None = None) -> str:
     runs, base = _rows(runs_root)
-    body = _run_rows(runs, base)
+    # the page lives at <root>/runtime/dashboard/index.html, so `../../<base>/<rel>/` names <root>/<base>/<rel>
+    root = Path(runs_root).resolve().parent
+    body = _run_rows(runs, base, root)
     charts = _figures(dash_fig) if dash_fig else ""
     source = _SOURCE_VI.get(base, base)
     return f"""<!doctype html>

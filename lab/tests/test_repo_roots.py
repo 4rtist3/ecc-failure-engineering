@@ -19,13 +19,23 @@ PATTERN = r"Path\(__file__\)\.resolve\(\)\.parents\[(\d+)\]"
 
 
 def _repo_root_assignments() -> list[tuple[str, str, str]]:
-    """(module, line, expression) of every `ROOT = ...` / `REPO_ROOT = ...` under lab/ (tests excluded)."""
+    """(module, line, expression) of every `ROOT = ...` / `REPO_ROOT = ...` under lab/ (tests excluded).
+
+    Both `ROOT = ...` and the annotated `ROOT: Path = ...` count: this guard exists to catch a root that lands
+    outside the repo, and a spelling it cannot see is exactly how that bug would come back.
+    """
     out = []
     for path in sorted(SRC.rglob("*.py")):
         if "tests" in path.relative_to(SRC).parts:
             continue
         for node in ast.walk(ast.parse(path.read_text())):
-            if isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and t.id in ROOT_NAMES for t in node.targets):
+            if isinstance(node, ast.Assign):
+                targets = node.targets
+            elif isinstance(node, ast.AnnAssign):
+                targets = [node.target]
+            else:
+                continue
+            if any(isinstance(t, ast.Name) and t.id in ROOT_NAMES for t in targets):
                 out.append((path.relative_to(REPO_ROOT).as_posix(), str(node.lineno), ast.unparse(node.value)))
     return out
 
@@ -39,7 +49,14 @@ def test_the_definitions_this_test_exists_for_are_seen():
 def test_repo_root_literal_points_at_the_repo(module, line, expr):
     m = re.search(PATTERN, expr)
     if not m:
-        return  # e.g. `ROOT = REPO_ROOT` (re-export) or a decorated path: nothing to count here
+        # A re-export (`ROOT = REPO_ROOT`) has no level to count. Anything else that derives the root from
+        # `__file__` MUST use the `parents[N]` spelling: returning silently here is how a wrong root slips past
+        # the very guard that exists to catch it.
+        assert "__file__" not in expr, (
+            f"{module}:{line} derives the repo root from __file__ in a form this test cannot check: {expr!r}; "
+            f"write it as Path(__file__).resolve().parents[N] so the depth can be verified"
+        )
+        return
     path = (REPO_ROOT / module).resolve()
     depth = int(m.group(1))
     assert depth < len(path.parents), f"{module}:{line} parents[{depth}] does not exist"
@@ -51,7 +68,7 @@ def test_repo_root_literal_points_at_the_repo(module, line, expr):
 
 @pytest.mark.parametrize("modname", ["lab.cycle", "lab.run_track"])
 def test_operator_entry_points_default_to_the_repo(modname):
-    mod = pytest.importorskip(modname)
+    mod = pytest.importorskip(modname, reason=f"{modname} không import được trong môi trường này")
     assert mod.ROOT == REPO_ROOT
     assert (REPO_ROOT / "pyproject.toml").is_file() and (REPO_ROOT / "lab").is_dir()
     for opt in ("runs_root", "truth_root"):

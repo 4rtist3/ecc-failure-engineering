@@ -73,6 +73,18 @@ def test_rejects_absolute_path(tmp_path):
     assert verify_manifest(run_dir) != []
 
 
+def test_rejects_nul_byte_path(tmp_path):
+    """A `relative_path` the OS refuses to stat (a NUL byte) must be REPORTED, not raised: the contract of
+    `verify_manifest` is a list of problems, and `Path.resolve()` used to blow up in the middle of the loop."""
+    run_dir = _run(tmp_path)
+    write_manifest(run_dir, _meta())
+    m = json.loads((run_dir / MANIFEST_NAME).read_text())
+    m["artifacts"][0]["relative_path"] = "a\x00b"
+    (run_dir / MANIFEST_NAME).write_text(json.dumps(m))
+    errors = verify_manifest(run_dir)
+    assert any("invalid path" in e for e in errors), errors
+
+
 def test_rejects_symlink_out(tmp_path):
     run_dir = _run(tmp_path)
     (tmp_path / "outside").write_text("secret")
@@ -199,6 +211,60 @@ def _extractor():
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     return mod
+
+
+def _fake_source_run(tmp_path, git_commit: str | None) -> Path:
+    """A minimal source run under `tmp_path/runs/…`: one allowed artifact, named repo-relative like a real one."""
+    src_dir = tmp_path / "runs" / "track-d" / "20260101T000000Z"
+    src_dir.mkdir(parents=True)
+    payload = src_dir / "analysis.json"
+    payload.write_text(json.dumps({"track": "D", "rows": [{"Q": 1, "rate": 1.0}]}))
+    manifest = {
+        "run_id": "D-20260101T000000Z-a1b2c3", "track": "D", "profile": "D_missing_validation",
+        "source_type": "synthetic", "curve": "toy-p256-shaped", "build": "lab-python", "seed": 1,
+        "sample_count": 1, "status": "completed", "outcome": "recovered",
+        "created_at": "2026-01-01T00:00:00Z", "budget_seconds": 60.0, "seed_policy": "solver_only",
+        "artifacts": [{"artifact_id": "analysis.json",
+                       "relative_path": "runs/track-d/20260101T000000Z/analysis.json",
+                       "sha256": sha256_file(payload), "size": payload.stat().st_size,
+                       "media_type": "application/json"}],
+    }
+    if git_commit is not None:
+        manifest["git_commit"] = git_commit
+    (src_dir / "manifest.json").write_text(json.dumps(manifest))
+    return src_dir
+
+
+def _extract_into_tmp(tmp_path, monkeypatch, git_commit: str | None) -> tuple[dict, dict]:
+    """Run the real `extract_run` with its ROOT/RUNS/EVIDENCE pointed at `tmp_path` (never the repository)."""
+    mod = _extractor()
+    src_dir = _fake_source_run(tmp_path, git_commit)
+    monkeypatch.setattr(mod, "ROOT", tmp_path)
+    monkeypatch.setattr(mod, "RUNS", tmp_path / "runs")
+    monkeypatch.setattr(mod, "EVIDENCE", tmp_path / "evidence")
+    monkeypatch.setattr(mod, "REPO_PREFIXES", (str(tmp_path), "/w"))
+    entries = mod.extract_run(src_dir, "b" * 40)
+    copied = json.loads((tmp_path / "evidence" / "track-d" / "20260101T000000Z" / "manifest.json").read_text())
+    return copied, next(e for e in entries if e["kind"] == "run-manifest")
+
+
+def test_extractor_never_overwrites_the_source_runs_git_commit(tmp_path, monkeypatch):
+    """REQ-31: the copy keeps the commit the run recorded; the extraction commit is only a fallback.
+
+    The committed-bundle test can compare the two only when `runs/` happens to be on the machine — never in
+    CI, where the assertion is skipped — so the property is proven here on a temporary source run, every time.
+    """
+    copied, entry = _extract_into_tmp(tmp_path, monkeypatch, "a" * 40)
+    assert copied["git_commit"] == "a" * 40, "bản sao đã đóng dấu đè lên commit của run nguồn"
+    assert validate("run-manifest", copied) == []
+    assert "git_commit" not in entry["rewritten"], entry["rewritten"]
+
+
+def test_extractor_stamps_its_own_commit_only_when_the_run_recorded_none(tmp_path, monkeypatch):
+    """The one case the extractor may stamp: a source run that wrote no commit — and it declares it."""
+    copied, entry = _extract_into_tmp(tmp_path, monkeypatch, None)
+    assert copied["git_commit"] == "b" * 40
+    assert "git_commit" in entry["rewritten"], entry["rewritten"]
 
 
 def test_committed_evidence_passes_the_extractor_scan():

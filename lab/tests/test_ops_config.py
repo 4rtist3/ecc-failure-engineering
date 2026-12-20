@@ -48,7 +48,11 @@ def _mount_allowlist(run: str) -> set[str]:
     out: set[str] = set()
     for m in re.finditer(r"for ([a-z]) in ([^;]+?); do", run):
         if f"dst=/w/${m.group(1)}" not in run[m.end():m.end() + 400]:
-            continue  # a loop that is not building the mount list
+            # Silently skipping a loop that is not building the mount list would drop mounts from `out` — and
+            # with them every check that depends on it — without a word. The pytest step has no other loop, so
+            # refuse to guess: a loop nobody can account for must be looked at, not skipped.
+            raise AssertionError(
+                f"vòng lặp `for {m.group(1)} in …` không dựng mount (không thấy dst=/w/${m.group(1)}): {m.group(0)!r}")
         out |= set(m.group(2).replace("\\\n", " ").split())
     out |= set(re.findall(r'--mount\s+"?type=bind,src=\$PWD/([^,"]+)', run))
     return {p for p in out if "$" not in p}  # `src=$PWD/$e` inside a loop body is not a path of its own
@@ -74,6 +78,31 @@ def test_every_mount_exemption_is_still_read_by_a_suite():
     assert not stale, f"exempted from the CI mount list, but nothing reads it any more: {stale}"
 
 
+def test_the_resolver_sees_every_spelling_a_test_can_use():
+    """A NEW test that reads an unmounted path through `os.path.join`, `Path(...)`, `.parent`, `.joinpath` or an
+    f-string must be caught by this contract, not only by GitHub (14B-92)."""
+    tree = ast.parse('''
+import os
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+DATA = ROOT / "data" / "public-corpus"
+
+a = os.path.join(ROOT, "deploy", "postgres", name)
+b = Path(ROOT, "docs") / name
+c = f"{ROOT}/evidence/{name}"
+d = DATA.parent / "secret-corpus"
+e = ROOT.joinpath("packages", name)
+g = Path(ROOT / "lab" / "tests").parent
+h = (ROOT / "deploy" / "compose").resolve()
+''')
+    file = ROOT / "lab" / "tests" / "test_ops_config.py"  # any real file two levels under the repo root
+    got = _paths_in_tree(tree, _env_for(tree, file), file)
+    assert {"deploy/postgres/~", "docs/~", "evidence/~", "data/secret-corpus", "packages/~",
+            "lab", "deploy/compose"} <= got, sorted(got)
+    assert "lab/tests" not in got, "chỉ biểu thức ngoài cùng mới là đường dẫn được đọc"
+
+
 def _covered(path: str, allow: set[str]) -> bool:
     parts = path.split("/")
     return any("/".join(parts[:i]) in allow for i in range(1, len(parts) + 1))
@@ -83,7 +112,10 @@ def test_ci_narrow_mounts_never_expose_secrets():
     """M8c: the containerised suites must not see secrets, certificates, the venv or real run evidence."""
     allow = _mount_allowlist(_pytest_step())
     for bad in ("runtime", "runs", "deploy/certs", "node_modules", ".venv"):
-        assert bad not in allow, f"CI mounts {bad} into the test container"
+        # PREFIX, not exact: mounting `runtime/secrets` or `deploy/certs/edge.key` exposes just as much as the
+        # whole directory, and an exact match let every narrower secret mount through unnoticed.
+        leaked = sorted(a for a in allow if a == bad or a.startswith(bad + "/"))
+        assert not leaked, f"CI mounts {leaked} into the test container"
     assert not any(a.startswith(".env") for a in allow), sorted(allow)
 
 
@@ -95,6 +127,44 @@ def test_ci_runs_tests_integration_for_real():
 
 
 _REPO = "<repo>"
+
+#: Calls that BUILD a path out of their arguments (`Path(a, b)` / `os.path.join(a, b)`).
+_PATH_CALLS = {"os.path.join", "posixpath.join", "Path", "pathlib.Path", "PurePath", "pathlib.PurePath"}
+#: Calls that only re-spell a path that is already there.
+_PASSTHROUGH_CALLS = {"str", "os.fspath"}
+
+
+def _join(parts: list[str | None]) -> str | None:
+    """`os.path.join` / `Path(a, b)` on statically known parts; an unknown part becomes `~` (dynamic tail)."""
+    if not parts or parts[0] is None:
+        return None
+    out = parts[0]
+    for part in parts[1:]:
+        if part is None:
+            out = f"{out}/~"
+        elif part.startswith("/"):
+            return None  # an absolute component resets the path: not a repo path this check can reason about
+        else:
+            out = f"{out}/{part}"
+    return out
+
+
+def _is_path_expr(node: ast.AST) -> bool:
+    """Every spelling `_resolve` can evaluate — a `/` chain, a path call, `.parent`, `parents[N]`, an f-string."""
+    if isinstance(node, ast.BinOp):
+        return isinstance(node.op, ast.Div)
+    if isinstance(node, ast.Call):
+        fn = ast.unparse(node.func)
+        return (fn in _PATH_CALLS or fn in _PASSTHROUGH_CALLS
+                or fn.endswith(".joinpath") or fn.endswith(".resolve"))
+    if isinstance(node, ast.Attribute):
+        return node.attr == "parent"
+    if isinstance(node, ast.JoinedStr):
+        return True
+    if isinstance(node, ast.Subscript):
+        return (isinstance(node.value, ast.Attribute) and node.value.attr == "parents"
+                and isinstance(node.slice, ast.Constant) and isinstance(node.slice.value, int))
+    return False
 
 
 def _resolve(node, env: dict[str, str], file: Path) -> str | None:
@@ -118,11 +188,87 @@ def _resolve(node, env: dict[str, str], file: Path) -> str | None:
         if isinstance(right, ast.Constant) and isinstance(right.value, str):
             return f"{left}/{right.value}"
         return f"{left}/~"  # dynamic segment: the known prefix is still checkable
+    if isinstance(node, ast.Attribute) and node.attr == "parent":
+        base = _resolve(node.value, env, file)
+        if base is None or base == _REPO:
+            return None  # the repo root itself has no repo path above it
+        head, _, _tail = base.rpartition("/")
+        return head or None  # `a/b` -> `a`; a bare name has no parent inside the repo
+    if isinstance(node, ast.Call):
+        fn = ast.unparse(node.func)
+        if fn in _PATH_CALLS:
+            return _join([_resolve(a, env, file) for a in node.args])
+        if isinstance(node.func, ast.Attribute) and fn.endswith(".joinpath"):
+            return _join([_resolve(node.func.value, env, file), *(_resolve(a, env, file) for a in node.args)])
+        if fn in _PASSTHROUGH_CALLS and len(node.args) == 1:
+            return _resolve(node.args[0], env, file)
+        if isinstance(node.func, ast.Attribute) and fn.endswith(".resolve"):
+            return _resolve(node.func.value, env, file)  # resolve() only follows symlinks, it never moves the path
+        return None
+    if isinstance(node, ast.JoinedStr):
+        out = ""
+        for part in node.values:
+            if isinstance(part, ast.Constant) and isinstance(part.value, str):
+                out += part.value
+            elif isinstance(part, ast.FormattedValue):
+                known = _resolve(part.value, env, file)
+                out += known if known is not None else "~"
+            else:
+                return None
+        return out or None
     return None
 
 
+def _env_for(tree: ast.Module, file: Path) -> dict[str, str]:
+    """Names bound to repo paths in `tree`: module-level `NAME = <path expr>` plus imported repo roots."""
+    # `__file__` is this module's own path: `Path(__file__).parent.parent` then resolves like any other chain
+    env: dict[str, str] = {"__file__": f"{_REPO}/{file.relative_to(ROOT).as_posix()}"}
+    for stmt in tree.body:
+        if isinstance(stmt, ast.Assign) and len(stmt.targets) == 1 and isinstance(stmt.targets[0], ast.Name):
+            value = _resolve(stmt.value, env, file)
+            if value is not None:
+                env[stmt.targets[0].id] = value
+    for node in ast.walk(tree):  # imported repo roots (lab.common.environment.REPO_ROOT)
+        if isinstance(node, ast.ImportFrom) and node.module:
+            try:
+                module = importlib.import_module(node.module)
+            except Exception:  # noqa: BLE001 - a module that cannot be imported has no repo root to check
+                continue
+            for alias in node.names:
+                value = getattr(module, alias.name, None)
+                if isinstance(value, Path) and value.resolve() == ROOT:
+                    env[alias.asname or alias.name] = _REPO
+    return env
+
+
+def _paths_in_tree(tree: ast.Module, env: dict[str, str], file: Path) -> set[str]:
+    """Repo-relative paths named by the OUTERMOST path expressions of `tree`."""
+    out: set[str] = set()
+    parents = {child: node for node in ast.walk(tree) for child in ast.iter_child_nodes(node)}
+    for node in ast.walk(tree):
+        if not _is_path_expr(node):
+            continue
+        value = _resolve(node, env, file)
+        if not (value and value.startswith(_REPO + "/")):
+            continue
+        # only the OUTERMOST expression is a path that gets read: `ROOT / "deploy" / "compose" / name`
+        # needs `deploy/compose`, not the intermediate `deploy` prefix — and `Path(ROOT / "a")` needs `a` once
+        if any(_is_path_expr(anc) and _is_repo_path(_resolve(anc, env, file))
+               for anc in _ancestors(node, parents)):
+            continue
+        parts = value[len(_REPO) + 1:].split("/")
+        if parts[0] != "~":  # the first segment is dynamic -> nothing checkable
+            out.add("/".join(parts))
+    return out
+
+
 def _repo_paths_read_by_tests() -> set[str]:
-    """Repo-relative paths read by lab/tests + tests/integration, recovered from their path expressions."""
+    """Repo-relative paths read by lab/tests + tests/integration, recovered from their path expressions.
+
+    Every spelling a test can use to name a repo path counts — `ROOT / "a" / "b"`, `Path(ROOT, "a")`,
+    `os.path.join(ROOT, "a", name)`, `p.parent`, `f"{ROOT}/a/{name}"` — not only the `/` chain, so a NEW test
+    that reads an unmounted path fails here instead of failing only on GitHub.
+    """
     files = sorted((ROOT / "lab" / "tests").rglob("*.py")) + sorted((ROOT / "tests" / "integration").rglob("*.py"))
     out: set[str] = set()
     for file in files:
@@ -130,35 +276,18 @@ def _repo_paths_read_by_tests() -> set[str]:
             tree = ast.parse(file.read_text(encoding="utf-8"))
         except (OSError, SyntaxError):
             continue
-        env: dict[str, str] = {}
-        for stmt in tree.body:
-            if isinstance(stmt, ast.Assign) and len(stmt.targets) == 1 and isinstance(stmt.targets[0], ast.Name):
-                value = _resolve(stmt.value, env, file)
-                if value is not None:
-                    env[stmt.targets[0].id] = value
-        for node in ast.walk(tree):  # imported repo roots (lab.common.environment.REPO_ROOT)
-            if isinstance(node, ast.ImportFrom) and node.module:
-                try:
-                    module = importlib.import_module(node.module)
-                except Exception:  # noqa: BLE001 - a module that cannot be imported has no repo root to check
-                    continue
-                for alias in node.names:
-                    value = getattr(module, alias.name, None)
-                    if isinstance(value, Path) and value.resolve() == ROOT:
-                        env[alias.asname or alias.name] = _REPO
-        for node in ast.walk(tree):
-            if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Div):
-                # only the OUTERMOST chain is a path that gets read: `ROOT / "deploy" / "compose" / name`
-                # needs `deploy/compose`, not the intermediate `deploy` prefix
-                if any(isinstance(other, ast.BinOp) and isinstance(other.op, ast.Div) and other.left is node
-                       for other in ast.walk(tree)):
-                    continue
-                value = _resolve(node, env, file)
-                if value and value.startswith(_REPO + "/"):
-                    parts = value[len(_REPO) + 1:].split("/")
-                    if parts[0] != "~":  # the first segment is dynamic -> nothing checkable
-                        out.add("/".join(parts))
+        out |= _paths_in_tree(tree, _env_for(tree, file), file)
     return out
+
+
+def _is_repo_path(value: str | None) -> bool:
+    return value == _REPO or (value is not None and value.startswith(_REPO + "/"))
+
+
+def _ancestors(node: ast.AST, parents: dict[ast.AST, ast.AST]):
+    while node in parents:
+        node = parents[node]
+        yield node
 
 
 def test_stack_is_one_parameterized_service_set():
