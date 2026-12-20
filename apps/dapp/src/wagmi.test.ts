@@ -1,9 +1,8 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { getTypesForEIP712Domain, hashTypedData, parseSignature, recoverAddress, serializeTypedData, type EIP1193Provider, type Hex, type TypedDataDefinition } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import type { CreateConnectorFn } from "wagmi";
 import { HALF_N, SECP256K1_N } from "@ecclab/crypto-vectors/policy";
-import { ANVIL_DEV_SECRET } from "./anvilDevKey.js";
 import { labChain } from "./chain.js";
 import { ANVIL_DEV_ACCOUNT, devWalletAccount, labSignerPolicy, labWallet, resetLabSignerPolicy, selectConnectors, shouldSignLocally } from "./wagmi.js";
 
@@ -14,13 +13,23 @@ const connectorType = (fn: CreateConnectorFn) => fn(fakeConfig).type;
 const onTheWire = (td: TypedDataDefinition) =>
   serializeTypedData({ ...td, domain: td.domain!, types: { EIP712Domain: getTypesForEIP712Domain({ domain: td.domain! }), ...td.types } } as unknown as TypedDataDefinition);
 
-const acct = privateKeyToAccount(ANVIL_DEV_SECRET);
-const typedData = {
-  domain: { name: "ECCLabSwapRouter", version: "1", chainId: 31337, verifyingContract: "0x0000000000000000000000000000000000000042" },
-  types: { SwapOrder: [{ name: "owner", type: "address" }, { name: "nonce", type: "uint256" }] },
-  primaryType: "SwapOrder",
-  message: { owner: acct.address, nonce: 7n },
-} as unknown as TypedDataDefinition;
+// 14B-120: this file used to be the ONE static importer of the dev-key module, which made it a second entry
+// that pulls the key chunk in eagerly should anything import it from outside a test run. The key is loaded
+// dynamically here too, and bundle.test.ts asserts that no source file imports it statically.
+let ANVIL_DEV_SECRET: Hex;
+let acct: ReturnType<typeof privateKeyToAccount>;
+let typedData: TypedDataDefinition;
+
+beforeAll(async () => {
+  ({ ANVIL_DEV_SECRET } = await import("./anvilDevKey.js"));
+  acct = privateKeyToAccount(ANVIL_DEV_SECRET);
+  typedData = {
+    domain: { name: "ECCLabSwapRouter", version: "1", chainId: 31337, verifyingContract: "0x0000000000000000000000000000000000000042" },
+    types: { SwapOrder: [{ name: "owner", type: "address" }, { name: "nonce", type: "uint256" }] },
+    primaryType: "SwapOrder",
+    message: { owner: acct.address, nonce: 7n },
+  } as unknown as TypedDataDefinition;
+});
 
 const invN = (a: bigint) => {
   let r = 1n;

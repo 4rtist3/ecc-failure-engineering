@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { formatUnits, parseUnits } from "../lib/amount.js";
-import { addQuote, lpMinted, lpShareBps, removeQuote } from "../lib/liquidity.js";
+import { addQuote, lpMinted, removeQuote, sharePercent } from "../lib/liquidity.js";
 import { shortHex } from "../lib/history.js";
 
 export type LiquidityPhase = "idle" | "approving" | "adding" | "removing" | "done" | "error";
@@ -19,6 +19,9 @@ export interface LiquidityPanelProps {
   balanceB?: bigint;
   allowanceA?: bigint;
   allowanceB?: bigint;
+  /** False while the pool's token0 has not been read: the pair order is then a guess, so nothing may be sent.
+   *  undefined = the caller does not read token0 at all (tests). */
+  orderReady?: boolean;
   phase: LiquidityPhase;
   error?: string;
   txHashes?: string[];
@@ -45,7 +48,11 @@ export function LiquidityPanel(p: LiquidityPanelProps) {
   const busy = p.phase === "approving" || p.phase === "adding" || p.phase === "removing";
 
   // M09: "not loaded yet" must never look like zero — a remove built from unknown reserves would carry min0 = min1 = 0.
-  const loaded = p.reserveA !== undefined && p.reserveB !== undefined && p.totalLp !== undefined && p.lpBalance !== undefined;
+  // 14B-54: an unknown token0 also counts as "not loaded" — the pair order would be a guess.
+  const loaded = p.reserveA !== undefined && p.reserveB !== undefined && p.totalLp !== undefined && p.lpBalance !== undefined && p.orderReady !== false;
+  // 14B-55: an unread balance/allowance is not "enough": short() is false for undefined, so without this gate the
+  // Add button was enabled before the numbers that justify it existed.
+  const known = p.balanceA !== undefined && p.balanceB !== undefined && p.allowanceA !== undefined && p.allowanceB !== undefined;
   const reserveA = p.reserveA ?? 0n;
   const reserveB = p.reserveB ?? 0n;
   const totalLp = p.totalLp ?? 0n;
@@ -64,7 +71,7 @@ export function LiquidityPanel(p: LiquidityPanelProps) {
   const short = (need: bigint | null, have: bigint | undefined) => need !== null && have !== undefined && have < need;
   const needApprove = short(amtA, p.allowanceA) || short(amtB, p.allowanceB);
   const lowBalance = short(amtA, p.balanceA) || short(amtB, p.balanceB);
-  const canAdd = loaded && amtA !== null && amtB !== null && amtB > 0n && !zeroQuote && !lowBalance;
+  const canAdd = loaded && known && amtA !== null && amtB !== null && amtB > 0n && !zeroQuote && !lowBalance;
   const canRemove = loaded && lpToBurn > 0n;
 
   return (
@@ -98,7 +105,7 @@ export function LiquidityPanel(p: LiquidityPanelProps) {
 
       <h3>Rút thanh khoản</h3>
       <p className="muted">LP của bạn: <span className="mono" data-testid="lp-balance">{formatUnits(lpBalance, 18)}</span>
-        {totalLp > 0n && <> · {lpShareBps(lpBalance, totalLp) / 100}% pool</>}</p>
+        {totalLp > 0n && <> · {sharePercent(lpBalance, totalLp)}% pool</>}</p>
       <div className="row">
         {[25, 50, 100].map((n) => (
           <button key={n} type="button" className={`btn btn-ghost${pct === n ? " active" : ""}`} aria-label={`Rút ${n}%`} disabled={busy} onClick={() => setPct(n)}>{n}%</button>

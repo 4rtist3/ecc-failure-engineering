@@ -31,9 +31,9 @@ export function useOrderPoll(
   const generation = useRef(0);
 
   const read = useCallback(
-    async (hash: string, expected: number) => {
+    async (hash: string, expected: number, signal?: AbortSignal) => {
       try {
-        const o = await fetchOrder(baseUrl, hash);
+        const o = await fetchOrder(baseUrl, hash, signal);
         if (generation.current === expected) {
           setStatus(o.status);
           setTxHash(o.txHash);
@@ -61,13 +61,23 @@ export function useOrderPoll(
     if (!orderHash) return;
     let live = true;
     let latest = seed;
+    const ctrl = new AbortController();
+    // Every pending backoff sleep is tracked, so cleanup can cancel them: a timer left running kept the closure
+    // (and the generator) alive for up to 8 s and then fired ONE more GET for a hash nobody watches (14B-50).
+    const timers = new Set<ReturnType<typeof setTimeout>>();
+    const sleep = (ms: number) =>
+      new Promise<void>((r) => {
+        if (!live) { r(); return; } // cleanup already ran: do not leave a new timer behind
+        const t = setTimeout(() => { timers.delete(t); r(); }, ms);
+        timers.add(t);
+      });
     void (async () => {
       const fetchStatus = async (hash: string) => {
-        const s = await read(hash, mine);
+        if (!live) return latest; // an answer that lands after cleanup must never trigger one more GET
+        const s = await read(hash, mine, ctrl.signal);
         if (s !== null && live) latest = s;
         return latest;
       };
-      const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
       try {
         for await (const _ of pollOrder(fetchStatus, orderHash, { ...opts, sleep })) {
           if (!live) break;
@@ -79,7 +89,12 @@ export function useOrderPoll(
         if (live) setOffline(true);
       }
     })();
-    return () => { live = false; };
+    return () => {
+      live = false;
+      ctrl.abort();
+      for (const t of timers) clearTimeout(t);
+      timers.clear();
+    };
   }, [orderHash, read]); // eslint-disable-line react-hooks/exhaustive-deps -- opts is a NEW object on every render: depending on it would restart the poll each render. Its values are read once per hash, and the poller re-reads the backend immediately anyway.
 
   const refresh = useCallback(async () => {

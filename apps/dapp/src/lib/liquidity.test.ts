@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addArgs, addQuote, lpMinted, lpShareBps, poolOrder, removeArgs, removeQuote } from "./liquidity.js";
+import { addArgs, addQuote, lpMinted, lpShareBps, poolOrder, poolOrderStrict, removeArgs, removeQuote } from "./liquidity.js";
 
 describe("liquidity quotes", () => {
   it("addQuote keeps the pool ratio", () => {
@@ -28,6 +28,12 @@ describe("liquidity quotes", () => {
     expect(poolOrder("0xb", [A, B])).toEqual([B, A]);
     expect(poolOrder("0xA", [A, B])).toEqual([A, B]);
     expect(poolOrder(undefined, [A, B])).toEqual([A, B]);
+  });
+  it("14B-54: poolOrderStrict never guesses the order — null until token0 has been read", () => {
+    const A = { address: "0xa" }, B = { address: "0xB" };
+    expect(poolOrderStrict(undefined, [A, B])).toBeNull();
+    expect(poolOrderStrict("0xb", [A, B])).toEqual([B, A]);
+    expect(poolOrderStrict("0xA", [A, B])).toEqual([A, B]);
   });
   it("lpShareBps is an integer basis-point share", () => {
     expect(lpShareBps(25n, 200n)).toBe(1250);

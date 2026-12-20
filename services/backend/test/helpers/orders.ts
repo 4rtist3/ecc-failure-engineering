@@ -10,6 +10,10 @@ import { orderTypes, orderDomain } from "../../src/orders/validate.js";
 export const OWNER_PK: Hex = "0x59c6995e998f97a5a0044966f0945389dc9e86dae88c7a8412f4603b6b78690d"; // #1
 export const RELAYER_PK: Hex = "0x5de4111afa1a4b94908f83103eb1f1706367c2e68ca870fc3fb9a804cdab365a"; // #2
 export const OTHER_PK: Hex = "0x7c852118294e51e653712a81e05800f419141751be58f605c371e15141b007a6"; // #3
+// #4 and #5: extra owners, for tests that need several distinct order owners while every account still sits at
+// nonce 0 (only one live order may hold an order nonce at a time — see advanceReceived).
+export const ACCOUNT4_PK: Hex = "0x47e179ec197488593b187f80a00eb0da91f1b9d0b13f8733639f19c30a34926a"; // #4
+export const ACCOUNT5_PK: Hex = "0x8b3a350cf5c34c9194ca85829a2df0ec3153be0318b5e2d3348e872092edffba"; // #5
 
 export interface OrderJson {
   owner: string; tokenIn: string; tokenOut: string; amountIn: string; minAmountOut: string;

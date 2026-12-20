@@ -27,6 +27,32 @@ export interface PoolEvent {
 
 type Client = Pick<PublicClient, "getLogs" | "getBlock">;
 
+/**
+ * A block's timestamp never changes, so one module-level cache serves every poll: re-reading eth_getBlock for
+ * every block of the whole pool history every 4 s was pure waste (14B-49). Only a SUCCESSFUL read is cached —
+ * a transient RPC failure must not pin "unknown" forever.
+ */
+const MAX_CACHED_BLOCKS = 4_096;
+const blockTimes = new Map<bigint, number>();
+
+async function blockTime(client: Client, block: bigint): Promise<number | null> {
+  const hit = blockTimes.get(block);
+  if (hit !== undefined) return hit;
+  try {
+    const t = Number((await client.getBlock({ blockNumber: block })).timestamp);
+    // Map iterates in insertion order: drop the oldest entries instead of growing without bound.
+    while (blockTimes.size >= MAX_CACHED_BLOCKS) {
+      const oldest = blockTimes.keys().next();
+      if (oldest.done) break;
+      blockTimes.delete(oldest.value);
+    }
+    blockTimes.set(block, t);
+    return t;
+  } catch {
+    return null;
+  }
+}
+
 /** Every pool log from `fromBlock` to the head, newest first. One eth_getLogs per event type. */
 export async function loadPoolEvents(client: Client, pool: Address, fromBlock = 0n): Promise<PoolEvent[]> {
   const common = { address: pool, fromBlock, toBlock: "latest" as const };
@@ -37,9 +63,7 @@ export async function loadPoolEvents(client: Client, pool: Address, fromBlock = 
   ]);
   const blocks = [...new Set([...swaps, ...mints, ...burns].map((l) => l.blockNumber))].filter((b) => b !== null) as bigint[];
   const times = new Map<bigint, number | null>();
-  await Promise.all(blocks.map(async (b) => {
-    try { times.set(b, Number((await client.getBlock({ blockNumber: b })).timestamp)); } catch { times.set(b, null); }
-  }));
+  await Promise.all(blocks.map(async (b) => { times.set(b, await blockTime(client, b)); }));
   const time = (b: bigint | null) => (b === null ? null : times.get(b) ?? null);
   const events: PoolEvent[] = [
     ...swaps.map((l): PoolEvent => ({
@@ -62,7 +86,7 @@ export async function loadPoolEvents(client: Client, pool: Address, fromBlock = 
 }
 
 /** Which of the two tokens was sold; null for a mint/burn or an unknown address. */
-export function tokenInOf(e: PoolEvent, tokens: [TokenInfo, TokenInfo], token0?: string): TokenInfo | null {
+export function tokenInOf(e: PoolEvent, tokens: [TokenInfo, TokenInfo]): TokenInfo | null {
   if (e.kind !== "swap" || !e.tokenIn) return null;
   return tokens.find((t) => t.address.toLowerCase() === e.tokenIn!.toLowerCase()) ?? null;
 }
@@ -76,7 +100,7 @@ export function orderedTokens(tokens: [TokenInfo, TokenInfo], token0?: string): 
 export function eventText(e: PoolEvent, tokens: [TokenInfo, TokenInfo], token0?: string): string {
   const [a, b] = orderedTokens(tokens, token0);
   if (e.kind === "swap") {
-    const inn = tokenInOf(e, tokens, token0);
+    const inn = tokenInOf(e, tokens);
     const out = inn && inn.address === a.address ? b : a;
     return `${formatUnits(e.amountIn ?? 0n, inn?.decimals ?? 18)} ${inn?.symbol ?? "?"} → ${formatUnits(e.amountOut ?? 0n, out.decimals)} ${out.symbol}`;
   }

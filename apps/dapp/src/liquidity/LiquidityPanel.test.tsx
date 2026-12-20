@@ -29,7 +29,8 @@ describe("LiquidityPanel", () => {
 
   it("approves BOTH tokens for the exact amounts and gates Add behind it", () => {
     const onApprove = vi.fn(), onAdd = vi.fn();
-    render(<LiquidityPanel {...base} allowanceA={0n} allowanceB={5000n} onApprove={onApprove} onAdd={onAdd} phase="idle" />);
+    // 14B-55: balances must be known too — an unread balance is no longer "enough".
+    render(<LiquidityPanel {...base} balanceA={9999n} balanceB={9999n} allowanceA={0n} allowanceB={5000n} onApprove={onApprove} onAdd={onAdd} phase="idle" />);
     type("10");
     expect(screen.getByRole("button", { name: /thêm thanh khoản/i })).toBeDisabled();
     fireEvent.click(screen.getByRole("button", { name: /approve token cho pool/i }));
@@ -38,10 +39,30 @@ describe("LiquidityPanel", () => {
   });
 
   it("does not need a new approve when both allowances already cover the amounts", () => {
-    render(<LiquidityPanel {...base} allowanceA={10n} allowanceB={20n} phase="idle" />);
+    render(<LiquidityPanel {...base} balanceA={9999n} balanceB={9999n} allowanceA={10n} allowanceB={20n} phase="idle" />);
     type("10");
     expect(screen.queryByRole("button", { name: /approve/i })).toBeNull();
     expect(screen.getByRole("button", { name: /thêm thanh khoản/i })).not.toBeDisabled();
+  });
+
+  it("14B-55: offers nothing until the owner's balances AND allowances have been read", () => {
+    const onAdd = vi.fn();
+    render(<LiquidityPanel {...base} onAdd={onAdd} phase="idle" />); // pool data is known, owner data is not
+    type("10");
+    expect(screen.getByRole("button", { name: /thêm thanh khoản/i })).toBeDisabled();
+    expect(onAdd).not.toHaveBeenCalled();
+  });
+
+  it("14B-54: offers nothing while the pool's token0 is unknown (the pair order would be a guess)", () => {
+    const onAdd = vi.fn(), onRemove = vi.fn();
+    render(<LiquidityPanel {...base} orderReady={false} onAdd={onAdd} onRemove={onRemove} phase="idle" />);
+    expect(screen.getByTestId("lp-loading")).toBeInTheDocument();
+    type("10");
+    expect(screen.queryByTestId("add-quote")).toBeNull();
+    expect(screen.getByRole("button", { name: /thêm thanh khoản/i })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /^Rút 100% LP$/ })).toBeDisabled();
+    expect(onAdd).not.toHaveBeenCalled();
+    expect(onRemove).not.toHaveBeenCalled();
   });
 
   it("blocks add when the owner balance is too low", () => {

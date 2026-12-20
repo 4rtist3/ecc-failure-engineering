@@ -72,4 +72,12 @@ describe("poolMath (mirrors PoolMath.sol, display only)", () => {
     expect(fixed(1.2345678, 4)).toBe("1.2346");
     expect(fixed(Number.NaN)).toBe("0");
   });
+
+  it("14B-53: fixed() trims only the FRACTION — never the zeros of the integer part", () => {
+    expect(fixed(1000, 0)).toBe("1000");
+    expect(fixed(20, 0)).toBe("20");
+    expect(fixed(100, 4)).toBe("100");
+    expect(fixed(1.5, 4)).toBe("1.5");
+    expect(fixed(0.000001, 6)).toBe("0.000001");
+  });
 });

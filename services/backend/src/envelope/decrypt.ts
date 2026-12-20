@@ -35,8 +35,12 @@ interface ParsedEnvelope {
 
 const no = (reason: EnvelopeRejectReason): { ok: false; reason: EnvelopeRejectReason } => ({ ok: false, reason });
 
-/** Decode exactly `len` bytes of base64url into a bigint, or null for any other length. */
+/** Decode exactly `len` bytes of base64url into a bigint, or null for any other length or a non-base64url string.
+ * Node's decoder silently drops characters outside the alphabet, so a 32-byte result could otherwise come from a
+ * string that is not canonical base64url — and the point this feeds (isOnP256) must see the same bytes jose will
+ * rebuild from the header (14B-114). */
 function coord(s: string, len: number): bigint | null {
+  if (!B64URL.test(s)) return null;
   const b = Buffer.from(s, "base64url");
   return b.length === len ? BigInt(`0x${b.toString("hex")}`) : null;
 }

@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import { PRUNE_AFTER_SECS, pruneRejectedOrders } from "../src/db/prune.js";
 import { submitOrder } from "../src/orders/service.js";
 import { backendFixture } from "./helpers/backend.js";
-import { approveRouter, makeOrder, seal } from "./helpers/orders.js";
+import { ACCOUNT4_PK, approveRouter, makeOrder, OTHER_PK, OWNER_PK, seal } from "./helpers/orders.js";
 
 let fx: Awaited<ReturnType<typeof backendFixture>>;
 beforeEach(async () => {
@@ -13,8 +13,12 @@ afterEach(async () => {
   await fx.db.close();
 });
 const n = async (table: string) => (await fx.db.pool.query(`SELECT count(*)::int AS n FROM ${table}`)).rows[0].n;
-/** Distinct amounts ⇒ distinct orderHash (the nonce is still 0 on chain, nothing is relayed here). */
-const submitDistinct = (i: number) => fx.submit({ amountIn: (BigInt(i + 1) * 10n ** 18n).toString() });
+/**
+ * Distinct amounts ⇒ distinct orderHash, and one owner per order: only one live order may hold an order nonce at a
+ * time (advanceReceived rejects a second one), and every owner still sits at nonce 0 because nothing is relayed here.
+ */
+const OWNERS = [OWNER_PK, OTHER_PK, ACCOUNT4_PK];
+const submitDistinct = (i: number) => fx.submit({ amountIn: (BigInt(i + 1) * 10n ** 18n).toString() }, OWNERS[i % OWNERS.length]);
 const rejectAndAge = (hash: string, days: number) =>
   fx.db.pool.query(
     "UPDATE orders SET status = 'rejected', reason = 'test', updated_at = now() - ($2::int * interval '1 day') WHERE order_hash = $1",

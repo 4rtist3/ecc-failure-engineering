@@ -52,6 +52,9 @@ export function resolveRecipient(input: string, owner: Hex): { ok: true; recipie
   const v = input.trim();
   if (!v) return { ok: true, recipient: owner };
   if (!isAddress(v, { strict: false })) return { ok: false, error: "Địa chỉ người nhận không hợp lệ" };
+  // 14B-61: isAddress(..., {strict:false}) accepts 0x000…0, but the backend rejects it unconditionally
+  // (orders/validate.ts: `zero_recipient`), so signing one would burn a signature on an order that can never run.
+  if (/^0x0{40}$/i.test(v)) return { ok: false, error: "Địa chỉ người nhận không được là 0x000…000 — backend luôn từ chối" };
   return { ok: true, recipient: getAddress(v) as Hex };
 }
 

@@ -6,6 +6,7 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "cli": "tsx src/cli/main.ts",
+    "rotate-receiver-key": "tsx src/cli/rotate-receiver-key.ts",
     "api": "tsx src/main/api.ts",
     "relayer": "tsx src/main/relayer.ts",
     "indexer": "tsx src/main/indexer.ts"

@@ -19,7 +19,7 @@ import { orderDomain, orderTypes } from "../src/orders/validate.js";
 import { viemRelayRpc } from "../src/relayer/rpc.js";
 import { runOnce } from "../src/relayer/worker.js";
 import { freshDb } from "./helpers/db.js";
-import { approveRouter, makeOrder, OWNER_PK, RELAYER_PK, seal } from "./helpers/orders.js";
+import { ACCOUNT4_PK, ACCOUNT5_PK, approveRouter, makeOrder, OTHER_PK, OWNER_PK, RELAYER_PK, seal } from "./helpers/orders.js";
 import { publicKeyOf } from "./helpers/receiverKeys.js";
 
 const b64 = (b: Uint8Array | string) => Buffer.from(b).toString("base64url");
@@ -171,10 +171,14 @@ describe("live faults on the running backend (fault profiles vs fixed)", () => {
     const fUrl = await fixed.app.listen({ host: "127.0.0.1", port: 0 });
     await approveRouter(vuln.cfg, OWNER_PK);
 
-    // Submit 4 orders via the CLI against the E_nonce_bias deployment; inspect the stored signatures.
+    // Submit 4 orders via the CLI against the E_nonce_bias deployment; inspect the stored signatures. One order per
+    // owner: only one live order may hold an order nonce at a time (advanceReceived rejects a second one) and every
+    // account still sits at nonce 0 here, because nothing is relayed. The recovered k uses that order's own key.
     const acct = privateKeyToAccount(OWNER_PK);
+    const owners: Hex[] = [OWNER_PK, OTHER_PK, ACCOUNT4_PK, ACCOUNT5_PK];
     for (let i = 0; i < 4; i++) {
-      const res = await cliSubmit({ apiUrl: vUrl, rpcUrl: vuln.cfg.rpcUrl, privateKey: OWNER_PK, from: "LBA", amount: `${i + 1}` });
+      const pk = owners[i];
+      const res = await cliSubmit({ apiUrl: vUrl, rpcUrl: vuln.cfg.rpcUrl, privateKey: pk, from: "LBA", amount: `${i + 1}` });
       expect(res.status).toBe("validated");
       const row = (await vuln.db.pool.query("SELECT payload FROM orders WHERE order_hash = $1", [res.orderHash])).rows[0];
       const { order, signature } = row.payload as { order: Record<string, string>; signature: Hex };
@@ -183,7 +187,7 @@ describe("live faults on the running backend (fault profiles vs fixed)", () => {
       );
       const digest = hashTypedData({ domain: orderDomain(vuln.cfg), types: orderTypes, primaryType: "SwapOrder", message: message as any });
       const { r, s } = parseSignature(signature);
-      const k = (((BigInt(digest) + BigInt(r) * BigInt(OWNER_PK)) * invN(BigInt(s))) % SECP256K1_N + SECP256K1_N) % SECP256K1_N;
+      const k = (((BigInt(digest) + BigInt(r) * BigInt(pk)) * invN(BigInt(s))) % SECP256K1_N + SECP256K1_N) % SECP256K1_N;
       const kSmall = k < SECP256K1_N - k ? k : SECP256K1_N - k;
       expect(kSmall).toBeLessThan(2n ** 248n); // 8 MSBs are zero — Track E lattice input
     }

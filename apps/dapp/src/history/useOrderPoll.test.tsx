@@ -22,7 +22,8 @@ describe("useOrderPoll (UI05/UI06)", () => {
     const calls = fetchMock.mock.calls.length;
     await act(async () => { await new Promise((r) => setTimeout(r, 40)); });
     expect(fetchMock.mock.calls.length).toBe(calls); // stopped after terminal
-    expect(fetchMock).toHaveBeenLastCalledWith(`http://api/orders/${H}`);
+    // 14B-50: the poller now hands fetchOrder an AbortSignal, so the request carries a second argument.
+    expect(fetchMock).toHaveBeenLastCalledWith(`http://api/orders/${H}`, expect.objectContaining({ signal: expect.any(AbortSignal) }));
   });
 
   it("keeps the last known status and flags offline when the backend is down", async () => {
@@ -94,7 +95,7 @@ describe("useOrderPoll (UI05/UI06)", () => {
       ({ hash }: { hash: string }) => useOrderPoll(hash, "http://api", { baseMs: 1, maxMs: 2, maxAttempts: 2 }),
       { initialProps: { hash: H } as { hash: string } },
     );
-    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith(`http://api/orders/${H}`));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith(`http://api/orders/${H}`, expect.objectContaining({ signal: expect.any(AbortSignal) })));
     let late!: Promise<void>;
     await act(async () => { late = result.current.refresh(); }); // a manual refresh for A, still in flight
 
@@ -120,5 +121,16 @@ describe("useOrderPoll (UI05/UI06)", () => {
     await waitFor(() => expect(result.current.status).toBe("confirmed"));
     expect(result.current.txHash).toBeNull();
     expect(result.current.offline).toBe(false);
+  });
+
+  it("14B-50: unmounting cancels the pending backoff — no extra GET for a hash nobody watches any more", async () => {
+    const fetchMock = vi.fn(async () => res("submitted")); // never terminal: the poller sleeps between reads
+    vi.stubGlobal("fetch", fetchMock);
+    const { unmount } = renderHook(() => useOrderPoll(H, "http://api", { baseMs: 30, maxMs: 30, maxAttempts: 50 }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    unmount();
+    await act(async () => { await new Promise((r) => setTimeout(r, 200)); });
+    // The old code left the sleep running: when it fired, the generator read the order one more time.
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 });

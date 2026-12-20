@@ -27,6 +27,16 @@ export function poolOrder<T extends { address: string }>(token0: string | undefi
   return token0.toLowerCase() === tokens[0].address.toLowerCase() ? tokens : [tokens[1], tokens[0]];
 }
 
+/**
+ * Same order, but null while token0 has not been read. A caller that APPROVES, ADDS or REMOVES must not act on
+ * the guessed A/B order: the amounts it would approve belong to the wrong token (14B-54). Display-only callers
+ * keep using `poolOrder`.
+ */
+export function poolOrderStrict<T extends { address: string }>(token0: string | undefined, tokens: [T, T]): [T, T] | null {
+  if (!token0) return null;
+  return poolOrder(token0, tokens);
+}
+
 export function addArgs(amount0: bigint, amount1: bigint, to: Hex, deadline: bigint, slippageBps = LP_SLIPPAGE_BPS) {
   return [amount0, amount1, minAmountOut(amount0, slippageBps), minAmountOut(amount1, slippageBps), to, deadline] as const;
 }
@@ -39,4 +49,10 @@ export function removeArgs(lp: bigint, reserve0: bigint, reserve1: bigint, total
 export function lpShareBps(lpBalance: bigint, totalLp: bigint): number {
   if (totalLp === 0n) return 0;
   return Number((lpBalance * 10_000n) / totalLp);
+}
+
+/** Share of the pool in percent with 2 decimals. The bps integer must NOT be divided and printed as an integer:
+ *  a 0.99 % position used to render as "0% pool" while my-lp was clearly non-zero (14B-56). */
+export function sharePercent(lpBalance: bigint, totalLp: bigint): string {
+  return (lpShareBps(lpBalance, totalLp) / 100).toLocaleString("vi-VN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }

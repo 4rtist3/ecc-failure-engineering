@@ -33,7 +33,8 @@ describe("config, quote, health", () => {
     const r = await app.inject({ method: "GET", url: `/quote?tokenIn=${cfg.tokenA.address}&amountIn=${amount}` });
     expect(r.statusCode).toBe(200);
     expect(r.json().amountOut).toBe(quote(amount, BigInt(r0), BigInt(r1)).toString());
-    expect(r.json().fee).toBe("3/1000");
+    // The response carries no hard-coded pool fee (14B-109): only what was read from the pool at this block.
+    expect(r.json().fee).toBeUndefined();
     expect(typeof r.json().blockNumber).toBe("string");
   });
 

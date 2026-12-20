@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Hex } from "viem";
 import { useSession } from "../auth/useSession.js";
 import { fetchOrder, fetchOrders, shortHex, type OrderSummary } from "../lib/history.js";
@@ -20,6 +20,8 @@ export function OrderHistory({ owner, baseUrl, refreshKey, pollMs = 5000 }: Orde
   const [state, setState] = useState<State>({ loading: true });
   const { token } = useSession(); // refetch right after login/logout
   const [selected, setSelected] = useState<OrderSummary | null>(null);
+  const pickSeq = useRef(0);
+  const pickCtrl = useRef<AbortController | null>(null);
 
   useEffect(() => {
     const ctrl = new AbortController();
@@ -39,9 +41,16 @@ export function OrderHistory({ owner, baseUrl, refreshKey, pollMs = 5000 }: Orde
   }, [owner, baseUrl, refreshKey, pollMs, token]);
 
   async function pick(o: OrderSummary) {
+    // 14B-58: click A, then B quickly — if A's GET resolves last it must NOT overwrite B's details. The sequence
+    // number (and the aborted request) makes the last click the only one allowed to write.
+    pickCtrl.current?.abort();
+    const ctrl = new AbortController();
+    pickCtrl.current = ctrl;
+    const mine = ++pickSeq.current;
     setSelected(o);
     try {
-      setSelected(await fetchOrder(baseUrl, o.orderHash));
+      const detail = await fetchOrder(baseUrl, o.orderHash, ctrl.signal);
+      if (mine === pickSeq.current) setSelected(detail);
     } catch {
       /* keep the list row; details stay as-is */
     }

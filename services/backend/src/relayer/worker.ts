@@ -74,7 +74,9 @@ export async function runOnce(deps: WorkerDeps): Promise<"idle" | "submitted" | 
   if (deps.crashAt === "after_claim") crash();
   const row = await getOrderById(db, job.orderId);
   if (!row || row.status !== "validated") {
-    await complete(db, job.id);
+    // complete/fail return false when this worker no longer holds the lease (it expired and another worker
+    // re-claimed the job): the job is then left to its new owner, which is exactly what must happen.
+    await complete(db, job.id, deps.workerId);
     return "idle";
   }
   const existing = await db.query(
@@ -88,11 +90,11 @@ export async function runOnce(deps: WorkerDeps): Promise<"idle" | "submitted" | 
       // settles it from chain facts (receipt, fee-bumped replacement, or `dropped`) — instead of calling
       // it `rejected` while the swap can still land, and instead of leaking the gas nonce the attempt holds.
       await transition(db, row.id, ["validated"], "pending_unknown", "relay retries exhausted after a signed attempt; settled from the chain");
-      await complete(db, job.id);
+      await complete(db, job.id, deps.workerId);
       return "pending_unknown";
     }
     await transition(db, row.id, ["validated"], "rejected", `relay retries exhausted (${job.retries})`);
-    await fail(db, job.id, "retries exhausted");
+    await fail(db, job.id, "retries exhausted", deps.workerId);
     return "rejected";
   }
   const { order, signature } = toSignedOrder(row.payload);
@@ -105,7 +107,7 @@ export async function runOnce(deps: WorkerDeps): Promise<"idle" | "submitted" | 
     const sim = await rpc.simulate(order, signature);
     if (!sim.ok) {
       await transition(db, row.id, ["validated"], "rejected", `simulation: ${sim.reason}`);
-      await fail(db, job.id, sim.reason);
+      await fail(db, job.id, sim.reason, deps.workerId);
       return "rejected";
     }
     const gasNonce = await allocateGasNonce(deps);
@@ -131,11 +133,11 @@ export async function runOnce(deps: WorkerDeps): Promise<"idle" | "submitted" | 
     await rpc.sendRawTransaction(raw);
   } catch {
     await transition(db, row.id, ["validated"], "pending_unknown", "broadcast outcome unknown");
-    await complete(db, job.id);
+    await complete(db, job.id, deps.workerId);
     return "pending_unknown";
   }
   await db.query("UPDATE transaction_attempts SET status = 'broadcast' WHERE tx_hash = $1", [hash]);
   await transition(db, row.id, ["validated"], "submitted");
-  await complete(db, job.id);
+  await complete(db, job.id, deps.workerId);
   return "submitted";
 }

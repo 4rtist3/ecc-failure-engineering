@@ -77,7 +77,9 @@ export async function rotate(db: Db, secretsDir: string, now: Date, overlapMs: n
   return { newKid: kid, retiringKid: old.rows[0]?.kid ?? null };
 }
 
-export async function activeReceiverKey(db: Db, now: Date): Promise<{ kid: string; jwk: JWK; validUntil: string } | null> {
+/** `validUntil` is null when the row has no `retire_after`: GET /receiver-key must be able to say "no known end"
+ * instead of promising a string and returning null (14B-48). */
+export async function activeReceiverKey(db: Db, now: Date): Promise<{ kid: string; jwk: JWK; validUntil: string | null } | null> {
   const r = await db.query(
     `SELECT kid, public_material, retire_after FROM key_metadata
      WHERE purpose = $1 AND status = 'active' AND valid_from <= $2 AND (retire_after IS NULL OR retire_after > $2)`,

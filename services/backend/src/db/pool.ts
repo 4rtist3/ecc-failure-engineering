@@ -24,7 +24,8 @@ export async function withTransaction<T>(db: Db, fn: (tx: pg.PoolClient) => Prom
     await client.query("COMMIT");
     return out;
   } catch (err) {
-    await client.query("ROLLBACK");
+    // A dropped connection rejects ROLLBACK too: the caller must still see the original error, not that one.
+    await client.query("ROLLBACK").catch(() => {});
     throw err;
   } finally {
     if (owned) client.release();

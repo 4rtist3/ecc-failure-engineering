@@ -2,8 +2,9 @@
 // first, and the policy is conservative (fail safe): when a key or value looks sensitive, it is redacted.
 export const REDACTED = "[REDACTED]";
 
-// Key names (case-insensitive substrings) whose values are never logged.
-const SECRET_KEY = /(secret|passw|passwd|pwd|token|jwt|bearer|authori[sz]ation|cookie|credential|private|priv_?key|mnemonic|seed|signing|api[-_]?key|(^|[-_.])key$|[-_]key([-_]|$)|^d$)/i;
+// Key names (case-insensitive substrings) whose values are never logged. `raw_tx`/`rawTx`, `serializedTransaction`
+// and `signedTransaction` are a signed transaction: whoever holds one can broadcast it (14B-113).
+const SECRET_KEY = /(secret|passw|passwd|pwd|token|jwt|bearer|authori[sz]ation|cookie|credential|private|priv_?key|mnemonic|seed|signing|api[-_]?key|(^|[-_.])key$|[-_]key([-_]|$)|^d$|raw_?tx|seriali[sz]ed_?transaction|signed_?transaction)/i;
 
 // camelCase names (case-sensitive): relayerKey, accessKey, encKey, dbPass, signerSecret, ...
 const SECRET_CAMEL = /[a-z0-9](Key|Secret|Token|Password|Passwd|Pass|Pwd|Jwt)([A-Z0-9]|$)/;
@@ -14,6 +15,7 @@ const VALUE_PATTERNS: [RegExp, string][] = [
   [/\b(Bearer|Basic)\s+[A-Za-z0-9._~+\/=-]+/gi, `$1 ${REDACTED}`],
   [/\beyJ[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]+\.?[A-Za-z0-9_-]*/g, REDACTED], // JWT-shaped
   [/\b(0x)?[0-9a-fA-F]{64}\b/g, REDACTED], // 32-byte hex: could be a private key, never a safe default
+  [/\b0x[0-9a-fA-F]{120,}\b/g, REDACTED], // a serialized transaction: 32-byte words inside it never touch a word boundary
   [/(\b[a-z][a-z0-9+.-]*:\/\/[^\s:@\/]+:)[^\s@\/]+@/gi, `$1${REDACTED}@`], // URL userinfo password
 ];
 

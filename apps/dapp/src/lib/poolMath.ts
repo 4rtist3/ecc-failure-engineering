@@ -26,7 +26,9 @@ export function priceImpactPct(amountIn: bigint, reserveIn: bigint): number {
  *  (rOut / 10^decOut) / (rIn / 10^decIn) = rOut/rIn × 10^(decIn − decOut). */
 export function spotPrice(reserveIn: bigint, reserveOut: bigint, decIn: number, decOut: number): number {
   if (reserveIn <= 0n || reserveOut <= 0n) return 0;
-  const scaled = (reserveOut * 10n ** 36n) / reserveIn; // rOut/rIn × 1e36, exact to 36 digits
+  // The bigint quotient is exact, but Number() keeps only ~16 significant digits, so the result is a DISPLAY
+  // price accurate to ~1e-16 relative — never "exact to 36 digits" (14B-52). Nothing here feeds a transfer.
+  const scaled = (reserveOut * 10n ** 36n) / reserveIn;
   return Number(scaled) / 1e36 * 10 ** (decIn - decOut);
 }
 
@@ -49,5 +51,7 @@ export function curvePoints(r0: bigint, r1: bigint, n = 60): XY[] {
 
 /** "1.234567" — at most `digits` decimals, "." as the separator (for the chart, which is not locale-formatted). */
 export function fixed(v: number, digits = 4): string {
-  return Number.isFinite(v) ? v.toFixed(Math.min(digits, 8)).replace(/\.?0+$/, "") : "0";
+  // Only the FRACTION's trailing zeros may be trimmed: with digits === 0 there is no "." to anchor on, and a
+  // bare /\.?0+$/ then eats the zeros of the integer part (fixed(1000, 0) → "1") (14B-53).
+  return Number.isFinite(v) ? v.toFixed(Math.min(digits, 8)).replace(/(\.\d*?)0+$/, "$1").replace(/\.$/, "") : "0";
 }

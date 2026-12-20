@@ -6,7 +6,7 @@ import { fixed } from "../lib/poolMath.js";
 import { Card, Skeleton } from "../ui.js";
 import { usePoolFeed } from "./usePoolFeed.js";
 
-export interface PoolTradesProps { config: AppConfig; /** test seam */ loadFeed?: (pool: Hex) => Promise<import("../lib/poolEvents.js").PoolEvent[]>; limit?: number }
+export interface PoolTradesProps { config: AppConfig; /** test seam */ loadFeed?: (pool: Hex, fromBlock: bigint) => Promise<import("../lib/poolEvents.js").PoolEvent[]>; limit?: number }
 
 const hhmmss = (t: number) => new Date(t * 1000).toISOString().slice(11, 19);
 
@@ -26,7 +26,7 @@ export function PoolTrades({ config, loadFeed, limit = 30 }: PoolTradesProps) {
       {feed.kind === "ready" && swaps.length > 0 && (
         <div className="trades" data-testid="pool-trades">
           {swaps.map((e) => {
-            const inn = tokenInOf(e, tokens, undefined);
+            const inn = tokenInOf(e, tokens);
             const isSellA = !!inn && inn.address.toLowerCase() === config.tokenA.address.toLowerCase();
             const outTok = isSellA ? config.tokenB : config.tokenA;
             const price = e.amountIn && e.amountOut ? Number(formatUnits(e.amountOut, outTok.decimals)) / Number(formatUnits(e.amountIn, inn?.decimals ?? 18)) : 0;

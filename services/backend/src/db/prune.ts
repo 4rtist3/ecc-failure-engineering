@@ -25,14 +25,15 @@ export async function pruneRejectedOrders(db: Db, opts: { olderThanSecs?: number
   const olderThanSecs = opts.olderThanSecs ?? PRUNE_AFTER_SECS;
   const batch = opts.batch ?? PRUNE_BATCH;
   return withTransaction(db, async (tx) => {
+    // bigint ids stay the text Postgres returns: Number() would round an id above 2^53 and delete the wrong rows.
     const ids = (
       await tx.query(
-        `SELECT id FROM orders
+        `SELECT id::bigint::text AS id FROM orders
           WHERE status = 'rejected' AND updated_at < now() - ($1::int * interval '1 second')
           ORDER BY id LIMIT $2 FOR UPDATE`,
         [olderThanSecs, batch],
       )
-    ).rows.map((r) => Number(r.id));
+    ).rows.map((r) => r.id as string);
     if (ids.length === 0) return 0;
     await tx.query("DELETE FROM transaction_attempts WHERE order_id = ANY($1::bigint[])", [ids]);
     await tx.query("DELETE FROM relay_jobs WHERE order_id = ANY($1::bigint[])", [ids]);
