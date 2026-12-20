@@ -2,6 +2,9 @@
 
 If r1 == r2 the nonce is shared, so s1 − s2 = k^{-1}(h1 − h2) gives k, then d = (s1·k − h1)/r1.
 Returns None when the nonces differ (r1 != r2) or the system is degenerate (s1 == s2).
+
+Hàm không nhận Q nên KHÔNG tự kiểm d·G == Q: caller phải kiểm (khác `pohlig_hellman.solve`, vốn kiểm
+kết quả CRT trước khi trả về).
 """
 
 from lab.common.ec import Curve

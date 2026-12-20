@@ -142,7 +142,7 @@ def main() -> None:
     ap.add_argument("--bits", default="16,20,24,28,32")
     ap.add_argument("--seed", type=int, default=2026)
     args = ap.parse_args()
-    out = build_toy_curves([int(b) for b in args.bits.split(",")], args.seed)
+    out = build_toy_curves([int(b.strip()) for b in args.bits.split(",")], args.seed)
     D1_PATH.parent.mkdir(parents=True, exist_ok=True)
     D1_PATH.write_text(json.dumps(out, indent=2) + "\n")
     print(f"wrote {len(out['curves'])} curves to {D1_PATH}")

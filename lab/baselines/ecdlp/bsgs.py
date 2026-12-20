@@ -1,4 +1,8 @@
-"""Baby-step giant-step for ECDLP in a group of order n. Returns (d, group_ops)."""
+"""Baby-step giant-step for ECDLP in a group of order n. Returns (d, group_ops).
+
+`group_ops` chỉ đếm các phép cộng dựng bảng và bước lớn; phép `mul` dựng bước lớn (`m·G`) không được tính.
+`d` được trả về mà không kiểm lại `d·G == Q` (khác `pollard_rho`, vốn có kiểm).
+"""
 
 from math import isqrt
 
