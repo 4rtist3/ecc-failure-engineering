@@ -18,7 +18,8 @@ from pathlib import Path
 from lab.cve.reproductions import default_runner
 
 VULN_VERSION = "45.0.0"   # < 46.0.5, vulnerable
-FIXED_VERSION = "46.0.5"
+# Không có hằng FIXED_VERSION ở đây: module này không dựng bản đã vá, control của nó là cặp receiver
+# Track-D trong tiến trình (`_class_demo`).
 
 _PROBE = (
     "import json\n"

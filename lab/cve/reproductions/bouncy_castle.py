@@ -5,6 +5,7 @@ vulnerable 1.50 and the fixed 1.51 as a before/after. interpret() decides on the
 run: the off-curve point was accepted by the ECDH agreement.
 """
 
+import hashlib
 import json
 from pathlib import Path
 
@@ -14,6 +15,13 @@ _ASSET = Path(__file__).parent / "assets" / "BcInvalidCurve.java"
 VULN_VERSION = "1.50"
 FIXED_VERSION = "1.51"
 _MAVEN = "https://repo1.maven.org/maven2/org/bouncycastle/bcprov-jdk15on"
+#: SHA-256 của hai jar bcprov-jdk15on được ghim ở đây (Maven Central; đối chiếu với `.sha1` chính thức của
+#: repo và với một mirror độc lập). Jar này được biên dịch rồi chạy bằng JDK, nên nó là artifact từ xa duy
+#: nhất của harness CVE không có integrity nào khác ngoài `curl -f`.
+_JAR_SHA256 = {
+    "1.50": "115b14a02b91fb03cb1866d6b311d33cd5518a9d8524dd63a14f19571e420404",
+    "1.51": "8748f0ec73895f7f18c1a9c13cf754fddddf0451cf472463ef02f93c3e7a7de7",
+}
 
 
 def interpret(observed: dict) -> bool:
@@ -33,6 +41,13 @@ def _run_version(workdir: Path, version: str, runner, raw_log_dir: Path | None =
     jar = _jar(workdir, version, runner)
     if not jar.exists() or jar.stat().st_size == 0:
         return {"error": "jar download failed", "version": version}
+    # Không biên dịch hay chạy một jar chưa được xác thực: khoá SHA-256 ở trên là phép kiểm toàn vẹn duy nhất
+    # trước khi `javac`/`java` thực thi nó.
+    digest = hashlib.sha256(jar.read_bytes()).hexdigest()
+    expected = _JAR_SHA256.get(version)
+    if expected is None or digest != expected:
+        return {"error": "jar checksum mismatch", "version": version,
+                "reason": f"sha256 {digest} does not match the pinned {expected}"}
     sep = ":"
     comp = runner(["javac", "-cp", str(jar), "-d", str(workdir), str(workdir / "BcInvalidCurve.java")])
     if getattr(comp, "returncode", 1) != 0:
@@ -55,6 +70,11 @@ def attempt(workdir: Path, runner=default_runner, raw_log_dir: Path | None = Non
             return {"tier": "real_build", "component": "bouncycastle", "version": VULN_VERSION,
                     "error": vuln["error"], "reason": vuln.get("reason", "")}
         fixed = _run_version(workdir, FIXED_VERSION, runner, raw_log_dir)
+        if fixed.get("error"):
+            # Control hỏng thì không có phép đối chiếu trước/sau: trả attempt lỗi như phía vulnerable, thay vì
+            # ghi `control_fixed` mang "error" vào một dossier tuyên bố `reproduced`.
+            return {"tier": "real_build", "component": "bouncycastle", "version": VULN_VERSION,
+                    "error": fixed["error"], "reason": fixed.get("reason", "")}
         logs = sorted(str(p) for p in raw_log_dir.glob("bcprov-*.stdout.json")) if raw_log_dir else []
         return {"tier": "real_build", "component": "bouncycastle", "version": VULN_VERSION,
                 "observed": vuln, "control_fixed": fixed, "ok": interpret(vuln), "raw_logs": logs}

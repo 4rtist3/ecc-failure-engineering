@@ -9,6 +9,9 @@ from pathlib import Path
 
 
 def default_runner(cmd: list[str], cwd: Path | None = None, env: dict | None = None, timeout: int = 600):
+    # Giải mã UTF-8 cố định: với text=True không encoding, stdout của JDK/npm được giải theo locale của
+    # container, nên một byte ngoài locale ném UnicodeDecodeError ngay trong reproduction.
     return subprocess.run(
-        cmd, cwd=str(cwd) if cwd else None, env=env, capture_output=True, text=True, timeout=timeout
+        cmd, cwd=str(cwd) if cwd else None, env=env, capture_output=True, text=True,
+        encoding="utf-8", errors="replace", timeout=timeout
     )
