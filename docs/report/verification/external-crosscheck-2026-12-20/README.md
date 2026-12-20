@@ -32,6 +32,20 @@ chỉ `verified_match` và `wrong_key`) nên bản trước khi sửa ghi đư�
 bản đã sửa ghi được — bản ấy được ghi vào cây làm việc lúc 03:49:34, tức 12 giây trước khi E05 bắt đầu
 (`generated_at_utc` 03:49:46Z).
 
+## Hai bản driver khác nhau đúng ở đâu (đo 20/12/2026)
+
+`scripts/tests/external_crosscheck_measured_2026-12-20.py` (388 dòng, sha256 `d72aa6f6…`, bản trước khi sửa) và
+`scripts/tests/external_crosscheck.py` (400 dòng, bản đang commit) khác nhau đúng ba chỗ, tổng cộng +14/−2 dòng
+(`diff` in ra đúng ba lệnh đổi `170a171,179`, `257c266,268`, `377c388,389`):
+
+| Chỗ | Bản đo đạc (388 dòng) | Bản đang commit (400 dòng) |
+|---|---|---|
+| Hàm `_as_text()` | không có | thêm 9 dòng ở dòng 171–179 (ngay trước `write_csv`) |
+| Nhánh `except subprocess.TimeoutExpired` | dòng 257: `returncode, stdout, stderr, timed_out = None, "", (exc.stderr or ""), True` | dòng 266–268: hai dòng chú thích + `returncode, stdout, stderr, timed_out = None, _as_text(exc.stdout), _as_text(exc.stderr), True` |
+| Ghi JSON | dòng 377: `text = json.dumps(doc, indent=2, ensure_ascii=False) + "\n"` | dòng 388–389: một dòng chú thích + `text = json.dumps(doc, indent=2, ensure_ascii=False, default=str) + "\n"` |
+
+Ngoài ba chỗ ấy `diff` không báo thêm dòng nào, nên hai tệp trùng nhau ở mọi phần còn lại.
+
 ## Giới hạn của bản driver đo đạc
 
 Bản trước khi sửa chỉ còn lại trên đĩa dưới hai ảnh chụp: 387 dòng lúc 03:10:42

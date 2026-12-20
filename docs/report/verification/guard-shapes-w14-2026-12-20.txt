@@ -1,0 +1,188 @@
+ĐO SÁU HÌNH DẠNG BỘ CANH THAM CHIẾU ĐÃ NỚI Ở ĐỢT 14 — ngày 2026-12-20
+=========================================================================
+
+Tệp này là bản ghi đo đạc thô của phép đo "sáu hình dạng" mà đợt 14 (commit `398d7df`) thêm vào
+`lab/tests/test_no_dangling_refs.py`, cộng hai hình dạng mà bộ canh vẫn cố ý không bắt. Nó KHÔNG dùng tiêu đề
+markdown, nên không được trích dẫn theo kiểu "mục N của tệp này".
+
+1. Cây đo, lệnh đã chạy, mã thoát
+   Cây đo: /home/ubuntu/learning/ecc-ra-w14, nhánh wave14-2026-12-20, HEAD
+   560ef815bd831cb0e6d9e30c94b8d8de11f725d5 (commit S4 của đợt); `git status --porcelain` rỗng trước và sau lần đo.
+   Ở thời điểm đo tệp log này chưa được commit, mà bộ canh đọc cả tệp chưa track, nên nó được chuyển ra ngoài cây
+   trong lúc đo rồi sinh lại tại chỗ sau đó. Các tệp docs của đợt Z cũng được thêm SAU lần đo này, nên
+   "read files: 634" là số tệp của cây S4.
+   Lần đo lại trên cây đóng đợt nằm ở mục 12 của tệp log canh (do commit đóng đợt thêm vào).
+   Thời điểm UTC: 17:59:54Z → 17:59:59Z.
+   Lệnh đã chạy (nguyên văn; xuống dòng theo quy ước `+ ` ở phần 2):
+   $ sudo -n docker run --rm --init --user 1001:1001 -v "$PWD":/w -w /w -v /tmp/opencode:/tmp/opencode:ro
+       + ecclab/lab python /tmp/opencode/w14/measure-shapes-118.py
+   Mã thoát 0; stderr rỗng.
+   Script đo nằm ngoài repo; nguồn đầy đủ của nó được chép nguyên văn ở phần 3, nên ai kiểm lại chỉ cần dựng lại
+   đúng tệp ấy rồi chạy lại lệnh trên. Nó chỉ gọi hàm và biểu thức chính quy của chính bộ canh đã commit
+   (`lab/tests/test_no_dangling_refs.py`) và không sửa tệp nào.
+   sha256 của script đo: 10c8042e8702cf065193e26954141f93785e48198120b3274f6dab817da0aabc
+   sha256 của đầu ra thô: bec90f241aeb8e106f261025f5b5b6d4bfec74e71b26b820c239ebe1fbf61829
+   Bản đo trước đó (`measure-shapes.py`, hai dòng dài hơn 118 cột) cho đầu ra giống hệt từng byte với lần chạy
+   này (đã chạy lại cả hai trên chính cây này và so bằng `cmp`); `measure-shapes-118.py` chỉ khác ở chỗ hai dòng
+   ấy được xuống dòng sau `re.findall(`.
+
+2. Đầu ra thô (16 dòng, nguyên văn)
+   QUY ƯỚC: dòng nối tiếp bắt đầu bằng `+ ` và được thụt thêm 4 cột so với dòng bắt đầu của khối; nối lại = bỏ
+   phần thụt lề cùng dấu `+ ` rồi NỐI THẲNG vào dòng trước, vì dấu cách nằm sẵn ở cuối đoạn trên. Chỉ dòng dài
+   hơn 118 cột mới bị xuống dòng; phần thụt lề đầu dòng là của bản ghi này, không phải của đầu ra thô.
+   read files: 634  known names: 686
+   shape 1 (prefix khác hoa thường): 0
+   shape 2 (tham chiếu vắt qua một dòng): file-shaped 0, directory-shaped 0
+   shape 3 (tham chiếu hình thư mục): 21 (bỏ qua vì một tham chiếu tệp bắt đầu ở đó: 0)
+              file-shaped references: 144
+              missing verification refs: []
+   shape 4 (tên có ngày kèm tiền tố): prefixed 146 (giải được đúng tại tiền tố: 146), bare 35, fallback về tên trần 1
+   shape 5 (đuôi tệp): {'json': 11, 'txt': 171}; đuôi có chữ hoa: 0; tên chỉ bộ đuôi MỚI bắt được: {}
+              missing dated artifacts: []
+   shape 6 (khoá profile trong ngoặc kép): 253 lần xuất hiện, giá trị {'standard': 4, 'E_nonce_bias': 20, 'cycle': 
+       + 57, 'D_missing_validation': 40, 'fixed': 84, 'F_vulnerable_build': 17, 'G_weak_policy': 18, 'profile': 6, 
+       + 'fault_profile': 1, 'NEVER': 3, 'f': 1, 'pp': 1, 'PROBE_PROFILE': 1}; trúng phương án mới: 0
+              old-profile hits (mọi phương án): []
+   deleted-path hits: []
+   missing log sections: []
+   wrong mutation claims: []
+   harness shape (mutations, pdirs): (85, 11)
+   still blind: underscore-before-date 1, bare date 1
+
+3. Nguồn script đo (nguyên văn, 112 dòng; không dòng nào dài hơn 118 cột)
+   """Đo sáu hình dạng guard đã nới ở đợt 14 trên cây đang commit (script đo, KHÔNG commit).
+
+   In ra những gì từng hình dạng THẤY trên cây thật, để mục 8.21 của `docs/report/independent-review.md` nêu số đo
+   thay vì "không có báo cáo mới". Chạy trong image `ecclab/lab`, cây mount tại `/w`:
+
+       python /tmp/opencode/w14/measure-shapes-118.py
+
+   Bản này chỉ khác `measure-shapes.py` ở chỗ hai dòng dài hơn 118 cột đã được xuống dòng sau `re.findall(`,
+   để nguồn chép nguyên văn vào log đo không vượt 118 cột; không đổi biểu thức, không đổi cách đếm.
+   """
+   from __future__ import annotations
+
+   import collections
+   import re
+   import sys
+
+   sys.path.insert(0, "/w")
+
+   from lab.tests import test_no_dangling_refs as g  # noqa: E402
+
+   files = list(g._tracked_text_files())
+   known = g._existing_names()
+   print(f"read files: {len(files)}  known names: {len(known)}")
+
+   # ---- 1 + 2 + 3: tham chiếu tới thư mục log kiểm chứng --------------------------------------------
+   canon = "docs/report/verification/"
+   other_case = straddle_file = straddle_dir = 0
+   file_refs = dir_refs = dir_skipped = 0
+   for rel, text in files:
+       flat = "\n".join(line.lstrip("> \t") for line in text.splitlines())
+       for m in re.finditer(r"(?i:docs/report/verification/)", flat):
+           if m.group(0) != canon:
+               other_case += 1
+       starts = {m.start() for m in g.VERIFICATION_REF.finditer(flat)}
+       for m in g.VERIFICATION_REF.finditer(flat):
+           file_refs += 1
+           if "\n" in flat[m.start():m.end()]:
+               straddle_file += 1
+       for m in g.VERIFICATION_DIR.finditer(flat):
+           if m.start() in starts:
+               dir_skipped += 1
+               continue
+           dir_refs += 1
+           if "\n" in flat[m.start():m.end()]:
+               straddle_dir += 1
+   print(f"shape 1 (prefix khác hoa thường): {other_case}")
+   print(f"shape 2 (tham chiếu vắt qua một dòng): file-shaped {straddle_file}, directory-shaped {straddle_dir}")
+   print(f"shape 3 (tham chiếu hình thư mục): {dir_refs} (bỏ qua vì một tham chiếu tệp bắt đầu ở đó: {dir_skipped})")
+   print(f"           file-shaped references: {file_refs}")
+   print(f"           missing verification refs: {g._missing_verification_refs(files)}")
+
+   # ---- 4 + 5: tên có ngày ----------------------------------------------------------------------------
+   bare = prefixed = prefixed_ok = fallback = 0
+   ext = collections.Counter()
+   upper_ext = 0
+   old_ext = re.compile(r"\.(?:txt|log|json|md)$")
+   only_new_ext = collections.Counter()
+   for rel, text in files:
+       for line in text.splitlines():
+           for path in g.DATED_ARTIFACT.findall(line):
+               prefix, _, name = path.rpartition("/")
+               e = name.rsplit(".", 1)[-1]
+               ext[e.lower()] += 1
+               if e != e.lower():
+                   upper_ext += 1
+               if not old_ext.search(name.lower()):
+                   only_new_ext[e] += 1
+               if not prefix:
+                   bare += 1
+               elif prefix.startswith("/") or ".." in prefix.split("/") or "://" in prefix:
+                   fallback += 1
+               else:
+                   prefixed += 1
+                   here = (g.REPO_ROOT / rel).parent
+                   if (g.REPO_ROOT / prefix / name).is_file() or (here / prefix / name).is_file():
+                       prefixed_ok += 1
+   print(f"shape 4 (tên có ngày kèm tiền tố): prefixed {prefixed} (giải được đúng tại tiền tố: {prefixed_ok}), "
+         f"bare {bare}, fallback về tên trần {fallback}")
+   print(f"shape 5 (đuôi tệp): {dict(sorted(ext.items()))}; đuôi có chữ hoa: {upper_ext}; "
+         f"tên chỉ bộ đuôi MỚI bắt được: {dict(sorted(only_new_ext.items()))}")
+   print(f"           missing dated artifacts: {g._missing_dated_artifacts(files, known)}")
+
+   # ---- 6: khoá profile viết trong ngoặc kép -----------------------------------------------------------
+   quoted = re.compile(r"(?i:[\"']profile[\"'][ \t]*[:=][ \t]*[`'\"]?([A-Za-z0-9_.-]+))")
+   values = collections.Counter()
+   for rel, text in files:
+       for line in text.splitlines():
+           for m in quoted.finditer(line):
+               values[m.group(1)] += 1
+   new_alt = re.compile(r"(?i:[\"']profile[\"'][ \t]*[:=][ \t]*[`'\"]?vulnerable\b)")
+   new_hits = g._hits([new_alt.pattern], files)
+   print(f"shape 6 (khoá profile trong ngoặc kép): {sum(values.values())} lần xuất hiện, giá trị {dict(values)}; "
+         f"trúng phương án mới: {len(new_hits)}")
+   print(f"           old-profile hits (mọi phương án): {g._hits(g.OLD_PROFILE, files)}")
+
+   # ---- các quy tắc còn lại trên cùng cây --------------------------------------------------------------
+   print(f"deleted-path hits: {g._hits(g.DELETED_PATHS, files)}")
+   print(f"missing log sections: {g._missing_log_sections(files)}")
+   print(f"wrong mutation claims: {g._wrong_mutation_claims(files)}")
+   print(f"harness shape (mutations, pdirs): {g._harness_shape()}")
+
+   # ---- hai hình dạng vẫn mù (ghi lại, không sửa) -------------------------------------------------------
+   underscore = bare_date = 0
+   for rel, text in files:
+       for line in text.splitlines():
+           underscore += len(re.findall(
+               r"[A-Za-z0-9][A-Za-z0-9._-]*_20\d{2}-\d{2}-\d{2}\.(?:txt|log|json|md|jsonl|csv|html|png)",
+               line, re.I))
+           bare_date += len(re.findall(
+               r"(?<![\w.-])20\d{2}-\d{2}-\d{2}\.(?:txt|log|json|md|jsonl|csv|html|png)",
+               line, re.I))
+   print(f"still blind: underscore-before-date {underscore}, bare date {bare_date}")
+4. Đọc kết quả
+   - read files 634 / known names 686: hai lần đi bộ của bộ canh (tệp nó ĐỌC và tên nó coi là TỒN TẠI).
+   - shape 1 = 0: không tệp nào viết tiền tố `docs/report/verification/` khác hoa thường.
+   - shape 2 = 0 và 0: không tham chiếu nào vắt qua một dấu xuống dòng (hình tệp lẫn hình thư mục).
+   - shape 3: 21 tham chiếu hình thư mục (0 bị bỏ qua vì một tham chiếu tệp bắt đầu ở đó), 144 tham chiếu hình
+     tệp; `missing verification refs` rỗng — không tham chiếu nào trỏ tới tệp hay thư mục không có.
+   - shape 4: 146 tên có ngày kèm tiền tố, cả 146 giải được đúng tại tiền tố; 35 tên trần; 1 tên rơi về quy tắc
+     tên trần (tiền tố bắt đầu bằng `/`, chứa `..` hoặc thuộc URL).
+   - shape 5: đuôi gặp `json` 11 lần và `txt` 171 lần; không đuôi nào có chữ hoa; không tên nào chỉ bộ đuôi MỚI
+     (`jsonl`, `csv`, `html`, `png`) bắt được — phần nới đuôi của đợt 14 không thêm báo cáo nào trên cây này;
+     `missing dated artifacts` rỗng.
+   - shape 6: 253 lần khoá profile viết trong ngoặc kép, không lần nào mang giá trị `vulnerable` (trúng phương án
+     mới: 0; old-profile hits rỗng).
+   - deleted-path hits, missing log sections, wrong mutation claims: đều rỗng.
+   - harness shape (85, 11): `scripts/tests/guard_mutation_harness.py` khai báo 85 mutation trên 11 thư mục.
+   - still blind: 1 tên dạng gạch dưới trước ngày và 1 tên dạng ngày trần; cả hai nằm ở
+     `docs/report/independent-review.md:880`–`:881`, nơi chính bản ghi đã đóng (§8.19) trích chúng làm ví dụ.
+     Đây là hai hình dạng bộ canh cố ý không bắt, nên không sửa.
+
+5. Những gì log này KHÔNG nói
+   - Đây là MỘT lần chạy trên MỘT cây (560ef81); số tệp đọc và mọi số đếm đổi khi cây đổi.
+   - Nó không thay thế `test_no_dangling_doc_references`: nó chỉ đếm những gì từng hình dạng THẤY trên cây thật,
+     để mục 8.21 của `docs/report/independent-review.md` nêu số đo thay vì "không có báo cáo mới".
+   - Nó không sửa hai hình dạng mù ở phần 4, và không đụng tới tệp nào trong repo.

@@ -2,7 +2,8 @@
 
 Tệp này là bản ghi đo đạc thô của một phép thử có thể thất bại, viết bằng văn bản thuần, mỗi dòng không quá 118
 cột. Nó KHÔNG dùng tiêu đề markdown, nên không được trích dẫn theo kiểu "mục N của tệp này". Mọi đường dẫn
-/tmp/opencode/w13-f/... dưới đây nằm NGOÀI repo.
+/tmp/opencode/w13-f/... dưới đây nằm ngoài repo; bản JSON thô đã che khoá được commit ở
+`docs/report/verification/external-crosscheck-2026-12-20/`.
 
 1. Mục tiêu và phạm vi
    Bản đề xuất yêu cầu cross-check solver Track E bằng bdd-predicate và BreakingECDSAwithLLL, nhưng

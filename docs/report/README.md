@@ -26,7 +26,9 @@ các marker `PENDING` còn lại chỉ đánh dấu những con số **chưa đo
   `python scripts/docs/export_report.py` → `.docx`/`.pdf` trong `/tmp/opencode/w13-e` (sinh khi cần, không commit);
   thêm `--split-heading '## 10. Phụ lục: bằng chứng'` để đo riêng số trang thân bài và phụ lục, và
   `--body-pt/--margin-cm/--wide-cols` để đo ở định dạng khác. Số đo và các định dạng đã đo ghi ở
-  `docs/report/verification/report-export-2026-12-20.txt`; cách đọc chúng ghi ở mục "Độ dài báo cáo" bên dưới.
+  `docs/report/verification/report-export-w14-2026-12-20.txt` (số hiện hành là PHẦN C của tệp ấy); hai lần đo trước,
+  trên những cây cũ hơn, ở `docs/report/verification/report-export-2026-12-20.txt`; cách đọc chúng ghi ở mục "Độ dài
+  báo cáo" bên dưới.
 
 > Các entry point lab (`make cycle`, `make run-track`, `make report`, `make dashboard`) chạy Python **trong image
 > `ecclab/lab`** — cùng môi trường sinh artifact đã commit (`fpylll`/`cysignals` cần toolchain C nên `uv run` trên
@@ -35,17 +37,20 @@ các marker `PENDING` còn lại chỉ đánh dấu những con số **chưa đo
 > `lab-runner`; `make verify-images` đối chiếu digest đó với container **đang chạy** (ảnh build lại sau lần `lab-up`
 > gần nhất sẽ báo `DRIFT` thay vì âm thầm ghi manifest cho một image khác).
 
-**Độ dài báo cáo (đo 20/12/2026):** `report.md` có **44 566 từ** (phần đầu đề 129 từ; thân chính chương 1–9: 38 258
-từ; phụ lục chương 10: 6 179 từ), 364 dòng bảng và 10 hình. Số trang **phụ thuộc định dạng nộp**, nên báo cáo không tự
-nhận một con số trang; số trang PDF **đo được** bằng `scripts/docs/export_report.py` là 89 trang ở định dạng mặc định
-của bộ xuất, 73 trang khi chỉ bảng từ 7 cột trở lên sang trang ngang, 106 trang ở thân bài 11 pt/lề 2 cm, và 56 trang
-ở định dạng dày đặc (thân bài 9 pt, lề 1,5 cm, không bảng nào sang trang ngang, ≈ 796 từ/trang) — tức chỉ định dạng
-dày đặc nằm trong dải 40–60 trang của đề bài, còn định dạng mặc định, biến thể `--wide-cols 7`, biến thể thân bài 11
-pt/lề 2 cm thì vượt cận trên. Lệnh nguyên văn, số trang riêng của thân bài và của phụ lục, và những gì phép đo không
-cho biết nằm ở `docs/report/verification/report-export-w14-2026-12-20.txt`; hai lần đo trước đó, trên những cây cũ
-hơn, nằm ở `docs/report/verification/report-export-2026-12-20.txt`. Ngưỡng của dải 40–60 trang ứng với đúng số từ này:
-mật độ trang phải nằm trong khoảng **743–1114 từ/trang** (44 566/60 = 742,77 và 44 566/40 = 1114,15); ở định dạng luận
-văn 13pt/giãn dòng 1,5 (≈ 330 từ/trang) báo cáo dài **≈ 135 trang** — khi đó phải cắt bớt hoặc tách bảng bằng chứng ra
+**Độ dài báo cáo (đo 20/12/2026):** `report.md` có **45 167 từ** (phần đầu đề 129 từ; thân chính chương 1–9: 38 839
+từ; phụ lục chương 10: 6 199 từ), 576 khối, 366 dòng bảng và 10 hình. Số trang **phụ thuộc định dạng nộp**, nên báo
+cáo không tự nhận một con số trang; số trang PDF **đo được** bằng `scripts/docs/export_report.py` là 90 trang ở định
+dạng mặc định của bộ xuất, 74 trang khi chỉ bảng từ 7 cột trở lên sang trang ngang, 107 trang ở thân bài 11 pt/lề
+2 cm, và 57 trang ở định dạng dày đặc (thân bài 9 pt, lề 1,5 cm, không bảng nào sang trang ngang, ≈ 792 từ/trang) —
+tức chỉ định dạng dày đặc nằm trong dải 40–60 trang của đề bài, còn định dạng mặc định, biến thể `--wide-cols 7`, biến
+thể thân bài 11 pt/lề 2 cm thì vượt cận trên. Tách tại tiêu đề phụ lục thì bốn định dạng ấy cho 79+12, 64+10, 92+15 và
+49+9 trang (thân bài + phụ lục; hai tệp con được dàn trang độc lập nên tổng của chúng không cần bằng số trang gộp).
+Lệnh nguyên văn, số trang riêng của thân bài và của phụ lục, và những gì phép đo không cho biết nằm ở
+`docs/report/verification/report-export-w14-2026-12-20.txt` — số hiện hành là PHẦN C của tệp ấy, đo trên chính
+`report.md` mà commit S4 commit (sha256 `4e478c92…`); hai lần đo trước đó, trên những cây cũ hơn, nằm ở
+`docs/report/verification/report-export-2026-12-20.txt`. Ngưỡng của dải 40–60 trang ứng với đúng số từ này: mật độ
+trang phải nằm trong khoảng **753–1129 từ/trang** (45 167/60 = 752,78 và 45 167/40 = 1129,18); ở định dạng luận văn
+13pt/giãn dòng 1,5 (≈ 330 từ/trang) báo cáo dài **≈ 137 trang** — khi đó phải cắt bớt hoặc tách bảng bằng chứng ra
 phụ lục riêng. Cách đếm: `len(md.split())` cho tổng số từ, cắt tại tiêu đề `## 10. Phụ lục: bằng chứng` cho phần phụ
 lục, và đếm mọi dòng bắt đầu bằng `|` cho số dòng bảng (kể cả dòng tiêu đề và dòng phân cách).
 
@@ -61,38 +66,31 @@ lục, và đếm mọi dòng bắt đầu bằng `|` cho số dòng bảng (k�
   đường dẫn tương đối, **không** có truth); `runs/` nguyên bản vẫn bị `.gitignore`. Bản đánh giá độc lập gọi hạng
   mục này là REQ-31; trong `docs/requirements/requirements-map.md` yêu cầu về raw log/bằng chứng là REQ-30, còn REQ-31
   là mục tiêu gốc của vòng lặp.
-- Kiểm chứng gần nhất (**19/12/2026**, host Linux/aarch64 có Docker + Foundry + gcc). Bộ canh báo cáo, bộ fast, bộ
-  slow, hai test on-chain và `make test-ts-c` được chạy lại trên **cây `d8a0cfc`** (đợt rà soát độc lập thứ chín;
-  mục 8 của `docs/report/verification/final-tree-guard-2026-12-19.txt`, kèm hash của cây đó) — đó là nguồn của các con số
-  dưới đây, và `make test-ts-c` chạy lại vì đợt ấy sửa `packages/schemas/cve/cve-dossier.schema.json`. Lần chạy mới nhất
-  là mục 11 của tệp log canh (do commit đóng đợt thêm vào sau commit sinh ra tệp này): đợt rà soát thứ mười ba sửa mã,
-  thêm bộ hồi quy CTF, bảng ablation và phép đối chiếu ngoài, tái sinh `report.md` rồi chạy lại chính các bộ ấy trên
-  cây đã commit sinh ra `report.md`; số test của cây hiện hành so với các con số ấy được ghi trong chính mục ấy. Các bộ còn lại giữ số của lần đo cuối có log thô
-  đã commit (`docs/report/verification/final-measurement-2026-12-19.txt`, cây mã `3a86616` — commit bỏ hai dạng hex
-  không tiền tố của phép quét khoá và siết guard tham chiếu sau đợt rà soát độc lập thứ năm; sau đó còn hai commit mã
-  `0894981` chỉ sửa `lab/tests/test_no_dangling_refs.py`, `de9473e` của đợt rà soát thứ bảy, cùng commit đóng đợt tám
-  `03afaeb`) vì đợt này không đụng tới đầu vào của chúng; các lần chạy lại trước đó trong phiên — `617f636`,
-  `c4700ee`, `de9473e` (mục 6 của tệp log canh), `3313ad0`, `03afaeb` (mục 7) và `be2f052` — commit chỉ thêm chính
-  mục 7 ấy — vẫn giữ nguyên số của chúng; bộ bằng chứng `evidence/` đã trích xuất lại trên `45eb7f4` và tài liệu đã
-  tái sinh. Python
-  `make test-py-c` → fast **648 passed / 1 skipped / 5 deselected** (165,25 s; skip = đo OpenSSL cần image
-  `ecclab/openssl`) và slow **6 passed / 2 skipped / 649 deselected** (241,34 s; 2 skip =
-  `tests/integration/lab-signer-swap/test_onchain_impact.py` vì image `ecclab/lab` không có `anvil`/`forge`/`cast` —
-  chạy riêng trong cùng image với toolchain Foundry của host thì **2 passed** (4,30 s), lệnh + log thô ở mục 8
-  của `docs/report/verification/final-tree-guard-2026-12-19.txt`); forge `make test-sol-c` **53 test pass** (image, forge
-  1.5.1, đếm từng invariant) và `forge test` native **48 test pass** (Foundry 1.11.0, gộp chiến dịch invariant thành một
-  test) — cùng một tập 53 test (47 `test_*` + 6 `invariant_*`, 9 suite) theo `forge test --list`, chỉ khác cách đếm
-  invariant; `make test-ts-c` → DApp **195 test / 32 tệp** + typecheck, backend unit (`vitest.nolive.config.ts`) **95
-  test / 11 tệp** + typecheck, `packages/crypto-vectors` **14 test** · `packages/schemas` **25 test**; `make
-  test-backend` (anvil + Postgres thật) **191 test / 25 tệp** (95 unit + 96 live); `make smoke` → `SMOKE OK`; `make
-  cycle TRACK=D|E|F|G` → 4/4 `fixed_verified` (bốn run lúc 03:31 ngày 19/12 trên commit `2b6c806` — lần đo m7 không chạy
-  lại `make cycle`); `make verify-images` trên stack `ecclab-standard` đang chạy (9 container: 8 đang chạy + `deployer`
-  one-shot `Exited (0)`) → `image provenance OK`. Bằng chứng `runs/` (manifest, `cycle.json`, log phiên) chỉ nằm trên
-  host đo và bị `.gitignore`; bản biên tập đã commit là `evidence/` (**48 mục** trong `evidence/index.json`: 46 của
-  lần trích xuất + 2 stdout thô OpenPGP.js lập chỉ mục tăng dần), còn repo
-  chứa artifact công khai (corpus, dossier, figure, báo cáo sinh lại được). Ảnh chụp cũ `434/15 fail`, `86/86`,
-  `139/139`, `357/48/97/96` và khối 18/12/2026 (fast `542/1`, forge `49·47`, DApp `147·29`, backend `89·11` + `180·25`,
-  evidence 36 tệp) đã lỗi thời — xem `docs/experiments/acceptance.md` để biết gate nào chỉ code-complete.
+- Kiểm chứng gần nhất (**20/12/2026**, host Linux/aarch64 có Docker + Foundry + gcc; đợt rà soát độc lập thứ mười
+  bốn). Mọi bộ dưới đây được chạy lại ĐẦY ĐỦ trên **cây `72cf1ed`** (commit S2 của đợt), log thô
+  `docs/report/verification/w14-battery-2026-12-20.txt`; cây làm việc sạch trước và sau toàn bộ lần chạy
+  (`TREE_STATUS_LINES=0`, `TREE_STATUS_AFTER=0`). Lần chạy trên cây đóng của đợt nằm ở mục 12 của tệp log canh (do commit đóng đợt thêm vào).
+  Python `make test-py-c` → bộ canh báo cáo **51 passed** (5,57 s), fast **792 passed / 1 skipped / 7 deselected**
+  (223,89 s; skip duy nhất là `lab/tests/test_track_f_collector.py:46`, cần image `ecclab/openssl`) và slow
+  **8 passed / 2 skipped / 793 deselected** (270,47 s; 2 skip = hai test on-chain — chạy riêng với toolchain Foundry
+  của host thì **2 passed**, 5,14 s, bọc `bash -c` là bắt buộc); forge `make test-sol-c` **60 test pass** (image,
+  forge 1.5.1, đếm từng invariant) và `forge test` native **55 test pass** (Foundry 1.11.0, gộp chiến dịch invariant
+  thành một test) — cùng một tập 60 test (54 `test_*` + 6 `invariant_*`, 9 suite) theo `forge test --list`, chỉ khác
+  cách đếm invariant; `make test-ts-c` → DApp **250 test / 39 tệp** + 1 skip (`src/bundle.test.ts`, chạy thật trên
+  bản build thì **251/251**) + typecheck, backend unit (`vitest.nolive.config.ts`) **98 test / 12 tệp** + typecheck,
+  `packages/crypto-vectors` **14 test** · `packages/schemas` **25 test**; `make test-backend` (anvil + Postgres thật)
+  **196 test / 26 tệp** (98 unit + 98 live), 45,62 s; `make smoke` → `SMOKE OK`; stack `ecclab-standard` dựng thật
+  (`make lab-up PROFILE=standard` → `make test-stack-e2e` `STACK E2E OK` → `make verify-images` `image provenance
+  OK` → `make lab-down`, mọi lệnh thoát 0); khoan clean-rebuild trên bản clone sạch của `72cf1ed` → `DRILL_EXIT=0`,
+  dòng cuối `clean-rebuild OK` (log `docs/report/verification/clean-rebuild-drill-w14-2026-12-20.txt`). Bằng chứng
+  `runs/` (manifest, `cycle.json`, log phiên) chỉ nằm trên host đo và bị `.gitignore`; bản biên tập đã commit là
+  `evidence/` (**48 mục** trong `evidence/index.json`: 46 của lần trích xuất + 2 stdout thô OpenPGP.js lập chỉ mục
+  tăng dần), còn repo chứa artifact công khai (corpus, dossier, figure, báo cáo sinh lại được). Bộ bằng chứng
+  KHÔNG trích xuất lại toàn bộ trong đợt này (worktree không có `runs/`), nên bốn run `make cycle` lúc 03:31 ngày
+  19/12 vẫn là nguồn của hàng "Vòng lặp đề bài". Ảnh chụp 19/12/2026 (cây `d8a0cfc`: fast 648/1/5, slow 6/2/649,
+  forge 48·53, DApp 195·32, backend 95·191) là lịch sử — giữ nguyên ở khối 2026-12-19 của
+  `docs/requirements/requirements-map.md`; các ảnh chụp cũ hơn (`434/15 fail`, `86/86`, `139/139`, `357/48/97/96`
+  và khối 18/12/2026) đã lỗi thời — xem `docs/experiments/acceptance.md` để biết gate nào chỉ code-complete.
 
 ## Files
 - `report.md` — luận văn (10 chương): bảng số sinh từ artifact + văn xuôi từ `prose/` (sinh, không sửa tay).
@@ -116,6 +114,13 @@ lục, và đếm mọi dòng bắt đầu bằng `|` cho số dòng bảng (k�
   của LadderLeak (`putty-ladderleak-reference-check-2026-12-20.txt`), đo số trang PDF của `report.md`
   (`report-export-2026-12-20.txt`, và lần đo lại của đợt mười bốn `report-export-w14-2026-12-20.txt`) và đối chiếu
   solver Track E bằng công cụ ngoài (`external-crosscheck-2026-12-20.txt`).
+- `verification/` — log của **đợt rà soát thứ mười bốn** (20/12/2026): chạy đầy đủ mọi bộ kiểm thử trên cây
+  `72cf1ed` (`w14-battery-2026-12-20.txt`), khoan clean-rebuild trên bản clone sạch
+  (`clean-rebuild-drill-w14-2026-12-20.txt`, cùng lần khoan đầu dừng ở `uv sync`
+  `clean-rebuild-drill-failed-2026-12-20.txt` và tiền đề CPython 3.12 của uv
+  `uv-sync-python-baseline-2026-12-20.txt`), phần dư của phép quét khoá (`secret-scan-coincidence-w14-2026-12-20.txt`),
+  tái sinh corpus sau khi sửa hồ sơ CVE-2024-13176 (`corpus-regeneration-w14-2026-12-20.txt`) và đo sáu hình dạng
+  guard đã nới trên cây S4 `560ef81` (`guard-shapes-w14-2026-12-20.txt`).
 - Kịch bản demo theo profile (6 profile, control tắt, bằng chứng, giới hạn) ở `docs/demo/demo-15-20.md`.
 
 ## Hạ tầng bàn giao

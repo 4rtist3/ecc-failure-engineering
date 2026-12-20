@@ -1868,3 +1868,160 @@ chính cây đã commit sinh ra `report.md`.
   cáo, bộ fast, bộ slow, hai test on-chain, bộ TS, bộ corpus, bộ canh thử đột biến và ba phép thử §10.7 đều chạy trên
   `03090fa`. Cây đóng chỉ thêm phần 11 vào tệp log canh, mục 8.20 này và chính gạch đầu dòng này, nên nó không có lần
   chạy nào được commit; lần chạy trên nó là việc của đợt sau.
+
+### 8.21 Đợt rà soát độc lập thứ mười bốn (20/12/2026) — trên `221b146`
+
+Sau commit `221b146` (commit đóng đợt mười ba), ba agent rà soát **chỉ đọc** chạy độc lập trên chính cây đó. 14-A đối
+chiếu từng con số của báo cáo, của tệp log canh và của các bảng tự đánh giá với tệp đã commit (độ phủ hai bản đặc tả
+48 mục: 41 VERIFIED · 2 OVERSTATED · 1 MISSING · 4 không kiểm tĩnh được; bảng REQ 31 mục: 28 VERIFIED · 3 OVERSTATED;
+checklist 18/18). 14-B rà soát mã, test, bộ canh thử đột biến và CI. 14-C đối chiếu từng yêu cầu của hai bản đề bài với
+tệp, dữ liệu và artifact thật, rồi đối chiếu lại trạng thái trên cây `487aad2`. Kết quả: 14-A **4 MAJOR / 6 MINOR /
+3 NIT** (13 phát hiện); 14-B **7 MAJOR / 120 MINOR / 99 NIT** (226 phát hiện); 14-C **2 MAJOR / 7 MINOR / 8 NIT** (17
+phát hiện) cộng ba retraction. Tám agent sửa mã (fix-f, fix-be, fix-sol, fix-e, fix-misc, add-corpus, add-rep,
+add-cve) phụ trách 195 phát hiện của 14-B; 31 phát hiện còn lại do chính các commit "Đợt 14 (mã)" xử lý. Ba bản rà
+soát và tám báo cáo sửa **không** được commit (chúng nằm ngoài repo), nên mục này chỉ nêu tổng số và trạng thái của
+chúng; mọi số đo dẫn ở đây đều nằm trong các tệp log đã commit, liệt kê ở gạch đầu dòng "Commit của đợt mười bốn".
+
+- **Mười ba phát hiện của 14-A đều đã đóng.** Tám phát hiện đã sửa trong w14: [14A-1] (hai dòng đầu của
+  `requirements-map.md` nêu rõ chỉ có hai tệp đề bài trong repo) — nhưng còn sót một câu "Trạng thái mặc định:
+  `planned`" trong khi cả tệp không còn hàng nào dùng `planned`; câu ấy đã bỏ ở commit tài liệu này; [14A-2] (khối
+  39 410 từ của `acceptance.md` được dán nhãn ảnh chụp lịch sử của commit `c5b2230`); [14A-5] và [14A-6] (sai lệch
+  "3 vs 6 profile" và thiếu `lab/signers/` cùng SageMath được ghi trong bảng); [14A-8] (REQ-21 nói rõ cấu hình biên
+  128 bit đã biết với N=3, nơi công cụ ngoài chỉ đúng 3/5 trong khi solver nội bộ đúng 5/5); [14A-9] (REQ-22 dẫn
+  `evidence/track-f/20261219T034715Z/` thay vì thư mục `runs/` bị `.gitignore`); [14A-10] (REQ-26 dẫn hai tệp log đối
+  chiếu mốc công bố); [14A-12] (mã `OPS11`–`OPS15` được ghi là nhãn của tài liệu nguồn chưa commit). [14A-11] (thiếu
+  bảng ánh xạ cho §14 "Undergraduate vs Graduate Scope") đóng bằng commit S1 `d30ca21`, thêm bảng sáu hàng ngay dưới
+  bảng §13 của `docs/spec/checklist.md`. Bốn phát hiện còn lại đóng bằng commit tài liệu này: [14A-3] (số test "hiện
+  hành" đã cũ — bảng REQ, `docs/report/README.md` và `docs/experiments/acceptance.md` nay trỏ về lần chạy 20/12 trên
+  cây `72cf1ed`), [14A-4] (REQ-28 ghi `done` trong khi gate chỉ `code-complete` — REQ-28 và V04 nay cùng là `done` vì
+  khoan clean-rebuild đã chạy trọn vẹn trên bản clone sạch, còn V03 thành `partial` vì job `compose-smoke` chưa chạy
+  trên runner), [14A-7] (driver sinh ra số đo không phải driver đang commit — `README.md` của thư mục
+  `external-crosscheck-2026-12-20/` nay có mục nêu đúng ba khác biệt đo được) và [14A-13] (log `.txt` vẫn nói JSON thô
+  nằm ngoài repo trong khi `README.md` nói đã commit — câu thứ hai đã đổi). Ba hàng REQ mà rà soát A gọi là OVERSTATED
+  cũng đóng: REQ-27 đã là `partial` từ w14, REQ-09 viết lại theo đúng câu thay thế của rà soát A, REQ-28 như trên.
+
+- **226 phát hiện của 14-B: 212 đã sửa, 11 hoãn có lý do, 1 không phải lỗi, 1 sửa một phần, 1 ghi thành giới hạn đã
+  biết.** Tám báo cáo sửa phụ trách 195 phát hiện: fix-f 17 (13 sửa · 4 hoãn), fix-be 36 (34 · 2), fix-sol 25 (24 · 1),
+  fix-e 22 (21 · 1 không phải lỗi), fix-misc 15 (15 · 0), add-corpus 32 (30 · 2), add-rep 33 (32 · 1) và add-cve 15
+  (12 · 1 một phần · 2). [14B-179] hoãn trong add-rep nhưng đã sửa sau đó bằng commit `4fd2e6d`. Ba mươi mốt phát
+  hiện không có hàng trong báo cáo sửa: ba mươi do chính các commit "Đợt 14 (mã)" xử lý — `20ec505` (14B-1…7,
+  14B-70…77, 14B-102, 14B-135, 14B-138), `398d7df` (14B-84, 14B-85, 14B-86, 14B-87, 14B-95, 14B-140, 14B-141,
+  14B-144, 14B-145) và `7585e49` (14B-142, 14B-143, 14B-146) — và [14B-83] (bốn lời gọi container phía host bind-mount
+  cả worktree, phơi `runtime/secrets/**` và `deploy/certs/edge.key`) **không sửa**: `Makefile` ghi nó thành giới hạn đã
+  biết. Mười một phát hiện hoãn, mỗi cái vì nó sẽ làm lệch bằng chứng đã commit hoặc nằm ngoài phạm vi được phép sửa:
+  [14B-23] (nhãn `"order": "interleaved"` nằm trong bốn artifact đã commit và được trích nguyên văn ở bốn chỗ trong tài
+  liệu), [14B-26] (đổi quy trình đo sẽ đổi số của record D6 đã commit), [14B-32] (đổi công thức cỡ hiệu ứng sẽ đổi
+  `effect_size` của năm tệp artifact Track F), [14B-62] (xoá `createSession` sẽ xoá ba test của nó), [14B-63] (bước
+  build nằm trong `.github/**`), [14B-104] (giá trị `build` nằm trong bốn artifact đã commit), [14B-134] (nửa tmpfs đã
+  sửa, phần `chmod -R a+rwX` của `foundry.Dockerfile` hoãn), [14B-147] (`build_d2` chưa có test nào gọi, ngoài phạm vi
+  được phép sửa), [14B-187] (đếm thêm phép nhân sẽ đổi `group_ops` đã commit), [14B-199] và [14B-200] (nói rõ trong hồ
+  sơ D7 hoặc đổi tên `real_layer_vulnerable` sẽ làm lệch hồ sơ D7 đã commit và câu `reason` được trích nguyên văn trong
+  báo cáo).
+
+- **Sáu phát hiện phát sinh trong chính đợt sửa, ngoài 226 của 14-B.** Commit `423c61a` sửa ba lỗi của công thức
+  `verify-images` mà chính commit `20ec505` sinh ra: khoá pin ghép `<prefix><SERVICE>` thiếu dấu gạch dưới nên mọi tra
+  cứu `sed` trượt và cả tám service báo "no recorded digest"; `sed` trên tệp pin vắng mặt dưới `set -e` làm công thức
+  thoát 2 mà không in một dòng nào; và không có test nào khép vòng tên digest (hai test mới
+  `test_verify_images_recipe_resolves_every_pin_key` và `test_image_digest_names_reach_the_run_manifest`, kèm ba đối
+  chứng âm, cả ba tệp khôi phục nguyên trạng). Commit S1 `d30ca21` sửa ba phát hiện nữa: câu về `provenance.inference`
+  của chương 10, câu phụ thuộc giá trị `fixed` trong `scripts/docs/gen_cve_reference_log.py`, và `_without_footer` của
+  `scripts/docs/export_report.py` nuốt các tham chiếu số trang trong thân bài. Ba phát hiện của `423c61a` không mang mã
+  nào, ba phát hiện của S1 mang mã 14B-230…232 trong thông điệp commit — cả sáu đều không có hàng nào trong ba bản rà
+  soát (bản rà soát B dừng ở 14B-226), nên ở đây chúng được gọi bằng nội dung và commit.
+
+- **Mười bảy phát hiện của 14-C: 14 FIXED · 3 PARTIAL · 0 OPEN trên cây `487aad2`, và ba PARTIAL đã đóng.** [14C-8] (ô
+  "ghi chú" của hàng CVE-2024-13176 trong bảng tổng hợp chương 6 không nhắc `exceeds_tick`, trong khi hai vị trí khác
+  đã sửa) đóng bằng commit S4 `560ef81`, sửa chuỗi `reason` ở nguồn `lab/cve/reproductions/openssl_timing.py` rồi sinh
+  lại hồ sơ D7, registry và `report.md`. [14C-7] (`docs/report/README.md` còn số 648/195 và câu "mục 11") và [14C-12]
+  (`docs/experiments/track-e.md:27` chưa nhắc quy ước `N+1` của công cụ ngoài) đóng bằng commit tài liệu này. Ba
+  retraction: R1 mất hiệu lực (câu "bảy mục `cve-raw-log`" trong khi index có 9 — S4 viết lại thành câu không gõ tay
+  con số nào), R2 vẫn đúng nhưng đối chứng phụ của nó đã lỗi thời (`docs/spec/checklist.md:25` ghi "3 marker `PENDING`"
+  trong khi phụ lục 10.2 chỉ còn 2 — commit tài liệu này sửa thành 2 và nêu tên hai marker), R3 câu gốc "2,95 GHz" đã
+  bị viết lại từ w14 (chuỗi ấy chỉ còn ở `docs/experiments/corpus.md:115` và
+  `docs/report/verification/d2-cpu-cycles-2026-12-18.txt:67`).
+
+- **Sáu hình dạng mới của bộ canh tham chiếu (`398d7df`) và phép đo trên cây `560ef81`.** Sáu hình dạng: tiền tố
+  `docs/report/verification/` không phân biệt hoa thường; một tham chiếu được phép vắt qua đúng một dấu xuống dòng; tham
+  chiếu hình thư mục phải tồn tại LÀ thư mục; tên có ngày viết kèm tiền tố phải giải được đúng tại tiền tố; tập đuôi tệp
+  `txt|log|json|md|jsonl|csv|html|png` không phân biệt hoa thường; và khoá `profile` viết trong ngoặc kép là tên profile
+  cũ. Phép đo (log `docs/report/verification/guard-shapes-w14-2026-12-20.txt`, 17:59:54Z → 17:59:59Z, mã thoát 0, stderr
+  rỗng; tệp log được chuyển ra ngoài cây trong lúc đo vì bộ canh đọc cả tệp chưa track; sha256 của script đo
+  `10c8042e…` và của đầu ra thô `bec90f24…`) cho: hai lần đi bộ đọc **634** tệp và coi **686** tên là tồn tại; hình dạng 1
+  = 0; hình dạng 2 = 0 tham chiếu tệp và 0 tham chiếu thư mục vắt qua dòng; hình dạng 3 = 21 tham chiếu thư mục (0 bị bỏ
+  qua vì một tham chiếu tệp bắt đầu ở đó) và 144 tham chiếu tệp, `missing verification refs` rỗng; hình dạng 4 = 146 tên
+  có ngày kèm tiền tố (cả 146 giải được đúng tại tiền tố), 35 tên trần, 1 tên rơi về quy tắc tên trần; hình dạng 5 = đuôi
+  `json` 11 lần và `txt` 171 lần, 0 đuôi có chữ hoa, không tên nào chỉ bộ đuôi mới bắt được, `missing dated artifacts`
+  rỗng; hình dạng 6 = 253 lần khoá `profile` viết trong ngoặc kép, 0 lần trúng phương án mới, `old-profile hits` rỗng.
+  Ba quy tắc còn lại trên cùng cây (`deleted-path hits`, `missing log sections`, `wrong mutation claims`) đều rỗng.
+  Lần đo lại trên cây đóng nằm ở mục 12 của tệp log canh (do commit đóng đợt thêm vào).
+
+- **Hai hình dạng bộ canh vẫn cố ý không bắt, và quy tắc đối chiếu con số với harness.** Cùng lần đo ấy, bộ canh vẫn mù
+  đúng hai tên: một tên dạng gạch dưới trước ngày (`run_2026-12-19.txt`) và một tên dạng ngày trần (`2026-12-19.txt`), cả
+  hai nằm ở `docs/report/independent-review.md:880`–`:881`, nơi chính bản ghi đã đóng (§8.19) trích chúng làm ví dụ — bắt
+  thêm sẽ làm đỏ một bản ghi không bao giờ sửa nữa. Quy tắc mới của đợt này so con số `N mutation` và `N thư mục` trong
+  tài liệu sống với chính `scripts/tests/guard_mutation_harness.py` (parse bằng `ast`, không import, vì import sẽ gọi
+  `_docker_argv()`); harness hiện khai báo **85 mutation trên 11 thư mục** (đợt mười ba là 70 trên 11, đợt này thêm 15
+  mutation Y01…Y15), và các bản ghi đóng (`docs/report/verification/**`, `docs/report/independent-review.md`) được miễn trừ
+  vì chúng ghi lại số của chính đợt đo chúng. [14B-85] được làm hai phần trong ba: tiền tố không phân biệt hoa thường và
+  quét trên văn bản đã nối; phần chuẩn hoá `//` bị từ chối có chủ đích, vì `Path` ghép `//nvd-…` thành đường dẫn tuyệt
+  đối và hai pin đang tập luyện chính sự từ chối ấy (dấu `/` cuối tên được xử lý bằng quy tắc tham chiếu hình thư mục).
+
+- **Hai guard khoá bí mật của Track A và D đỏ giả vì quét chuỗi con thô, đã sửa ở S3b `487aad2`.** Trên cây S3 `1d5f31f`,
+  bộ fast đỏ đúng một lần ở `lab/tests/test_review_fixes.py::test_solver_metrics_allowlisted_and_namespaced`
+  (1 failed, 791 passed, 1 skipped, 7 deselected, 225,01 s). Dòng 54 của `lab/tests/test_review_fixes.py` ở cây ấy là
+  `assert truth_d not in (res.run_dir / name).read_text(), name`. Vòng lặp 300 lần trên chính hàm test ấy cho
+  `iterations=300 failures=2 rate=0.0067`, histogram độ dài khoá `{2: 2, 3: 4, 4: 41, 5: 253}`, và hai lần đỏ là
+  `(73, 'report.md', '549', '# Run report A-20261220T154913Z-73879c…')` cùng
+  `(180, 'report.md', '54937', '# Run report A-20261220T154937Z-b5d358…')` — tức chữ số của khoá nằm bên trong `run_id`,
+  mà `run_id` mang ngày và giờ. Lần đo tỉ lệ trên cây chưa sửa: Track A 1 000 run 0 đỏ, Track D 300 run 1 đỏ (run thứ 47,
+  khoá `61220` là chuỗi con của chính ngày hôm đó `20261220`); tập khoá đỏ của phép quét thô là 54–65 khoá trên 57 526
+  (Track A), 62–67 trên 65 356 (Track D) và 85–95 khi `environment.json` ghi commit thật 40 hex, còn phép quét theo token
+  trên cùng văn bản chỉ còn 9 khoá (A) và 8 khoá (D) — đúng bằng các giá trị artifact tự công bố. Ba lần đỏ trong 2 000
+  run (2 của A, 1 của D) khớp xác suất ≈ 0,1 % mỗi run. Cách sửa: `lab/tests/secret_scan.py` (mới, 91 dòng) định nghĩa
+  bề mặt mà solver ảnh hưởng được (`metrics.json` với `solver_seconds` bị che, `evaluation.json`, hai mục `## Metrics` và
+  `## Evaluation` của `report.md`) và phép dò theo token; hai guard chuyển sang pin cấu trúc mọi ô runner tự ghi, quét
+  token và cho phép khoá trùng một giá trị runner tự công bố; guard Track A chạy bốn sub-run (khoá CSPRNG, 5, 16, 31337)
+  với đối chứng dương và đối chứng âm. Sau khi sửa: 300 run Track A và 100 run Track D đều 0 đỏ, bề mặt 644 byte (A) và
+  746 byte (D), số test của bộ fast không đổi (792). Giới hạn còn lại, ghi trong log: bề mặt mới hẹp hơn ba artifact
+  (`## Run`, `## Environment`, `## Limitations` không được quét; `stdout.log`/`stderr.log` nằm ngoài bề mặt theo thiết kế),
+  khoá dính liền chữ (`privkey12345`) vẫn không bị bắt, mặt nạ `solver_seconds` chỉ đúng khi `report.md` có đúng một dòng
+  `| solver_seconds |` (điều ấy được ghim), và "0 lần đỏ" ở lần đo sau không phải bằng chứng xác suất bằng 0 mà là tập
+  khoá đỏ rỗng. Hai phép quét thô còn lại trong repo **không** sửa, chỉ đo: `lab/tests/test_track_e_generator.py`
+  (1 405–1 570 khoá đỏ trên không gian 3 930 323 867 khoá, ≈ 3,99e-07 mỗi run, khoá thật bị báo trúng 0/20) và
+  `lab/tests/test_report.py` (quét ba hình dạng hẹp không bao giờ xuất hiện, nên chỉ có thể bỏ sót). Log đầy đủ:
+  `docs/report/verification/secret-scan-coincidence-w14-2026-12-20.txt`.
+
+- **Những gì đợt này không sửa hoặc không kiểm được.** Bốn thứ đã ghi từ §8.19 vẫn giữ nguyên: đoạn log bốn dòng của phép
+  quét trùng hợp 19/12, kết quả M1/M2 của log kiểm đột biến, host macOS của Baseline A và lần chạy cô lập stack sống
+  ngày 18/12. Log trùng hợp của đợt này có thêm hai giới hạn riêng: lần đỏ đầu tiên của nó không có log pytest đầy đủ
+  (lệnh chỉ in đuôi), và lệnh của vòng lặp 300 lần không được lưu — chỉ còn stdout của nó. Ngoài ra: phép đo timing chuẩn
+  của Track F trên host x86_64 có core ghim vẫn là `PENDING:track-f-x86-64-pinned`; witness SECT thật cho pyca vẫn là
+  `PENDING:cve-2026-26007-sect-witness` (cần bản dựng OpenSSL có SECT và GF(2^m)); job `compose-smoke` chưa từng chạy trên
+  runner GitHub vì nhánh chưa có pull request; bdd-predicate và SageMath vẫn không chạy được ở đây; slide và video demo vẫn
+  là deliverable của tác giả. Bộ bằng chứng `evidence/` **không** được trích xuất lại toàn bộ (worktree này không có
+  `runs/`), nên `evidence/index.json` giữ `git_commit = 45eb7f4`, `source_runs_git_commit = 2b6c806` và khoá
+  `incremental_reindex`; hàng chu kỳ CPU vì thế vẫn mang số của 19/12. Phép đối chiếu bằng công cụ ngoài chỉ chạy trong
+  image tạm nên không nằm trong CI, và việc các tệp bằng chứng có được git theo dõi hay không chỉ kiểm được từ phía host.
+  Chưa kiểm chứng lại được từ phiên này: bản ghi thô `m7`, khuyến cáo của nhà cung cấp OpenSSL cho CVE-2024-13176, kiểm
+  chứng bên thứ ba cho bảy hồ sơ CVE, thời gian hoàn tất E05 của công cụ ngoài, các cấu hình P-256 và P-521 cùng `--bkz`,
+  mã hoá CSV (mới tự kiểm), và đúng những byte mà lần chạy 40 hàng nạp vào.
+
+- **Commit của đợt mười bốn.** Ba mươi commit (tám merge) từ `221b146` đến `560ef81`: tám merge của tám nhánh sửa
+  (`w14-fix-f`, `w14-fix-e`, `w14-fix-be`, `w14-add-corpus`, `w14-add-cve`, `w14-add-rep`, `w14-fix-sol`, `w14-fix-misc`)
+  và hai mươi hai commit không phải merge — `3d31d0e` (e2e trong mạng compose, tự chữa khoá receiver, guard cô lập
+  solver), `e4f5f1f` (log đối chiếu mốc ~60 chữ ký của PuTTY và LadderLeak), `20ec505`, `195f686`, `4c9f009`, `bc10600`,
+  `4432e22`, `c1f0b74`, `6c1a68b`, `0f90e06`, `7db3adb`, `423c61a`, `3821aff` (JSON thô của phép đối chiếu Track E đã che
+  khoá, driver đo đạc, bản ghi OpenSSL 18/12), `398d7df`, `7585e49`, `4fd2e6d`, `e938690` (hai hồi quy sau merge), rồi năm
+  commit phiên S1 `d30ca21`, S2 `72cf1ed`, S3 `1d5f31f`, S3b `487aad2` và S4 `560ef81`. Đợt này thêm mười một tệp mới
+  trong `docs/report/verification/` (tám tệp log, hai tệp JSON thô của phép đối chiếu ngoài và `README.md` của thư mục
+  ấy), viết lại tại chỗ `cve-reference-check-2026-12-19.txt` (sai lệch (c)) và `report-export-w14-2026-12-20.txt` (sai
+  lệch (d), rồi thêm PHẦN C — sai lệch (f)); commit tài liệu này thêm `guard-shapes-w14-2026-12-20.txt` và sửa câu thứ hai
+  của `external-crosscheck-2026-12-20.txt` (sai lệch (e)). So với cây `221b146`, bộ canh báo cáo đi từ 47 lên 51 test
+  (cả bốn test mới nằm trong `lab/tests/test_manifest.py`), và bộ fast đi từ 706 lên 792 test.
+
+- **Cây đóng của đợt mười bốn không có lần chạy nào của chính nó.** Lần chạy đầy đủ mọi bộ kiểm thử của đợt này nằm ở
+  `docs/report/verification/w14-battery-2026-12-20.txt`, đo trên cây `72cf1ed` (commit S2 — commit mã cuối cùng trước các
+  commit văn xuôi S3, S3b, S4); ba bộ được chạy lại trên chính nội dung của S4 `560ef81` (bộ canh báo cáo 51 passed
+  5,61 s, bộ corpus 54 passed / 1 deselected 25,86 s, bộ fast 792 passed / 1 skipped / 7 deselected 223,56 s). Cây đóng chỉ
+  thêm phần tài liệu của đợt, nên nó không có lần chạy nào được commit; lần chạy trên nó — bộ canh báo cáo, bộ fast, bộ
+  canh thử đột biến và phép đo lại sáu hình dạng — nằm ở mục 12 của tệp log canh (do commit đóng đợt thêm vào).
