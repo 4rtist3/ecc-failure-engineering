@@ -1,0 +1,56 @@
+{
+  "schema_version": 1,
+  "description": "Track F: ECDSA-sign timing on OpenSSL 3.0.15 (vulnerable) vs 3.0.16 (patched), CVE-2024-13176. Detection level only: coarse counter, no RDTSC, no key extraction.",
+  "generated_at": "2026-12-18T09:26:12+00:00",
+  "generated_by": "make track-f-openssl (ecclab/openssl image, python -m lab.track_f.openssl_record)",
+  "label": "real-measurement-detection-level",
+  "iters": 3000,
+  "machine": "aarch64",
+  "record": {
+    "cve": "CVE-2024-13176",
+    "level": "detection",
+    "not_rdtsc": true,
+    "counter_source": "arm_cntvct_el0",
+    "counter_hz": 25000000,
+    "host": {
+      "os": "Linux 7.0.0-1013-oracle",
+      "machine": "aarch64",
+      "cpu": "aarch64"
+    },
+    "host_suitable_for_cve_timing": false,
+    "key_extraction_attempted": false,
+    "key_recovered": false,
+    "builds": {
+      "vuln": {
+        "n": 3000,
+        "median_ticks": 130655.5,
+        "p10_ticks": 128468,
+        "p90_ticks": 239155,
+        "median_ns": 5226220.0,
+        "tick_resolution_ns": 40.0,
+        "openssl": "OpenSSL 3.0.15 3 Sep 2024",
+        "counter": "arm_cntvct_el0",
+        "counter_hz": 25000000
+      },
+      "patched": {
+        "n": 3000,
+        "median_ticks": 130295.5,
+        "p10_ticks": 128734,
+        "p90_ticks": 196712,
+        "median_ns": 5211820.0,
+        "tick_resolution_ns": 40.0,
+        "openssl": "OpenSSL 3.0.16 11 Feb 2025",
+        "counter": "arm_cntvct_el0",
+        "counter_hz": 25000000
+      }
+    },
+    "difference": {
+      "median_diff_ns": 14400.0,
+      "relative_diff": 0.0027629503705039696,
+      "exceeds_tick": true,
+      "p10_p90_disjoint": false,
+      "detectable": false
+    },
+    "limitations": "coarse non-cycle counter, no core pinning/turbo control; a difference here is a detection-level signal, not an RDTSC measurement and not a key recovery"
+  }
+}

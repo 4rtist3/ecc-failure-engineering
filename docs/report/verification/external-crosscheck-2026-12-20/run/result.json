@@ -1,0 +1,2068 @@
+{
+  "schema": "track-e-external-crosscheck/1",
+  "generated_at_utc": "2026-12-20T03:09:26Z",
+  "external_tool": {
+    "name": "BreakingECDSAwithLLL",
+    "url": "https://github.com/daedalus/BreakingECDSAwithLLL",
+    "tool_dir": "/work/tool",
+    "commit": "7cacc09e520e76621f3c6efa4b025118ae570039"
+  },
+  "host": {
+    "python": "3.12.16",
+    "platform": "Linux-7.0.0-1013-oracle-aarch64-with-glibc2.36",
+    "machine": "aarch64"
+  },
+  "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+  ],
+  "configs": [
+    {
+      "curve": "secp256k1",
+      "model": "msb_known",
+      "known_bits": 248,
+      "count": 10
+    },
+    {
+      "curve": "secp256k1",
+      "model": "msb_known",
+      "known_bits": 248,
+      "count": 2
+    },
+    {
+      "curve": "secp256k1",
+      "model": "lsb_known",
+      "known_bits": 248,
+      "count": 10
+    },
+    {
+      "curve": "secp256k1",
+      "model": "lsb_known",
+      "known_bits": 248,
+      "count": 2
+    },
+    {
+      "curve": "secp256k1",
+      "model": "msb_known",
+      "known_bits": 128,
+      "count": 5
+    },
+    {
+      "curve": "secp256k1",
+      "model": "msb_known",
+      "known_bits": 128,
+      "count": 3
+    },
+    {
+      "curve": "secp256k1",
+      "model": "msb_known",
+      "known_bits": 128,
+      "count": 2
+    },
+    {
+      "curve": "toy32",
+      "model": "msb_known",
+      "known_bits": 24,
+      "count": 8
+    }
+  ],
+  "failures_kept": true,
+  "external_status": "ran",
+  "versions": {
+    "tool": "0.1.0.1",
+    "fpylll": "0.6.4",
+    "olll": "1.0.2"
+  },
+  "workdir": "/work/run",
+  "rows": [
+    {
+      "config": {
+        "curve": "secp256k1",
+        "model": "msb_known",
+        "known_bits": 248,
+        "count": 10
+      },
+      "seed": 1,
+      "curve_bits": 256,
+      "hidden_bits": 8,
+      "b_param": 8,
+      "csv": "/work/run/secp256k1-msb_known-k248-n10-s1.csv",
+      "instance_ok": true,
+      "hidden_ok": true,
+      "sign_seconds": 0.1414,
+      "true_d_fingerprint": "3fef9ec6262f7af4fbdd2978f6dd9d47fad9fd230890d949f9af2befba7e6d91",
+      "lab": {
+        "candidate": null,
+        "verified_dG_eq_Q": true,
+        "matches_true_d": true,
+        "seconds": 0.0175,
+        "lattice_dim": 12,
+        "reduction": "LLL"
+      },
+      "external": {
+        "cmd": [
+          "/usr/local/bin/python",
+          "-m",
+          "ecdsa_break",
+          "/work/run/secp256k1-msb_known-k248-n10-s1.csv",
+          "8",
+          "10",
+          "--order",
+          "115792089237316195423570985008687907852837564279074904382605163141518161494337"
+        ],
+        "returncode": 0,
+        "seconds": 167.4739,
+        "stderr_tail": "Using: 10 sigs...",
+        "n_candidates": 11,
+        "n_verified_dG_eq_Q": 1,
+        "verified_fingerprint": "3fef9ec6262f7af4fbdd2978f6dd9d47fad9fd230890d949f9af2befba7e6d91",
+        "matches_true_d": true,
+        "outcome": "verified_match",
+        "bkz": false
+      },
+      "agree_with_lab": true
+    },
+    {
+      "config": {
+        "curve": "secp256k1",
+        "model": "msb_known",
+        "known_bits": 248,
+        "count": 10
+      },
+      "seed": 2,
+      "curve_bits": 256,
+      "hidden_bits": 8,
+      "b_param": 8,
+      "csv": "/work/run/secp256k1-msb_known-k248-n10-s2.csv",
+      "instance_ok": true,
+      "hidden_ok": true,
+      "sign_seconds": 0.1464,
+      "true_d_fingerprint": "4a81b75fa5dfb40e22f60d371b465a24da230836a6173c68aa11aaa84b593287",
+      "lab": {
+        "candidate": null,
+        "verified_dG_eq_Q": true,
+        "matches_true_d": true,
+        "seconds": 0.0158,
+        "lattice_dim": 12,
+        "reduction": "LLL"
+      },
+      "external": {
+        "cmd": [
+          "/usr/local/bin/python",
+          "-m",
+          "ecdsa_break",
+          "/work/run/secp256k1-msb_known-k248-n10-s2.csv",
+          "8",
+          "10",
+          "--order",
+          "115792089237316195423570985008687907852837564279074904382605163141518161494337"
+        ],
+        "returncode": 0,
+        "seconds": 172.9871,
+        "stderr_tail": "Using: 10 sigs...",
+        "n_candidates": 11,
+        "n_verified_dG_eq_Q": 1,
+        "verified_fingerprint": "4a81b75fa5dfb40e22f60d371b465a24da230836a6173c68aa11aaa84b593287",
+        "matches_true_d": true,
+        "outcome": "verified_match",
+        "bkz": false
+      },
+      "agree_with_lab": true
+    },
+    {
+      "config": {
+        "curve": "secp256k1",
+        "model": "msb_known",
+        "known_bits": 248,
+        "count": 10
+      },
+      "seed": 3,
+      "curve_bits": 256,
+      "hidden_bits": 8,
+      "b_param": 8,
+      "csv": "/work/run/secp256k1-msb_known-k248-n10-s3.csv",
+      "instance_ok": true,
+      "hidden_ok": true,
+      "sign_seconds": 0.1363,
+      "true_d_fingerprint": "8a0777394f63fd899995e15c37328dacc6e891b7958979d4709d118952e440d2",
+      "lab": {
+        "candidate": null,
+        "verified_dG_eq_Q": true,
+        "matches_true_d": true,
+        "seconds": 0.015,
+        "lattice_dim": 12,
+        "reduction": "LLL"
+      },
+      "external": {
+        "cmd": [
+          "/usr/local/bin/python",
+          "-m",
+          "ecdsa_break",
+          "/work/run/secp256k1-msb_known-k248-n10-s3.csv",
+          "8",
+          "10",
+          "--order",
+          "115792089237316195423570985008687907852837564279074904382605163141518161494337"
+        ],
+        "returncode": 0,
+        "seconds": 182.6564,
+        "stderr_tail": "Using: 10 sigs...",
+        "n_candidates": 11,
+        "n_verified_dG_eq_Q": 1,
+        "verified_fingerprint": "8a0777394f63fd899995e15c37328dacc6e891b7958979d4709d118952e440d2",
+        "matches_true_d": true,
+        "outcome": "verified_match",
+        "bkz": false
+      },
+      "agree_with_lab": true
+    },
+    {
+      "config": {
+        "curve": "secp256k1",
+        "model": "msb_known",
+        "known_bits": 248,
+        "count": 10
+      },
+      "seed": 4,
+      "curve_bits": 256,
+      "hidden_bits": 8,
+      "b_param": 8,
+      "csv": "/work/run/secp256k1-msb_known-k248-n10-s4.csv",
+      "instance_ok": true,
+      "hidden_ok": true,
+      "sign_seconds": 0.1294,
+      "true_d_fingerprint": "46de62b12714874c9ea368bbf0af559aac558b1a224fd21b3b756e6416410d6a",
+      "lab": {
+        "candidate": null,
+        "verified_dG_eq_Q": true,
+        "matches_true_d": true,
+        "seconds": 0.0147,
+        "lattice_dim": 12,
+        "reduction": "LLL"
+      },
+      "external": {
+        "cmd": [
+          "/usr/local/bin/python",
+          "-m",
+          "ecdsa_break",
+          "/work/run/secp256k1-msb_known-k248-n10-s4.csv",
+          "8",
+          "10",
+          "--order",
+          "115792089237316195423570985008687907852837564279074904382605163141518161494337"
+        ],
+        "returncode": 0,
+        "seconds": 158.0072,
+        "stderr_tail": "Using: 10 sigs...",
+        "n_candidates": 11,
+        "n_verified_dG_eq_Q": 1,
+        "verified_fingerprint": "46de62b12714874c9ea368bbf0af559aac558b1a224fd21b3b756e6416410d6a",
+        "matches_true_d": true,
+        "outcome": "verified_match",
+        "bkz": false
+      },
+      "agree_with_lab": true
+    },
+    {
+      "config": {
+        "curve": "secp256k1",
+        "model": "msb_known",
+        "known_bits": 248,
+        "count": 10
+      },
+      "seed": 5,
+      "curve_bits": 256,
+      "hidden_bits": 8,
+      "b_param": 8,
+      "csv": "/work/run/secp256k1-msb_known-k248-n10-s5.csv",
+      "instance_ok": true,
+      "hidden_ok": true,
+      "sign_seconds": 0.133,
+      "true_d_fingerprint": "df527bc2732788321c308db6702ee40bf930290d7403050892ec89a9658e2008",
+      "lab": {
+        "candidate": null,
+        "verified_dG_eq_Q": true,
+        "matches_true_d": true,
+        "seconds": 0.0152,
+        "lattice_dim": 12,
+        "reduction": "LLL"
+      },
+      "external": {
+        "cmd": [
+          "/usr/local/bin/python",
+          "-m",
+          "ecdsa_break",
+          "/work/run/secp256k1-msb_known-k248-n10-s5.csv",
+          "8",
+          "10",
+          "--order",
+          "115792089237316195423570985008687907852837564279074904382605163141518161494337"
+        ],
+        "returncode": 0,
+        "seconds": 164.6812,
+        "stderr_tail": "Using: 10 sigs...",
+        "n_candidates": 11,
+        "n_verified_dG_eq_Q": 1,
+        "verified_fingerprint": "df527bc2732788321c308db6702ee40bf930290d7403050892ec89a9658e2008",
+        "matches_true_d": true,
+        "outcome": "verified_match",
+        "bkz": false
+      },
+      "agree_with_lab": true
+    },
+    {
+      "config": {
+        "curve": "secp256k1",
+        "model": "msb_known",
+        "known_bits": 248,
+        "count": 2
+      },
+      "seed": 1,
+      "curve_bits": 256,
+      "hidden_bits": 8,
+      "b_param": 8,
+      "csv": "/work/run/secp256k1-msb_known-k248-n2-s1.csv",
+      "instance_ok": true,
+      "hidden_ok": true,
+      "sign_seconds": 0.0353,
+      "true_d_fingerprint": "3fef9ec6262f7af4fbdd2978f6dd9d47fad9fd230890d949f9af2befba7e6d91",
+      "lab": {
+        "candidate": null,
+        "verified_dG_eq_Q": true,
+        "matches_true_d": true,
+        "seconds": 0.0117,
+        "lattice_dim": 4,
+        "reduction": "LLL"
+      },
+      "external": {
+        "cmd": [
+          "/usr/local/bin/python",
+          "-m",
+          "ecdsa_break",
+          "/work/run/secp256k1-msb_known-k248-n2-s1.csv",
+          "8",
+          "2",
+          "--order",
+          "115792089237316195423570985008687907852837564279074904382605163141518161494337"
+        ],
+        "returncode": 0,
+        "seconds": 0.132,
+        "stderr_tail": "Using: 2 sigs...",
+        "n_candidates": 3,
+        "n_verified_dG_eq_Q": 0,
+        "verified_fingerprint": null,
+        "matches_true_d": false,
+        "outcome": "wrong_key",
+        "bkz": false
+      },
+      "agree_with_lab": false
+    },
+    {
+      "config": {
+        "curve": "secp256k1",
+        "model": "msb_known",
+        "known_bits": 248,
+        "count": 2
+      },
+      "seed": 2,
+      "curve_bits": 256,
+      "hidden_bits": 8,
+      "b_param": 8,
+      "csv": "/work/run/secp256k1-msb_known-k248-n2-s2.csv",
+      "instance_ok": true,
+      "hidden_ok": true,
+      "sign_seconds": 0.0362,
+      "true_d_fingerprint": "4a81b75fa5dfb40e22f60d371b465a24da230836a6173c68aa11aaa84b593287",
+      "lab": {
+        "candidate": null,
+        "verified_dG_eq_Q": true,
+        "matches_true_d": true,
+        "seconds": 0.0126,
+        "lattice_dim": 4,
+        "reduction": "LLL"
+      },
+      "external": {
+        "cmd": [
+          "/usr/local/bin/python",
+          "-m",
+          "ecdsa_break",
+          "/work/run/secp256k1-msb_known-k248-n2-s2.csv",
+          "8",
+          "2",
+          "--order",
+          "115792089237316195423570985008687907852837564279074904382605163141518161494337"
+        ],
+        "returncode": 0,
+        "seconds": 0.15,
+        "stderr_tail": "Using: 2 sigs...",
+        "n_candidates": 3,
+        "n_verified_dG_eq_Q": 0,
+        "verified_fingerprint": null,
+        "matches_true_d": false,
+        "outcome": "wrong_key",
+        "bkz": false
+      },
+      "agree_with_lab": false
+    },
+    {
+      "config": {
+        "curve": "secp256k1",
+        "model": "msb_known",
+        "known_bits": 248,
+        "count": 2
+      },
+      "seed": 3,
+      "curve_bits": 256,
+      "hidden_bits": 8,
+      "b_param": 8,
+      "csv": "/work/run/secp256k1-msb_known-k248-n2-s3.csv",
+      "instance_ok": true,
+      "hidden_ok": true,
+      "sign_seconds": 0.0364,
+      "true_d_fingerprint": "8a0777394f63fd899995e15c37328dacc6e891b7958979d4709d118952e440d2",
+      "lab": {
+        "candidate": null,
+        "verified_dG_eq_Q": true,
+        "matches_true_d": true,
+        "seconds": 0.0124,
+        "lattice_dim": 4,
+        "reduction": "LLL"
+      },
+      "external": {
+        "cmd": [
+          "/usr/local/bin/python",
+          "-m",
+          "ecdsa_break",
+          "/work/run/secp256k1-msb_known-k248-n2-s3.csv",
+          "8",
+          "2",
+          "--order",
+          "115792089237316195423570985008687907852837564279074904382605163141518161494337"
+        ],
+        "returncode": 0,
+        "seconds": 0.144,
+        "stderr_tail": "Using: 2 sigs...",
+        "n_candidates": 3,
+        "n_verified_dG_eq_Q": 0,
+        "verified_fingerprint": null,
+        "matches_true_d": false,
+        "outcome": "wrong_key",
+        "bkz": false
+      },
+      "agree_with_lab": false
+    },
+    {
+      "config": {
+        "curve": "secp256k1",
+        "model": "msb_known",
+        "known_bits": 248,
+        "count": 2
+      },
+      "seed": 4,
+      "curve_bits": 256,
+      "hidden_bits": 8,
+      "b_param": 8,
+      "csv": "/work/run/secp256k1-msb_known-k248-n2-s4.csv",
+      "instance_ok": true,
+      "hidden_ok": true,
+      "sign_seconds": 0.0361,
+      "true_d_fingerprint": "46de62b12714874c9ea368bbf0af559aac558b1a224fd21b3b756e6416410d6a",
+      "lab": {
+        "candidate": null,
+        "verified_dG_eq_Q": true,
+        "matches_true_d": true,
+        "seconds": 0.0118,
+        "lattice_dim": 4,
+        "reduction": "LLL"
+      },
+      "external": {
+        "cmd": [
+          "/usr/local/bin/python",
+          "-m",
+          "ecdsa_break",
+          "/work/run/secp256k1-msb_known-k248-n2-s4.csv",
+          "8",
+          "2",
+          "--order",
+          "115792089237316195423570985008687907852837564279074904382605163141518161494337"
+        ],
+        "returncode": 0,
+        "seconds": 0.1531,
+        "stderr_tail": "Using: 2 sigs...",
+        "n_candidates": 2,
+        "n_verified_dG_eq_Q": 0,
+        "verified_fingerprint": null,
+        "matches_true_d": false,
+        "outcome": "wrong_key",
+        "bkz": false
+      },
+      "agree_with_lab": false
+    },
+    {
+      "config": {
+        "curve": "secp256k1",
+        "model": "msb_known",
+        "known_bits": 248,
+        "count": 2
+      },
+      "seed": 5,
+      "curve_bits": 256,
+      "hidden_bits": 8,
+      "b_param": 8,
+      "csv": "/work/run/secp256k1-msb_known-k248-n2-s5.csv",
+      "instance_ok": true,
+      "hidden_ok": true,
+      "sign_seconds": 0.037,
+      "true_d_fingerprint": "df527bc2732788321c308db6702ee40bf930290d7403050892ec89a9658e2008",
+      "lab": {
+        "candidate": null,
+        "verified_dG_eq_Q": true,
+        "matches_true_d": true,
+        "seconds": 0.0122,
+        "lattice_dim": 4,
+        "reduction": "LLL"
+      },
+      "external": {
+        "cmd": [
+          "/usr/local/bin/python",
+          "-m",
+          "ecdsa_break",
+          "/work/run/secp256k1-msb_known-k248-n2-s5.csv",
+          "8",
+          "2",
+          "--order",
+          "115792089237316195423570985008687907852837564279074904382605163141518161494337"
+        ],
+        "returncode": 0,
+        "seconds": 0.1348,
+        "stderr_tail": "Using: 2 sigs...",
+        "n_candidates": 3,
+        "n_verified_dG_eq_Q": 0,
+        "verified_fingerprint": null,
+        "matches_true_d": false,
+        "outcome": "wrong_key",
+        "bkz": false
+      },
+      "agree_with_lab": false
+    },
+    {
+      "config": {
+        "curve": "secp256k1",
+        "model": "lsb_known",
+        "known_bits": 248,
+        "count": 10
+      },
+      "seed": 1,
+      "curve_bits": 256,
+      "hidden_bits": 8,
+      "b_param": 8,
+      "csv": "/work/run/secp256k1-lsb_known-k248-n10-s1.csv",
+      "instance_ok": true,
+      "hidden_ok": true,
+      "sign_seconds": 0.129,
+      "true_d_fingerprint": "3fef9ec6262f7af4fbdd2978f6dd9d47fad9fd230890d949f9af2befba7e6d91",
+      "lab": {
+        "candidate": null,
+        "verified_dG_eq_Q": true,
+        "matches_true_d": true,
+        "seconds": 0.0147,
+        "lattice_dim": 12,
+        "reduction": "LLL"
+      },
+      "external": {
+        "cmd": [
+          "/usr/local/bin/python",
+          "-m",
+          "ecdsa_break",
+          "/work/run/secp256k1-lsb_known-k248-n10-s1.csv",
+          "8",
+          "10",
+          "--order",
+          "115792089237316195423570985008687907852837564279074904382605163141518161494337"
+        ],
+        "returncode": 0,
+        "seconds": 165.9784,
+        "stderr_tail": "Using: 10 sigs...",
+        "n_candidates": 11,
+        "n_verified_dG_eq_Q": 1,
+        "verified_fingerprint": "3fef9ec6262f7af4fbdd2978f6dd9d47fad9fd230890d949f9af2befba7e6d91",
+        "matches_true_d": true,
+        "outcome": "verified_match",
+        "bkz": false
+      },
+      "agree_with_lab": true
+    },
+    {
+      "config": {
+        "curve": "secp256k1",
+        "model": "lsb_known",
+        "known_bits": 248,
+        "count": 10
+      },
+      "seed": 2,
+      "curve_bits": 256,
+      "hidden_bits": 8,
+      "b_param": 8,
+      "csv": "/work/run/secp256k1-lsb_known-k248-n10-s2.csv",
+      "instance_ok": true,
+      "hidden_ok": true,
+      "sign_seconds": 0.136,
+      "true_d_fingerprint": "4a81b75fa5dfb40e22f60d371b465a24da230836a6173c68aa11aaa84b593287",
+      "lab": {
+        "candidate": null,
+        "verified_dG_eq_Q": true,
+        "matches_true_d": true,
+        "seconds": 0.0153,
+        "lattice_dim": 12,
+        "reduction": "LLL"
+      },
+      "external": {
+        "cmd": [
+          "/usr/local/bin/python",
+          "-m",
+          "ecdsa_break",
+          "/work/run/secp256k1-lsb_known-k248-n10-s2.csv",
+          "8",
+          "10",
+          "--order",
+          "115792089237316195423570985008687907852837564279074904382605163141518161494337"
+        ],
+        "returncode": 0,
+        "seconds": 167.0829,
+        "stderr_tail": "Using: 10 sigs...",
+        "n_candidates": 11,
+        "n_verified_dG_eq_Q": 1,
+        "verified_fingerprint": "4a81b75fa5dfb40e22f60d371b465a24da230836a6173c68aa11aaa84b593287",
+        "matches_true_d": true,
+        "outcome": "verified_match",
+        "bkz": false
+      },
+      "agree_with_lab": true
+    },
+    {
+      "config": {
+        "curve": "secp256k1",
+        "model": "lsb_known",
+        "known_bits": 248,
+        "count": 10
+      },
+      "seed": 3,
+      "curve_bits": 256,
+      "hidden_bits": 8,
+      "b_param": 8,
+      "csv": "/work/run/secp256k1-lsb_known-k248-n10-s3.csv",
+      "instance_ok": true,
+      "hidden_ok": true,
+      "sign_seconds": 0.1292,
+      "true_d_fingerprint": "8a0777394f63fd899995e15c37328dacc6e891b7958979d4709d118952e440d2",
+      "lab": {
+        "candidate": null,
+        "verified_dG_eq_Q": true,
+        "matches_true_d": true,
+        "seconds": 0.0157,
+        "lattice_dim": 12,
+        "reduction": "LLL"
+      },
+      "external": {
+        "cmd": [
+          "/usr/local/bin/python",
+          "-m",
+          "ecdsa_break",
+          "/work/run/secp256k1-lsb_known-k248-n10-s3.csv",
+          "8",
+          "10",
+          "--order",
+          "115792089237316195423570985008687907852837564279074904382605163141518161494337"
+        ],
+        "returncode": 0,
+        "seconds": 168.8982,
+        "stderr_tail": "Using: 10 sigs...",
+        "n_candidates": 11,
+        "n_verified_dG_eq_Q": 1,
+        "verified_fingerprint": "8a0777394f63fd899995e15c37328dacc6e891b7958979d4709d118952e440d2",
+        "matches_true_d": true,
+        "outcome": "verified_match",
+        "bkz": false
+      },
+      "agree_with_lab": true
+    },
+    {
+      "config": {
+        "curve": "secp256k1",
+        "model": "lsb_known",
+        "known_bits": 248,
+        "count": 10
+      },
+      "seed": 4,
+      "curve_bits": 256,
+      "hidden_bits": 8,
+      "b_param": 8,
+      "csv": "/work/run/secp256k1-lsb_known-k248-n10-s4.csv",
+      "instance_ok": true,
+      "hidden_ok": true,
+      "sign_seconds": 0.128,
+      "true_d_fingerprint": "46de62b12714874c9ea368bbf0af559aac558b1a224fd21b3b756e6416410d6a",
+      "lab": {
+        "candidate": null,
+        "verified_dG_eq_Q": true,
+        "matches_true_d": true,
+        "seconds": 0.0148,
+        "lattice_dim": 12,
+        "reduction": "LLL"
+      },
+      "external": {
+        "cmd": [
+          "/usr/local/bin/python",
+          "-m",
+          "ecdsa_break",
+          "/work/run/secp256k1-lsb_known-k248-n10-s4.csv",
+          "8",
+          "10",
+          "--order",
+          "115792089237316195423570985008687907852837564279074904382605163141518161494337"
+        ],
+        "returncode": 0,
+        "seconds": 167.7741,
+        "stderr_tail": "Using: 10 sigs...",
+        "n_candidates": 11,
+        "n_verified_dG_eq_Q": 1,
+        "verified_fingerprint": "46de62b12714874c9ea368bbf0af559aac558b1a224fd21b3b756e6416410d6a",
+        "matches_true_d": true,
+        "outcome": "verified_match",
+        "bkz": false
+      },
+      "agree_with_lab": true
+    },
+    {
+      "config": {
+        "curve": "secp256k1",
+        "model": "lsb_known",
+        "known_bits": 248,
+        "count": 10
+      },
+      "seed": 5,
+      "curve_bits": 256,
+      "hidden_bits": 8,
+      "b_param": 8,
+      "csv": "/work/run/secp256k1-lsb_known-k248-n10-s5.csv",
+      "instance_ok": true,
+      "hidden_ok": true,
+      "sign_seconds": 0.1305,
+      "true_d_fingerprint": "df527bc2732788321c308db6702ee40bf930290d7403050892ec89a9658e2008",
+      "lab": {
+        "candidate": null,
+        "verified_dG_eq_Q": true,
+        "matches_true_d": true,
+        "seconds": 0.0152,
+        "lattice_dim": 12,
+        "reduction": "LLL"
+      },
+      "external": {
+        "cmd": [
+          "/usr/local/bin/python",
+          "-m",
+          "ecdsa_break",
+          "/work/run/secp256k1-lsb_known-k248-n10-s5.csv",
+          "8",
+          "10",
+          "--order",
+          "115792089237316195423570985008687907852837564279074904382605163141518161494337"
+        ],
+        "returncode": 0,
+        "seconds": 171.5553,
+        "stderr_tail": "Using: 10 sigs...",
+        "n_candidates": 11,
+        "n_verified_dG_eq_Q": 1,
+        "verified_fingerprint": "df527bc2732788321c308db6702ee40bf930290d7403050892ec89a9658e2008",
+        "matches_true_d": true,
+        "outcome": "verified_match",
+        "bkz": false
+      },
+      "agree_with_lab": true
+    },
+    {
+      "config": {
+        "curve": "secp256k1",
+        "model": "lsb_known",
+        "known_bits": 248,
+        "count": 2
+      },
+      "seed": 1,
+      "curve_bits": 256,
+      "hidden_bits": 8,
+      "b_param": 8,
+      "csv": "/work/run/secp256k1-lsb_known-k248-n2-s1.csv",
+      "instance_ok": true,
+      "hidden_ok": true,
+      "sign_seconds": 0.0351,
+      "true_d_fingerprint": "3fef9ec6262f7af4fbdd2978f6dd9d47fad9fd230890d949f9af2befba7e6d91",
+      "lab": {
+        "candidate": null,
+        "verified_dG_eq_Q": true,
+        "matches_true_d": true,
+        "seconds": 0.0121,
+        "lattice_dim": 4,
+        "reduction": "LLL"
+      },
+      "external": {
+        "cmd": [
+          "/usr/local/bin/python",
+          "-m",
+          "ecdsa_break",
+          "/work/run/secp256k1-lsb_known-k248-n2-s1.csv",
+          "8",
+          "2",
+          "--order",
+          "115792089237316195423570985008687907852837564279074904382605163141518161494337"
+        ],
+        "returncode": 0,
+        "seconds": 0.1456,
+        "stderr_tail": "Using: 2 sigs...",
+        "n_candidates": 3,
+        "n_verified_dG_eq_Q": 0,
+        "verified_fingerprint": null,
+        "matches_true_d": false,
+        "outcome": "wrong_key",
+        "bkz": false
+      },
+      "agree_with_lab": false
+    },
+    {
+      "config": {
+        "curve": "secp256k1",
+        "model": "lsb_known",
+        "known_bits": 248,
+        "count": 2
+      },
+      "seed": 2,
+      "curve_bits": 256,
+      "hidden_bits": 8,
+      "b_param": 8,
+      "csv": "/work/run/secp256k1-lsb_known-k248-n2-s2.csv",
+      "instance_ok": true,
+      "hidden_ok": true,
+      "sign_seconds": 0.0369,
+      "true_d_fingerprint": "4a81b75fa5dfb40e22f60d371b465a24da230836a6173c68aa11aaa84b593287",
+      "lab": {
+        "candidate": null,
+        "verified_dG_eq_Q": true,
+        "matches_true_d": true,
+        "seconds": 0.0125,
+        "lattice_dim": 4,
+        "reduction": "LLL"
+      },
+      "external": {
+        "cmd": [
+          "/usr/local/bin/python",
+          "-m",
+          "ecdsa_break",
+          "/work/run/secp256k1-lsb_known-k248-n2-s2.csv",
+          "8",
+          "2",
+          "--order",
+          "115792089237316195423570985008687907852837564279074904382605163141518161494337"
+        ],
+        "returncode": 0,
+        "seconds": 0.1389,
+        "stderr_tail": "Using: 2 sigs...",
+        "n_candidates": 2,
+        "n_verified_dG_eq_Q": 0,
+        "verified_fingerprint": null,
+        "matches_true_d": false,
+        "outcome": "wrong_key",
+        "bkz": false
+      },
+      "agree_with_lab": false
+    },
+    {
+      "config": {
+        "curve": "secp256k1",
+        "model": "lsb_known",
+        "known_bits": 248,
+        "count": 2
+      },
+      "seed": 3,
+      "curve_bits": 256,
+      "hidden_bits": 8,
+      "b_param": 8,
+      "csv": "/work/run/secp256k1-lsb_known-k248-n2-s3.csv",
+      "instance_ok": true,
+      "hidden_ok": true,
+      "sign_seconds": 0.0366,
+      "true_d_fingerprint": "8a0777394f63fd899995e15c37328dacc6e891b7958979d4709d118952e440d2",
+      "lab": {
+        "candidate": null,
+        "verified_dG_eq_Q": true,
+        "matches_true_d": true,
+        "seconds": 0.0123,
+        "lattice_dim": 4,
+        "reduction": "LLL"
+      },
+      "external": {
+        "cmd": [
+          "/usr/local/bin/python",
+          "-m",
+          "ecdsa_break",
+          "/work/run/secp256k1-lsb_known-k248-n2-s3.csv",
+          "8",
+          "2",
+          "--order",
+          "115792089237316195423570985008687907852837564279074904382605163141518161494337"
+        ],
+        "returncode": 0,
+        "seconds": 0.1405,
+        "stderr_tail": "Using: 2 sigs...",
+        "n_candidates": 3,
+        "n_verified_dG_eq_Q": 0,
+        "verified_fingerprint": null,
+        "matches_true_d": false,
+        "outcome": "wrong_key",
+        "bkz": false
+      },
+      "agree_with_lab": false
+    },
+    {
+      "config": {
+        "curve": "secp256k1",
+        "model": "lsb_known",
+        "known_bits": 248,
+        "count": 2
+      },
+      "seed": 4,
+      "curve_bits": 256,
+      "hidden_bits": 8,
+      "b_param": 8,
+      "csv": "/work/run/secp256k1-lsb_known-k248-n2-s4.csv",
+      "instance_ok": true,
+      "hidden_ok": true,
+      "sign_seconds": 0.0368,
+      "true_d_fingerprint": "46de62b12714874c9ea368bbf0af559aac558b1a224fd21b3b756e6416410d6a",
+      "lab": {
+        "candidate": null,
+        "verified_dG_eq_Q": true,
+        "matches_true_d": true,
+        "seconds": 0.0121,
+        "lattice_dim": 4,
+        "reduction": "LLL"
+      },
+      "external": {
+        "cmd": [
+          "/usr/local/bin/python",
+          "-m",
+          "ecdsa_break",
+          "/work/run/secp256k1-lsb_known-k248-n2-s4.csv",
+          "8",
+          "2",
+          "--order",
+          "115792089237316195423570985008687907852837564279074904382605163141518161494337"
+        ],
+        "returncode": 0,
+        "seconds": 0.1445,
+        "stderr_tail": "Using: 2 sigs...",
+        "n_candidates": 3,
+        "n_verified_dG_eq_Q": 0,
+        "verified_fingerprint": null,
+        "matches_true_d": false,
+        "outcome": "wrong_key",
+        "bkz": false
+      },
+      "agree_with_lab": false
+    },
+    {
+      "config": {
+        "curve": "secp256k1",
+        "model": "lsb_known",
+        "known_bits": 248,
+        "count": 2
+      },
+      "seed": 5,
+      "curve_bits": 256,
+      "hidden_bits": 8,
+      "b_param": 8,
+      "csv": "/work/run/secp256k1-lsb_known-k248-n2-s5.csv",
+      "instance_ok": true,
+      "hidden_ok": true,
+      "sign_seconds": 0.0394,
+      "true_d_fingerprint": "df527bc2732788321c308db6702ee40bf930290d7403050892ec89a9658e2008",
+      "lab": {
+        "candidate": null,
+        "verified_dG_eq_Q": true,
+        "matches_true_d": true,
+        "seconds": 0.0122,
+        "lattice_dim": 4,
+        "reduction": "LLL"
+      },
+      "external": {
+        "cmd": [
+          "/usr/local/bin/python",
+          "-m",
+          "ecdsa_break",
+          "/work/run/secp256k1-lsb_known-k248-n2-s5.csv",
+          "8",
+          "2",
+          "--order",
+          "115792089237316195423570985008687907852837564279074904382605163141518161494337"
+        ],
+        "returncode": 0,
+        "seconds": 0.1418,
+        "stderr_tail": "Using: 2 sigs...",
+        "n_candidates": 3,
+        "n_verified_dG_eq_Q": 0,
+        "verified_fingerprint": null,
+        "matches_true_d": false,
+        "outcome": "wrong_key",
+        "bkz": false
+      },
+      "agree_with_lab": false
+    },
+    {
+      "config": {
+        "curve": "secp256k1",
+        "model": "msb_known",
+        "known_bits": 128,
+        "count": 5
+      },
+      "seed": 1,
+      "curve_bits": 256,
+      "hidden_bits": 128,
+      "b_param": 128,
+      "csv": "/work/run/secp256k1-msb_known-k128-n5-s1.csv",
+      "instance_ok": true,
+      "hidden_ok": true,
+      "sign_seconds": 0.0727,
+      "true_d_fingerprint": "3fef9ec6262f7af4fbdd2978f6dd9d47fad9fd230890d949f9af2befba7e6d91",
+      "lab": {
+        "candidate": null,
+        "verified_dG_eq_Q": true,
+        "matches_true_d": true,
+        "seconds": 0.0124,
+        "lattice_dim": 7,
+        "reduction": "LLL"
+      },
+      "external": {
+        "cmd": [
+          "/usr/local/bin/python",
+          "-m",
+          "ecdsa_break",
+          "/work/run/secp256k1-msb_known-k128-n5-s1.csv",
+          "128",
+          "5",
+          "--order",
+          "115792089237316195423570985008687907852837564279074904382605163141518161494337"
+        ],
+        "returncode": 0,
+        "seconds": 6.4176,
+        "stderr_tail": "Using: 5 sigs...",
+        "n_candidates": 6,
+        "n_verified_dG_eq_Q": 1,
+        "verified_fingerprint": "3fef9ec6262f7af4fbdd2978f6dd9d47fad9fd230890d949f9af2befba7e6d91",
+        "matches_true_d": true,
+        "outcome": "verified_match",
+        "bkz": false
+      },
+      "agree_with_lab": true
+    },
+    {
+      "config": {
+        "curve": "secp256k1",
+        "model": "msb_known",
+        "known_bits": 128,
+        "count": 5
+      },
+      "seed": 2,
+      "curve_bits": 256,
+      "hidden_bits": 128,
+      "b_param": 128,
+      "csv": "/work/run/secp256k1-msb_known-k128-n5-s2.csv",
+      "instance_ok": true,
+      "hidden_ok": true,
+      "sign_seconds": 0.0744,
+      "true_d_fingerprint": "4a81b75fa5dfb40e22f60d371b465a24da230836a6173c68aa11aaa84b593287",
+      "lab": {
+        "candidate": null,
+        "verified_dG_eq_Q": true,
+        "matches_true_d": true,
+        "seconds": 0.013,
+        "lattice_dim": 7,
+        "reduction": "LLL"
+      },
+      "external": {
+        "cmd": [
+          "/usr/local/bin/python",
+          "-m",
+          "ecdsa_break",
+          "/work/run/secp256k1-msb_known-k128-n5-s2.csv",
+          "128",
+          "5",
+          "--order",
+          "115792089237316195423570985008687907852837564279074904382605163141518161494337"
+        ],
+        "returncode": 0,
+        "seconds": 5.9947,
+        "stderr_tail": "Using: 5 sigs...",
+        "n_candidates": 6,
+        "n_verified_dG_eq_Q": 1,
+        "verified_fingerprint": "4a81b75fa5dfb40e22f60d371b465a24da230836a6173c68aa11aaa84b593287",
+        "matches_true_d": true,
+        "outcome": "verified_match",
+        "bkz": false
+      },
+      "agree_with_lab": true
+    },
+    {
+      "config": {
+        "curve": "secp256k1",
+        "model": "msb_known",
+        "known_bits": 128,
+        "count": 5
+      },
+      "seed": 3,
+      "curve_bits": 256,
+      "hidden_bits": 128,
+      "b_param": 128,
+      "csv": "/work/run/secp256k1-msb_known-k128-n5-s3.csv",
+      "instance_ok": true,
+      "hidden_ok": true,
+      "sign_seconds": 0.0721,
+      "true_d_fingerprint": "8a0777394f63fd899995e15c37328dacc6e891b7958979d4709d118952e440d2",
+      "lab": {
+        "candidate": null,
+        "verified_dG_eq_Q": true,
+        "matches_true_d": true,
+        "seconds": 0.0129,
+        "lattice_dim": 7,
+        "reduction": "LLL"
+      },
+      "external": {
+        "cmd": [
+          "/usr/local/bin/python",
+          "-m",
+          "ecdsa_break",
+          "/work/run/secp256k1-msb_known-k128-n5-s3.csv",
+          "128",
+          "5",
+          "--order",
+          "115792089237316195423570985008687907852837564279074904382605163141518161494337"
+        ],
+        "returncode": 0,
+        "seconds": 6.1246,
+        "stderr_tail": "Using: 5 sigs...",
+        "n_candidates": 6,
+        "n_verified_dG_eq_Q": 1,
+        "verified_fingerprint": "8a0777394f63fd899995e15c37328dacc6e891b7958979d4709d118952e440d2",
+        "matches_true_d": true,
+        "outcome": "verified_match",
+        "bkz": false
+      },
+      "agree_with_lab": true
+    },
+    {
+      "config": {
+        "curve": "secp256k1",
+        "model": "msb_known",
+        "known_bits": 128,
+        "count": 5
+      },
+      "seed": 4,
+      "curve_bits": 256,
+      "hidden_bits": 128,
+      "b_param": 128,
+      "csv": "/work/run/secp256k1-msb_known-k128-n5-s4.csv",
+      "instance_ok": true,
+      "hidden_ok": true,
+      "sign_seconds": 0.071,
+      "true_d_fingerprint": "46de62b12714874c9ea368bbf0af559aac558b1a224fd21b3b756e6416410d6a",
+      "lab": {
+        "candidate": null,
+        "verified_dG_eq_Q": true,
+        "matches_true_d": true,
+        "seconds": 0.0125,
+        "lattice_dim": 7,
+        "reduction": "LLL"
+      },
+      "external": {
+        "cmd": [
+          "/usr/local/bin/python",
+          "-m",
+          "ecdsa_break",
+          "/work/run/secp256k1-msb_known-k128-n5-s4.csv",
+          "128",
+          "5",
+          "--order",
+          "115792089237316195423570985008687907852837564279074904382605163141518161494337"
+        ],
+        "returncode": 0,
+        "seconds": 7.0047,
+        "stderr_tail": "Using: 5 sigs...",
+        "n_candidates": 6,
+        "n_verified_dG_eq_Q": 1,
+        "verified_fingerprint": "46de62b12714874c9ea368bbf0af559aac558b1a224fd21b3b756e6416410d6a",
+        "matches_true_d": true,
+        "outcome": "verified_match",
+        "bkz": false
+      },
+      "agree_with_lab": true
+    },
+    {
+      "config": {
+        "curve": "secp256k1",
+        "model": "msb_known",
+        "known_bits": 128,
+        "count": 5
+      },
+      "seed": 5,
+      "curve_bits": 256,
+      "hidden_bits": 128,
+      "b_param": 128,
+      "csv": "/work/run/secp256k1-msb_known-k128-n5-s5.csv",
+      "instance_ok": true,
+      "hidden_ok": true,
+      "sign_seconds": 0.0733,
+      "true_d_fingerprint": "df527bc2732788321c308db6702ee40bf930290d7403050892ec89a9658e2008",
+      "lab": {
+        "candidate": null,
+        "verified_dG_eq_Q": true,
+        "matches_true_d": true,
+        "seconds": 0.0128,
+        "lattice_dim": 7,
+        "reduction": "LLL"
+      },
+      "external": {
+        "cmd": [
+          "/usr/local/bin/python",
+          "-m",
+          "ecdsa_break",
+          "/work/run/secp256k1-msb_known-k128-n5-s5.csv",
+          "128",
+          "5",
+          "--order",
+          "115792089237316195423570985008687907852837564279074904382605163141518161494337"
+        ],
+        "returncode": 0,
+        "seconds": 6.9825,
+        "stderr_tail": "Using: 5 sigs...",
+        "n_candidates": 6,
+        "n_verified_dG_eq_Q": 1,
+        "verified_fingerprint": "df527bc2732788321c308db6702ee40bf930290d7403050892ec89a9658e2008",
+        "matches_true_d": true,
+        "outcome": "verified_match",
+        "bkz": false
+      },
+      "agree_with_lab": true
+    },
+    {
+      "config": {
+        "curve": "secp256k1",
+        "model": "msb_known",
+        "known_bits": 128,
+        "count": 3
+      },
+      "seed": 1,
+      "curve_bits": 256,
+      "hidden_bits": 128,
+      "b_param": 128,
+      "csv": "/work/run/secp256k1-msb_known-k128-n3-s1.csv",
+      "instance_ok": true,
+      "hidden_ok": true,
+      "sign_seconds": 0.0486,
+      "true_d_fingerprint": "3fef9ec6262f7af4fbdd2978f6dd9d47fad9fd230890d949f9af2befba7e6d91",
+      "lab": {
+        "candidate": null,
+        "verified_dG_eq_Q": true,
+        "matches_true_d": true,
+        "seconds": 0.0118,
+        "lattice_dim": 5,
+        "reduction": "LLL"
+      },
+      "external": {
+        "cmd": [
+          "/usr/local/bin/python",
+          "-m",
+          "ecdsa_break",
+          "/work/run/secp256k1-msb_known-k128-n3-s1.csv",
+          "128",
+          "3",
+          "--order",
+          "115792089237316195423570985008687907852837564279074904382605163141518161494337"
+        ],
+        "returncode": 0,
+        "seconds": 0.6145,
+        "stderr_tail": "Using: 3 sigs...",
+        "n_candidates": 4,
+        "n_verified_dG_eq_Q": 1,
+        "verified_fingerprint": "3fef9ec6262f7af4fbdd2978f6dd9d47fad9fd230890d949f9af2befba7e6d91",
+        "matches_true_d": true,
+        "outcome": "verified_match",
+        "bkz": false
+      },
+      "agree_with_lab": true
+    },
+    {
+      "config": {
+        "curve": "secp256k1",
+        "model": "msb_known",
+        "known_bits": 128,
+        "count": 3
+      },
+      "seed": 2,
+      "curve_bits": 256,
+      "hidden_bits": 128,
+      "b_param": 128,
+      "csv": "/work/run/secp256k1-msb_known-k128-n3-s2.csv",
+      "instance_ok": true,
+      "hidden_ok": true,
+      "sign_seconds": 0.05,
+      "true_d_fingerprint": "4a81b75fa5dfb40e22f60d371b465a24da230836a6173c68aa11aaa84b593287",
+      "lab": {
+        "candidate": null,
+        "verified_dG_eq_Q": true,
+        "matches_true_d": true,
+        "seconds": 0.0125,
+        "lattice_dim": 5,
+        "reduction": "LLL"
+      },
+      "external": {
+        "cmd": [
+          "/usr/local/bin/python",
+          "-m",
+          "ecdsa_break",
+          "/work/run/secp256k1-msb_known-k128-n3-s2.csv",
+          "128",
+          "3",
+          "--order",
+          "115792089237316195423570985008687907852837564279074904382605163141518161494337"
+        ],
+        "returncode": 0,
+        "seconds": 0.6034,
+        "stderr_tail": "Using: 3 sigs...",
+        "n_candidates": 3,
+        "n_verified_dG_eq_Q": 0,
+        "verified_fingerprint": null,
+        "matches_true_d": false,
+        "outcome": "wrong_key",
+        "bkz": false
+      },
+      "agree_with_lab": false
+    },
+    {
+      "config": {
+        "curve": "secp256k1",
+        "model": "msb_known",
+        "known_bits": 128,
+        "count": 3
+      },
+      "seed": 3,
+      "curve_bits": 256,
+      "hidden_bits": 128,
+      "b_param": 128,
+      "csv": "/work/run/secp256k1-msb_known-k128-n3-s3.csv",
+      "instance_ok": true,
+      "hidden_ok": true,
+      "sign_seconds": 0.05,
+      "true_d_fingerprint": "8a0777394f63fd899995e15c37328dacc6e891b7958979d4709d118952e440d2",
+      "lab": {
+        "candidate": null,
+        "verified_dG_eq_Q": true,
+        "matches_true_d": true,
+        "seconds": 0.0124,
+        "lattice_dim": 5,
+        "reduction": "LLL"
+      },
+      "external": {
+        "cmd": [
+          "/usr/local/bin/python",
+          "-m",
+          "ecdsa_break",
+          "/work/run/secp256k1-msb_known-k128-n3-s3.csv",
+          "128",
+          "3",
+          "--order",
+          "115792089237316195423570985008687907852837564279074904382605163141518161494337"
+        ],
+        "returncode": 0,
+        "seconds": 0.6465,
+        "stderr_tail": "Using: 3 sigs...",
+        "n_candidates": 4,
+        "n_verified_dG_eq_Q": 1,
+        "verified_fingerprint": "8a0777394f63fd899995e15c37328dacc6e891b7958979d4709d118952e440d2",
+        "matches_true_d": true,
+        "outcome": "verified_match",
+        "bkz": false
+      },
+      "agree_with_lab": true
+    },
+    {
+      "config": {
+        "curve": "secp256k1",
+        "model": "msb_known",
+        "known_bits": 128,
+        "count": 3
+      },
+      "seed": 4,
+      "curve_bits": 256,
+      "hidden_bits": 128,
+      "b_param": 128,
+      "csv": "/work/run/secp256k1-msb_known-k128-n3-s4.csv",
+      "instance_ok": true,
+      "hidden_ok": true,
+      "sign_seconds": 0.0492,
+      "true_d_fingerprint": "46de62b12714874c9ea368bbf0af559aac558b1a224fd21b3b756e6416410d6a",
+      "lab": {
+        "candidate": null,
+        "verified_dG_eq_Q": true,
+        "matches_true_d": true,
+        "seconds": 0.012,
+        "lattice_dim": 5,
+        "reduction": "LLL"
+      },
+      "external": {
+        "cmd": [
+          "/usr/local/bin/python",
+          "-m",
+          "ecdsa_break",
+          "/work/run/secp256k1-msb_known-k128-n3-s4.csv",
+          "128",
+          "3",
+          "--order",
+          "115792089237316195423570985008687907852837564279074904382605163141518161494337"
+        ],
+        "returncode": 0,
+        "seconds": 0.6295,
+        "stderr_tail": "Using: 3 sigs...",
+        "n_candidates": 4,
+        "n_verified_dG_eq_Q": 0,
+        "verified_fingerprint": null,
+        "matches_true_d": false,
+        "outcome": "wrong_key",
+        "bkz": false
+      },
+      "agree_with_lab": false
+    },
+    {
+      "config": {
+        "curve": "secp256k1",
+        "model": "msb_known",
+        "known_bits": 128,
+        "count": 3
+      },
+      "seed": 5,
+      "curve_bits": 256,
+      "hidden_bits": 128,
+      "b_param": 128,
+      "csv": "/work/run/secp256k1-msb_known-k128-n3-s5.csv",
+      "instance_ok": true,
+      "hidden_ok": true,
+      "sign_seconds": 0.0509,
+      "true_d_fingerprint": "df527bc2732788321c308db6702ee40bf930290d7403050892ec89a9658e2008",
+      "lab": {
+        "candidate": null,
+        "verified_dG_eq_Q": true,
+        "matches_true_d": true,
+        "seconds": 0.0125,
+        "lattice_dim": 5,
+        "reduction": "LLL"
+      },
+      "external": {
+        "cmd": [
+          "/usr/local/bin/python",
+          "-m",
+          "ecdsa_break",
+          "/work/run/secp256k1-msb_known-k128-n3-s5.csv",
+          "128",
+          "3",
+          "--order",
+          "115792089237316195423570985008687907852837564279074904382605163141518161494337"
+        ],
+        "returncode": 0,
+        "seconds": 0.6521,
+        "stderr_tail": "Using: 3 sigs...",
+        "n_candidates": 4,
+        "n_verified_dG_eq_Q": 1,
+        "verified_fingerprint": "df527bc2732788321c308db6702ee40bf930290d7403050892ec89a9658e2008",
+        "matches_true_d": true,
+        "outcome": "verified_match",
+        "bkz": false
+      },
+      "agree_with_lab": true
+    },
+    {
+      "config": {
+        "curve": "secp256k1",
+        "model": "msb_known",
+        "known_bits": 128,
+        "count": 2
+      },
+      "seed": 1,
+      "curve_bits": 256,
+      "hidden_bits": 128,
+      "b_param": 128,
+      "csv": "/work/run/secp256k1-msb_known-k128-n2-s1.csv",
+      "instance_ok": true,
+      "hidden_ok": true,
+      "sign_seconds": 0.0377,
+      "true_d_fingerprint": "3fef9ec6262f7af4fbdd2978f6dd9d47fad9fd230890d949f9af2befba7e6d91",
+      "lab": {
+        "candidate": null,
+        "verified_dG_eq_Q": true,
+        "matches_true_d": true,
+        "seconds": 0.0117,
+        "lattice_dim": 4,
+        "reduction": "LLL"
+      },
+      "external": {
+        "cmd": [
+          "/usr/local/bin/python",
+          "-m",
+          "ecdsa_break",
+          "/work/run/secp256k1-msb_known-k128-n2-s1.csv",
+          "128",
+          "2",
+          "--order",
+          "115792089237316195423570985008687907852837564279074904382605163141518161494337"
+        ],
+        "returncode": 0,
+        "seconds": 0.1248,
+        "stderr_tail": "Using: 2 sigs...",
+        "n_candidates": 3,
+        "n_verified_dG_eq_Q": 0,
+        "verified_fingerprint": null,
+        "matches_true_d": false,
+        "outcome": "wrong_key",
+        "bkz": false
+      },
+      "agree_with_lab": false
+    },
+    {
+      "config": {
+        "curve": "secp256k1",
+        "model": "msb_known",
+        "known_bits": 128,
+        "count": 2
+      },
+      "seed": 2,
+      "curve_bits": 256,
+      "hidden_bits": 128,
+      "b_param": 128,
+      "csv": "/work/run/secp256k1-msb_known-k128-n2-s2.csv",
+      "instance_ok": true,
+      "hidden_ok": true,
+      "sign_seconds": 0.0385,
+      "true_d_fingerprint": "4a81b75fa5dfb40e22f60d371b465a24da230836a6173c68aa11aaa84b593287",
+      "lab": {
+        "candidate": null,
+        "verified_dG_eq_Q": true,
+        "matches_true_d": true,
+        "seconds": 0.0481,
+        "lattice_dim": 4,
+        "reduction": "LLL"
+      },
+      "external": {
+        "cmd": [
+          "/usr/local/bin/python",
+          "-m",
+          "ecdsa_break",
+          "/work/run/secp256k1-msb_known-k128-n2-s2.csv",
+          "128",
+          "2",
+          "--order",
+          "115792089237316195423570985008687907852837564279074904382605163141518161494337"
+        ],
+        "returncode": 0,
+        "seconds": 0.1337,
+        "stderr_tail": "Using: 2 sigs...",
+        "n_candidates": 3,
+        "n_verified_dG_eq_Q": 0,
+        "verified_fingerprint": null,
+        "matches_true_d": false,
+        "outcome": "wrong_key",
+        "bkz": false
+      },
+      "agree_with_lab": false
+    },
+    {
+      "config": {
+        "curve": "secp256k1",
+        "model": "msb_known",
+        "known_bits": 128,
+        "count": 2
+      },
+      "seed": 3,
+      "curve_bits": 256,
+      "hidden_bits": 128,
+      "b_param": 128,
+      "csv": "/work/run/secp256k1-msb_known-k128-n2-s3.csv",
+      "instance_ok": true,
+      "hidden_ok": true,
+      "sign_seconds": 0.0381,
+      "true_d_fingerprint": "8a0777394f63fd899995e15c37328dacc6e891b7958979d4709d118952e440d2",
+      "lab": {
+        "candidate": null,
+        "verified_dG_eq_Q": true,
+        "matches_true_d": true,
+        "seconds": 0.0122,
+        "lattice_dim": 4,
+        "reduction": "LLL"
+      },
+      "external": {
+        "cmd": [
+          "/usr/local/bin/python",
+          "-m",
+          "ecdsa_break",
+          "/work/run/secp256k1-msb_known-k128-n2-s3.csv",
+          "128",
+          "2",
+          "--order",
+          "115792089237316195423570985008687907852837564279074904382605163141518161494337"
+        ],
+        "returncode": 0,
+        "seconds": 0.1339,
+        "stderr_tail": "Using: 2 sigs...",
+        "n_candidates": 3,
+        "n_verified_dG_eq_Q": 0,
+        "verified_fingerprint": null,
+        "matches_true_d": false,
+        "outcome": "wrong_key",
+        "bkz": false
+      },
+      "agree_with_lab": false
+    },
+    {
+      "config": {
+        "curve": "secp256k1",
+        "model": "msb_known",
+        "known_bits": 128,
+        "count": 2
+      },
+      "seed": 4,
+      "curve_bits": 256,
+      "hidden_bits": 128,
+      "b_param": 128,
+      "csv": "/work/run/secp256k1-msb_known-k128-n2-s4.csv",
+      "instance_ok": true,
+      "hidden_ok": true,
+      "sign_seconds": 0.0372,
+      "true_d_fingerprint": "46de62b12714874c9ea368bbf0af559aac558b1a224fd21b3b756e6416410d6a",
+      "lab": {
+        "candidate": null,
+        "verified_dG_eq_Q": true,
+        "matches_true_d": true,
+        "seconds": 0.0118,
+        "lattice_dim": 4,
+        "reduction": "LLL"
+      },
+      "external": {
+        "cmd": [
+          "/usr/local/bin/python",
+          "-m",
+          "ecdsa_break",
+          "/work/run/secp256k1-msb_known-k128-n2-s4.csv",
+          "128",
+          "2",
+          "--order",
+          "115792089237316195423570985008687907852837564279074904382605163141518161494337"
+        ],
+        "returncode": 0,
+        "seconds": 0.1349,
+        "stderr_tail": "Using: 2 sigs...",
+        "n_candidates": 3,
+        "n_verified_dG_eq_Q": 0,
+        "verified_fingerprint": null,
+        "matches_true_d": false,
+        "outcome": "wrong_key",
+        "bkz": false
+      },
+      "agree_with_lab": false
+    },
+    {
+      "config": {
+        "curve": "secp256k1",
+        "model": "msb_known",
+        "known_bits": 128,
+        "count": 2
+      },
+      "seed": 5,
+      "curve_bits": 256,
+      "hidden_bits": 128,
+      "b_param": 128,
+      "csv": "/work/run/secp256k1-msb_known-k128-n2-s5.csv",
+      "instance_ok": true,
+      "hidden_ok": true,
+      "sign_seconds": 0.0394,
+      "true_d_fingerprint": "df527bc2732788321c308db6702ee40bf930290d7403050892ec89a9658e2008",
+      "lab": {
+        "candidate": null,
+        "verified_dG_eq_Q": true,
+        "matches_true_d": true,
+        "seconds": 0.0121,
+        "lattice_dim": 4,
+        "reduction": "LLL"
+      },
+      "external": {
+        "cmd": [
+          "/usr/local/bin/python",
+          "-m",
+          "ecdsa_break",
+          "/work/run/secp256k1-msb_known-k128-n2-s5.csv",
+          "128",
+          "2",
+          "--order",
+          "115792089237316195423570985008687907852837564279074904382605163141518161494337"
+        ],
+        "returncode": 0,
+        "seconds": 0.1294,
+        "stderr_tail": "Using: 2 sigs...",
+        "n_candidates": 3,
+        "n_verified_dG_eq_Q": 0,
+        "verified_fingerprint": null,
+        "matches_true_d": false,
+        "outcome": "wrong_key",
+        "bkz": false
+      },
+      "agree_with_lab": false
+    },
+    {
+      "config": {
+        "curve": "toy32",
+        "model": "msb_known",
+        "known_bits": 24,
+        "count": 8
+      },
+      "seed": 1,
+      "curve_bits": 32,
+      "hidden_bits": 8,
+      "b_param": 8,
+      "csv": "/work/run/toy32-msb_known-k24-n8-s1.csv",
+      "instance_ok": true,
+      "hidden_ok": true,
+      "sign_seconds": 0.0013,
+      "true_d_fingerprint": "6a736e293ce21b4110ff08d36a96778e46ea77f4702eee9be4e67487574a34cf",
+      "lab": {
+        "candidate": null,
+        "verified_dG_eq_Q": true,
+        "matches_true_d": true,
+        "seconds": 0.0005,
+        "lattice_dim": 10,
+        "reduction": "LLL"
+      },
+      "external": {
+        "cmd": [
+          "/usr/local/bin/python",
+          "-m",
+          "ecdsa_break",
+          "/work/run/toy32-msb_known-k24-n8-s1.csv",
+          "8",
+          "8",
+          "--order",
+          "3930323867"
+        ],
+        "returncode": 0,
+        "seconds": 2.4344,
+        "stderr_tail": "Using: 8 sigs...",
+        "n_candidates": 9,
+        "n_verified_dG_eq_Q": 1,
+        "verified_fingerprint": "6a736e293ce21b4110ff08d36a96778e46ea77f4702eee9be4e67487574a34cf",
+        "matches_true_d": true,
+        "outcome": "verified_match",
+        "bkz": false
+      },
+      "agree_with_lab": true
+    },
+    {
+      "config": {
+        "curve": "toy32",
+        "model": "msb_known",
+        "known_bits": 24,
+        "count": 8
+      },
+      "seed": 2,
+      "curve_bits": 32,
+      "hidden_bits": 8,
+      "b_param": 8,
+      "csv": "/work/run/toy32-msb_known-k24-n8-s2.csv",
+      "instance_ok": true,
+      "hidden_ok": true,
+      "sign_seconds": 0.0012,
+      "true_d_fingerprint": "84f62ade966e94e1de2bd250a27c594bb93342eb7618f0a832d3537be877b940",
+      "lab": {
+        "candidate": null,
+        "verified_dG_eq_Q": true,
+        "matches_true_d": true,
+        "seconds": 0.0005,
+        "lattice_dim": 10,
+        "reduction": "LLL"
+      },
+      "external": {
+        "cmd": [
+          "/usr/local/bin/python",
+          "-m",
+          "ecdsa_break",
+          "/work/run/toy32-msb_known-k24-n8-s2.csv",
+          "8",
+          "8",
+          "--order",
+          "3930323867"
+        ],
+        "returncode": 0,
+        "seconds": 2.4415,
+        "stderr_tail": "Using: 8 sigs...",
+        "n_candidates": 9,
+        "n_verified_dG_eq_Q": 1,
+        "verified_fingerprint": "84f62ade966e94e1de2bd250a27c594bb93342eb7618f0a832d3537be877b940",
+        "matches_true_d": true,
+        "outcome": "verified_match",
+        "bkz": false
+      },
+      "agree_with_lab": true
+    },
+    {
+      "config": {
+        "curve": "toy32",
+        "model": "msb_known",
+        "known_bits": 24,
+        "count": 8
+      },
+      "seed": 3,
+      "curve_bits": 32,
+      "hidden_bits": 8,
+      "b_param": 8,
+      "csv": "/work/run/toy32-msb_known-k24-n8-s3.csv",
+      "instance_ok": true,
+      "hidden_ok": true,
+      "sign_seconds": 0.0013,
+      "true_d_fingerprint": "de9f81227494bd51df511e16d5f9faaa53c8fa09ecc57f656d82cb565397f280",
+      "lab": {
+        "candidate": null,
+        "verified_dG_eq_Q": true,
+        "matches_true_d": true,
+        "seconds": 0.0006,
+        "lattice_dim": 10,
+        "reduction": "LLL"
+      },
+      "external": {
+        "cmd": [
+          "/usr/local/bin/python",
+          "-m",
+          "ecdsa_break",
+          "/work/run/toy32-msb_known-k24-n8-s3.csv",
+          "8",
+          "8",
+          "--order",
+          "3930323867"
+        ],
+        "returncode": 0,
+        "seconds": 2.2089,
+        "stderr_tail": "Using: 8 sigs...",
+        "n_candidates": 9,
+        "n_verified_dG_eq_Q": 1,
+        "verified_fingerprint": "de9f81227494bd51df511e16d5f9faaa53c8fa09ecc57f656d82cb565397f280",
+        "matches_true_d": true,
+        "outcome": "verified_match",
+        "bkz": false
+      },
+      "agree_with_lab": true
+    },
+    {
+      "config": {
+        "curve": "toy32",
+        "model": "msb_known",
+        "known_bits": 24,
+        "count": 8
+      },
+      "seed": 4,
+      "curve_bits": 32,
+      "hidden_bits": 8,
+      "b_param": 8,
+      "csv": "/work/run/toy32-msb_known-k24-n8-s4.csv",
+      "instance_ok": true,
+      "hidden_ok": true,
+      "sign_seconds": 0.0012,
+      "true_d_fingerprint": "9666b95defe0c138b984ac60291766f9660cbcda39d8a146c9979b9ef43482bc",
+      "lab": {
+        "candidate": null,
+        "verified_dG_eq_Q": true,
+        "matches_true_d": true,
+        "seconds": 0.0005,
+        "lattice_dim": 10,
+        "reduction": "LLL"
+      },
+      "external": {
+        "cmd": [
+          "/usr/local/bin/python",
+          "-m",
+          "ecdsa_break",
+          "/work/run/toy32-msb_known-k24-n8-s4.csv",
+          "8",
+          "8",
+          "--order",
+          "3930323867"
+        ],
+        "returncode": 0,
+        "seconds": 2.635,
+        "stderr_tail": "Using: 8 sigs...",
+        "n_candidates": 9,
+        "n_verified_dG_eq_Q": 1,
+        "verified_fingerprint": "9666b95defe0c138b984ac60291766f9660cbcda39d8a146c9979b9ef43482bc",
+        "matches_true_d": true,
+        "outcome": "verified_match",
+        "bkz": false
+      },
+      "agree_with_lab": true
+    },
+    {
+      "config": {
+        "curve": "toy32",
+        "model": "msb_known",
+        "known_bits": 24,
+        "count": 8
+      },
+      "seed": 5,
+      "curve_bits": 32,
+      "hidden_bits": 8,
+      "b_param": 8,
+      "csv": "/work/run/toy32-msb_known-k24-n8-s5.csv",
+      "instance_ok": true,
+      "hidden_ok": true,
+      "sign_seconds": 0.0013,
+      "true_d_fingerprint": "9483657cd247234a8d58b33f952b569bcd2a079c3cd188309071cecd46259b4c",
+      "lab": {
+        "candidate": null,
+        "verified_dG_eq_Q": true,
+        "matches_true_d": true,
+        "seconds": 0.0005,
+        "lattice_dim": 10,
+        "reduction": "LLL"
+      },
+      "external": {
+        "cmd": [
+          "/usr/local/bin/python",
+          "-m",
+          "ecdsa_break",
+          "/work/run/toy32-msb_known-k24-n8-s5.csv",
+          "8",
+          "8",
+          "--order",
+          "3930323867"
+        ],
+        "returncode": 0,
+        "seconds": 2.3694,
+        "stderr_tail": "Using: 8 sigs...",
+        "n_candidates": 9,
+        "n_verified_dG_eq_Q": 1,
+        "verified_fingerprint": "9483657cd247234a8d58b33f952b569bcd2a079c3cd188309071cecd46259b4c",
+        "matches_true_d": true,
+        "outcome": "verified_match",
+        "bkz": false
+      },
+      "agree_with_lab": true
+    }
+  ],
+  "summary": {
+    "secp256k1:msb_known:known_bits=248:N=10": {
+      "trials": 5,
+      "verified_match": 5,
+      "wrong_key": 0,
+      "no_candidate": 0,
+      "timeout": 0,
+      "tool_error": 0,
+      "invalid_instance": 0,
+      "lab_recovered": 5,
+      "agree_with_lab": 5,
+      "external_rate": 1.0,
+      "lab_rate": 1.0
+    },
+    "secp256k1:msb_known:known_bits=248:N=2": {
+      "trials": 5,
+      "verified_match": 0,
+      "wrong_key": 5,
+      "no_candidate": 0,
+      "timeout": 0,
+      "tool_error": 0,
+      "invalid_instance": 0,
+      "lab_recovered": 5,
+      "agree_with_lab": 0,
+      "external_rate": 0.0,
+      "lab_rate": 1.0
+    },
+    "secp256k1:lsb_known:known_bits=248:N=10": {
+      "trials": 5,
+      "verified_match": 5,
+      "wrong_key": 0,
+      "no_candidate": 0,
+      "timeout": 0,
+      "tool_error": 0,
+      "invalid_instance": 0,
+      "lab_recovered": 5,
+      "agree_with_lab": 5,
+      "external_rate": 1.0,
+      "lab_rate": 1.0
+    },
+    "secp256k1:lsb_known:known_bits=248:N=2": {
+      "trials": 5,
+      "verified_match": 0,
+      "wrong_key": 5,
+      "no_candidate": 0,
+      "timeout": 0,
+      "tool_error": 0,
+      "invalid_instance": 0,
+      "lab_recovered": 5,
+      "agree_with_lab": 0,
+      "external_rate": 0.0,
+      "lab_rate": 1.0
+    },
+    "secp256k1:msb_known:known_bits=128:N=5": {
+      "trials": 5,
+      "verified_match": 5,
+      "wrong_key": 0,
+      "no_candidate": 0,
+      "timeout": 0,
+      "tool_error": 0,
+      "invalid_instance": 0,
+      "lab_recovered": 5,
+      "agree_with_lab": 5,
+      "external_rate": 1.0,
+      "lab_rate": 1.0
+    },
+    "secp256k1:msb_known:known_bits=128:N=3": {
+      "trials": 5,
+      "verified_match": 3,
+      "wrong_key": 2,
+      "no_candidate": 0,
+      "timeout": 0,
+      "tool_error": 0,
+      "invalid_instance": 0,
+      "lab_recovered": 5,
+      "agree_with_lab": 3,
+      "external_rate": 0.6,
+      "lab_rate": 1.0
+    },
+    "secp256k1:msb_known:known_bits=128:N=2": {
+      "trials": 5,
+      "verified_match": 0,
+      "wrong_key": 5,
+      "no_candidate": 0,
+      "timeout": 0,
+      "tool_error": 0,
+      "invalid_instance": 0,
+      "lab_recovered": 5,
+      "agree_with_lab": 0,
+      "external_rate": 0.0,
+      "lab_rate": 1.0
+    },
+    "toy32:msb_known:known_bits=24:N=8": {
+      "trials": 5,
+      "verified_match": 5,
+      "wrong_key": 0,
+      "no_candidate": 0,
+      "timeout": 0,
+      "tool_error": 0,
+      "invalid_instance": 0,
+      "lab_recovered": 5,
+      "agree_with_lab": 5,
+      "external_rate": 1.0,
+      "lab_rate": 1.0
+    }
+  }
+}
