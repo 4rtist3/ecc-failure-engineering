@@ -70,31 +70,46 @@ def zone(ax, x, y, w, h, label, key, note: str | None = None):
         ax.text(x + 1.2, y + h - 3.3, note, fontsize=7.2, color="#444", va="top", ha="left", style="italic", zorder=5)
 
 
+def anchor_text(text, card) -> None:
+    """Gắn một text vào đúng thẻ sinh ra nó, để `check_overflow` kiểm thẻ ấy thay vì đoán theo vị trí."""
+    text._card = card
+
+
 def component(ax, x, y, w, h, title, lines, key, tags=(), title_fs=8.8, line_fs=7.8):
     """White card inside a zone. `tags` marks a security-critical component (red border + SEC-xx badge)."""
     _, edge = PALETTE[key]
     crit = bool(tags)
-    ax.add_patch(
-        FancyBboxPatch((x, y), w, h, boxstyle="round,pad=0,rounding_size=0.8", fc="white", ec=CRIT if crit else edge, lw=2.0 if crit else 1.1, zorder=3)
+    card = FancyBboxPatch(
+        (x, y), w, h, boxstyle="round,pad=0,rounding_size=0.8", fc="white", ec=CRIT if crit else edge, lw=2.0 if crit else 1.1, zorder=3
     )
-    ax.text(x + 1.0, y + h - 0.7, title, fontsize=title_fs, fontweight="bold", color="#111", va="top", ha="left", zorder=5)
+    ax.add_patch(card)
+    anchor_text(
+        ax.text(x + 1.0, y + h - 0.7, title, fontsize=title_fs, fontweight="bold", color="#111", va="top", ha="left", zorder=5),
+        card,
+    )
     if lines:
-        ax.text(
-            x + 1.0,
-            y + h - 0.7 - title_fs * 0.16,
-            "\n".join(lines),
-            fontsize=line_fs,
-            color="#222",
-            va="top",
-            ha="left",
-            linespacing=1.3,
-            zorder=5,
+        anchor_text(
+            ax.text(
+                x + 1.0,
+                y + h - 0.7 - title_fs * 0.16,
+                "\n".join(lines),
+                fontsize=line_fs,
+                color="#222",
+                va="top",
+                ha="left",
+                linespacing=1.3,
+                zorder=5,
+            ),
+            card,
         )
     for i, tag in enumerate(tags):
         tw = 0.56 * len(tag) + 1.6
         tx = x + w - 0.7 - tw - i * (tw + 0.5)
         ax.add_patch(FancyBboxPatch((tx, y + h - 2.5), tw, 1.9, boxstyle="round,pad=0,rounding_size=0.6", fc=CRIT, ec=CRIT, zorder=6))
-        ax.text(tx + tw / 2, y + h - 1.55, tag, fontsize=7, color="white", fontweight="bold", ha="center", va="center", zorder=7)
+        anchor_text(
+            ax.text(tx + tw / 2, y + h - 1.55, tag, fontsize=7, color="white", fontweight="bold", ha="center", va="center", zorder=7),
+            card,
+        )
 
 
 def arrow(ax, p1, p2, *, color=FLOW, ls="-", lw=1.5, number=None, label=None, label_xy=None, label_fs=7.6, rad=0.0, ha="center", va="center", white=True):
@@ -118,8 +133,18 @@ def poly_arrow(ax, pts, *, color=CONF, ls="--", lw=1.4):
     ax.add_patch(FancyArrowPatch(pts[-2], pts[-1], arrowstyle="-|>", mutation_scale=12, color=color, lw=lw, shrinkA=0, shrinkB=0, zorder=8))
 
 
+def _holds(card, x: float, y: float) -> bool:
+    """Điểm (x, y) có nằm trong thẻ không (theo toạ độ dữ liệu)."""
+    return card.get_x() <= x <= card.get_x() + card.get_width() and card.get_y() <= y <= card.get_y() + card.get_height()
+
+
 def check_overflow(fig, ax, pad_units: float = 0.4) -> list[str]:
-    """Every text must fit inside the white card (zorder 3) that contains its anchor. Returns a list of problems."""
+    """Mọi text phải nằm trọn trong thẻ trắng (zorder 3) của nó. Trả về danh sách vấn đề.
+
+    Text sinh cùng một thẻ được gắn vào thẻ ấy (`anchor_text`), nên được kiểm đúng thẻ đó kể cả khi anchor
+    đã trượt ra ngoài mọi thẻ — nhãn trượt hẳn khỏi thẻ không còn lọt khỏi guard này. Text không thuộc thẻ
+    nào (tiêu đề hình, nhãn vùng, nhãn mũi tên, chú giải) chỉ bị kiểm khi anchor của nó nằm trong một thẻ.
+    """
     fig.canvas.draw()
     renderer = fig.canvas.get_renderer()
     inv = ax.transData.inverted()
@@ -127,15 +152,22 @@ def check_overflow(fig, ax, pad_units: float = 0.4) -> list[str]:
     cards = [p for p in ax.patches if isinstance(p, FancyBboxPatch) and p.get_zorder() == 3]
     for t in ax.texts:
         ax_pt, ay_pt = t.get_position()
-        for c in cards:
-            cx, cy = c.get_x(), c.get_y()
-            if not (cx <= ax_pt <= cx + c.get_width() and cy <= ay_pt <= cy + c.get_height()):
+        card = getattr(t, "_card", None)
+        if card is None:
+            card = next((c for c in cards if _holds(c, ax_pt, ay_pt)), None)
+            if card is None:
                 continue
-            ext = t.get_window_extent(renderer)
-            (x0, y0), (x1, y1) = inv.transform([(ext.x0, ext.y0), (ext.x1, ext.y1)])
-            if x1 > cx + c.get_width() - pad_units or x0 < cx + pad_units or y0 < cy + 0.2:
-                problems.append(f"text overflows card: {t.get_text()[:60]!r} text=[{x0:.1f},{x1:.1f}] card=[{cx:.1f},{cx + c.get_width():.1f}]")
-            break
+        elif not _holds(card, ax_pt, ay_pt):
+            problems.append(
+                f"text escaped its card: {t.get_text()[:60]!r} anchor=({ax_pt:.1f},{ay_pt:.1f}) "
+                f"card=[{card.get_x():.1f},{card.get_x() + card.get_width():.1f}]"
+            )
+            continue
+        cx, cy = card.get_x(), card.get_y()
+        ext = t.get_window_extent(renderer)
+        (x0, y0), (x1, y1) = inv.transform([(ext.x0, ext.y0), (ext.x1, ext.y1)])
+        if x1 > cx + card.get_width() - pad_units or x0 < cx + pad_units or y0 < cy + 0.2:
+            problems.append(f"text overflows card: {t.get_text()[:60]!r} text=[{x0:.1f},{x1:.1f}] card=[{cx:.1f},{cx + card.get_width():.1f}]")
     return problems
 
 
@@ -396,9 +428,10 @@ def draw_transaction_flow(out_dir: Path = FIG_DIR) -> list[Path]:
     ]
     for x, name, key, sub in actors:
         zone_fill, zone_edge = PALETTE[key]
-        ax.add_patch(FancyBboxPatch((x - 10, 95.5), 20, 6.4, boxstyle="round,pad=0,rounding_size=0.8", fc="white", ec=zone_edge, lw=1.8, zorder=3))
-        ax.text(x, 100.2, name, fontsize=8.6, fontweight="bold", color=zone_edge, ha="center", va="center", zorder=5)
-        ax.text(x, 97.4, sub, fontsize=6.8, color="#444", ha="center", va="center", zorder=5)
+        box = FancyBboxPatch((x - 10, 95.5), 20, 6.4, boxstyle="round,pad=0,rounding_size=0.8", fc="white", ec=zone_edge, lw=1.8, zorder=3)
+        ax.add_patch(box)
+        anchor_text(ax.text(x, 100.2, name, fontsize=8.6, fontweight="bold", color=zone_edge, ha="center", va="center", zorder=5), box)
+        anchor_text(ax.text(x, 97.4, sub, fontsize=6.8, color="#444", ha="center", va="center", zorder=5), box)
         ax.plot([x, x], [95.5, 7.5], color="#9AA5B1", lw=1, ls=(0, (3, 3)), zorder=2)
 
     def self_arrow(x, y, number, label):
@@ -437,17 +470,24 @@ def draw_transaction_flow(out_dir: Path = FIG_DIR) -> list[Path]:
     arrow(ax, (134, 9), (86, 9), number=12, label="cập nhật order → confirmed (DApp đọc GET /orders/:orderHash)")
 
     # profile strip
-    ax.add_patch(FancyBboxPatch((2, 0.6), W - 4, 5.2, boxstyle="round,pad=0,rounding_size=0.8", fc="#FDEDEC", ec=CRIT, lw=1.2, zorder=3))
-    ax.text(
-        W / 2, 4.2,
-        "Mỗi profile tắt 1 control: D_missing_validation ④ (SEC-C01 → invalid-curve) · E_nonce_bias ② (SEC-N01 → HNP/lattice)"
-        " · G_weak_policy ⑤ (SEC-V01: high-s; Router on-chain vẫn từ chối ⇒ rejected) · F_vulnerable_build: timing build (SEC-F01)",
-        fontsize=7.6, color="#7B241C", ha="center", va="center", zorder=5,
+    strip = FancyBboxPatch((2, 0.6), W - 4, 5.2, boxstyle="round,pad=0,rounding_size=0.8", fc="#FDEDEC", ec=CRIT, lw=1.2, zorder=3)
+    ax.add_patch(strip)
+    anchor_text(
+        ax.text(
+            W / 2, 4.2,
+            "Mỗi profile tắt 1 control: D_missing_validation ④ (SEC-C01 → invalid-curve) · E_nonce_bias ② (SEC-N01 → HNP/lattice)"
+            " · G_weak_policy ⑤ (SEC-V01: high-s; Router on-chain vẫn từ chối ⇒ rejected) · F_vulnerable_build: timing build (SEC-F01)",
+            fontsize=7.6, color="#7B241C", ha="center", va="center", zorder=5,
+        ),
+        strip,
     )
-    ax.text(
-        W / 2, 1.9,
-        "— lời gọi / ghi dữ liệu   ·   - - xanh: phản hồi   ·   - - xám: mô phỏng (eth_call)   ·   trạng thái: received → validated → submitted → confirmed | rejected",
-        fontsize=7.2, color="#444", ha="center", va="center", zorder=5,
+    anchor_text(
+        ax.text(
+            W / 2, 1.9,
+            "— lời gọi / ghi dữ liệu   ·   - - xanh: phản hồi   ·   - - xám: mô phỏng (eth_call)   ·   trạng thái: received → validated → submitted → confirmed | rejected",
+            fontsize=7.2, color="#444", ha="center", va="center", zorder=5,
+        ),
+        strip,
     )
 
     return _save(fig, ax, out_dir, "transaction-flow")
@@ -477,5 +517,8 @@ def write_architecture_figures(doc_dir: Path = ROOT / "docs" / "report") -> list
 
 
 if __name__ == "__main__":
+    OVERFLOW.clear()
     for path in write_architecture_figures():
         print("wrote", path.relative_to(ROOT))
+    if OVERFLOW:  # hình tràn thì lệnh sinh lại phải fail, không thoát 0
+        raise SystemExit("architecture overflow:\n" + "\n".join(OVERFLOW))

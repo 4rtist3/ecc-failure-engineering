@@ -29,7 +29,18 @@ import matplotlib.pyplot as plt  # noqa: E402  (backend must be set before pyplo
 import yaml  # noqa: E402
 from matplotlib.patches import FancyBboxPatch  # noqa: E402
 
-from lab.reporting.architecture import PALETTE, Z1, Z2, Z3, Z4, Z5, _canvas, arrow, check_overflow  # noqa: E402
+from lab.reporting.architecture import (  # noqa: E402
+    PALETTE,
+    Z1,
+    Z2,
+    Z3,
+    Z4,
+    Z5,
+    _canvas,
+    anchor_text,
+    arrow,
+    check_overflow,
+)
 from lab.work_factor import track_table  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -86,8 +97,11 @@ def load_model() -> dict:
 
     tracks = {}
     for t in TRACKS:
-        profile = next(p for p, off in disables.items() if off and controls[off[0]]["track"] == t)
-        control = controls[disables[profile][0]]
+        try:
+            profile = next(p for p, off in disables.items() if off and controls[off[0]]["track"] == t)
+            control = controls[disables[profile][0]]
+        except (StopIteration, KeyError) as exc:
+            raise KeyError(f"ontology/system.yaml: không có profile lỗi nào tắt control của track {t}") from exc
         tracks[t] = {
             "profile": profile,
             "control": control["id"],
@@ -106,14 +120,18 @@ def load_model() -> dict:
     registry = json.loads(REGISTRY.read_text(encoding="utf-8"))["entries"]
     d7 = json.loads(D7_SUMMARY.read_text(encoding="utf-8"))
     cycles = [r for r in runs if r["profile"] == "cycle"]
-    ids = [int(e["id"][1:]) for e in registry]
+    ids = [str(e.get("id", "")) for e in registry]
+    try:
+        corpus_range = f"D{min(int(i[1:]) for i in ids)}–D{max(int(i[1:]) for i in ids)}"
+    except (TypeError, ValueError):  # id registry không phải số: giữ khoảng dạng chuỗi thay vì abort
+        corpus_range = f"{min(ids)}–{max(ids)}" if ids else "—"
     evidence = {
         "runs": len(runs),
         "runs_by_track": Counter(r["track"] for r in runs),
         "cycles": len(cycles),
         "cycle_verdicts": Counter(r["outcome"] for r in cycles),
         "corpus": len(registry),
-        "corpus_range": f"D{min(ids)}–D{max(ids)}",  # the range is read from the registry ids, never typed
+        "corpus_range": corpus_range,  # the range is read from the registry ids, never typed
         "d7": D7_SUMMARY.parent.name,
         "artifacts": sum(len(e["artifacts"]) for e in registry),
         "corpus_labels": Counter(e["label"] for e in registry),
@@ -125,21 +143,28 @@ def load_model() -> dict:
 
 
 def changed_params(profile: str, fixed: dict) -> list[tuple[str, object, object]]:
-    """Tham số của `deploy/profiles/<profile>.yaml` khác `fixed.yaml`, dạng (đường dẫn, giá trị, giá trị fixed)."""
+    """Tham số của `deploy/profiles/<profile>.yaml` khác `fixed.yaml`, dạng (đường dẫn, giá trị, giá trị fixed).
+
+    Duyệt hợp của hai tập khoá: khoá có trong `fixed.yaml` mà bị xoá khỏi profile vẫn được báo (giá trị
+    `None`) thay vì biến mất lặng lẽ. Section không phải dict ở phía `fixed.yaml` thì không so được nên bỏ qua.
+    """
     data = yaml.safe_load((PROFILES / f"{profile}.yaml").read_text(encoding="utf-8"))
     out: list[tuple[str, object, object]] = []
-    for section, values in data.items():
+    for section in list(data) + [s for s in fixed if s not in data]:
+        values, before_all = data.get(section), fixed.get(section)
+        if not isinstance(before_all, dict):
+            continue
+        values = {} if values is None else values
         if not isinstance(values, dict):
             continue
-        for key, value in values.items():
-            before = fixed.get(section, {}).get(key)
-            if before != value:
-                out.append((f"{section}.{key}", value, before))
+        for key in list(values) + [k for k in before_all if k not in values]:
+            if before_all.get(key) != values.get(key):
+                out.append((f"{section}.{key}", values.get(key), before_all.get(key)))
     return out
 
 
 def vi_num(value: float) -> str:
-    """Số thập phân viết theo quy ước tiếng Việt (dấu phẩy), không làm tròn ngầm."""
+    """Số thập phân viết theo quy ước tiếng Việt (dấu phẩy), làm tròn một chữ số thập phân."""
     return f"{value:.1f}".replace(".", ",")
 
 
@@ -160,19 +185,22 @@ def _wrap(text: str, width_units: float, fontsize: float) -> list[str]:
 def _card(ax, x, y, w, h, lines, key, title: str | None = None, title_fs=8.4, line_fs=7.2, fill="white"):
     """Một ô trắng (zorder 3 — đúng thứ `check_overflow` coi là card) với tiêu đề và các dòng."""
     _, edge = PALETTE[key]
-    ax.add_patch(
-        FancyBboxPatch((x, y), w, h, boxstyle="round,pad=0,rounding_size=0.7", fc=fill, ec=edge, lw=1.1, zorder=3)
-    )
+    card = FancyBboxPatch((x, y), w, h, boxstyle="round,pad=0,rounding_size=0.7", fc=fill, ec=edge, lw=1.1, zorder=3)
+    ax.add_patch(card)
     ty = y + h - 0.9
     if title:
-        ax.text(x + 1.1, ty, title, fontsize=title_fs, fontweight="bold", color="#111", va="top", ha="left", zorder=5)
+        anchor_text(ax.text(x + 1.1, ty, title, fontsize=title_fs, fontweight="bold", color="#111", va="top", ha="left", zorder=5), card)
         ty -= title_fs * 0.17 + 0.35
     if lines:
-        ax.text(x + 1.1, ty, "\n".join(lines), fontsize=line_fs, color="#222", va="top", ha="left",
-                linespacing=1.32, zorder=5)
+        anchor_text(
+            ax.text(x + 1.1, ty, "\n".join(lines), fontsize=line_fs, color="#222", va="top", ha="left",
+                    linespacing=1.32, zorder=5),
+            card,
+        )
 
 
 def draw_model_overview(out_dir: Path = FIG_DIR) -> list[Path]:
+    OVERFLOW.clear()  # mỗi lần vẽ tính lại từ đầu, không nối vào kết quả của lần vẽ trước
     model = load_model()
     steps, tracks, ev = model["steps"], model["tracks"], model["evidence"]
     W, H = 200, 130
@@ -212,6 +240,8 @@ def draw_model_overview(out_dir: Path = FIG_DIR) -> list[Path]:
         _card(ax, col_x[i], head_y, col_w, head_h, wrapped, COLORS["track"], title=f"{t} · {info['scenario']}")
 
     for r, step in enumerate(steps):
+        if step not in STEP_VI:
+            raise KeyError(f"ontology/system.yaml: bước {step!r} chưa có nhãn tiếng Việt trong STEP_VI")
         y = top0 - r * pitch - row_h
         _card(ax, gutter_x, y, gutter_w, row_h, [STEP_VI[step]], COLORS["asset"], title=step, title_fs=8.4, line_fs=7.6)
         for i, t in enumerate(TRACKS):
@@ -269,8 +299,7 @@ def draw_model_overview(out_dir: Path = FIG_DIR) -> list[Path]:
 
 
 def write_model_overview(out_dir: Path = FIG_DIR) -> list[Path]:
-    OVERFLOW.clear()
-    written = draw_model_overview(out_dir)
+    written = draw_model_overview(out_dir)  # draw_model_overview tự xoá OVERFLOW trước khi vẽ
     if OVERFLOW:
         raise SystemExit("model-overview overflow:\n" + "\n".join(OVERFLOW))
     return written

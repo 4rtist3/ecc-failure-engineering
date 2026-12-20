@@ -133,7 +133,8 @@ CROSS_CHECK: list[tuple[str, str, str]] = [
 
 
 def _cell(items: list[tuple[str, str | None, str | None]]) -> str:
-    return "<br>".join(text for text, _, _ in items)
+    """Các trích dẫn của một ô; `|` trong văn bản được escape để không vỡ bảng Markdown."""
+    return "<br>".join(text.replace("|", "\\|") for text, _, _ in items)
 
 
 def render_markdown() -> str:
@@ -160,10 +161,10 @@ def doc_section() -> str | None:
 def sync_doc() -> bool:
     """Rewrite the marked section; returns True when the file changed."""
     text = DOC.read_text(encoding="utf-8")
-    if START not in text or END not in text:
-        raise SystemExit(f"{DOC}: markers {START!r}/{END!r} not found")
-    head, rest = text.split(START)
-    _, tail = rest.split(END)
+    if text.count(START) != 1 or text.count(END) != 1:
+        raise SystemExit(f"{DOC}: markers {START!r}/{END!r} must appear exactly once")
+    head, rest = text.split(START, 1)
+    _, tail = rest.split(END, 1)
     new = f"{head}{START}\n{render_markdown()}\n{END}{tail}"
     if new != text:
         DOC.write_text(new, encoding="utf-8")

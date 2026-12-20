@@ -37,6 +37,7 @@ from lab.reporting.architecture import (  # noqa: E402
     Z4,
     Z5,
     _canvas,
+    anchor_text,
     arrow,
     check_overflow,
     component,
@@ -44,7 +45,6 @@ from lab.reporting.architecture import (  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 FIG_DIR = ROOT / "docs" / "report" / "figures"
-MAKEFILE = ROOT / "Makefile"
 
 NET_ORDER = ("edge", "front", "app", "rpc", "lab")
 SVC_ORDER = ("edge", "api", "relayer", "indexer", "db", "chain", "deployer", "lab-runner", "dashboard")
@@ -102,8 +102,9 @@ def interpolate(s: str) -> str:
 
 
 def compose_files_from_makefile(root: Path = ROOT) -> tuple[str, ...]:
-    """The `-f` list of the Makefile's COMPOSE variable (continuation lines joined)."""
-    m = re.search(r"^COMPOSE\s*=\s*((?:.*\\\n)*.*)$", MAKEFILE.read_text(encoding="utf-8"), flags=re.M)
+    """The `-f` list of the Makefile's COMPOSE variable (continuation lines joined), read from `root`."""
+    makefile = Path(root) / "Makefile"
+    m = re.search(r"^COMPOSE\s*=\s*((?:.*\\\n)*.*)$", makefile.read_text(encoding="utf-8"), flags=re.M)
     if not m:
         raise RuntimeError("Makefile: no COMPOSE definition")
     joined = m.group(1).replace("\\\n", " ")
@@ -278,11 +279,11 @@ def _service_lines(svc: Service) -> list[tuple[str, str]]:
     return out or [("không publish · không mount", "#777")]
 
 
-def _col_center(i: int, n_cols: int = 0) -> float:
+def _col_center(i: int) -> float:
     return X0 + LEFT_W + i * COL_W + COL_W / 2
 
 
-def _draw_matrix(ax, stack: Stack, top: float, width: float) -> float:
+def _draw_matrix(ax, stack: Stack, top: float) -> float:
     """Panel A. Returns the y below the matrix (including its two derived notes)."""
     nets, svcs = stack.networks, stack.services
     n_cols = len(nets)
@@ -294,7 +295,9 @@ def _draw_matrix(ax, stack: Stack, top: float, width: float) -> float:
         ax.text(cx, top + 0.1, n.name, fontsize=9, fontweight="bold", ha="center", va="top", color=color)
         kind = "internal" if n.internal else ("không internal · masquerade tắt" if n.masquerade is False else "không internal")
         ax.text(cx, top - 2.0, kind, fontsize=6.3, ha="center", va="top", color=color)
-        for j, line in enumerate(_wrap(TRAFFIC[n.name][0], 28)):
+        # mạng chưa có trong TRAFFIC thì in placeholder nhìn thấy được, không để trống lặng lẽ
+        label = TRAFFIC[n.name][0] if n.name in TRAFFIC else f"(chưa mô tả lưu lượng mạng {n.name})"
+        for j, line in enumerate(_wrap(label, 28)):
             ax.text(cx, top - 3.4 - 1.4 * j, line, fontsize=6.2, ha="center", va="top", color="#333", style="italic")
     rows_top = top - HDR_H
     bus_bottom = rows_top - ROW_H * len(svcs) + 1.4
@@ -307,21 +310,26 @@ def _draw_matrix(ax, stack: Stack, top: float, width: float) -> float:
         if r % 2 == 0:
             ax.add_patch(Rectangle((X0, y_top - ROW_H + 0.15), total_w, ROW_H - 0.3, fc="#F4F6F7", ec="none", zorder=0.5))
         card = dict(boxstyle="round,pad=0,rounding_size=0.7", fc="white", ec="#AAB2BD", lw=1.0, zorder=3)
-        ax.add_patch(FancyBboxPatch((X0, y), LEFT_W - 0.5, h, **card))
-        ax.text(X0 + 1, y_top - 0.95, svc.name, fontsize=8.4, fontweight="bold", va="top", zorder=5)
-        ax.text(X0 + 1, y_top - 2.8, svc.image, fontsize=6.6, color="#555", va="top", zorder=5)
-        ax.text(X0 + 1, y_top - 4.4, _marker(svc), fontsize=6.3, color="#333", va="top", zorder=5)
+        left = FancyBboxPatch((X0, y), LEFT_W - 0.5, h, **card)
+        ax.add_patch(left)
+        anchor_text(ax.text(X0 + 1, y_top - 0.95, svc.name, fontsize=8.4, fontweight="bold", va="top", zorder=5), left)
+        anchor_text(ax.text(X0 + 1, y_top - 2.8, svc.image, fontsize=6.6, color="#555", va="top", zorder=5), left)
+        anchor_text(ax.text(X0 + 1, y_top - 4.4, _marker(svc), fontsize=6.3, color="#333", va="top", zorder=5), left)
         for net in svc.networks:
             i = names.index(net)
             cx = _col_center(i)
-            ax.add_patch(
-                FancyBboxPatch((cx - 5.5, y + 0.3), 11, 2.1, boxstyle="round,pad=0,rounding_size=0.5", fc=_net_color(nets[i]), ec="white", lw=0.8, zorder=3)
+            tab = FancyBboxPatch(
+                (cx - 5.5, y + 0.3), 11, 2.1, boxstyle="round,pad=0,rounding_size=0.5", fc=_net_color(nets[i]), ec="white", lw=0.8, zorder=3
             )
-            ax.text(cx, y + 1.35, net, fontsize=6.6, fontweight="bold", color="white", ha="center", va="center", zorder=5)
+            ax.add_patch(tab)
+            anchor_text(
+                ax.text(cx, y + 1.35, net, fontsize=6.6, fontweight="bold", color="white", ha="center", va="center", zorder=5), tab
+            )
         rx = X0 + LEFT_W + COL_W * n_cols
-        ax.add_patch(FancyBboxPatch((rx, y), RIGHT_W - 0.5, h, **card))
+        right = FancyBboxPatch((rx, y), RIGHT_W - 0.5, h, **card)
+        ax.add_patch(right)
         for k, (line, color) in enumerate(_service_lines(svc)):
-            ax.text(rx + 1, y_top - 0.95 - 1.25 * k, line, fontsize=6.4, color=color, va="top", zorder=5)
+            anchor_text(ax.text(rx + 1, y_top - 0.95 - 1.25 * k, line, fontsize=6.4, color=color, va="top", zorder=5), right)
     published = [p for s in svcs for p in s.ports]
     ext = [n.name for n in nets if not n.internal]
     masq_off = [n.name for n in nets if n.masquerade is False]
@@ -355,8 +363,16 @@ def _polyline(ax, pts, *, lw: float = 1.5) -> None:
     ax.plot(xs, ys, color="#1B2631", lw=lw, zorder=8, solid_capstyle="round", solid_joinstyle="round")
 
 
+#: `top` mà bố cục vẽ tay của panel B dưới đây được vẽ (khớp chiều cao panel A của stack hiện tại).
+_B_TOP = 52.3
+
+
 def _draw_dev_topology(ax, top: float) -> float:
-    """Panel B (hand-laid, every fact cited in T2_FACTS). Returns the y below the panel."""
+    """Panel B (hand-laid, every fact cited in T2_FACTS). Returns the y below the panel.
+
+    Mọi toạ độ dời theo `top`, nên panel B (và panel C nối sau nó) bám theo chiều cao panel A.
+    """
+    dy = round(top - _B_TOP, 9)  # bỏ nhiễu dấu phẩy động khi panel A đứng yên (top == _B_TOP)
     ax.text(
         X0 + 1,
         top,
@@ -370,7 +386,7 @@ def _draw_dev_topology(ax, top: float) -> float:
     component(
         ax,
         3,
-        30,
+        30 + dy,
         31,
         10,
         "Trình duyệt + ví EOA (host)",
@@ -381,7 +397,7 @@ def _draw_dev_topology(ax, top: float) -> float:
     component(
         ax,
         45,
-        38,
+        38 + dy,
         41,
         10,
         "anvil — tiến trình trên host",
@@ -392,7 +408,7 @@ def _draw_dev_topology(ax, top: float) -> float:
     component(
         ax,
         45,
-        22,
+        22 + dy,
         41,
         10,
         "api · relayer · indexer (tsx)",
@@ -403,7 +419,7 @@ def _draw_dev_topology(ax, top: float) -> float:
     component(
         ax,
         145,
-        38,
+        38 + dy,
         28,
         10,
         "PostgreSQL — compose project ecclab",
@@ -414,7 +430,7 @@ def _draw_dev_topology(ax, top: float) -> float:
     component(
         ax,
         145,
-        22,
+        22 + dy,
         28,
         10,
         "tests/e2e/dapp-swap.ts",
@@ -422,16 +438,16 @@ def _draw_dev_topology(ax, top: float) -> float:
         Z4,
         line_fs=fs,
     )
-    arrow(ax, (34, 37), (45, 37), label="JSON-RPC :8545", label_xy=(39.5, 39.2))
-    _polyline(ax, [(34, 33), (39.5, 33), (39.5, 25)])
-    arrow(ax, (39.5, 25), (45, 25), label="HTTP :18080", label_xy=(39.5, 27.2))
-    arrow(ax, (57, 32), (57, 38), label="RPC_URL 127.0.0.1:8545", label_xy=(58.2, 34.6), ha="left")
-    _polyline(ax, [(86, 29), (91, 29), (91, 43)])
-    arrow(ax, (91, 43), (145, 43), label="SQL :55432 (DATABASE_URL)", label_xy=(118, 45.2))
-    arrow(ax, (145, 27), (86, 27), label="fetch /auth/* · /orders · /quote", label_xy=(115.5, 28.9))
+    arrow(ax, (34, 37 + dy), (45, 37 + dy), label="JSON-RPC :8545", label_xy=(39.5, 39.2 + dy))
+    _polyline(ax, [(34, 33 + dy), (39.5, 33 + dy), (39.5, 25 + dy)])
+    arrow(ax, (39.5, 25 + dy), (45, 25 + dy), label="HTTP :18080", label_xy=(39.5, 27.2 + dy))
+    arrow(ax, (57, 32 + dy), (57, 38 + dy), label="RPC_URL 127.0.0.1:8545", label_xy=(58.2, 34.6 + dy), ha="left")
+    _polyline(ax, [(86, 29 + dy), (91, 29 + dy), (91, 43 + dy)])
+    arrow(ax, (91, 43 + dy), (145, 43 + dy), label="SQL :55432 (DATABASE_URL)", label_xy=(118, 45.2 + dy))
+    arrow(ax, (145, 27 + dy), (86, 27 + dy), label="fetch /auth/* · /orders · /quote", label_xy=(115.5, 28.9 + dy))
     ax.text(
         X0 + 1,
-        19.4,
+        19.4 + dy,
         "Chain của T1 không publish cổng ⇒ trình duyệt không approve/swap vào chain của stack compose. Ở T1 trình duyệt chỉ đăng nhập JWT · xem lịch sử · xem kết quả lab; tấn công do lab-runner chạy.",
         fontsize=6.9,
         color="#444",
@@ -439,13 +455,13 @@ def _draw_dev_topology(ax, top: float) -> float:
     )
     ax.text(
         X0 + 1,
-        17.8,
+        17.8 + dy,
         "Luồng có ví (approve → ký EIP-712 → POST /orders → relayer → chain) chỉ khép kín ở T2 (make test-dapp-e2e). Ở T2 không có nginx nên cũng không có TLS, CSP, rate limit.",
         fontsize=6.9,
         color="#444",
         va="top",
     )
-    return 16.2
+    return 16.2 + dy
 
 
 def _draw_pipeline(ax, top: float) -> None:
@@ -460,6 +476,7 @@ def _draw_pipeline(ax, top: float) -> None:
 
 
 def draw_topology(out_dir: Path = FIG_DIR) -> list[Path]:
+    OVERFLOW.clear()  # mỗi lần vẽ tính lại từ đầu, không nối vào kết quả của lần vẽ trước
     stack = load_stack()
     W, H = 176, 128
     fig, ax = _canvas(W, H)
@@ -485,7 +502,7 @@ def draw_topology(out_dir: Path = FIG_DIR) -> list[Path]:
         ha="center",
         va="center",
     )
-    y = _draw_matrix(ax, stack, H - 7.4, W)
+    y = _draw_matrix(ax, stack, H - 7.4)
     y = _draw_dev_topology(ax, y - 1.6)
     _draw_pipeline(ax, y - 0.4)
 
@@ -503,8 +520,7 @@ def draw_topology(out_dir: Path = FIG_DIR) -> list[Path]:
 
 
 if __name__ == "__main__":
-    OVERFLOW.clear()
     for path in draw_topology():
         print("wrote", path.relative_to(ROOT))
-    for p in OVERFLOW:
-        print(p)
+    if OVERFLOW:  # hình tràn thì lệnh sinh lại phải fail, không thoát 0
+        raise SystemExit("system-topology overflow:\n" + "\n".join(OVERFLOW))
