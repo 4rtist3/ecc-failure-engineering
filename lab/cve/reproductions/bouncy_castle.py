@@ -5,10 +5,10 @@ vulnerable 1.50 and the fixed 1.51 as a before/after. interpret() decides on the
 run: the off-curve point was accepted by the ECDH agreement.
 """
 
-import hashlib
 import json
 from pathlib import Path
 
+from lab.common.hashing import sha256_file
 from lab.cve.reproductions import default_runner
 
 _ASSET = Path(__file__).parent / "assets" / "BcInvalidCurve.java"
@@ -42,8 +42,9 @@ def _run_version(workdir: Path, version: str, runner, raw_log_dir: Path | None =
     if not jar.exists() or jar.stat().st_size == 0:
         return {"error": "jar download failed", "version": version}
     # Không biên dịch hay chạy một jar chưa được xác thực: khoá SHA-256 ở trên là phép kiểm toàn vẹn duy nhất
-    # trước khi `javac`/`java` thực thi nó.
-    digest = hashlib.sha256(jar.read_bytes()).hexdigest()
+    # trước khi `javac`/`java` thực thi nó. Digest đi qua `lab.common.hashing` (quy ước chung của lab) thay vì
+    # một bản `hashlib.sha256` riêng — `lab/tests/test_hashing.py` giữ bất biến đó.
+    digest = sha256_file(jar)
     expected = _JAR_SHA256.get(version)
     if expected is None or digest != expected:
         return {"error": "jar checksum mismatch", "version": version,

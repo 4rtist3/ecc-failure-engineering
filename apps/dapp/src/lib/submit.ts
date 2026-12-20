@@ -49,12 +49,15 @@ export async function fetchReceiverKey(baseUrl: string, signal?: AbortSignal): P
 }
 
 export async function submitOrder(baseUrl: string, jwe: string, signal?: AbortSignal): Promise<SubmitResult> {
-  const init: RequestInit = {
+  // The options object stays INSIDE the fetch call on purpose: `lab/tests/test_ops_config.py` resolves every
+  // request from the `method` key that sits in a call argument, so a `RequestInit` held in a variable would
+  // make this POST invisible to that guard (it fails loudly instead of passing silently).
+  const res = await fetch(`${baseUrl}/orders`, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ jwe }),
-  };
-  const res = await fetch(`${baseUrl}/orders`, signal ? { ...init, signal } : init);
+    ...(signal ? { signal } : {}),
+  });
   const body = (await res.json().catch(() => null)) as Record<string, unknown> | null;
   if (res.status === 202) {
     const orderHash = typeof body?.orderHash === "string" ? body.orderHash : "";
