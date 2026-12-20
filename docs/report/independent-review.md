@@ -1726,3 +1726,10 @@ chính cây đã commit sinh ra `report.md`. Mọi phát hiện đều được 
   Bộ canh báo cáo và bộ fast được chạy lại trên chính cây đã commit sinh ra `report.md`; log của lần chạy ấy là
   mục 10 của tệp log canh (do commit đóng đợt thêm vào sau commit sinh ra tệp này), được thêm ở commit đóng ngay
   sau đó cùng một gạch đầu dòng nói rằng cây đóng tự nó không có lần chạy nào được commit.
+
+- **Cây đóng của đợt mười hai không có lần chạy nào của chính nó.** Lần chạy đo của đợt này nằm ở
+  mục 10 của tệp log canh (do commit đóng đợt thêm vào sau commit sinh ra tệp này),
+  được đo trên cây `c5b2230` — chính cây sinh ra `report.md` của đợt này — chứ không phải trên cây đóng: bộ
+  canh báo cáo, bộ fast, bộ slow, hai test on-chain, bộ TS, bộ corpus, bộ canh thử đột biến và ba phép thử
+  §10.7 đều chạy trên `c5b2230`. Cây đóng chỉ thêm phần 10 vào tệp log canh và chính gạch đầu dòng này, nên
+  nó không có lần chạy nào được commit; lần chạy trên nó là việc của đợt sau.

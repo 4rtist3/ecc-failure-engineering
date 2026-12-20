@@ -2238,3 +2238,726 @@ vậy. Lần chạy lại trên chính commit đóng đợt chín `cd9a179` cũn
 
 7. **Câu tham chiếu mục trong khối log thô.** Quy tắc mục-log của đợt mười một quét chính tệp này, nhưng không câu
 tham chiếu nào trong khối log thô phải che: mọi câu đều trỏ tới một mục có thật, nên khối log được chép nguyên văn.
+### 10. Đợt rà soát thứ mười hai — lần chạy trên cây đóng đợt, và đính chính mục 8, mục 9 và commit đóng đợt mười một
+
+Mục này ghi hai việc: lần chạy đo trên chính cây đã commit sinh ra `report.md` của đợt mười hai (mục 10.1), và đính
+chính những chỗ lệch của mục 8, của mục 9 và của câu số trong commit đã đóng đợt mười một (mục 10.2). Mục 8 và mục 9
+là log đã đo và không bao giờ được sửa lại, nên mọi đính chính nằm ở đây. Mọi con số của mục 10.1 được đọc ra từ hai
+tệp log thô của lần chạy, và chính hai tệp ấy được chép nguyên văn vào đây (riêng những tên và những câu tham chiếu
+mục mà bộ canh đang quét chính tệp này sẽ báo thì được che, và những dòng rộng hơn 118 cột được xuống dòng với dấu
+`⏎`). Các số dòng, dấu thời gian và số đếm của mục 10.2 được gõ trong bản soạn này, nhưng mỗi số một được tính lại
+trên chính mục 8, mục 9 và commit ấy trước khi cho phép nối thêm.
+
+#### 10.1 Lần chạy trên cây `c5b2230`
+
+Cây đo: `c5b2230321654d70f1ebcc54833b84330e668cd2`; khối đầu bắt đầu lúc 2026-12-19T23:33:47Z và kết thúc lúc
+2026-12-19T23:41:39Z (UTC). Bộ test corpus và hai công cụ tự kiểm chạy riêng ngay sau đó. Tệp guard đo:
+`lab/tests/test_no_dangling_refs.py`, sha256 `cf11d39ef2f04c9485c2ed324bd6cfecd681a0c6270edd7308ef5438c46c09f0` — bằng
+đúng blob của cây đo, nên lần chạy này đo chính bộ canh đã commit.
+
+Kịch bản đo (nguyên văn, hai tệp):
+
+```
+#!/usr/bin/env bash
+# Wave-12 measurement pass on the committed tree (commit Z). Nothing here is typed by hand later: the
+# section-9 appender parses this log. Run only on a clean tree.
+set -uo pipefail
+cd /home/ubuntu/learning/ecc-ra
+D="sudo -n docker run --rm --init --user 1001:1001 -v $PWD:/w -w /w ecclab/lab"
+
+echo "### tree"
+date -u +"%Y-%m-%dT%H:%M:%SZ"
+git rev-parse HEAD
+git status --porcelain
+sha256sum lab/tests/test_no_dangling_refs.py
+
+echo "### rebuild"
+$D bash -c 'python - <<PY
+import hashlib, pathlib, sys
+sys.path.insert(0, ".")
+from lab.reporting.thesis import build_thesis
+text = build_thesis(pathlib.Path("."))
+cur = pathlib.Path("docs/report/report.md").read_text(encoding="utf-8")
+print("rebuilt sha256 :", hashlib.sha256(text.encode()).hexdigest())
+print("committed sha256:", hashlib.sha256(cur.encode()).hexdigest())
+print("identical:", text == cur)
+print("words:", len(text.split()))
+PY'
+echo "exit=$?"
+
+echo "### guard"
+$D pytest -q -p no:cacheprovider lab/tests/test_thesis.py lab/tests/test_no_dangling_refs.py \
+   lab/tests/test_manifest.py lab/tests/test_portfolio.py lab/tests/test_ecdlp.py
+echo "exit=$?"
+
+echo "### fast"
+$D pytest -q -p no:cacheprovider lab/tests
+echo "exit=$?"
+
+echo "### slow"
+$D pytest -q -p no:cacheprovider -m slow lab/tests tests/integration
+echo "exit=$?"
+
+echo "### onchain"
+sudo -n docker run --rm --init --user 1001:1001 -v "$PWD":/w -w /w \
+  -v "$HOME/.foundry":/home/ubuntu/.foundry \
+  -v "$HOME/.local/share/svm":/home/ubuntu/.local/share/svm \
+  -e HOME=/home/ubuntu \
+  ecclab/lab bash -c 'export PATH=/home/ubuntu/.foundry/bin:$PATH; \
+    python3 -m pytest -p no:cacheprovider -m slow \
+    tests/integration/lab-signer-swap/test_onchain_impact.py -v -rs'
+echo "exit=$?"
+
+echo "### ts"
+sudo -n docker run --rm --init -v "$PWD":/src:ro ecclab/backend:test
+echo "exit=$?"
+
+echo "### done"
+date -u +"%Y-%m-%dT%H:%M:%SZ"
+```
+
+```
+#!/usr/bin/env bash
+# Wave-12 corpus pass + the two self-checking tools, on the committed tree (commit Z).
+set -uo pipefail
+cd /home/ubuntu/learning/ecc-ra
+D="sudo -n docker run --rm --init --user 1001:1001 -v $PWD:/w -w /w ecclab/lab"
+
+echo "### corpus"
+date -u +"%Y-%m-%dT%H:%M:%SZ"
+git rev-parse HEAD
+$D pytest -q -p no:cacheprovider lab/tests/test_corpus_registry.py lab/tests/test_corpus_d1_d6.py \
+   lab/tests/test_track_e_experiments.py lab/tests/test_corpus_d8.py
+echo "exit=$?"
+
+echo "### harness"
+date -u +"%Y-%m-%dT%H:%M:%SZ"
+python3 scripts/tests/guard_mutation_harness.py --workdir /tmp/opencode/w12-x-mutation
+echo "exit=$?"
+
+echo "### probes"
+date -u +"%Y-%m-%dT%H:%M:%SZ"
+python3 scripts/tests/reference_table_probes.py --workdir /tmp/opencode/w12-x-probes
+echo "exit=$?"
+
+echo "### after"
+date -u +"%Y-%m-%dT%H:%M:%SZ"
+git rev-parse HEAD
+git status --porcelain
+sha256sum lab/tests/test_no_dangling_refs.py
+echo "### done"
+```
+
+Khối `### tree` (nguyên văn):
+
+```
+2026-12-19T23:33:47Z
+c5b2230321654d70f1ebcc54833b84330e668cd2
+cf11d39ef2f04c9485c2ed324bd6cfecd681a0c6270edd7308ef5438c46c09f0  lab/tests/test_no_dangling_refs.py
+```
+
+Tái sinh `report.md` từ chính cây đo (không ghi gì vào repo) rồi so với tệp đã commit — `identical: True` (nguyên
+văn):
+
+```
+rebuilt sha256 : 06f97e7c025b0b89e46d8b3ffbfa2b35a98f9afef76b1beeb8986e2e2acfbd5b
+committed sha256: 06f97e7c025b0b89e46d8b3ffbfa2b35a98f9afef76b1beeb8986e2e2acfbd5b
+identical: True
+words: 39410
+```
+
+Bộ canh báo cáo — năm tệp test, kết quả `47 passed in 4.07s` (nguyên văn):
+
+```
+...............................................                          [100%]
+47 passed in 4.07s
+```
+
+Bộ fast, kết quả `660 passed, 1 skipped, 5 deselected in 166.78s (0:02:46)` (nguyên văn):
+
+```
+........................................................................ [ 10%]
+........................................................................ [ 21%]
+........................................................................ [ 32%]
+........................................................................ [ 43%]
+........................................................................ [ 54%]
+........................................................................ [ 65%]
+........................................................................ [ 76%]
+.............................................................s.......... [ 87%]
+........................................................................ [ 98%]
+.............                                                            [100%]
+660 passed, 1 skipped, 5 deselected in 166.78s (0:02:46)
+```
+
+Bộ slow, kết quả `6 passed, 2 skipped, 661 deselected in 235.89s (0:03:55)` (nguyên văn):
+
+```
+.....ss.                                                                 [100%]
+6 passed, 2 skipped, 661 deselected in 235.89s (0:03:55)
+```
+
+Hai test on-chain, kết quả `2 passed in 3.36s` (nguyên văn):
+
+```
+============================= test session starts ==============================
+platform linux -- Python 3.12.16, pytest-9.2.0, pluggy-1.7.0 -- /opt/venv/bin/python3
+rootdir: /w
+configfile: pyproject.toml
+collecting ... collected 2 items
+
+tests/integration/lab-signer-swap/test_onchain_impact.py::test_recovered_key_signs_order_balance_changes PASSED [ 50%]
+tests/integration/lab-signer-swap/test_onchain_impact.py::test_rotated_key_revokes_old_allowance PASSED [100%]
+
+============================== 2 passed in 3.36s ===============================
+```
+
+Bộ TS (nguyên văn; các dòng rộng hơn 118 cột được xuống dòng với dấu `⏎`, nội dung không đổi) — 4 lần chạy vitest
+trong cùng một lệnh, cộng lại thành 47 tệp test và 329 test:
+
+```
+== packages (crypto-vectors, schemas) ==
+Scope: 2 of 5 workspace projects
+packages/crypto-vectors test$ vitest run
+packages/schemas test$ vitest run
+packages/schemas test:  RUN  v3.2.7 /app/packages/schemas
+packages/crypto-vectors test:  RUN  v3.2.7 /app/packages/crypto-vectors
+packages/schemas test:  ✓ test/smoke.test.ts (1 test) 3ms
+packages/schemas test:  ✓ test/fixtures.test.ts (24 tests) 64ms
+packages/schemas test:  Test Files  2 passed (2)
+packages/schemas test:       Tests  25 passed (25)
+packages/schemas test:    Start at  23:40:47
+packages/schemas test:    Duration  899ms (transform 119ms, setup 0ms, collect 331ms, tests 67ms, environment 1ms,
+  ⏎ prepare 313ms)
+packages/schemas test: Done
+packages/crypto-vectors test:  ✓ test/verify.test.ts (6 tests) 92ms
+packages/crypto-vectors test:  ✓ test/signer.test.ts (8 tests) 400ms
+packages/crypto-vectors test:    ✓ lab wallet — SEC-N01 > msb_zero build: 24 orders all recover to the wallet, all
+  ⏎ nonces biased  327ms
+packages/crypto-vectors test:  Test Files  2 passed (2)
+packages/crypto-vectors test:       Tests  14 passed (14)
+packages/crypto-vectors test:    Start at  23:40:47
+packages/crypto-vectors test:    Duration  1.57s (transform 206ms, setup 0ms, collect 1.15s, tests 493ms, environment
+  ⏎ 0ms, prepare 318ms)
+packages/crypto-vectors test: Done
+== DApp vitest ==
+$ vitest run
+
+ RUN  v3.2.7 /app/apps/dapp
+
+ ✓ src/swap/form/SwapForm.test.tsx (13 tests) 611ms
+ ✓ src/history/useOrderPoll.test.tsx (8 tests) 466ms
+ ✓ src/swap/session.test.ts (9 tests) 38ms
+ ✓ src/App.swapSession.test.tsx (3 tests) 2112ms
+   ✓ App swap session (M05/M06: one signed order per session, whatever the user does in between) > M05: the signed
+  ⏎ order survives leaving the trade page — no second signature, no second order, receipt still watched  1598ms
+   ✓ App swap session (M05/M06: one signed order per session, whatever the user does in between) > M06: a signature
+  ⏎ that arrives after 'Hủy' is dropped — nothing stored, nothing encrypted, nothing sent  482ms
+ ✓ src/App.test.tsx (9 tests) 2223ms
+   ✓ App > renders the title and the connect gate when disconnected (UI09)  374ms
+   ✓ App > mounts pool, balances, faucet, swap and history once connected; liquidity has its own page (UI09)  396ms
+   ✓ App > M07: gates the product flow on the WALLET's chain, not on the config's last-used chain  307ms
+   ✓ App > opens the demo script drawer from the topbar; it navigates and tracks the session  456ms
+ ✓ src/liquidity/LiquidityPanel.test.tsx (10 tests) 463ms
+ ✓ src/lab/LabResults.test.tsx (5 tests) 690ms
+   ✓ LabResults (read-only evidence table) > lists every run including failed/timed-out ones and the control that was
+  ⏎ switched off  314ms
+ ✓ src/demo/DemoGuide.test.tsx (8 tests) 493ms
+ ✓ src/lib/useTx.test.ts (8 tests) 47ms
+ ✓ src/swap/submit/SubmitPanel.test.tsx (6 tests) 176ms
+ ✓ src/swap/review/ReviewPanel.test.tsx (6 tests) 220ms
+ ✓ src/market/Markets.test.tsx (5 tests) 574ms
+   ✓ Markets (read-only: chain data only, nothing invented) > renders the ticker, the quote table and an empty pool
+  ⏎ feed  333ms
+ ✓ src/market/PoolTrades.test.tsx (2 tests) 113ms
+ ✓ src/history/HistoryPanel.test.tsx (4 tests) 170ms
+ ✓ src/wallet/ConnectPanel.test.tsx (3 tests) 163ms
+ ✓ src/lib/submit.test.ts (14 tests) 28ms
+ ✓ src/lib/poolEvents.test.ts (4 tests) 10ms
+ ✓ src/lib/poolMath.test.ts (6 tests) 17ms
+ ✓ src/lib/lifecycle.test.ts (7 tests) 10ms
+ ✓ src/wagmi.test.ts (11 tests) 249ms
+ ✓ src/auth/useSession.test.ts (4 tests) 19ms
+ ✓ src/lib/labRuns.test.ts (6 tests) 26ms
+ ✓ src/bundle.test.ts (2 tests) 12ms
+ ✓ src/lib/history.test.ts (4 tests) 16ms
+ ✓ src/lib/config.test.ts (13 tests) 37ms
+ ✓ src/lib/liquidity.test.ts (7 tests) 7ms
+ ✓ src/lib/amount.test.ts (5 tests) 6ms
+ ✓ src/lib/session.test.ts (4 tests) 5ms
+ ✓ src/lib/quote.test.ts (2 tests) 44ms
+ ✓ src/lib/order.test.ts (3 tests) 9ms
+ ✓ src/lib/envelope.test.ts (1 test) 16ms
+ ✓ src/lib/tx.test.ts (3 tests) 4ms
+
+ Test Files  32 passed (32)
+      Tests  195 passed (195)
+   Start at  23:40:50
+   Duration  18.00s (transform 1.40s, setup 7.54s, collect 15.77s, tests 9.07s, environment 10.05s, prepare 3.92s)
+
+== DApp typecheck ==
+$ tsc --noEmit
+== backend typecheck ==
+$ tsc --noEmit
+== backend vitest (test/unit only; live-chain/DB suites are out of scope here) ==
+
+ RUN  v3.2.7 /app/services/backend
+
+ ✓ test/unit/auth.test.ts (26 tests) 274ms
+ ✓ test/unit/faults.test.ts (15 tests) 39ms
+ ✓ test/unit/envelope-legacy.test.ts (8 tests) 60ms
+ ✓ test/unit/reconcile.test.ts (5 tests) 9ms
+ ✓ test/unit/limits.test.ts (6 tests) 122ms
+ ✓ test/unit/envelope.test.ts (8 tests) 57ms
+ ✓ test/unit/orders.test.ts (5 tests) 167ms
+ ✓ test/unit/telemetry-wiring.test.ts (2 tests) 113ms
+ ✓ test/unit/telemetry.test.ts (6 tests) 11ms
+ ✓ test/unit/config.test.ts (13 tests) 20ms
+ ✓ test/unit/indexer.test.ts (1 test) 4ms
+
+ Test Files  11 passed (11)
+      Tests  95 passed (95)
+   Start at  23:41:31
+   Duration  7.70s (transform 413ms, setup 0ms, collect 4.06s, tests 878ms, environment 3ms, prepare 1.01s)
+
+```
+
+Bộ test corpus chạy riêng, kết quả `49 passed, 1 deselected in 21.25s` (nguyên văn):
+
+```
+2026-12-19T23:41:39Z
+c5b2230321654d70f1ebcc54833b84330e668cd2
+.................................................                        [100%]
+49 passed, 1 deselected in 21.25s
+```
+
+Bộ canh thử đột biến, kết quả `mutations: 70  escapes: 0 []  broken: 0 []` (nguyên văn):
+
+```
+2026-12-19T23:42:02Z
+=== tree c5b2230321654d70f1ebcc54833b84330e668cd2 ===
+cf11d39ef2f04c9485c2ed324bd6cfecd681a0c6270edd7308ef5438c46c09f0  lab/tests/test_no_dangling_refs.py
+baseline -> exit=0 47 passed in 4.15s
+control matrix apps                             hits     exit=1 red=True 1 failed, 46 passed in 3.71s
+control matrix apps                             verif    exit=1 red=True 1 failed, 46 passed in 3.70s
+control matrix apps                             dated    exit=1 red=True 1 failed, 46 passed in 3.94s
+control matrix apps                             anchor   exit=1 red=True 1 failed, 46 passed in 3.97s
+control matrix apps                             profile  exit=1 red=True 1 failed, 46 passed in 4.12s
+control matrix data                             hits     exit=1 red=True 1 failed, 46 passed in 3.59s
+control matrix data                             verif    exit=1 red=True 1 failed, 46 passed in 3.69s
+control matrix data                             dated    exit=1 red=True 1 failed, 46 passed in 4.00s
+control matrix data                             anchor   exit=1 red=True 1 failed, 46 passed in 4.10s
+control matrix data                             profile  exit=1 red=True 1 failed, 46 passed in 4.22s
+control matrix docs                             hits     exit=1 red=True 1 failed, 46 passed in 3.61s
+control matrix docs                             verif    exit=1 red=True 1 failed, 46 passed in 3.68s
+control matrix docs                             dated    exit=1 red=True 1 failed, 46 passed in 3.96s
+control matrix docs                             anchor   exit=1 red=True 1 failed, 46 passed in 4.13s
+control matrix docs                             profile  exit=1 red=True 1 failed, 46 passed in 4.10s
+control matrix docs/report                      hits     exit=1 red=True 1 failed, 46 passed in 3.70s
+control matrix docs/report                      verif    exit=1 red=True 1 failed, 46 passed in 3.65s
+control matrix docs/report                      dated    exit=1 red=True 1 failed, 46 passed in 3.93s
+control matrix docs/report                      anchor   exit=1 red=True 1 failed, 46 passed in 4.01s
+control matrix docs/report                      profile  exit=1 red=True 1 failed, 46 passed in 4.12s
+control matrix docs/report/prose                hits     exit=1 red=True 1 failed, 46 passed in 3.61s
+control matrix docs/report/prose                verif    exit=1 red=True 1 failed, 46 passed in 3.64s
+control matrix docs/report/prose                dated    exit=1 red=True 1 failed, 46 passed in 3.85s
+control matrix docs/report/prose                anchor   exit=1 red=True 1 failed, 46 passed in 4.02s
+control matrix docs/report/prose                profile  exit=1 red=True 1 failed, 46 passed in 4.16s
+control matrix docs/report/verification         hits     exit=1 red=True 1 failed, 46 passed in 3.67s
+control matrix docs/report/verification         verif    exit=1 red=True 1 failed, 46 passed in 3.74s
+control matrix docs/report/verification         dated    exit=1 red=True 1 failed, 46 passed in 3.89s
+control matrix docs/report/verification         anchor   exit=1 red=True 1 failed, 46 passed in 4.03s
+control matrix docs/report/verification         profile  exit=1 red=True 1 failed, 46 passed in 4.11s
+control matrix evidence                         hits     exit=1 red=True 2 failed, 45 passed in 3.73s
+control matrix evidence                         verif    exit=1 red=True 2 failed, 45 passed in 3.66s
+control matrix evidence                         dated    exit=1 red=True 2 failed, 45 passed in 3.96s
+control matrix evidence                         anchor   exit=1 red=True 2 failed, 45 passed in 4.07s
+control matrix evidence                         profile  exit=1 red=True 2 failed, 45 passed in 4.06s
+control matrix lab                              hits     exit=1 red=True 1 failed, 46 passed in 3.75s
+control matrix lab                              verif    exit=1 red=True 1 failed, 46 passed in 3.70s
+control matrix lab                              dated    exit=1 red=True 1 failed, 46 passed in 4.00s
+control matrix lab                              anchor   exit=1 red=True 1 failed, 46 passed in 4.09s
+control matrix lab                              profile  exit=1 red=True 1 failed, 46 passed in 4.19s
+control matrix packages                         hits     exit=1 red=True 1 failed, 46 passed in 3.70s
+control matrix packages                         verif    exit=1 red=True 1 failed, 46 passed in 3.77s
+control matrix packages                         dated    exit=1 red=True 1 failed, 46 passed in 4.01s
+control matrix packages                         anchor   exit=1 red=True 1 failed, 46 passed in 4.02s
+control matrix packages                         profile  exit=1 red=True 1 failed, 46 passed in 4.14s
+control matrix scripts                          hits     exit=1 red=True 1 failed, 46 passed in 3.70s
+control matrix scripts                          verif    exit=1 red=True 1 failed, 46 passed in 3.62s
+control matrix scripts                          dated    exit=1 red=True 1 failed, 46 passed in 3.91s
+control matrix scripts                          anchor   exit=1 red=True 1 failed, 46 passed in 4.04s
+control matrix scripts                          profile  exit=1 red=True 1 failed, 46 passed in 4.07s
+control matrix services                         hits     exit=1 red=True 1 failed, 46 passed in 3.64s
+control matrix services                         verif    exit=1 red=True 1 failed, 46 passed in 3.65s
+control matrix services                         dated    exit=1 red=True 1 failed, 46 passed in 3.90s
+control matrix services                         anchor   exit=1 red=True 1 failed, 46 passed in 4.01s
+control matrix services                         profile  exit=1 red=True 1 failed, 46 passed in 4.10s
+control M10    docs/report                      verif    exit=1 red=True 1 failed, 46 passed in 3.70s
+control M11    docs/report                      dated    exit=1 red=True 1 failed, 46 passed in 3.90s
+control M17    docs/report                      dated    exit=1 red=True 1 failed, 46 passed in 3.90s
+control N04    docs/report                      verif    exit=1 red=True 1 failed, 46 passed in 3.67s
+control A02    docs/report                      anchor   exit=1 red=True 1 failed, 46 passed in 4.02s
+control A04    docs/report                      anchor   exit=1 red=True 1 failed, 46 passed in 4.05s
+control A05    docs/report                      anchor   exit=1 red=True 1 failed, 46 passed in 3.66s
+control A07    docs/report                      anchor   exit=1 red=True 1 failed, 46 passed in 4.08s
+control A08    docs/report                      anchor   exit=1 red=True 1 failed, 46 passed in 4.00s
+control A09    docs/report                      anchor   exit=1 red=True 1 failed, 46 passed in 4.09s
+control A10    docs/report                      anchor   exit=1 red=True 1 failed, 46 passed in 4.11s
+control A11    docs/report                      anchor   exit=1 red=True 1 failed, 46 passed in 4.14s
+control A12    docs/report                      anchor   exit=1 red=True 1 failed, 46 passed in 4.11s
+control X01    docs/report                      hits     exit=1 red=True 1 failed, 46 passed in 3.57s
+control X02    docs/report                      hits     exit=1 red=True 1 failed, 46 passed in 3.66s
+control X03    docs/report                      hits     exit=1 red=True 1 failed, 46 passed in 3.74s
+control X05    docs/report                      hits     exit=1 red=True 1 failed, 46 passed in 3.75s
+control X06    docs/report                      hits     exit=1 red=True 1 failed, 46 passed in 3.60s
+control X08    docs/report                      profile  exit=1 red=True 1 failed, 46 passed in 4.13s
+control X09    docs/report                      profile  exit=1 red=True 1 failed, 46 passed in 4.08s
+control X10    docs/report                      profile  exit=1 red=True 1 failed, 46 passed in 4.10s
+control X11    docs/report                      profile  exit=1 red=True 1 failed, 46 passed in 4.12s
+control X12    docs/report                      dated    exit=1 red=True 1 failed, 46 passed in 3.86s
+control X13    docs/report                      verif    exit=1 red=True 1 failed, 46 passed in 3.66s
+control X14    docs/report                      verif    exit=1 red=True 1 failed, 46 passed in 3.69s
+control X15    docs/report                      verif    exit=1 red=True 1 failed, 46 passed in 3.66s
+control X17    docs/report                      anchor   exit=1 red=True 1 failed, 46 passed in 3.98s
+control X18    docs/report                      verif    exit=1 red=True 1 failed, 46 passed in 3.65s
+control X23    docs/report                      anchor   exit=1 red=True 1 failed, 46 passed in 4.01s
+M01: _pruned(): drop the sub-directory named `prose`  [caught-by-pin]
+   clean  -> exit=1 1 failed, 46 passed in 3.26s
+   pin    -> test_no_dangling_doc_references: E           AssertionError: the walk no longer reads
+  ⏎ docs/report/prose/02-co-so-ly-thuyet.md
+M02: EXEMPT_PREFIXES gains `docs/report/prose/`  [caught-by-pin]
+   clean  -> exit=1 1 failed, 46 passed in 3.25s
+   pin    -> test_no_dangling_doc_references: E       AssertionError: assert ('docs/superp...eport/prose/') ==
+  ⏎ ('docs/superp...ackend/test/')
+M03: EXEMPT_PREFIXES gains `docs/report/verification/`  [caught-by-pin]
+   clean  -> exit=1 1 failed, 46 passed in 3.15s
+   pin    -> test_no_dangling_doc_references: E       AssertionError: assert ('docs/superp...erification/') ==
+  ⏎ ('docs/superp...ackend/test/')
+M04: EXEMPT_PREFIXES gains `evidence/`  [caught-by-pin]
+   clean  -> exit=1 1 failed, 46 passed in 3.15s
+   pin    -> test_no_dangling_doc_references: E       AssertionError: assert ('docs/superp..., 'evidence/') ==
+  ⏎ ('docs/superp...ackend/test/')
+M05: GENERATED_DIRS gains `evidence` (both walks)  [caught-by-pin]
+   clean  -> exit=1 1 failed, 46 passed in 3.15s
+   pin    -> test_no_dangling_doc_references: E       AssertionError: assert {'.pytest_cac... 'build', ...} ==
+  ⏎ {'.pytest_cac... 'build', ...}
+M06: READ walk skips any path containing `verification`  [caught-by-pin]
+   clean  -> exit=1 1 failed, 46 passed in 3.20s
+   pin    -> test_no_dangling_doc_references: E           AssertionError: the walk no longer reads
+  ⏎ docs/report/verification/final-tree-guard-2026-12-19.txt
+M07: _hits(): only the first 3 lines of each file  [caught-by-pin]
+   clean  -> exit=1 2 failed, 45 passed in 3.62s
+   pin    -> test_no_dangling_doc_references: E       AssertionError: assert [] == ['docs/zz-pin...CC.docx', ...]
+   pin    -> test_no_old_vulnerable_profile_vocabulary: E       AssertionError: assert [] == ['docs/zz-pin...nerable',
+  ⏎ ...]
+M08: _missing_verification_refs(): only the first 3 lines of each file  [caught-by-pin]
+   clean  -> exit=1 1 failed, 46 passed in 4.08s
+   pin    -> test_no_dangling_doc_references: E       AssertionError: assert [] == ['apps/zz-pin...e.jsonl', ...]
+M09: _missing_dated_artifacts(): only the first 3 lines of each file  [caught-by-pin]
+   clean  -> exit=1 1 failed, 46 passed in 3.84s
+   pin    -> test_no_dangling_doc_references: E       AssertionError: assert [] == ['apps/zz-pin...-19.log', ...]
+M10: _missing_verification_refs(): never reports a `final-*` name  [caught-by-pin]
+   clean  -> exit=1 1 failed, 46 passed in 4.08s
+   pin    -> test_no_dangling_doc_references: E       AssertionError: assert [] == ['p.md:1: final-zz.txt']
+M11: _missing_dated_artifacts(): never reports a `.log` name  [caught-by-pin]
+   clean  -> exit=1 1 failed, 46 passed in 4.00s
+   pin    -> test_no_dangling_doc_references: E       AssertionError: assert ['apps/zz-pin...2-19.md', ...] ==
+  ⏎ ['apps/zz-pin...-19.log', ...]
+M12: DATED_ARTIFACT drops the `log` extension  [caught-by-pin]
+   clean  -> exit=1 1 failed, 46 passed in 4.06s
+   pin    -> test_no_dangling_doc_references: E       AssertionError: assert ['apps/zz-pin...2-19.md', ...] ==
+  ⏎ ['apps/zz-pin...-19.log', ...]
+M13: VERIFICATION_REF never matches a name whose path contains `final-`  [caught-by-pin]
+   clean  -> exit=1 1 failed, 46 passed in 4.07s
+   pin    -> test_no_dangling_doc_references: E       AssertionError: assert [] == ['p.md:1: /w/...26-12-19.txt']
+M14: _hits(): only scans files OUTSIDE docs/  [caught-by-pin]
+   clean  -> exit=1 2 failed, 45 passed in 3.85s
+   pin    -> test_no_dangling_doc_references: E       AssertionError: assert ['lab/zz-pin....CC.docx', ...] ==
+  ⏎ ['docs/zz-pin...CC.docx', ...]
+   pin    -> test_no_old_vulnerable_profile_vocabulary: E       AssertionError: assert ['lab/zz-pin....nerable', ...]
+  ⏎ == ['docs/zz-pin...nerable', ...]
+M15: _missing_dated_artifacts(): only scans files OUTSIDE docs/  [caught-by-pin]
+   clean  -> exit=1 1 failed, 46 passed in 4.00s
+   pin    -> test_no_dangling_doc_references: E       AssertionError: assert ['apps/zz-pin...-19.log', ...] ==
+  ⏎ ['apps/zz-pin...-19.log', ...]
+M16: _missing_verification_refs(): only scans files OUTSIDE docs/  [caught-by-pin]
+   clean  -> exit=1 1 failed, 46 passed in 4.01s
+   pin    -> test_no_dangling_doc_references: E       AssertionError: assert ['apps/zz-pin...e.jsonl', ...] ==
+  ⏎ ['apps/zz-pin...e.jsonl', ...]
+M17: _existing_names(): no pruning (names under runs/ count as existing)  [caught-by-pin]
+   clean  -> exit=1 1 failed, 46 passed in 4.63s
+   pin    -> test_no_dangling_doc_references: E           AssertionError: runs/ leaked into the name set
+M18: _hits(): stops after the very first hit in the whole scan  [caught-by-pin]
+   clean  -> exit=1 2 failed, 45 passed in 4.09s
+   pin    -> test_no_dangling_doc_references: E       AssertionError: assert ['docs/zz-pin...plans/old.md'] ==
+  ⏎ ['docs/zz-pin...CC.docx', ...]
+   pin    -> test_no_old_vulnerable_profile_vocabulary: E       AssertionError: assert ['docs/zz-pin...E=vulnerable']
+  ⏎ == ['docs/zz-pin...nerable', ...]
+M19: _hits(): only scans the FIRST file of the walk  [caught-by-pin]
+   clean  -> exit=1 2 failed, 45 passed in 3.40s
+   pin    -> test_no_dangling_doc_references: E       AssertionError: assert ['docs/zz-pin...CC.docx', ...] ==
+  ⏎ ['docs/zz-pin...CC.docx', ...]
+   pin    -> test_no_old_vulnerable_profile_vocabulary: 
+M20: _missing_verification_refs(): only scans the FIRST file of the walk  [caught-by-pin]
+   clean  -> exit=1 1 failed, 46 passed in 4.06s
+   pin    -> test_no_dangling_doc_references: E       AssertionError: assert ['docs/zz-pin...e.jsonl', ...] ==
+  ⏎ ['apps/zz-pin...e.jsonl', ...]
+M21: _missing_dated_artifacts(): only scans the FIRST file of the walk  [caught-by-pin]
+   clean  -> exit=1 1 failed, 46 passed in 3.80s
+   pin    -> test_no_dangling_doc_references: E       AssertionError: assert ['docs/zz-pin...026-12-19.md'] ==
+  ⏎ ['apps/zz-pin...-19.log', ...]
+M22: walk pin weakened: `len(read) > 400` -> `> 4`  [undetected-but-silent]
+   clean  -> exit=0 47 passed in 4.12s
+   hits    -> exit=1 1 failed, 46 passed in 3.61s
+   verif   -> exit=1 1 failed, 46 passed in 3.61s
+   dated   -> exit=1 1 failed, 46 passed in 3.95s
+   anchor  -> exit=1 1 failed, 46 passed in 4.03s
+   profile -> exit=1 1 failed, 46 passed in 4.07s
+M23: coverage pin loses `apps/dapp/src/lib/amount.ts`  [undetected-but-silent]
+   clean  -> exit=0 47 passed in 4.08s
+   hits    -> exit=1 1 failed, 46 passed in 3.59s
+   verif   -> exit=1 1 failed, 46 passed in 3.66s
+   dated   -> exit=1 1 failed, 46 passed in 3.95s
+   anchor  -> exit=1 1 failed, 46 passed in 4.07s
+   profile -> exit=1 1 failed, 46 passed in 4.06s
+M24: pruned-path pin narrowed to `runs/` only  [undetected-but-silent]
+   clean  -> exit=0 47 passed in 4.10s
+   hits    -> exit=1 1 failed, 46 passed in 3.63s
+   verif   -> exit=1 1 failed, 46 passed in 3.64s
+   dated   -> exit=1 1 failed, 46 passed in 3.94s
+   anchor  -> exit=1 1 failed, 46 passed in 4.02s
+   profile -> exit=1 1 failed, 46 passed in 4.15s
+M25: _pruned(): GENERATED_PATHS compared without the directory prefix  [caught-by-pin]
+   clean  -> exit=1 1 failed, 46 passed in 3.91s
+   pin    -> test_no_dangling_doc_references: E       AssertionError: a pruned path leaked in
+M26: READ walk size threshold 2 MB -> 20 kB  [caught-by-pin]
+   clean  -> exit=1 1 failed, 46 passed in 3.06s
+   pin    -> test_no_dangling_doc_references: E           AssertionError: the walk no longer reads
+  ⏎ docs/report/report.md
+M27: EXEMPT_PREFIXES gains `lab/`  [caught-by-pin]
+   clean  -> exit=1 1 failed, 46 passed in 3.17s
+   pin    -> test_no_dangling_doc_references: E       AssertionError: assert ('docs/superp...est/', 'lab/') ==
+  ⏎ ('docs/superp...ackend/test/')
+M28: EXEMPT_PREFIXES gains `apps/`  [caught-by-pin]
+   clean  -> exit=1 1 failed, 46 passed in 3.18s
+   pin    -> test_no_dangling_doc_references: E       AssertionError: assert ('docs/superp...st/', 'apps/') ==
+  ⏎ ('docs/superp...ackend/test/')
+M29: EXEMPT_PREFIXES gains `services/`  [caught-by-pin]
+   clean  -> exit=1 1 failed, 46 passed in 3.22s
+   pin    -> test_no_dangling_doc_references: E       AssertionError: assert ('docs/superp..., 'services/') ==
+  ⏎ ('docs/superp...ackend/test/')
+M30: EXEMPT_PREFIXES gains `packages/`  [caught-by-pin]
+   clean  -> exit=1 1 failed, 46 passed in 3.19s
+   pin    -> test_no_dangling_doc_references: E       AssertionError: assert ('docs/superp..., 'packages/') ==
+  ⏎ ('docs/superp...ackend/test/')
+M31: GENERATED_DIRS gains `docs` (both walks prune the whole docs tree)  [caught-by-pin]
+   clean  -> exit=1 1 failed, 46 passed in 3.05s
+   pin    -> test_no_dangling_doc_references: E       AssertionError: assert {'.pytest_cac... 'build', ...} ==
+  ⏎ {'.pytest_cac... 'build', ...}
+N01: READ walk yields nothing (`or True` in the skip condition)  [caught-by-pin]
+   clean  -> exit=1 1 failed, 46 passed in 2.87s
+   pin    -> test_no_dangling_doc_references: E       AssertionError: the walk yields only 0 files
+N02: READ walk skips the whole `docs/` tree  [caught-by-pin]
+   clean  -> exit=1 1 failed, 46 passed in 3.13s
+   pin    -> test_no_dangling_doc_references: E           AssertionError: the walk no longer reads
+  ⏎ docs/report/report.md
+N03: READ walk skips the whole `lab/` tree  [caught-by-pin]
+   clean  -> exit=1 1 failed, 46 passed in 3.27s
+   pin    -> test_no_dangling_doc_references: E           AssertionError: the walk no longer reads lab/cve/catalog.py
+N04: VERIFICATION_REF drops `/` (a reference into a sub-directory is invisible)  [caught-by-pin]
+   clean  -> exit=1 1 failed, 46 passed in 4.08s
+   pin    -> test_no_dangling_doc_references: E       AssertionError: assert ['apps/zz-pin...nope.md', ...] ==
+  ⏎ ['apps/zz-pin...e.jsonl', ...]
+A01: _has_section(): always True (every cited section counts as existing)  [caught-by-pin]
+   clean  -> exit=1 1 failed, 46 passed in 4.08s
+   pin    -> test_no_dangling_doc_references: E       AssertionError: assert [] == ['apps/zz-pin...-19.txt', ...]
+A02: _missing_log_sections(): the closing-commit mark excuses the whole file, not the line  [caught-by-pin]
+   clean  -> exit=1 1 failed, 46 passed in 4.12s
+   pin    -> test_no_dangling_doc_references: E       AssertionError: assert [] == ['p.md:1: mục...26-12-19.txt']
+A03: _missing_log_sections(): only scans files under `docs/`  [caught-by-pin]
+   clean  -> exit=1 1 failed, 46 passed in 4.03s
+   pin    -> test_no_dangling_doc_references: E       AssertionError: assert ['docs/report...26-12-19.txt'] ==
+  ⏎ ['apps/zz-pin...-19.txt', ...]
+A04: _missing_log_sections(): a nickname with no log above it resolves to the tree-guard log  [caught-by-pin]
+   clean  -> exit=1 1 failed, 46 passed in 4.11s
+   pin    -> test_no_dangling_doc_references: E       AssertionError: assert [] == ['p.md:1: mục...dẫn tệp log)']
+A05: _missing_log_sections() and _missing_verification_refs(): a `..` component is no longer refused  [caught-by-pin]
+   clean  -> exit=1 1 failed, 46 passed in 4.12s
+   pin    -> test_no_dangling_doc_references: E       AssertionError: assert [] == ['p.md:1: ../README.md']
+A06: _missing_log_sections(): only scans the FIRST file of the walk  [caught-by-pin]
+   clean  -> exit=1 1 failed, 46 passed in 3.98s
+   pin    -> test_no_dangling_doc_references: E       AssertionError: assert ['docs/zz-pin...26-12-19.txt'] ==
+  ⏎ ['apps/zz-pin...-19.txt', ...]
+A07: LOG_SECTION_REF: the closing quote/bracket after the number is not allowed  [caught-by-pin]
+   clean  -> exit=1 1 failed, 46 passed in 4.17s
+   pin    -> test_no_dangling_doc_references: E       AssertionError: assert [] == ['p.md:1: mục...26-12-19.txt']
+A08: LOG_SECTION_REF: the opening quote/bracket before the log is not allowed  [caught-by-pin]
+   clean  -> exit=1 1 failed, 46 passed in 4.20s
+   pin    -> test_no_dangling_doc_references: E       AssertionError: assert [] == ['p.md:1: mục...26-12-19.txt']
+A09: LOG_SECTION_REF: only the preposition `của` is accepted (a `trong` reference escapes)  [caught-by-pin]
+   clean  -> exit=1 1 failed, 46 passed in 4.07s
+   pin    -> test_no_dangling_doc_references: E       AssertionError: assert [] == ['p.md:1: mục...26-12-19.txt']
+A10: LOG_SECTION_REF: only the `mục ` prefix is accepted (a `§N` reference escapes)  [caught-by-pin]
+   clean  -> exit=1 1 failed, 46 passed in 4.16s
+   pin    -> test_no_dangling_doc_references: E       AssertionError: assert [] == ['p.md:1: mục...26-12-19.txt']
+A11: _missing_log_sections(): the promise excuses a section of ANY log  [caught-by-pin]
+   clean  -> exit=1 1 failed, 46 passed in 4.14s
+   pin    -> test_no_dangling_doc_references: E       AssertionError: assert [] == ['p.md:1: mục...26-12-19.txt']
+A12: _missing_log_sections(): the promise excuses a section that will never exist  [caught-by-pin]
+   clean  -> exit=1 1 failed, 46 passed in 4.14s
+   pin    -> test_no_dangling_doc_references: E       AssertionError: assert [] == ['p.md:1: mục...26-12-19.txt']
+X01: DELETED_PATHS: the `pdf` branch of the binary export is gone  [caught-by-pin]
+   clean  -> exit=1 1 failed, 46 passed in 4.17s
+   pin    -> test_no_dangling_doc_references: E       AssertionError: assert ['docs/zz-pin...hain.md', ...] ==
+  ⏎ ['docs/zz-pin...CC.docx', ...]
+X02: DELETED_PATHS: the `docx` branch of the binary export is gone  [caught-by-pin]
+   clean  -> exit=1 1 failed, 46 passed in 4.18s
+   pin    -> test_no_dangling_doc_references: E       AssertionError: assert ['docs/zz-pin...hain.md', ...] ==
+  ⏎ ['docs/zz-pin...CC.docx', ...]
+X03: DELETED_PATHS: the dotted import form of the spike module is gone  [caught-by-pin]
+   clean  -> exit=1 1 failed, 46 passed in 4.25s
+   pin    -> test_no_dangling_doc_references: E       AssertionError: assert ['docs/zz-pin...hain.md', ...] ==
+  ⏎ ['docs/zz-pin...CC.docx', ...]
+X04: DELETED_PATHS: the superseded plan directory is gone  [caught-by-pin]
+   clean  -> exit=1 1 failed, 46 passed in 4.27s
+   pin    -> test_no_dangling_doc_references: E       AssertionError: assert ['docs/zz-pin...hain.md', ...] ==
+  ⏎ ['docs/zz-pin...CC.docx', ...]
+X05: DELETED_PATHS: the byte-identical proposal copy is gone  [caught-by-pin]
+   clean  -> exit=1 1 failed, 46 passed in 4.21s
+   pin    -> test_no_dangling_doc_references: E       AssertionError: assert ['docs/zz-pin...hain.md', ...] ==
+  ⏎ ['docs/zz-pin...CC.docx', ...]
+X06: DELETED_PATHS: the per-gate files are gone  [caught-by-pin]
+   clean  -> exit=1 1 failed, 46 passed in 4.13s
+   pin    -> test_no_dangling_doc_references: E       AssertionError: assert ['docs/zz-pin...CC.docx', ...] ==
+  ⏎ ['docs/zz-pin...CC.docx', ...]
+X07: OLD_PROFILE: the assignment form is gone  [caught-by-pin]
+   clean  -> exit=1 1 failed, 46 passed in 4.24s
+   pin    -> test_no_old_vulnerable_profile_vocabulary: E       AssertionError: assert ['docs/zz-pin...le.yaml', ...]
+  ⏎ == ['docs/zz-pin...nerable', ...]
+X08: OLD_PROFILE: the yaml-file form is gone  [caught-by-pin]
+   clean  -> exit=1 1 failed, 46 passed in 4.18s
+   pin    -> test_no_old_vulnerable_profile_vocabulary: E       AssertionError: assert ['docs/zz-pin...nerable', ...]
+  ⏎ == ['docs/zz-pin...nerable', ...]
+X09: OLD_PROFILE: the bare-word form is gone  [caught-by-pin]
+   clean  -> exit=1 1 failed, 46 passed in 4.31s
+   pin    -> test_no_old_vulnerable_profile_vocabulary: E       AssertionError: assert ['docs/zz-pin...le.yaml', ...]
+  ⏎ == ['docs/zz-pin...nerable', ...]
+X10: OLD_PROFILE: the reversed word order is gone  [caught-by-pin]
+   clean  -> exit=1 1 failed, 46 passed in 4.09s
+   pin    -> test_no_old_vulnerable_profile_vocabulary: E       AssertionError: assert ['docs/zz-pin...nerable', ...]
+  ⏎ == ['docs/zz-pin...nerable', ...]
+X11: OLD_PROFILE: the profile-list form is gone  [caught-by-pin]
+   clean  -> exit=1 1 failed, 46 passed in 4.24s
+   pin    -> test_no_old_vulnerable_profile_vocabulary: E       AssertionError: assert ['docs/zz-pin...nerable', ...]
+  ⏎ == ['docs/zz-pin...nerable', ...]
+X12: DATED_ARTIFACT drops the `json` extension  [caught-by-pin]
+   clean  -> exit=1 1 failed, 46 passed in 4.05s
+   pin    -> test_no_dangling_doc_references: E       AssertionError: assert ['apps/zz-pin...2-19.md', ...] ==
+  ⏎ ['apps/zz-pin...-19.log', ...]
+X13: VERIFICATION_REF drops the `jsonl` extension  [caught-by-pin]
+   clean  -> exit=1 1 failed, 46 passed in 4.03s
+   pin    -> test_no_dangling_doc_references: E       AssertionError: assert ['apps/zz-pin...nope.md', ...] ==
+  ⏎ ['apps/zz-pin...e.jsonl', ...]
+X14: VERIFICATION_REF drops the `html` extension  [caught-by-pin]
+   clean  -> exit=1 1 failed, 46 passed in 4.00s
+   pin    -> test_no_dangling_doc_references: E       AssertionError: assert ['apps/zz-pin...nope.md', ...] ==
+  ⏎ ['apps/zz-pin...e.jsonl', ...]
+X15: VERIFICATION_REF drops the further-suffix group (a `.bak` name is not reported at all)  [caught-by-pin]
+   clean  -> exit=1 1 failed, 46 passed in 4.10s
+   pin    -> test_no_dangling_doc_references: E       AssertionError: assert [] == ['p.md:1: aa-nope.txt.bak']
+X16: VERIFICATION_REF drops the lookahead (a longer name is reported under a name nobody wrote)  [caught-by-pin]
+   clean  -> exit=1 1 failed, 46 passed in 4.04s
+   pin    -> test_no_dangling_doc_references: E       AssertionError: assert ['apps/zz-pin...pe.json', ...] ==
+  ⏎ ['apps/zz-pin...e.jsonl', ...]
+X17: nickname: `before[-1]` -> `before[0]` (the FIRST path instead of the NEAREST one)  [caught-by-pin]
+   clean  -> exit=1 1 failed, 46 passed in 4.10s
+   pin    -> test_no_dangling_doc_references: E       AssertionError: assert ['p.md:3: mục...26-12-19.txt'] == []
+X18: _missing_verification_refs(): a name that restarts at the filesystem root is no longer refused  [caught-by-pin]
+   clean  -> exit=1 1 failed, 46 passed in 4.04s
+   pin    -> test_no_dangling_doc_references: E       AssertionError: assert [] == ['p.md:1: /w/...26-12-19.txt']
+X19: _hits(): never scans `evidence/`  [caught-by-pin]
+   clean  -> exit=1 2 failed, 45 passed in 4.11s
+   pin    -> test_no_dangling_doc_references: E       AssertionError: assert ['docs/zz-pin...CC.docx', ...] ==
+  ⏎ ['docs/zz-pin...CC.docx', ...]
+   pin    -> test_no_old_vulnerable_profile_vocabulary: E       AssertionError: assert ['docs/zz-pin...nerable', ...]
+  ⏎ == ['docs/zz-pin...nerable', ...]
+X20: _missing_verification_refs(): never scans `data/`  [caught-by-pin]
+   clean  -> exit=1 1 failed, 46 passed in 4.06s
+   pin    -> test_no_dangling_doc_references: E       AssertionError: assert ['apps/zz-pin...e.jsonl', ...] ==
+  ⏎ ['apps/zz-pin...e.jsonl', ...]
+X21: _missing_log_sections(): never scans `scripts/`  [caught-by-pin]
+   clean  -> exit=1 1 failed, 46 passed in 4.12s
+   pin    -> test_no_dangling_doc_references: E       AssertionError: assert ['apps/zz-pin...-19.txt', ...] ==
+  ⏎ ['apps/zz-pin...-19.txt', ...]
+X22: LOG_SECTION_REF: `_GAP` allows two line breaks (a blank line no longer ends the sentence)  [caught-by-pin]
+   clean  -> exit=1 1 failed, 46 passed in 4.13s
+   pin    -> test_no_dangling_doc_references: E       AssertionError: assert ['p.md:1: mục...26-12-19.txt'] == []
+X23: LOG_SECTION_REF: `_GAP` allows no line break at all (a split reference is not seen)  [caught-by-pin]
+   clean  -> exit=1 1 failed, 46 passed in 4.03s
+   pin    -> test_no_dangling_doc_references: E       AssertionError: assert [] == ['p.md:1: mục...26-12-19.txt']
+RESTORED sha: cf11d39ef2f04c9485c2ed324bd6cfecd681a0c6270edd7308ef5438c46c09f0 expected:
+  ⏎ cf11d39ef2f04c9485c2ed324bd6cfecd681a0c6270edd7308ef5438c46c09f0
+mutations: 70  escapes: 0 []  broken: 0 []
+unresolved (red baseline): 0 []
+controls: 84  not red: 0 []
+```
+
+Phân bố verdict của chính khối trên (đếm lại từng dòng): 67 `caught-by-pin`, 3 `undetected-but-silent`, 0 `ESCAPE`, 0
+`BROKEN`, 0 `unresolved-red-baseline`.
+
+Ba phép thử §10.7, kết quả `probes: 3  red: 3 ['P1', 'P2', 'P3']` (nguyên văn):
+
+```
+2026-12-19T23:56:56Z
+P1: row [1] marked used (§2.3) although RFC 6090 is nowhere in the body
+   exit=1 red=True 1 failed in 0.13s
+   E                   AssertionError: [1] RFC 6090: 'mục 2.3' — vắng ở ['2.3']
+P2: row [8] points at §5.1, which never mentions CVE-2015-7940
+   exit=1 red=True 1 failed in 0.13s
+   E                   AssertionError: [8] CVE-2015-7940: 'mục 5.1' — vắng ở ['5.1']
+P3: RFC 6090 planted in the body although row [1] says it is unused
+   exit=1 red=True 1 failed in 0.14s
+   E                   AssertionError: [1] RFC 6090: marked unused but present in the body
+RESTORED: {'10-phu-luc.md': '44a5e45d8f2587962e676c2315cb227eae0931137c1b282cc3fd4181157840d9',
+  ⏎ '02-co-so-ly-thuyet.md': 'd2849ad4552b140ffcc06b350006de056ff16ec6185a7dfab203f585462ba769'}
+probes: 3  red: 3 ['P1', 'P2', 'P3']
+```
+
+Khối `### after` (nguyên văn) — cây sạch sau khi chạy, và tệp guard còn nguyên sha256 ấy:
+
+```
+2026-12-19T23:57:01Z
+c5b2230321654d70f1ebcc54833b84330e668cd2
+cf11d39ef2f04c9485c2ed324bd6cfecd681a0c6270edd7308ef5438c46c09f0  lab/tests/test_no_dangling_refs.py
+```
+
+#### 10.2 Đính chính mục 8, mục 9 và commit đóng đợt mười một
+
+1. **Hai chỗ của mục 8 vẫn ghi “34 mutation + 36 lần chạy đối chứng” (dòng 1212 và tiêu đề mục 8.3 ở dòng 1475).** Mục
+8 ghi lại cây `d8a0cfc`, và dòng tổng kết của chính mục 8.3 (dòng 1647) in `mutations: 34`; lần chạy của đợt mười một
+ở mục 9.1 in 45 mutation. Mục 8 không bị sửa vì nó là hồ sơ đã đóng, nên con số của cây đợt mười hai chỉ nằm ở mục
+10.1.
+
+2. **Số mutation của bộ canh thử đột biến.** Khối log thô của mục 9.1 in 45 id mutation; lần chạy này in 70 id, trong
+đó 25 id mới so với mục 9.1: A11, A12, X01, X02, X03, X04, X05, X06, X07, X08, X09, X10, X11, X12, X13, X14, X15, X16,
+X17, X18, X19, X20, X21, X22, X23.
+
+3. **Số test của hai bộ.** Mục 9.2 (mục 6) ghi cây đợt mười một thêm 4 test ở bộ fast và 1 test ở bộ canh báo cáo so
+với cây `d8a0cfc` (`648 passed` và `46 passed`); dòng 1827 và dòng 1843 của chính tệp này in `47 passed` và
+`652 passed`. Cây đợt mười hai thêm 8 test ở bộ fast và 0 test ở bộ canh báo cáo so với cây ấy, nên số của lần chạy
+này là số ghi ở mục 10.1.
+
+4. **Phân bố verdict của lần chạy đợt mười một.** Mục 8.18 của `docs/report/independent-review.md` (đã đóng) không nêu
+phân bố ấy; đọc lại từ khối log thô của mục 9.1: 42 `caught-by-pin` + 3 `undetected-but-silent` + 0 `ESCAPE`. Mục 8.19
+của bản rà soát ghi lại đúng hai con số đầu.
+
+5. **Phần đã đóng của bản rà soát độc lập.** 1465 dòng đầu của `docs/report/independent-review.md` trùng byte với bản
+`2eb5bf2`; tiêu đề `### 8.19` nằm ở dòng 1467.
+
+6. **Câu “container TS 95 tests in 11 files” của commit đóng đợt mười một.** Câu ấy chỉ trích lần chạy vitest của
+backend, trong khi khối TS của mục 9.1 (dòng 1879–1968) in 4 cặp `Test Files` / `Tests`: 2/25, 2/14, 32/195, 11/95 —
+cộng lại thành 47 tệp test và 329 test. Lần chạy của đợt này in đúng những cặp ấy với cùng một tổng, nên số của mục
+10.1 là tổng của cả 4 lần chạy.
+
+7. **Câu tham chiếu mục trong khối log thô.** Quy tắc mục-log của đợt mười hai quét chính tệp này, nhưng không câu
+tham chiếu nào trong khối log thô phải che: mọi câu đều trỏ tới một mục có thật, nên khối log được chép nguyên văn.
