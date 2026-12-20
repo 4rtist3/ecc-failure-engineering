@@ -34,6 +34,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import time
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -149,7 +150,9 @@ def _babai_nearest_plane(rows: list[list[int]], target: list[int]) -> list[int]:
         proj[j] = v
     w = [Fraction(x) for x in target]
     for i in range(dim - 1, -1, -1):
-        ci = int(round(proj[i] / r[i]))  # chính là bước LÀM TRÒN
+        # chính là bước LÀM TRÒN: nửa-lên tường minh — floor(x + 1/2). `round()` của Python làm tròn nửa-chẵn
+        # (banker's) ở đúng .5, nên với nó kết quả ở các ca hoà phụ thuộc vào quy ước ngầm định của round().
+        ci = math.floor(proj[i] / r[i] + Fraction(1, 2))
         if ci:
             w = [x - ci * Fraction(y) for x, y in zip(w, rows[i])]
             for j in range(i):

@@ -22,13 +22,19 @@ def main() -> None:
     config = json.loads((run_dir / "config.json").read_text())
     obs = [json.loads(l) for l in (run_dir / "observations.jsonl").read_text().splitlines()]
     c = load_d1()[config["curve"]]
-    pk = next(o for o in obs if o["type"] == "public_key")
+    pk = next((o for o in obs if o.get("type") == "public_key"), None)
+    if pk is None:
+        raise SystemExit(f"solve_e: no public_key observation in {run_dir / 'observations.jsonl'}")
     Q = (int(pk["Qx"]), int(pk["Qy"]))
-    sigs = [(int(o["h"]), int(o["r"]), int(o["s"])) for o in obs if o["type"] == "signature"]
+    sigs = [(int(o["h"]), int(o["r"]), int(o["s"])) for o in obs if o.get("type") == "signature"]
     bits = int(config.get("params", {}).get("zero_msb_bits", 0))
 
-    d, meta = (None, {"lattice_dim": len(sigs) + 2, "bound_bits": 0}) if bits <= 0 \
-        else recover_msb(c, Q, sigs, zero_msb_bits=bits)
+    if bits <= 0:
+        # No assumed bias: the attack is skipped, so NO lattice exists and no dimension may be reported
+        # for one (lattice_dim 0 = none built).
+        d, meta = None, {"lattice_dim": 0, "bound_bits": 0}
+    else:
+        d, meta = recover_msb(c, Q, sigs, zero_msb_bits=bits)
 
     out = {
         "d": None if d is None else str(d),
