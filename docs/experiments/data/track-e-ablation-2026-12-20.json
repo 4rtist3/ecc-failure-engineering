@@ -1,0 +1,840 @@
+{
+  "generated_by": "python -m lab.track_e.ablation",
+  "run_at": "2026-12-20T03:04:06+00:00",
+  "curve": "secp256k1",
+  "leak_model": "msb_known",
+  "parameters": {
+    "known_bits": 8,
+    "n_signatures": 40,
+    "lattice_dim": 41,
+    "scale_constant": "S = n (đúng); wrong_scale dùng S = 2n; wrong_scale_dropped dùng S = 1",
+    "reduction": "fpylll LLL.reduction",
+    "lll_delta": 0.99,
+    "cvp": "Babai nearest-plane, GSO chính xác (fractions.Fraction)",
+    "verification": "d·G == Q, tính độc lập với solver",
+    "ci": "Wilson 95% (lab.common.stats.wilson_interval), làm tròn 4 chữ số như sweep E05",
+    "seconds": "tổng thời gian wall-clock của bước giải qua `trials` lần chạy; KHÔNG gồm bước kiểm chứng"
+  },
+  "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10
+  ],
+  "variants": [
+    {
+      "id": "full",
+      "removed_component": "không gỡ thành phần nào (pipeline đầy đủ — mốc so sánh)",
+      "trials": 10,
+      "successes": 10,
+      "success_rate": 1.0,
+      "ci_low": 0.7225,
+      "ci_high": 1.0,
+      "failures_kept": true,
+      "seconds": 13.7879,
+      "rows": [
+        {
+          "seed": 1,
+          "candidate": true,
+          "verified": true,
+          "seconds": 1.3268
+        },
+        {
+          "seed": 2,
+          "candidate": true,
+          "verified": true,
+          "seconds": 1.3392
+        },
+        {
+          "seed": 3,
+          "candidate": true,
+          "verified": true,
+          "seconds": 1.4109
+        },
+        {
+          "seed": 4,
+          "candidate": true,
+          "verified": true,
+          "seconds": 1.4112
+        },
+        {
+          "seed": 5,
+          "candidate": true,
+          "verified": true,
+          "seconds": 1.4626
+        },
+        {
+          "seed": 6,
+          "candidate": true,
+          "verified": true,
+          "seconds": 1.4076
+        },
+        {
+          "seed": 7,
+          "candidate": true,
+          "verified": true,
+          "seconds": 1.3633
+        },
+        {
+          "seed": 8,
+          "candidate": true,
+          "verified": true,
+          "seconds": 1.4068
+        },
+        {
+          "seed": 9,
+          "candidate": true,
+          "verified": true,
+          "seconds": 1.3295
+        },
+        {
+          "seed": 10,
+          "candidate": true,
+          "verified": true,
+          "seconds": 1.3299
+        }
+      ]
+    },
+    {
+      "id": "no_cvp",
+      "removed_component": "bước làm tròn Babai CVP (nearest-plane) trên cơ sở LLL",
+      "trials": 10,
+      "successes": 0,
+      "success_rate": 0.0,
+      "ci_low": 0.0,
+      "ci_high": 0.2775,
+      "failures_kept": true,
+      "seconds": 1.7152,
+      "rows": [
+        {
+          "seed": 1,
+          "candidate": true,
+          "verified": false,
+          "seconds": 0.1689
+        },
+        {
+          "seed": 2,
+          "candidate": true,
+          "verified": false,
+          "seconds": 0.1655
+        },
+        {
+          "seed": 3,
+          "candidate": true,
+          "verified": false,
+          "seconds": 0.1702
+        },
+        {
+          "seed": 4,
+          "candidate": true,
+          "verified": false,
+          "seconds": 0.1737
+        },
+        {
+          "seed": 5,
+          "candidate": true,
+          "verified": false,
+          "seconds": 0.1752
+        },
+        {
+          "seed": 6,
+          "candidate": true,
+          "verified": false,
+          "seconds": 0.1728
+        },
+        {
+          "seed": 7,
+          "candidate": true,
+          "verified": false,
+          "seconds": 0.1717
+        },
+        {
+          "seed": 8,
+          "candidate": true,
+          "verified": false,
+          "seconds": 0.173
+        },
+        {
+          "seed": 9,
+          "candidate": true,
+          "verified": false,
+          "seconds": 0.1712
+        },
+        {
+          "seed": 10,
+          "candidate": true,
+          "verified": false,
+          "seconds": 0.1729
+        }
+      ]
+    },
+    {
+      "id": "no_lll",
+      "removed_component": "bước rút gọn LLL (dùng cơ sở thô)",
+      "trials": 10,
+      "successes": 0,
+      "success_rate": 0.0,
+      "ci_low": 0.0,
+      "ci_high": 0.2775,
+      "failures_kept": true,
+      "seconds": 1.9369,
+      "rows": [
+        {
+          "seed": 1,
+          "candidate": true,
+          "verified": false,
+          "seconds": 0.1909
+        },
+        {
+          "seed": 2,
+          "candidate": true,
+          "verified": false,
+          "seconds": 0.1924
+        },
+        {
+          "seed": 3,
+          "candidate": true,
+          "verified": false,
+          "seconds": 0.1943
+        },
+        {
+          "seed": 4,
+          "candidate": true,
+          "verified": false,
+          "seconds": 0.1932
+        },
+        {
+          "seed": 5,
+          "candidate": true,
+          "verified": false,
+          "seconds": 0.1929
+        },
+        {
+          "seed": 6,
+          "candidate": true,
+          "verified": false,
+          "seconds": 0.1937
+        },
+        {
+          "seed": 7,
+          "candidate": true,
+          "verified": false,
+          "seconds": 0.1945
+        },
+        {
+          "seed": 8,
+          "candidate": true,
+          "verified": false,
+          "seconds": 0.1943
+        },
+        {
+          "seed": 9,
+          "candidate": true,
+          "verified": false,
+          "seconds": 0.1951
+        },
+        {
+          "seed": 10,
+          "candidate": true,
+          "verified": false,
+          "seconds": 0.1956
+        }
+      ]
+    },
+    {
+      "id": "wrong_scale",
+      "removed_component": "hằng số tỉ lệ S của lattice (nhân đôi: S = 2n)",
+      "trials": 10,
+      "successes": 10,
+      "success_rate": 1.0,
+      "ci_low": 0.7225,
+      "ci_high": 1.0,
+      "failures_kept": true,
+      "seconds": 13.3604,
+      "rows": [
+        {
+          "seed": 1,
+          "candidate": true,
+          "verified": true,
+          "seconds": 1.321
+        },
+        {
+          "seed": 2,
+          "candidate": true,
+          "verified": true,
+          "seconds": 1.3161
+        },
+        {
+          "seed": 3,
+          "candidate": true,
+          "verified": true,
+          "seconds": 1.3432
+        },
+        {
+          "seed": 4,
+          "candidate": true,
+          "verified": true,
+          "seconds": 1.4318
+        },
+        {
+          "seed": 5,
+          "candidate": true,
+          "verified": true,
+          "seconds": 1.3265
+        },
+        {
+          "seed": 6,
+          "candidate": true,
+          "verified": true,
+          "seconds": 1.3255
+        },
+        {
+          "seed": 7,
+          "candidate": true,
+          "verified": true,
+          "seconds": 1.3193
+        },
+        {
+          "seed": 8,
+          "candidate": true,
+          "verified": true,
+          "seconds": 1.3286
+        },
+        {
+          "seed": 9,
+          "candidate": true,
+          "verified": true,
+          "seconds": 1.3229
+        },
+        {
+          "seed": 10,
+          "candidate": true,
+          "verified": true,
+          "seconds": 1.3254
+        }
+      ]
+    },
+    {
+      "id": "wrong_scale_dropped",
+      "removed_component": "hằng số tỉ lệ S của lattice (bỏ hẳn: S = 1)",
+      "trials": 10,
+      "successes": 0,
+      "success_rate": 0.0,
+      "ci_low": 0.0,
+      "ci_high": 0.2775,
+      "failures_kept": true,
+      "seconds": 3.1309,
+      "rows": [
+        {
+          "seed": 1,
+          "candidate": true,
+          "verified": false,
+          "seconds": 0.323
+        },
+        {
+          "seed": 2,
+          "candidate": true,
+          "verified": false,
+          "seconds": 0.3146
+        },
+        {
+          "seed": 3,
+          "candidate": true,
+          "verified": false,
+          "seconds": 0.2668
+        },
+        {
+          "seed": 4,
+          "candidate": true,
+          "verified": false,
+          "seconds": 0.2843
+        },
+        {
+          "seed": 5,
+          "candidate": true,
+          "verified": false,
+          "seconds": 0.3171
+        },
+        {
+          "seed": 6,
+          "candidate": true,
+          "verified": false,
+          "seconds": 0.357
+        },
+        {
+          "seed": 7,
+          "candidate": true,
+          "verified": false,
+          "seconds": 0.3313
+        },
+        {
+          "seed": 8,
+          "candidate": true,
+          "verified": false,
+          "seconds": 0.2954
+        },
+        {
+          "seed": 9,
+          "candidate": true,
+          "verified": false,
+          "seconds": 0.2923
+        },
+        {
+          "seed": 10,
+          "candidate": true,
+          "verified": false,
+          "seconds": 0.3491
+        }
+      ]
+    },
+    {
+      "id": "wrong_bound",
+      "removed_component": "sai số bit chưa biết (giả định biết 4 bit, thật là 8)",
+      "trials": 10,
+      "successes": 0,
+      "success_rate": 0.0,
+      "ci_low": 0.0,
+      "ci_high": 0.2775,
+      "failures_kept": true,
+      "seconds": 32.4122,
+      "rows": [
+        {
+          "seed": 1,
+          "candidate": true,
+          "verified": false,
+          "seconds": 3.0352
+        },
+        {
+          "seed": 2,
+          "candidate": true,
+          "verified": false,
+          "seconds": 3.0342
+        },
+        {
+          "seed": 3,
+          "candidate": true,
+          "verified": false,
+          "seconds": 3.0378
+        },
+        {
+          "seed": 4,
+          "candidate": true,
+          "verified": false,
+          "seconds": 3.0352
+        },
+        {
+          "seed": 5,
+          "candidate": true,
+          "verified": false,
+          "seconds": 3.0636
+        },
+        {
+          "seed": 6,
+          "candidate": true,
+          "verified": false,
+          "seconds": 3.424
+        },
+        {
+          "seed": 7,
+          "candidate": true,
+          "verified": false,
+          "seconds": 3.7966
+        },
+        {
+          "seed": 8,
+          "candidate": true,
+          "verified": false,
+          "seconds": 3.6719
+        },
+        {
+          "seed": 9,
+          "candidate": true,
+          "verified": false,
+          "seconds": 3.2142
+        },
+        {
+          "seed": 10,
+          "candidate": true,
+          "verified": false,
+          "seconds": 3.0995
+        }
+      ]
+    },
+    {
+      "id": "half_signatures",
+      "removed_component": "một nửa số chữ ký (N/2)",
+      "trials": 10,
+      "successes": 0,
+      "success_rate": 0.0,
+      "ci_low": 0.0,
+      "ci_high": 0.2775,
+      "failures_kept": true,
+      "seconds": 4.1036,
+      "rows": [
+        {
+          "seed": 1,
+          "candidate": true,
+          "verified": false,
+          "seconds": 0.3862
+        },
+        {
+          "seed": 2,
+          "candidate": true,
+          "verified": false,
+          "seconds": 0.4252
+        },
+        {
+          "seed": 3,
+          "candidate": true,
+          "verified": false,
+          "seconds": 0.4515
+        },
+        {
+          "seed": 4,
+          "candidate": true,
+          "verified": false,
+          "seconds": 0.3882
+        },
+        {
+          "seed": 5,
+          "candidate": true,
+          "verified": false,
+          "seconds": 0.3853
+        },
+        {
+          "seed": 6,
+          "candidate": true,
+          "verified": false,
+          "seconds": 0.4128
+        },
+        {
+          "seed": 7,
+          "candidate": true,
+          "verified": false,
+          "seconds": 0.4145
+        },
+        {
+          "seed": 8,
+          "candidate": true,
+          "verified": false,
+          "seconds": 0.3953
+        },
+        {
+          "seed": 9,
+          "candidate": true,
+          "verified": false,
+          "seconds": 0.4368
+        },
+        {
+          "seed": 10,
+          "candidate": true,
+          "verified": false,
+          "seconds": 0.4078
+        }
+      ]
+    }
+  ],
+  "note": "dữ liệu tổng hợp trong phòng lab; KHÔNG phải bằng chứng tái hiện CVE",
+  "production_crosscheck": {
+    "solver": "lab.track_e.lattice.recover_hnp (nhúng Kannan + LLL, có recentering)",
+    "trials": 10,
+    "successes": 10,
+    "rows": [
+      {
+        "seed": 1,
+        "verified": true
+      },
+      {
+        "seed": 2,
+        "verified": true
+      },
+      {
+        "seed": 3,
+        "verified": true
+      },
+      {
+        "seed": 4,
+        "verified": true
+      },
+      {
+        "seed": 5,
+        "verified": true
+      },
+      {
+        "seed": 6,
+        "verified": true
+      },
+      {
+        "seed": 7,
+        "verified": true
+      },
+      {
+        "seed": 8,
+        "verified": true
+      },
+      {
+        "seed": 9,
+        "verified": true
+      },
+      {
+        "seed": 10,
+        "verified": true
+      }
+    ]
+  },
+  "cheap_reference": {
+    "curve": "toy32",
+    "leak_model": "msb_known",
+    "parameters": {
+      "known_bits": 8,
+      "n_signatures": 6,
+      "lattice_dim": 7,
+      "scale_constant": "S = n (đúng); wrong_scale dùng S = 2n; wrong_scale_dropped dùng S = 1",
+      "reduction": "fpylll LLL.reduction",
+      "lll_delta": 0.99,
+      "cvp": "Babai nearest-plane, GSO chính xác (fractions.Fraction)",
+      "verification": "d·G == Q, tính độc lập với solver",
+      "ci": "Wilson 95% (lab.common.stats.wilson_interval), làm tròn 4 chữ số như sweep E05",
+      "seconds": "tổng thời gian wall-clock của bước giải qua `trials` lần chạy; KHÔNG gồm bước kiểm chứng"
+    },
+    "seeds": [
+      1,
+      2,
+      3
+    ],
+    "variants": [
+      {
+        "id": "full",
+        "removed_component": "không gỡ thành phần nào (pipeline đầy đủ — mốc so sánh)",
+        "trials": 3,
+        "successes": 3,
+        "success_rate": 1.0,
+        "ci_low": 0.4385,
+        "ci_high": 1.0,
+        "failures_kept": true,
+        "seconds": 0.0062,
+        "rows": [
+          {
+            "seed": 1,
+            "candidate": true,
+            "verified": true,
+            "seconds": 0.0023
+          },
+          {
+            "seed": 2,
+            "candidate": true,
+            "verified": true,
+            "seconds": 0.002
+          },
+          {
+            "seed": 3,
+            "candidate": true,
+            "verified": true,
+            "seconds": 0.0019
+          }
+        ]
+      },
+      {
+        "id": "no_cvp",
+        "removed_component": "bước làm tròn Babai CVP (nearest-plane) trên cơ sở LLL",
+        "trials": 3,
+        "successes": 0,
+        "success_rate": 0.0,
+        "ci_low": 0.0,
+        "ci_high": 0.5615,
+        "failures_kept": true,
+        "seconds": 0.0006,
+        "rows": [
+          {
+            "seed": 1,
+            "candidate": true,
+            "verified": false,
+            "seconds": 0.0002
+          },
+          {
+            "seed": 2,
+            "candidate": true,
+            "verified": false,
+            "seconds": 0.0002
+          },
+          {
+            "seed": 3,
+            "candidate": true,
+            "verified": false,
+            "seconds": 0.0002
+          }
+        ]
+      },
+      {
+        "id": "no_lll",
+        "removed_component": "bước rút gọn LLL (dùng cơ sở thô)",
+        "trials": 3,
+        "successes": 0,
+        "success_rate": 0.0,
+        "ci_low": 0.0,
+        "ci_high": 0.5615,
+        "failures_kept": true,
+        "seconds": 0.0038,
+        "rows": [
+          {
+            "seed": 1,
+            "candidate": true,
+            "verified": false,
+            "seconds": 0.0013
+          },
+          {
+            "seed": 2,
+            "candidate": true,
+            "verified": false,
+            "seconds": 0.0013
+          },
+          {
+            "seed": 3,
+            "candidate": true,
+            "verified": false,
+            "seconds": 0.0012
+          }
+        ]
+      },
+      {
+        "id": "wrong_scale",
+        "removed_component": "hằng số tỉ lệ S của lattice (nhân đôi: S = 2n)",
+        "trials": 3,
+        "successes": 3,
+        "success_rate": 1.0,
+        "ci_low": 0.4385,
+        "ci_high": 1.0,
+        "failures_kept": true,
+        "seconds": 0.006,
+        "rows": [
+          {
+            "seed": 1,
+            "candidate": true,
+            "verified": true,
+            "seconds": 0.002
+          },
+          {
+            "seed": 2,
+            "candidate": true,
+            "verified": true,
+            "seconds": 0.002
+          },
+          {
+            "seed": 3,
+            "candidate": true,
+            "verified": true,
+            "seconds": 0.002
+          }
+        ]
+      },
+      {
+        "id": "wrong_scale_dropped",
+        "removed_component": "hằng số tỉ lệ S của lattice (bỏ hẳn: S = 1)",
+        "trials": 3,
+        "successes": 0,
+        "success_rate": 0.0,
+        "ci_low": 0.0,
+        "ci_high": 0.5615,
+        "failures_kept": true,
+        "seconds": 0.0062,
+        "rows": [
+          {
+            "seed": 1,
+            "candidate": true,
+            "verified": false,
+            "seconds": 0.002
+          },
+          {
+            "seed": 2,
+            "candidate": true,
+            "verified": false,
+            "seconds": 0.0021
+          },
+          {
+            "seed": 3,
+            "candidate": true,
+            "verified": false,
+            "seconds": 0.0021
+          }
+        ]
+      },
+      {
+        "id": "wrong_bound",
+        "removed_component": "sai số bit chưa biết (giả định biết 4 bit, thật là 8)",
+        "trials": 3,
+        "successes": 0,
+        "success_rate": 0.0,
+        "ci_low": 0.0,
+        "ci_high": 0.5615,
+        "failures_kept": true,
+        "seconds": 0.0078,
+        "rows": [
+          {
+            "seed": 1,
+            "candidate": true,
+            "verified": false,
+            "seconds": 0.0026
+          },
+          {
+            "seed": 2,
+            "candidate": true,
+            "verified": false,
+            "seconds": 0.0026
+          },
+          {
+            "seed": 3,
+            "candidate": true,
+            "verified": false,
+            "seconds": 0.0026
+          }
+        ]
+      },
+      {
+        "id": "half_signatures",
+        "removed_component": "một nửa số chữ ký (N/2)",
+        "trials": 3,
+        "successes": 0,
+        "success_rate": 0.0,
+        "ci_low": 0.0,
+        "ci_high": 0.5615,
+        "failures_kept": true,
+        "seconds": 0.0018,
+        "rows": [
+          {
+            "seed": 1,
+            "candidate": true,
+            "verified": false,
+            "seconds": 0.0006
+          },
+          {
+            "seed": 2,
+            "candidate": true,
+            "verified": false,
+            "seconds": 0.0006
+          },
+          {
+            "seed": 3,
+            "candidate": true,
+            "verified": false,
+            "seconds": 0.0006
+          }
+        ]
+      }
+    ],
+    "expected": {
+      "full": 3,
+      "no_cvp": 0,
+      "no_lll": 0,
+      "wrong_scale": 3,
+      "wrong_scale_dropped": 0,
+      "wrong_bound": 0,
+      "half_signatures": 0
+    }
+  }
+}

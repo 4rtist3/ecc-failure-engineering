@@ -93,9 +93,12 @@ def test_committed_dossiers_point_at_real_evidence():
 
     Before this guard every dossier's `evidence.relative_path` was `data/public-corpus/D7/<cve>.json` —
     the dossier pointing at itself, which proves nothing about whether the tool was ever run. A
-    `real_build` dossier must carry one; a `class_synthetic` / `none` dossier may not, because there is no
+    `real_build` dossier must carry one; a `class_synthetic` / `none` dossier NEED NOT, because there is no
     external tool whose stdout could be kept (PuTTY's signatures are generated in-process) and the attempt
-    itself is the record — but a dossier of any kind that does name a path has to name a file that exists.
+    itself is the record — `CVE-2026-26007` is the counter-example, a `class_synthetic` dossier that does
+    carry `evidence/cve/CVE-2026-26007/pyca-cryptography-45.0.0.stdout.json`. So the rule this test
+    enforces is the one the check itself applies: a dossier of any kind that names a path has to name a file
+    that exists.
     """
     import json
     from pathlib import Path
@@ -253,6 +256,15 @@ def test_the_track_h_provenance_table_names_every_version_the_catalog_carries():
             assert token in fixed_cell, f"{m.cve}: {token} is missing from the fixed cell"
 
 
+def _version_key(v: str) -> tuple[int, ...]:
+    """`4.2.10` -> `(4, 2, 10)`: a version ordered by its numbers, not by its letters.
+
+    Comparing the strings sorts `4.10.0` before `4.2.1` and puts `4.2.10` outside `4.2.0 < v < 4.3.0`, so a
+    packument carrying either of them would have moved a boundary the assertion believes it pins.
+    """
+    return tuple(int(part) for part in v.split("."))
+
+
 def test_the_quoted_values_are_in_the_committed_evidence():
     """The values the last two waves changed rest on raw responses committed next to the seven NVD ones.
 
@@ -279,7 +291,8 @@ def test_the_quoted_values_are_in_the_committed_evidence():
 
     pack = json.loads((ver / "npm-2026-12-19" / "openpgp-packument.json").read_text())
     versions = [v for v in pack["versions"] if re.fullmatch(r"4\.\d+\.\d+", v)]
-    assert sorted(v for v in versions if "4.2.0" < v < "4.3.0") == ["4.2.1", "4.2.2"]
+    assert sorted((v for v in versions if _version_key("4.2.0") < _version_key(v) < _version_key("4.3.0")),
+                  key=_version_key) == ["4.2.1", "4.2.2"]
 
     ghsa = json.loads((ver / "ghsa-2026-12-19" / "GHSA-q67f-28xg-22rw.json").read_text())
     vuln = ghsa["vulnerabilities"][0]

@@ -1,0 +1,225 @@
+ĐỐI CHIẾU CÔNG CỤ NGOÀI CHO SOLVER TRACK E (HNP) — ngày 2026-12-20
+
+Tệp này là bản ghi đo đạc thô của một phép thử có thể thất bại, viết bằng văn bản thuần, mỗi dòng không quá 118
+cột. Nó KHÔNG dùng tiêu đề markdown, nên không được trích dẫn theo kiểu "mục N của tệp này". Mọi đường dẫn
+/tmp/opencode/w13-f/... dưới đây nằm NGOÀI repo.
+
+1. Mục tiêu và phạm vi
+   Bản đề xuất yêu cầu cross-check solver Track E bằng bdd-predicate và BreakingECDSAwithLLL, nhưng
+   lab/track_e/crosscheck.py trả external_status="unavailable" vì hai công cụ ấy không được vendor và lab chạy
+   offline. Lần chạy này thử THẬT một trong hai công cụ (BreakingECDSAwithLLL) trên chữ ký synthetic do chính
+   bộ ký của lab sinh ra, rồi xác minh ứng viên bằng toán (d·G == Q). Không sửa tệp nào có sẵn trong repo; chỉ
+   thêm scripts/tests/external_crosscheck.py và tệp log này.
+
+2. Công cụ ngoài
+   URL          : https://github.com/daedalus/BreakingECDSAwithLLL
+   commit       : 7cacc09e520e76621f3c6efa4b025118ae570039 (2026-03-26, "Update README.md")
+   bản clone    : /tmp/opencode/w13-f/tool (NGOÀI repo)
+   trạng thái   : KHÔNG chỉnh sửa gì — `git status --porcelain` rỗng và `git diff` rỗng trên bản clone
+   phiên bản gói: ecdsa-break 0.1.0.1 (pyproject.toml của bản clone)
+   cách gọi     : CLI của chính công cụ, `python -m ecdsa_break <csv> <B> <limit> --order <n>`
+
+3. Môi trường
+   image tạm    : w13f-crosscheck:tmp, dựng từ /tmp/opencode/w13-f/img/Dockerfile (KHÔNG nằm trong repo,
+                  không sửa deploy/ hay Makefile)
+   Python       : 3.12.16 (trong image; host là 3.12.3 và KHÔNG có fpylll)
+   fpylll       : 0.6.4 (cysignals 1.12.6 — đúng phiên bản image ecclab/lab dùng)
+   olll         : 1.0.2 — LLL thuần Python mà công cụ ngoài gọi cho phép rút gọn
+   nền          : Linux-7.0.0-1013-oracle-aarch64-with-glibc2.36, aarch64, 4 nhân
+   thời điểm UTC: lưới chính thức bắt đầu 2026-12-20T03:09:26Z, ghi xong kết quả 2026-12-20T03:38:29Z
+   lưu ý        : chạy driver trên host (không fpylll, không bản clone) thì nó in
+                  external_status="unavailable" kèm lý do và thoát 0 (đã thử cả hai ca: thoát 0)
+
+4. Lệnh đã chạy (nguyên văn; xuống dòng ở đây chỉ để vừa bề rộng, trên thực tế là một dòng)
+   dựng image:
+     cd /tmp/opencode/w13-f && sudo -n docker build -t w13f-crosscheck:tmp -f
+         /tmp/opencode/w13-f/img/Dockerfile /tmp/opencode/w13-f/img 2>&1 | tail -20
+   lưới chính thức (8 cấu hình × 5 seed = 40 ca):
+     date -u +"%Y-%m-%dT%H:%M:%SZ"; cd /tmp/opencode/w13-f && sudo -n docker run --rm -v
+         /home/ubuntu/learning/ecc-ra-w13:/repo:ro -v /tmp/opencode/w13-f:/work w13f-crosscheck:tmp python
+         /repo/scripts/tests/external_crosscheck.py --tool-dir /work/tool --workdir /work/run --out
+         /work/run/result.json
+   lệnh của công cụ ngoài cho một ca (do driver gọi trong tiến trình con):
+     /usr/local/bin/python -m ecdsa_break /work/run/secp256k1-msb_known-k248-n10-s1.csv 8 10 --order
+         115792089237316195423570985008687907852837564279074904382605163141518161494337
+   (các ca còn lại chỉ khác đường dẫn CSV, tham số B, limit và --order; lệnh đầy đủ nằm trong result.json)
+   trước lưới chính thức đã chạy thử hai lần (1 seed) để đo thời gian; lưới chính thức chạy lại toàn bộ từ
+   đầu và không dùng kết quả nào của hai lần thử ấy. Lệnh của ca E05 và của lần thử đường hết giờ nằm ở
+   phần 6b.
+
+5. Dữ liệu đầu vào
+   bộ ký        : lab/track_e/leak_models.py (sign_msb_known / sign_lsb_known) — cùng bộ ký lab đang dùng
+   instance HNP : lab/track_e/leak_models.py::hnp_from_window (đúng phép biến đổi của lab)
+   định dạng    : công cụ ngoài đọc CSV `tx,R,S,Z,pub` (hex), KHÔNG phải JSON — driver ghi CSV cho công cụ
+                  và ghi JSON kết quả riêng (/tmp/opencode/w13-f/run/result.json, ngoài repo)
+   mã hoá       : R' = R·inv(2^low) mod n, S' = S, Z' = (h − off·S)·inv(2^low) mod n, với
+                  off = V·2^(nb−high) + u; khi đó R'/S' = t và Z'/S' = a của lab (driver tự kiểm lại hai
+                  đẳng thức ấy trên từng ca: cột inst của bảng)
+   seed         : [1, 2, 3, 4, 5] (số seed mỗi cấu hình: 5)
+   tham số B    : số bit ẩn W = bitlen(n) − known_bits, theo quy ước README của công cụ ngoài
+   cấu hình     : xem cột đầu của bảng kết quả (curve / mô hình rò rỉ / số bit đã biết / số chữ ký N)
+
+6. Bảng kết quả từng seed (mọi ca đều được giữ, kể cả thất bại)
+
+   cấu hình (curve/model/bit đã biết/N)        seed  inst  lab  công cụ ngoài   ứng viên  đúng    giây
+   ------------------------------------------------------------------------------------------------------------
+   secp256k1/msb_known/248/10                  1  ok    ok   verified_match        11     1   167.47
+   secp256k1/msb_known/248/10                  2  ok    ok   verified_match        11     1   172.99
+   secp256k1/msb_known/248/10                  3  ok    ok   verified_match        11     1   182.66
+   secp256k1/msb_known/248/10                  4  ok    ok   verified_match        11     1   158.01
+   secp256k1/msb_known/248/10                  5  ok    ok   verified_match        11     1   164.68
+   secp256k1/msb_known/248/2                   1  ok    ok   wrong_key              3     0     0.13
+   secp256k1/msb_known/248/2                   2  ok    ok   wrong_key              3     0     0.15
+   secp256k1/msb_known/248/2                   3  ok    ok   wrong_key              3     0     0.14
+   secp256k1/msb_known/248/2                   4  ok    ok   wrong_key              2     0     0.15
+   secp256k1/msb_known/248/2                   5  ok    ok   wrong_key              3     0     0.13
+   secp256k1/lsb_known/248/10                  1  ok    ok   verified_match        11     1   165.98
+   secp256k1/lsb_known/248/10                  2  ok    ok   verified_match        11     1   167.08
+   secp256k1/lsb_known/248/10                  3  ok    ok   verified_match        11     1   168.90
+   secp256k1/lsb_known/248/10                  4  ok    ok   verified_match        11     1   167.77
+   secp256k1/lsb_known/248/10                  5  ok    ok   verified_match        11     1   171.56
+   secp256k1/lsb_known/248/2                   1  ok    ok   wrong_key              3     0     0.15
+   secp256k1/lsb_known/248/2                   2  ok    ok   wrong_key              2     0     0.14
+   secp256k1/lsb_known/248/2                   3  ok    ok   wrong_key              3     0     0.14
+   secp256k1/lsb_known/248/2                   4  ok    ok   wrong_key              3     0     0.14
+   secp256k1/lsb_known/248/2                   5  ok    ok   wrong_key              3     0     0.14
+   secp256k1/msb_known/128/5                   1  ok    ok   verified_match         6     1     6.42
+   secp256k1/msb_known/128/5                   2  ok    ok   verified_match         6     1     5.99
+   secp256k1/msb_known/128/5                   3  ok    ok   verified_match         6     1     6.12
+   secp256k1/msb_known/128/5                   4  ok    ok   verified_match         6     1     7.00
+   secp256k1/msb_known/128/5                   5  ok    ok   verified_match         6     1     6.98
+   secp256k1/msb_known/128/3                   1  ok    ok   verified_match         4     1     0.61
+   secp256k1/msb_known/128/3                   2  ok    ok   wrong_key              3     0     0.60
+   secp256k1/msb_known/128/3                   3  ok    ok   verified_match         4     1     0.65
+   secp256k1/msb_known/128/3                   4  ok    ok   wrong_key              4     0     0.63
+   secp256k1/msb_known/128/3                   5  ok    ok   verified_match         4     1     0.65
+   secp256k1/msb_known/128/2                   1  ok    ok   wrong_key              3     0     0.12
+   secp256k1/msb_known/128/2                   2  ok    ok   wrong_key              3     0     0.13
+   secp256k1/msb_known/128/2                   3  ok    ok   wrong_key              3     0     0.13
+   secp256k1/msb_known/128/2                   4  ok    ok   wrong_key              3     0     0.13
+   secp256k1/msb_known/128/2                   5  ok    ok   wrong_key              3     0     0.13
+   toy32/msb_known/24/8                        1  ok    ok   verified_match         9     1     2.43
+   toy32/msb_known/24/8                        2  ok    ok   verified_match         9     1     2.44
+   toy32/msb_known/24/8                        3  ok    ok   verified_match         9     1     2.21
+   toy32/msb_known/24/8                        4  ok    ok   verified_match         9     1     2.63
+   toy32/msb_known/24/8                        5  ok    ok   verified_match         9     1     2.37
+
+   Chú thích: cột "lab" là kết quả của solver nội bộ (lab/track_e/lattice.py) trên CÙNG dữ liệu, đã tự xác minh
+   d·G == Q; cột "công cụ ngoài" là phân loại của driver sau khi tự kiểm TỪNG ứng viên bằng d·G == Q:
+   verified_match (trùng khoá thật), wrong_key (có ứng viên nhưng không ứng viên nào đúng), no_candidate (công
+   cụ không trả về gì), timeout, tool_error. Cột "ứng viên" là số ứng viên công cụ in ra, cột "đúng" là số ứng
+   viên thoả d·G == Q (công cụ không tự xác minh). Cột "inst" = ok khi phép mã hoá CSV của driver dựng đúng
+   instance HNP của lab (instance_ok và hidden_ok cùng đúng).
+
+   Tổng hợp theo cấu hình:
+
+   cấu hình                                   số ca  ngoài đúng  sai khoá  không trả về  timeout  lab đúng  giây TB
+   ------------------------------------------------------------------------------------------------------------
+   secp256k1:msb_known:known_bits=248:N=10       5           5         0             0        0         5   169.16
+   secp256k1:msb_known:known_bits=248:N=2        5           0         5             0        0         5     0.14
+   secp256k1:lsb_known:known_bits=248:N=10       5           5         0             0        0         5   168.26
+   secp256k1:lsb_known:known_bits=248:N=2        5           0         5             0        0         5     0.14
+   secp256k1:msb_known:known_bits=128:N=5        5           5         0             0        0         5     6.50
+   secp256k1:msb_known:known_bits=128:N=3        5           3         2             0        0         5     0.63
+   secp256k1:msb_known:known_bits=128:N=2        5           0         5             0        0         5     0.13
+   toy32:msb_known:known_bits=24:N=8             5           5         0             0        0         5     2.42
+
+   6b. Cấu hình E05 của lab (known_bits=8): giới hạn thực tế của công cụ ngoài
+
+   lệnh (nguyên văn):
+     date -u +"%Y-%m-%dT%H:%M:%SZ"; cd /tmp/opencode/w13-f && sudo -n docker run --rm -v
+         /home/ubuntu/learning/ecc-ra-w13:/repo:ro -v /tmp/opencode/w13-f:/work w13f-crosscheck:tmp python
+         /repo/scripts/tests/external_crosscheck.py --tool-dir /work/tool --workdir /work/e05 --seeds 1
+         --config secp256k1:msb_known:8:40 --config secp256k1:msb_known:8:24 --timeout 600 --out
+         /work/e05/result.json
+
+   kết quả (1 seed mỗi cấu hình, --timeout 600 giây cho mỗi lần chạy công cụ ngoài):
+   thời điểm UTC: bắt đầu 2026-12-20T03:49:46Z, ghi xong kết quả 2026-12-20T04:09:48Z
+
+   cấu hình (curve/model/bit đã biết/N)        seed  inst  lab  công cụ ngoài   ứng viên  đúng    giây
+   ------------------------------------------------------------------------------------------------------------
+   secp256k1/msb_known/8/40                    1  ok    ok   timeout                0     0   600.10
+   secp256k1/msb_known/8/24                    1  ok    no   timeout                0     0   600.10
+
+   lệnh thử riêng đường hết giờ sau khi sửa lỗi (nguyên văn):
+     cd /tmp/opencode/w13-f && sudo -n docker run --rm -v /home/ubuntu/learning/ecc-ra-w13:/repo:ro -v
+         /tmp/opencode/w13-f:/work w13f-crosscheck:tmp python /repo/scripts/tests/external_crosscheck.py
+         --tool-dir /work/tool --workdir /work/tmo --seeds 1 --config secp256k1:msb_known:248:10 --timeout 2
+         --out /work/tmo/result.json
+
+   Số chiều lattice của công cụ ngoài là N+1 (41 với N=40, 25 với N=24) và phép rút gọn là LLL thuần Python
+   (olll 1.0.2), nên cả hai ca không xong trong 600 giây (outcome=timeout, 0 ứng viên). Ở ca N=40 solver nội bộ
+   (fpylll) khôi phục đúng khoá trong 0,18 giây; ở ca N=24 solver nội bộ cũng KHÔNG khôi phục được
+   (candidate=null, 0,06 giây) — đúng với lưới E05 của chính lab: 24 chữ ký chỉ rò 192 bit < 256 nên thất bại,
+   còn 40 chữ ký rò 320 bit nên thành công. Vì vậy ca N=24 là ca cả hai bên đều không khôi phục được, còn ca
+   N=40 là ca chỉ lab khôi phục được trong thời gian cho phép. Đây là giới hạn thực tế của công cụ ngoài ở số
+   chiều này, không phải kết luận gì về độ khó của instance.
+
+   Ghi chú trung thực: ở lần thử ĐẦU (chỉ cấu hình N=40, cùng tham số), driver in được dòng kết quả timeout
+   600.02 giây nhưng văng khi ghi tệp JSON vì TimeoutExpired.stderr là bytes — lỗi của driver, không phải của
+   công cụ ngoài — nên không có tệp kết quả. Lỗi đã được sửa trong scripts/tests/external_crosscheck.py (nhánh
+   hết giờ tự giải mã bytes, json.dumps có default=str) rồi ca E05 được chạy lại từ đầu; các số liệu ở bảng
+   trên là của lần chạy lại.
+
+   Lưới chính thức 40 ca chạy bằng bản driver trước khi sửa lỗi ấy. Lỗi chỉ nằm ở nhánh hết giờ và ở bước ghi
+   JSON nên không ảnh hưởng tới số liệu của 40 ca đó; đường hết giờ sau khi sửa được thử riêng bằng lệnh ở trên
+   (--timeout 2 trên một cấu hình cần khoảng 165 giây: ghi được JSON hợp lệ, outcome=timeout).
+
+7. Kết luận trung thực
+
+   Công cụ ngoài BreakingECDSAwithLLL chạy được THẬT trong image tạm (bản clone không bị chỉnh sửa, gọi đúng
+   CLI của nó) và khôi phục đúng khoá ở 23/40 ca của lưới. 17/40 ca nó in ra ứng viên nhưng không ứng viên nào
+   thoả d·G == Q (wrong_key); 0 ca không trả về gì, 0 ca lỗi, 0 ca timeout. Công cụ in 2–11 ứng viên mỗi ca và
+   KHÔNG tự xác minh, nên mọi ứng viên đều được driver kiểm lại bằng d·G == Q trên đường cong.
+
+   Ở các cấu hình đủ thông tin (248 bit đã biết với N=10 cho cả msb_known và lsb_known, 128 bit với N=5, toy32
+   với N=8) công cụ ngoài thành công 20/20, khớp với solver nội bộ (cũng 20/20). Ở cấu hình biên (128 bit, N=3)
+   nó thành công 3/5 — có ca thất bại thật và được giữ nguyên trong bảng.
+
+   Ở các cấu hình N thiếu (N=2, 15 ca) công cụ ngoài thất bại 15/15 trong khi solver nội bộ thu hồi được 40/40
+   ca của lưới. Nguyên nhân không phải lỗi của bên nào: công cụ ngoài dựng lattice theo HIỆU nonce (k_i − k_N)
+   nên chỉ dùng N−1 chữ ký, còn lab/track_e/lattice.py dùng cả N chữ ký trong nhúng Kannan. Vì vậy hai solver
+   không tương đương, và 'bất đồng' ở ca N thiếu không phải bằng chứng solver nội bộ sai.
+
+   Tóm lại: phép đối chiếu bằng công cụ ngoài đã chạy được và nhất quán với solver nội bộ trên mọi cấu hình đủ
+   thông tin, đóng được MỘT PHẦN khoảng trống 'cross-check bằng công cụ ngoài'. Nó không bao phủ lưới E05
+   (known_bits=8, N=24/40) vì công cụ ngoài không chạy nổi ở số chiều đó trong thời gian cho phép, và không
+   thay thế được việc vendor công cụ vào lab. Ở cấu hình E05, công cụ ngoài hết giờ ở cả hai ca; riêng ca N=24
+   thì solver nội bộ cũng không thu hồi được, đúng với lưới E05 của lab.
+
+8. Không xác minh được
+
+   - bdd-predicate: KHÔNG thử trong lần này (không vendor, không nằm trong phạm vi được giao); khoảng trống
+     'cross-check bằng bdd-predicate' của bản đề xuất vẫn còn nguyên.
+   - Công cụ ngoài chạy trong image tạm (dựng lúc có mạng), KHÔNG chạy được trong image ecclab/lab (offline,
+     không có olll, không có bản clone) — nên kết quả này chưa tái lập được bên trong lab.
+   - Chỉ dữ liệu synthetic do bộ ký của lab sinh ra; đây KHÔNG phải bằng chứng về bất kỳ CVE nào.
+   - Lưới E05 mà lab đang quét (known_bits=8, N=24/40) không chạy được với công cụ ngoài — xem phần 6b; không
+     có số liệu đối chiếu cho cấu hình đó.
+   - Thời gian hoàn tất của công cụ ngoài ở cấu hình E05 KHÔNG đo được: chỉ biết nó không xong trong 600 giây,
+     không biết nó có xong nổi hay không.
+   - Chưa thử các curve P-256 / P-521 và chưa thử tuỳ chọn --bkz của công cụ ngoài.
+   - Phép mã hoá CSV (R', Z') là biến đổi DỮ LIỆU do driver viết, không phải mã của công cụ ngoài; driver tự
+     kiểm (cột inst = ok ở cả 40 ca) nhưng đó là tự kiểm, người đọc nên kiểm lại.
+   - Trong lần chạy này tác nhân đo không chạy pytest và không chạy bộ canh của repo (theo yêu cầu của người
+     điều phối). Sau đó người điều phối đã thêm lab/tests/test_external_crosscheck.py (5 test, chạy được trong
+     image ecclab/lab) kiểm chính driver này — gồm cả đường "không có bản clone thì
+     external_status="unavailable" rồi thoát 0" và phép mã hoá CSV trên một đường cong nhỏ — nhưng số liệu của
+     lưới 40 ca và bản ghi này thì không có test nào kiểm lại.
+
+9. Rủi ro còn lại
+
+   - Thời gian đo trên máy dùng chung (4 nhân, có container của agent khác chạy cùng lúc) nên có nhiễu; số giây
+     chỉ nên dùng để so sánh tương đối.
+   - Kết quả gắn với commit 7cacc09e520e76621f3c6efa4b025118ae570039 của công cụ ngoài và olll 1.0.2; bản clone
+     khác có thể cho kết quả khác.
+   - Driver mặc định ghi CSV vào thư mục tạm; nếu truyền --workdir trỏ vào repo thì nó sẽ ghi vào repo (không
+     phải mặc định).
+   - Ở ca N thiếu hai solver bất đồng; không được dùng số liệu ấy để kết luận solver nội bộ sai hay công cụ
+     ngoài hỏng — hai công thức lattice khác nhau.
+   - Số ứng viên mà công cụ ngoài in ra KHÔNG phải kết quả: chỉ ứng viên thoả d·G == Q mới được tính.
+   - Bản ghi này được sinh từ tệp JSON kết quả bằng một script phụ trợ nằm ngoài repo; các số trong bảng lấy
+     thẳng từ JSON đó, phần kết luận là do người viết soạn.
+
+(kết quả JSON đầy đủ: /tmp/opencode/w13-f/run/result.json và /tmp/opencode/w13-f/e05/result.json — ngoài repo;
+ số ca trong bảng chính: 40)

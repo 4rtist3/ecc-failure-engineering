@@ -53,9 +53,10 @@ export function Markets({ config, loadFeed, onSwap }: MarketsProps) {
       </div>
 
       <Card className="pairs-card" title="Cặp giao dịch" description="Sàn chỉ có một pool; hai chiều của nó hiện như hai dòng. Không có cột %24h vì pool không có dữ liệu đó.">
-        <table className="table">
-          <thead><tr><th>Cặp</th><th className="num">Giá</th><th className="num">Khối lượng (từ log)</th><th className="num">Thanh khoản</th><th /></tr></thead>
-          <tbody>
+        <table className="table cards" role="table">
+          <caption className="visually-hidden">Hai chiều của pool: cặp, giá, khối lượng đọc từ log và thanh khoản.</caption>
+          <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">Cặp</th><th scope="col" role="columnheader" className="num">Giá</th><th scope="col" role="columnheader" className="num">Khối lượng (từ log)</th><th scope="col" role="columnheader" className="num">Thanh khoản</th><th scope="col" role="columnheader"><span className="visually-hidden">Thao tác</span></th></tr></thead>
+          <tbody role="rowgroup">
             <PairRow base={b} quote={a} price={inverse} volume={s ? volumeOf(s, b) : null} r={r} a={a} b={b} onSwap={onSwap} />
             <PairRow base={a} quote={b} price={price} volume={s ? volumeOf(s, a) : null} r={r} a={a} b={b} onSwap={onSwap} />
           </tbody>
@@ -67,9 +68,10 @@ export function Markets({ config, loadFeed, onSwap }: MarketsProps) {
           {r ? <PoolCurve r0={r[0]} r1={r[1]} symbol0={a.symbol} symbol1={b.symbol} priceLabel={fixed(price, 6)} /> : <Skeleton h={220} />}
         </Card>
         <Card title="Bảng quote on-chain" description={`Gọi thẳng pool.quoteExactInput — cùng công thức backend dùng cho /quote (${BACKEND_URL.replace(/^https?:\/\//, "")}).`}>
-          <table className="table ladder">
-            <thead><tr><th>Bán</th><th className="num">Nhận</th><th className="num">Tỷ giá</th><th className="num">Tác động giá</th></tr></thead>
-            <tbody>
+          <table className="table ladder cards" role="table">
+            <caption className="visually-hidden">Quote on-chain cho các lượng bán tròn: lượng bán, lượng nhận, tỷ giá và tác động giá.</caption>
+            <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">Bán</th><th scope="col" role="columnheader" className="num">Nhận</th><th scope="col" role="columnheader" className="num">Tỷ giá</th><th scope="col" role="columnheader" className="num">Tác động giá</th></tr></thead>
+            <tbody role="rowgroup">
               {["1", "10", "100", "1000"].map((amt) => (<QuoteRow key={`a${amt}`} pool={pool} tokenIn={a} tokenOut={b} amount={amt} reserveIn={r?.[0]} side="sell" />))}
               {["10", "100", "1000", "10000"].map((amt) => (<QuoteRow key={`b${amt}`} pool={pool} tokenIn={b} tokenOut={a} amount={amt} reserveIn={r?.[1]} side="buy" />))}
             </tbody>
@@ -90,17 +92,18 @@ export function Markets({ config, loadFeed, onSwap }: MarketsProps) {
         )}
         {feed.kind === "ready" && feed.events.length > 0 && (
           <div className="table-wrap">
-            <table className="table" data-testid="pool-feed">
-              <thead><tr><th>Khối</th><th>Loại</th><th>Chi tiết</th><th>Người nhận</th><th>Tx</th><th>Thời gian</th></tr></thead>
-              <tbody>
+            <table className="table cards" role="table" data-testid="pool-feed">
+              <caption className="visually-hidden">Sự kiện Swap, Mint và Burn của pool, mới nhất trước.</caption>
+              <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">Khối</th><th scope="col" role="columnheader">Loại</th><th scope="col" role="columnheader">Chi tiết</th><th scope="col" role="columnheader">Người nhận</th><th scope="col" role="columnheader">Tx</th><th scope="col" role="columnheader">Thời gian</th></tr></thead>
+              <tbody role="rowgroup">
                 {feed.events.slice(0, 30).map((e) => (
-                  <tr key={e.id} data-testid="feed-row">
-                    <td className="mono num">{e.blockNumber.toString()}</td>
-                    <td><Badge tone={KIND[e.kind].tone}>{KIND[e.kind].label}</Badge></td>
-                    <td className="mono">{eventText(e, tokens, a.address)}</td>
-                    <td className="mono">{e.recipient.slice(0, 6)}…{e.recipient.slice(-4)}</td>
-                    <td className="mono">{e.txHash.slice(0, 6)}…{e.txHash.slice(-4)}</td>
-                    <td>{e.time ? when(new Date(e.time * 1000).toISOString()) : "—"}</td>
+                  <tr key={e.id} role="row" data-testid="feed-row">
+                    <td role="cell" data-label="Khối" className="mono num">{e.blockNumber.toString()}</td>
+                    <td role="cell" data-label="Loại"><Badge tone={KIND[e.kind].tone}>{KIND[e.kind].label}</Badge></td>
+                    <td role="cell" data-label="Chi tiết" className="mono">{eventText(e, tokens, a.address)}</td>
+                    <td role="cell" data-label="Người nhận" className="mono">{e.recipient.slice(0, 6)}…{e.recipient.slice(-4)}</td>
+                    <td role="cell" data-label="Tx" className="mono">{e.txHash.slice(0, 6)}…{e.txHash.slice(-4)}</td>
+                    <td role="cell" data-label="Thời gian">{e.time ? when(new Date(e.time * 1000).toISOString()) : "—"}</td>
                   </tr>
                 ))}
               </tbody>
@@ -128,12 +131,12 @@ function volumeOf(swaps: PoolEvent[], token: TokenInfo): string {
 function PairRow({ base, quote, price, volume, r, a, b, onSwap }: { base: TokenInfo; quote: TokenInfo; price: number; volume: string | null; r?: [bigint, bigint]; a: TokenInfo; b: TokenInfo; onSwap?: () => void }) {
   const liquidity = r ? `${formatUnits(r[0], a.decimals)} ${a.symbol} / ${formatUnits(r[1], b.decimals)} ${b.symbol}` : "…";
   return (
-    <tr data-testid="pair-row">
-      <td><b>{base.symbol}/{quote.symbol}</b><span className="muted small mono" style={{ display: "block" }}>pool · {base.symbol}</span></td>
-      <td className="num mono">{price ? fmtPrice(price) : "…"}</td>
-      <td className="num mono">{volume ?? "…"} {base.symbol}</td>
-      <td className="num mono">{liquidity}</td>
-      <td className="num">{onSwap && <button type="button" className="btn btn-sm" onClick={onSwap}>Giao dịch</button>}</td>
+    <tr role="row" data-testid="pair-row">
+      <td role="cell" data-label="Cặp"><b>{base.symbol}/{quote.symbol}</b><span className="muted small mono" style={{ display: "block" }}>pool · {base.symbol}</span></td>
+      <td role="cell" data-label="Giá" className="num mono">{price ? fmtPrice(price) : "…"}</td>
+      <td role="cell" data-label="Khối lượng (từ log)" className="num mono">{volume ?? "…"} {base.symbol}</td>
+      <td role="cell" data-label="Thanh khoản" className="num mono">{liquidity}</td>
+      <td role="cell" data-label="Thao tác" className="num">{onSwap && <button type="button" className="btn btn-sm" onClick={onSwap}>Giao dịch</button>}</td>
     </tr>
   );
 }
@@ -144,11 +147,11 @@ function QuoteRow({ pool, tokenIn, tokenOut, amount, reserveIn, side }: { pool: 
   const out = typeof q === "bigint" ? q : null;
   const rate = out ? Number(formatUnits(out, tokenOut.decimals)) / Number(amount) : 0;
   return (
-    <tr data-side={side}>
-      <td className="mono">{amount} {tokenIn.symbol}</td>
-      <td className={`num mono ${side}`}>{out ? `${formatUnits(out, tokenOut.decimals)} ${tokenOut.symbol}` : q === "error" ? "—" : "…"}</td>
-      <td className="num mono">{rate ? rate.toLocaleString("vi-VN", { maximumFractionDigits: 6 }) : "—"}</td>
-      <td className="num mono">{out && reserveIn ? `${priceImpactPct(parseUnits(amount, tokenIn.decimals), reserveIn).toFixed(2)}%` : "—"}</td>
+    <tr role="row" data-side={side}>
+      <td role="cell" data-label="Bán" className="mono">{amount} {tokenIn.symbol}</td>
+      <td role="cell" data-label="Nhận" className={`num mono ${side}`}>{out ? `${formatUnits(out, tokenOut.decimals)} ${tokenOut.symbol}` : q === "error" ? "—" : "…"}</td>
+      <td role="cell" data-label="Tỷ giá" className="num mono">{rate ? rate.toLocaleString("vi-VN", { maximumFractionDigits: 6 }) : "—"}</td>
+      <td role="cell" data-label="Tác động giá" className="num mono">{out && reserveIn ? `${priceImpactPct(parseUnits(amount, tokenIn.decimals), reserveIn).toFixed(2)}%` : "—"}</td>
     </tr>
   );
 }

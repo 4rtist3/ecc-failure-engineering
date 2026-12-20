@@ -1,0 +1,189 @@
+Log đo đạc xuất báo cáo — 20/12/2026
+
+Mục đích: đóng hạng mục "báo cáo 40–60 trang" bằng một con số đo được. Trước lần này repo chưa có PDF nào
+của docs/report/report.md nên chưa ai đo được số trang. Log này ghi lại lệnh đã chạy, công cụ và số đo.
+
+Kết luận: ở định dạng của bộ xuất đã có trong repo, báo cáo dài 81 trang PDF — nằm ngoài dải 40–60 trang.
+Hai lần đo bổ sung ở hai định dạng khác cho 65 và 94 trang; cả ba lần đều vượt 60 trang.
+
+Lệnh đã chạy (nguyên văn; chạy từ gốc repo /home/ubuntu/learning/ecc-ra-w13, nhánh wave13-2026-12-20):
+
+/tmp/ecclab-venv/bin/python scripts/docs/export_report.py
+
+Lệnh cài công cụ (venv tạm trên host, không phải dependency của lab; venv đã có sẵn nên không tạo lại):
+
+uv pip install --python /tmp/ecclab-venv/bin/python python-docx reportlab pypdf
+
+Công cụ: python 3.12.3; python-docx 1.2.0; reportlab 5.1.3; pypdf 7.4.2; Pillow 13.0.0
+Font: DejaVu (DejaVuSans, DejaVuSans-Bold, DejaVuSans-Oblique, DejaVuSansMono), lấy từ thư mục font của
+matplotlib trong venv: /tmp/ecclab-venv/lib/python3.12/site-packages/matplotlib/mpl-data/fonts/ttf
+Thời điểm chạy (UTC): 2026-12-20T03:16:59Z
+Định dạng PDF: A4, thân bài 9,8 pt, giãn dòng 1,39 lần cỡ chữ, lề 1,8 cm, bảng từ 5 cột trở lên đặt ở
+trang ngang (đúng ngưỡng của bộ xuất đã có).
+Định dạng DOCX: A4, Calibri 10,5 pt, lề trái/phải 2 cm ở khổ đứng và 1,8 cm ở khổ ngang, trên/dưới 1,8 cm.
+
+Số đo:
+- Số trang PDF: 81. Đo bằng pypdf trên chính tệp PDF đã ghi; bộ đếm nội bộ của reportlab cũng vẽ đúng 81
+  trang nên hai cách đếm khớp nhau. Thành phần: 62 trang khổ đứng và 19 trang khổ ngang.
+- Số trang DOCX: KHÔNG ĐO ĐƯỢC. python-docx không dàn trang, và máy này không có soffice hay libreoffice
+  để đếm trang của tệp .docx. Không có con số trang nào được báo cáo cho DOCX.
+- Số từ của report.md: 39 410 (đếm bằng len(md.split()), cùng cách đếm mà docs/report/README.md ghi).
+- Số hình đã nhúng: 9 (9 khối ảnh trong bộ đọc; đếm lại trong tệp PDF được 9 XObject ảnh).
+- Số bảng đã render: 33, dựng từ 335 dòng bắt đầu bằng dấu | (đếm thô từng khối thì ra 34, vì bảng ở dòng
+  327 bị ngắt bởi một dòng trống và đã được gộp lại).
+
+Tệp sinh ra (nằm ngoài repo, không commit):
+/tmp/opencode/w13-e/report.docx (2 313 KB)
+/tmp/opencode/w13-e/report.pdf (2 700 KB)
+
+Cấu trúc Markdown mà bộ đọc cũ (scripts/docs/export_security_doc.py) chưa xử lý được, đã xử lý trong
+scripts/docs/export_report.py (tệp cũ không bị sửa; script mới import lại Run, Block, WIDE_TABLE_COLUMNS
+và find_fonts từ tệp cũ):
+- Tiêu đề cấp 4 (####): 32 tiêu đề. Bộ đọc cũ chỉ nhận #, ##, ### nên cấp 4 rơi vào nhánh đoạn văn và in
+  ra cả bốn dấu #. Ở đây render thành tiêu đề cấp 3 của Word và kiểu h3 của PDF.
+- Ô bảng chứa dấu | đã escape: 1 ô (dòng 1228). Bộ đọc cũ tách ở mọi dấu | nên dòng đó thành 6 cột so với
+  3 cột của bảng và dừng hẳn. Ở đây chỉ tách ở dấu | chưa escape; ô đó render đúng thành chuỗi
+  make cycle TRACK=D|E|F|G (đã kiểm trong văn bản trích xuất từ PDF).
+- Khối mã: 2 khối bash (dòng 1408 và 1419). Bộ đọc cũ bỏ qua; ở đây render nguyên văn bằng font đơn cách,
+  giữ cả dấu gạch chéo ngược cuối dòng và khoảng trắng đầu dòng.
+- Chú thích HTML nằm giữa đoạn văn: 4 marker PENDING (dòng 640, 932, 940, 952) bị bỏ khi render. 9 chú
+  thích nằm trong inline code (6 trong văn xuôi, 3 trong bảng phụ lục) được giữ nguyên như văn bản, đúng
+  ngữ nghĩa GFM; nếu bỏ thì cột đầu của bảng phụ lục sẽ trống. Kiểm chứng: văn bản trích xuất từ PDF có
+  đúng 10 lần chữ PENDING, gồm 1 lần trong tiêu đề phụ lục và 9 lần trong inline code, tức 4 marker nằm
+  ngoài inline code đã không được in ra.
+- Bảng bị ngắt bởi một dòng trống ngay sau dòng phân cách: 1 bảng (dòng 327). Bộ đọc cũ tách thành hai
+  bảng, một bảng chỉ có hàng tiêu đề và một bảng không có tiêu đề; ở đây gộp lại thành một bảng 25 dòng.
+- Vùng in đậm có chứa inline code: 20 dòng (ví dụ **Cột `cpu_cycles` đã đo được.**). Regex đơn của bộ đọc
+  cũ nuốt luôn cặp backtick vào chữ đậm nên mất định dạng code; ở đây tìm dấu đóng có bỏ qua inline code
+  rồi mới đệ quy vào phần thân, nên code bên trong vẫn là code.
+- Hai cấu trúc mà mô tả công việc nêu nhưng report.md hiện không có: thẻ details (0 lần) và khối trích dẫn
+  bắt đầu bằng dấu > (0 dòng). Bộ đọc vẫn giữ cách xử lý của bộ xuất cũ cho cả hai.
+
+Kiểm chứng nội dung trên chính tệp đã ghi (không phải trên bộ đọc):
+- PDF, văn bản trích xuất bằng pypdf: 10/10 tiêu đề chương, 338/338 đoạn văn, 139/139 mục danh sách,
+  33/33 tiêu đề bảng, 1350/1350 ô bảng, 9/9 chú thích hình. Ô bảng được so khớp sau khi bỏ mọi khoảng
+  trắng, vì reportlab xuống dòng giữa một token dài (URL, số dài): đó là xuống dòng, không phải cắt cột.
+- DOCX, đọc lại bằng python-docx: 33 bảng, 9 ảnh, 117 tiêu đề, 37 section (18 section ngang), và
+  338/338 đoạn văn cùng 1350/1350 ô bảng có mặt trong tệp.
+- Glyph: 0 ký tự thiếu glyph. Mọi ký tự sẽ được vẽ đều có glyph trong đúng font sẽ vẽ nó (kiểm trên cmap
+  của bốn font DejaVu đã đăng ký), nên không có ô vuông hay mojibake.
+- Dấu nhấn mạnh: 0 run không phải code còn chứa dấu *. Bốn cụm ** còn lại trong văn bản PDF đều nằm
+  trong inline code runs/**/manifest.json, tức đúng nguyên bản.
+- Kiểm bổ sung bằng script tạm (không nằm trong export_report.py): ghép lại các run của 1945 chuỗi đầu
+  vào khớp đúng văn bản nguồn, chỉ bỏ dấu markup và chú thích nằm ngoài inline code; 0 chuỗi lệch.
+
+Hai lần đo bổ sung (cùng script, chỉ khác định dạng; cả hai lần đều kiểm lại đủ 1350/1350 ô bảng và
+338/338 đoạn văn):
+/tmp/ecclab-venv/bin/python scripts/docs/export_report.py --wide-cols 7 --outdir /tmp/opencode/w13-e/w7
+  cho 65 trang PDF (chỉ bảng từ 7 cột trở lên mới sang trang ngang), chạy lúc 2026-12-20T03:17:33Z.
+/tmp/ecclab-venv/bin/python scripts/docs/export_report.py --body-pt 11 --margin-cm 2 --outdir /tmp/opencode/w13-e/p11
+  cho 94 trang PDF (cỡ chữ 11 pt, lề 2 cm), chạy lúc 2026-12-20T03:17:35Z.
+Chạy lại cùng lệnh vẫn cho đúng các số trang trên, nên số đo là tất định trên tệp nguồn hiện tại.
+
+Những gì KHÔNG xác minh được:
+- Số trang của tệp .docx (xem ở trên). DOCX mở bằng Word hoặc LibreOffice có thể cho số trang khác hẳn,
+  vì Word dàn trang lại theo font và máy in của máy đó.
+- Bản in ra giấy A4 khổ đứng từ tệp DOCX có thể khác số trang PDF, vì DOCX dùng Calibri 10,5 pt còn PDF
+  dùng DejaVu 9,8 pt.
+- Hình thức trình bày (ngắt trang, khoảng trắng, vị trí hình) chưa được nhìn tận mắt: máy không có trình
+  xem PDF, nên chỉ kiểm được bằng văn bản trích xuất, số XObject ảnh và cmap của font.
+- Số trang đo được gắn với đúng định dạng ghi ở trên; đổi cỡ chữ, lề hay ngưỡng bảng rộng thì số trang đổi
+  theo, như hai lần đo bổ sung đã cho thấy.
+
+Hai tệp đã tạo trong repo:
+scripts/docs/export_report.py — bộ xuất report.md ra .docx và .pdf, đo số trang PDF và in số đo.
+docs/report/verification/report-export-2026-12-20.txt — log này.
+
+Khối đo thứ hai — 20/12/2026, trên cây đóng đợt mười ba (report.md đã tái sinh của đợt này)
+===========================================================================================
+
+Khối đo đầu tiên ở trên đo cây của đợt mười hai (39 410 từ, 9 hình, 33 bảng). Báo cáo của đợt mười ba dài hơn và có
+thêm một hình, nên số trang của nó phải đo lại; khối này đo chính tệp docs/report/report.md mà đợt này commit. Bốn
+định dạng, mỗi định dạng chạy kèm --split-heading để có số trang riêng của thân bài và của phụ lục. Mọi con số dưới
+đây được đọc ra từ stdout của chính bộ xuất.
+
+Lệnh đã chạy (nguyên văn; chạy từ gốc repo /home/ubuntu/learning/ecc-ra-w13, nhánh wave13-2026-12-20):
+
+/tmp/ecclab-venv/bin/python scripts/docs/export_report.py --split-heading '## 10. Phụ lục: bằng chứng' --outdir
+  /tmp/opencode/w13-e2/default
+  (lệnh được xuống dòng ở đây cho vừa 118 cột; nội dung không đổi)
+/tmp/ecclab-venv/bin/python scripts/docs/export_report.py --wide-cols 7 --split-heading '## 10. Phụ lục: bằng chứng'
+  --outdir /tmp/opencode/w13-e2/w7
+  (lệnh được xuống dòng ở đây cho vừa 118 cột; nội dung không đổi)
+/tmp/ecclab-venv/bin/python scripts/docs/export_report.py --body-pt 11 --margin-cm 2 --split-heading
+  '## 10. Phụ lục: bằng chứng' --outdir /tmp/opencode/w13-e2/p11
+  (lệnh được xuống dòng ở đây cho vừa 118 cột; nội dung không đổi)
+/tmp/ecclab-venv/bin/python scripts/docs/export_report.py --wide-cols 99 --body-pt 9.0 --margin-cm 1.5 --split-heading
+  '## 10. Phụ lục: bằng chứng' --outdir /tmp/opencode/w13-e2/dense
+  (lệnh được xuống dòng ở đây cho vừa 118 cột; nội dung không đổi)
+
+Công cụ: python 3.12.3; python-docx 1.2.0; reportlab 5.1.3; pypdf 7.4.2; Pillow 13.0.0. Font: DejaVu, lấy từ
+matplotlib trong venv (như khối đầu). Số từ của tệp nguồn: 42 869 (đếm bằng len(md.split()), cùng cách đếm mà
+docs/report/README.md ghi).
+
+Định dạng 1 — mặc định của bộ xuất (thân bài 9,8 pt, lề 1,8 cm, bảng từ 5 cột trở lên ở trang ngang):
+- Số trang PDF gộp: 87 (đo bằng pypdf; bộ đếm nội bộ của reportlab cũng vẽ đúng 87 trang nên hai cách đếm khớp nhau).
+- Tách tại `## 10. Phụ lục: bằng chứng`: thân bài 77 trang (36980 từ, 30 bảng, 10 hình), phụ lục 11 trang (5889 từ, 6
+bảng, 0 hình). Tổng hai phần là 88 trang so với 87 trang của bản gộp: hai tệp con được dàn trang độc lập nên không cần
+bằng nhau.
+- Hình đã nhúng: 10 khối ảnh trong bộ đọc, đếm lại được 10 XObject ảnh trong PDF. Bảng đã render: 36. Glyph thiếu: 0.
+- Kiểm chứng nội dung trên chính tệp đã ghi: 10/10 tiêu đề chương, 358/358 đoạn văn, 139/139 mục danh sách, 36/36 tiêu
+đề bảng, 1494/1494 ô bảng, 10/10 chú thích hình; 0 run không phải code còn chứa dấu *.
+- Tệp sinh ra (ngoài repo, không commit): 3293 KB PDF và 2825 KB DOCX trong /tmp/opencode/w13-e2/default. Thời điểm
+chạy (UTC): 2026-12-20T04:14:26Z.
+- Định dạng PDF: A4, thân bài 9.8pt, lề 1.8 cm, bảng ≥ 5 cột ở trang ngang.
+
+Định dạng 2 — chỉ bảng từ 7 cột trở lên mới sang trang ngang:
+- Số trang PDF gộp: 71 (đo bằng pypdf; bộ đếm nội bộ của reportlab cũng vẽ đúng 71 trang nên hai cách đếm khớp nhau).
+- Tách tại `## 10. Phụ lục: bằng chứng`: thân bài 62 trang (36980 từ, 30 bảng, 10 hình), phụ lục 10 trang (5889 từ, 6
+bảng, 0 hình). Tổng hai phần là 72 trang so với 71 trang của bản gộp: hai tệp con được dàn trang độc lập nên không cần
+bằng nhau.
+- Hình đã nhúng: 10 khối ảnh trong bộ đọc, đếm lại được 10 XObject ảnh trong PDF. Bảng đã render: 36. Glyph thiếu: 0.
+- Kiểm chứng nội dung trên chính tệp đã ghi: 10/10 tiêu đề chương, 358/358 đoạn văn, 139/139 mục danh sách, 36/36 tiêu
+đề bảng, 1494/1494 ô bảng, 10/10 chú thích hình; 0 run không phải code còn chứa dấu *.
+- Tệp sinh ra (ngoài repo, không commit): 3286 KB PDF và 2824 KB DOCX trong /tmp/opencode/w13-e2/w7. Thời điểm chạy
+(UTC): 2026-12-20T04:15:03Z.
+- Định dạng PDF: A4, thân bài 9.8pt, lề 1.8 cm, bảng ≥ 7 cột ở trang ngang.
+
+Định dạng 3 — thân bài 11 pt, lề 2 cm:
+- Số trang PDF gộp: 103 (đo bằng pypdf; bộ đếm nội bộ của reportlab cũng vẽ đúng 103 trang nên hai cách đếm khớp
+nhau).
+- Tách tại `## 10. Phụ lục: bằng chứng`: thân bài 89 trang (36980 từ, 30 bảng, 10 hình), phụ lục 14 trang (5889 từ, 6
+bảng, 0 hình). Tổng hai phần là 103 trang so với 103 trang của bản gộp: hai tệp con được dàn trang độc lập nên không
+cần bằng nhau.
+- Hình đã nhúng: 10 khối ảnh trong bộ đọc, đếm lại được 10 XObject ảnh trong PDF. Bảng đã render: 36. Glyph thiếu: 0.
+- Kiểm chứng nội dung trên chính tệp đã ghi: 10/10 tiêu đề chương, 358/358 đoạn văn, 139/139 mục danh sách, 36/36 tiêu
+đề bảng, 1494/1494 ô bảng, 10/10 chú thích hình; 0 run không phải code còn chứa dấu *.
+- Tệp sinh ra (ngoài repo, không commit): 3311 KB PDF và 2825 KB DOCX trong /tmp/opencode/w13-e2/p11. Thời điểm chạy
+(UTC): 2026-12-20T04:15:41Z.
+- Định dạng PDF: A4, thân bài 11.0pt, lề 2.0 cm, bảng ≥ 5 cột ở trang ngang.
+
+Định dạng 4 — dày đặc (thân bài 9 pt, lề 1,5 cm, không bảng nào sang trang ngang):
+- Số trang PDF gộp: 54 (đo bằng pypdf; bộ đếm nội bộ của reportlab cũng vẽ đúng 54 trang nên hai cách đếm khớp nhau).
+- Tách tại `## 10. Phụ lục: bằng chứng`: thân bài 47 trang (36980 từ, 30 bảng, 10 hình), phụ lục 8 trang (5889 từ, 6
+bảng, 0 hình). Tổng hai phần là 55 trang so với 54 trang của bản gộp: hai tệp con được dàn trang độc lập nên không cần
+bằng nhau.
+- Hình đã nhúng: 10 khối ảnh trong bộ đọc, đếm lại được 10 XObject ảnh trong PDF. Bảng đã render: 36. Glyph thiếu: 0.
+- Kiểm chứng nội dung trên chính tệp đã ghi: 10/10 tiêu đề chương, 358/358 đoạn văn, 139/139 mục danh sách, 36/36 tiêu
+đề bảng, 1494/1494 ô bảng, 10/10 chú thích hình; 0 run không phải code còn chứa dấu *.
+- Tệp sinh ra (ngoài repo, không commit): 3269 KB PDF và 2823 KB DOCX trong /tmp/opencode/w13-e2/dense. Thời điểm chạy
+(UTC): 2026-12-20T04:16:19Z.
+- Định dạng PDF: A4, thân bài 9.0pt, lề 1.5 cm, bảng ≥ 99 cột ở trang ngang.
+
+Kết luận của khối này: số trang gộp của bốn định dạng lần lượt là 87, 71, 103, 54 (mặc định / `--wide-cols 7` / thân
+bài 11 pt / dày đặc). Chỉ định dạng dày đặc nằm trong dải 40–60 trang. Số trang vì thế là hàm của định dạng nộp chứ
+không phải của nội dung: cùng một tệp nguồn cho số trang rất khác nhau giữa định dạng dày đặc và định dạng mặc định.
+Báo cáo không tự nhận con số trang nào; con số hiện hành và cách quy đổi theo mật độ trang nằm ở
+docs/report/README.md.
+
+- Chạy lại định dạng mặc định lần thứ hai (cùng lệnh, thư mục ra khác) cho đúng các số trang, số từ và số trang của
+hai phần như lần đầu, nên số đo là tất định trên tệp nguồn này.
+
+Những gì KHÔNG xác minh được (như khối đầu):
+- Số trang của tệp .docx: KHÔNG ĐO ĐƯỢC — python-docx không dàn trang, máy không có soffice/libreoffice
+- Bản in ra giấy từ tệp DOCX có thể khác số trang PDF, vì DOCX dùng Calibri 10,5 pt còn PDF dùng DejaVu.
+- Hình thức trình bày (ngắt trang, khoảng trắng, vị trí hình) chưa được nhìn tận mắt: máy không có trình xem PDF.
+- Số trang gắn với đúng định dạng ghi ở trên; đổi cỡ chữ, lề hay ngưỡng bảng rộng thì số trang đổi theo.
+
+Hai tệp trong repo không đổi ở khối này: scripts/docs/export_report.py (bộ xuất) và
+docs/report/verification/report-export-2026-12-20.txt (chính log này, nay có thêm khối thứ hai).

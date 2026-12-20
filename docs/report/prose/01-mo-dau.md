@@ -41,6 +41,8 @@ Thống kê được dùng một cách có kỷ luật: lưới tham số đư�
 
 Cuối cùng, toàn bộ báo cáo này được **sinh lại từ artifact** bằng `python -m lab.reporting.thesis`: các bảng số (trạng thái CVE, registry corpus, so sánh bản lỗi và bản vá, tổng hợp run, mốc công bố) đến từ dữ liệu trên đĩa, còn phần văn xuôi diễn giải do tác giả hoàn thiện. Cách làm này bảo đảm rằng khi dữ liệu thay đổi, bảng số thay đổi theo, và người đọc có thể kiểm tra lại từng con số.
 
+Bản đồ tổng quát của mô hình cũng được sinh theo đúng cách đó: `python -m lab.reporting.model_overview` dựng hình từ `ontology/system.yaml`, `lab/work_factor.py`, các file `deploy/profiles/*.yaml` và `evidence/run-index.json`, nên không ô nào trên hình được gõ tay. Tài liệu giải thích hình nằm ở `docs/report/model-overview.md`, còn bản in nằm ở mục 8.0 của báo cáo.
+
 ### 1.6 Cấu trúc báo cáo
 
 Báo cáo gồm mười chương. Chương 2 trình bày cơ sở toán học cần thiết, từ nhóm điểm trên đường cong, bài toán logarit rời rạc, ECDH và ECDSA, tới bài toán Hidden Number Problem, mô hình work factor hiệu dụng và các công cụ thống kê được dùng xuyên suốt. Chương 3 mô tả mô hình đe doạ: năm vùng tin cậy, sáu profile và bảy control, cùng phân loại các thất bại triển khai.

@@ -1,6 +1,6 @@
 # Báo cáo: ECC Cryptanalysis & Implementation Failure Engineering
 
-**Khung báo cáo 40–60 trang** — cấu trúc + bảng số **thật** từ artifact. Văn xuôi diễn giải do tác giả biên soạn; các mục còn mở được đánh dấu `<!-- PENDING:… -->` và liệt kê ở phụ lục 10.2 để tác giả hoàn thiện. Mọi số liệu truy được tới `evidence/` và `data/public-corpus/`; không chứa private key. Báo cáo dài **39 410 từ** (đếm bằng `len(md.split())`, cùng cách đếm mà `docs/report/README.md` ghi); số trang phụ thuộc định dạng nộp nên báo cáo không tự nhận một con số trang — cách quy đổi và số đo hiện hành ghi ở `docs/report/README.md`, và repo chưa xuất PDF cho `report.md` (chỉ `security-architecture.md` có đường xuất `.docx`/`.pdf`).
+**Khung báo cáo 40–60 trang** — cấu trúc + bảng số **thật** từ artifact. Văn xuôi diễn giải do tác giả biên soạn; các mục còn mở được đánh dấu `<!-- PENDING:… -->` và liệt kê ở phụ lục 10.2 để tác giả hoàn thiện. Mọi số liệu truy được tới `evidence/` và `data/public-corpus/`; không chứa private key. Báo cáo dài **42 869 từ** (đếm bằng `len(md.split())`, cùng cách đếm mà `docs/report/README.md` ghi); số trang phụ thuộc định dạng nộp nên báo cáo không tự nhận một con số trang — cách quy đổi và **số trang đo được** ghi ở `docs/report/README.md`, còn `scripts/docs/export_report.py` xuất chính `report.md` ra `.docx`/`.pdf` và đo số trang thật của PDF (log đo ở `docs/report/verification/report-export-2026-12-20.txt`).
 
 
 ## 1. Mở đầu
@@ -49,6 +49,8 @@ Phương pháp của đồ án là **thực nghiệm có kiểm soát**, không 
 Thống kê được dùng một cách có kỷ luật: lưới tham số được chốt **trước** khi chạy; mọi trial, kể cả thất bại và cấu hình quá ít dữ liệu, đều được giữ lại; tỉ lệ thành công đi kèm khoảng tin cậy Wilson 95%; quyết định phát hiện rò rỉ dựa trên cỡ hiệu ứng và khoảng tin cậy trước, p-value sau; và một kết quả null luôn được báo cáo kèm giới hạn cảm biến của phép đo.
 
 Cuối cùng, toàn bộ báo cáo này được **sinh lại từ artifact** bằng `python -m lab.reporting.thesis`: các bảng số (trạng thái CVE, registry corpus, so sánh bản lỗi và bản vá, tổng hợp run, mốc công bố) đến từ dữ liệu trên đĩa, còn phần văn xuôi diễn giải do tác giả hoàn thiện. Cách làm này bảo đảm rằng khi dữ liệu thay đổi, bảng số thay đổi theo, và người đọc có thể kiểm tra lại từng con số.
+
+Bản đồ tổng quát của mô hình cũng được sinh theo đúng cách đó: `python -m lab.reporting.model_overview` dựng hình từ `ontology/system.yaml`, `lab/work_factor.py`, các file `deploy/profiles/*.yaml` và `evidence/run-index.json`, nên không ô nào trên hình được gõ tay. Tài liệu giải thích hình nằm ở `docs/report/model-overview.md`, còn bản in nằm ở mục 8.0 của báo cáo.
 
 ### 1.6 Cấu trúc báo cáo
 
@@ -355,7 +357,7 @@ Mỗi profile là **một file parameter** (`deploy/profiles/<profile>.yaml`). T
 
 ### 4.0.2 So sánh với mốc công bố
 
-Số ở cột 3 **trích từ bản đề xuất** `docs/spec/Proposal_Master_Topic14_ECC_Format_v2.docx` (mục “Bối cảnh học thuật” của Track F, mục 5.1.4 và bảng 8.1); bản đề bài `docs/spec/Topic_14_..._Revised.docx` **không** có các con số này. Chính bản đề xuất ghi ở phần “Ghi chú về nguồn” rằng số liệu Minerva và TPM-FAIL lấy từ bản tóm tắt tìm kiếm và cần đối chiếu với bản gốc, nên chúng chưa được kiểm chứng độc lập trong repo. Cột 4–5 nói rõ đồ án này có gì để so và không so được gì.
+Số ở cột 3 **trích từ bản đề xuất** `docs/spec/Proposal_Master_Topic14_ECC_Format_v2.docx` (mục “Bối cảnh học thuật” của Track F, mục 5.1.4 và bảng 8.1); bản đề bài `docs/spec/Topic_14_..._Revised.docx` **không** có các con số này. Chính bản đề xuất ghi ở phần “Ghi chú về nguồn” rằng số liệu Minerva và TPM-FAIL lấy từ bản tóm tắt tìm kiếm và cần đối chiếu với bản gốc; việc đối chiếu ấy đã làm ngày 20/12/2026 và ghi ở mục 10.8 (cả ba con số khớp bản gốc, riêng con số 900 nằm trong bài Minerva chứ không nằm trong bản arXiv của TPM-FAIL). Cột 4–5 nói rõ đồ án này có gì để so và không so được gì.
 
 | mốc công bố | loại rò rỉ | số lượng đã công bố | trong đồ án này | có so sánh được không |
 |---|---|---|---|---|
@@ -525,6 +527,36 @@ Hai hạng mục từng được ghi là "chưa làm" ở Track E nay đều đ�
 | secp256k1 | `msb_zero` | 20 | 4 | 22 | 0,0401 | 0,99 | 1,0003 | — | — | **không** thu hồi |
 
 Hai đại lượng `δ` trong bảng **không cùng nghĩa** và được ghi tách bạch. `δ` (LLL) là *tham số thuật toán*: hệ số Lovász mà `LLL.reduction` của fpylll dùng, đọc từ `LLL.DEFAULT_DELTA` chứ không gõ tay. `δ` đo là *hệ số Hermite gốc của cơ sở sau rút gọn*, tính theo định nghĩa `‖b‖ = δ^dim · det(L)^(1/dim)` với `det(L) = n^(2m+1)·beff²` (công thức này được kiểm bằng định thức tính đúng bằng phép khử Bareiss trên đường cong toy). Ở các ca thu hồi được, vector cơ sở ngắn nhất **không phải** vector khoá mà là vector cấu trúc `±n·beff·e_m` (sinh từ hệ số `d = n`, `e = 0`; có test khoá lại), nên `δ` đo mô tả *cấu trúc lattice* chứ không phải chất lượng LLL, và không so sánh được với con số ~1,02 quen thuộc của lattice ngẫu nhiên. Cột `‖hàng khoá‖` và `δ` hàng khoá mới cho biết vector khoá nằm thấp hơn `det(L)^(1/dim)` bao nhiêu. Dòng cuối là ca **thất bại có chủ đích** (20 chữ ký cho độ thiên lệch 4 bit): không có candidate nào được xác minh, các trường khoá để `null` chứ không điền 0, và `δ` đo được 1,0003 — bảng vì vậy không chỉ gồm các ca đẹp. Điều còn thiếu ở Track E là đối chiếu độc lập với một công cụ ngoài (ví dụ SageMath); các con số trên đều từ `fpylll` và bộ ký của lab.
+
+#### 4.2.6 Ablation: thành phần nào của chuỗi tấn công quyết định kết quả?
+
+Sweep ở mục 4.2.3 đổi **đầu vào** của cuộc tấn công (độ thiên lệch, số chữ ký) và giữ nguyên pipeline; các control âm đổi **dữ liệu**. Ablation hỏi câu ngược lại: giữ nguyên mọi đầu vào — cùng đường cong, cùng mô hình rò rỉ, cùng số chữ ký, cùng tập seed — rồi **gỡ đúng một thành phần** của chuỗi tấn công lattice và đo lại tỉ lệ thành công. Đây là mục *ablation* trong hàng "Statistics" của bảng phạm vi cao học (mục 14 của bản đề bài Revised) — mục duy nhất trong năm mục của hàng ấy mà đồ án chưa có trước đợt này.
+
+| Biến thể | Thành phần bị gỡ | trials | successes | success_rate | CI 95% (Wilson) | Thời gian (s) |
+|---|---|---|---|---|---|---|
+| `full` | không gỡ thành phần nào (pipeline đầy đủ — mốc so sánh) | 10 | 10 | 1.00 | [0.7225, 1.0000] | 13.79 |
+| `no_cvp` | bước làm tròn Babai CVP (nearest-plane) trên cơ sở LLL | 10 | 0 | 0.00 | [0.0000, 0.2775] | 1.72 |
+| `no_lll` | bước rút gọn LLL (dùng cơ sở thô) | 10 | 0 | 0.00 | [0.0000, 0.2775] | 1.94 |
+| `wrong_scale` | hằng số tỉ lệ S của lattice (nhân đôi: S = 2n) | 10 | 10 | 1.00 | [0.7225, 1.0000] | 13.36 |
+| `wrong_scale_dropped` | hằng số tỉ lệ S của lattice (bỏ hẳn: S = 1) | 10 | 0 | 0.00 | [0.0000, 0.2775] | 3.13 |
+| `wrong_bound` | sai số bit chưa biết (giả định biết 4 bit, thật là 8) | 10 | 0 | 0.00 | [0.0000, 0.2775] | 32.41 |
+| `half_signatures` | một nửa số chữ ký (N/2) | 10 | 0 | 0.00 | [0.0000, 0.2775] | 4.10 |
+
+Nguồn: `docs/experiments/data/track-e-ablation-2026-12-20.json` (sinh bởi `python -m lab.track_e.ablation`, chạy lúc `2026-12-20T03:04:06+00:00`). Cấu hình: đường cong `secp256k1`, mô hình rò rỉ `msb_known`, 8 bit nonce đã biết, 40 chữ ký, 10 seed, lattice chiều 41. `seconds` là tổng thời gian bước giải qua mọi lần chạy, không gồm bước kiểm chứng `d·G == Q`.
+Ghi chú: dữ liệu tổng hợp trong phòng lab; KHÔNG phải bằng chứng tái hiện CVE.
+Đối chiếu trên cùng dữ liệu: `lab.track_e.lattice.recover_hnp (nhúng Kannan + LLL, có recentering)` thu hồi được 10/10 lần.
+
+Đọc bảng theo ba nhóm. **Nhóm làm hỏng hẳn cuộc tấn công** (`no_cvp`, `no_lll`, `wrong_scale_dropped`): bỏ bước làm tròn Babai, bỏ bước rút gọn LLL, hoặc bỏ hẳn hằng số tỉ lệ `S` của lattice thì tỉ lệ thành công rơi về 0 trên 10 trial — cả ba bước đều là thành phần bắt buộc, không bước nào là trang trí. **Nhóm chỉ làm chậm** (`wrong_scale`): nhân đôi `S` không phá được cuộc tấn công, nên biến thể ấy được giữ lại trong bảng như một kết quả âm tính — thành phần đó *không* quyết định kết quả ở cấu hình này, và báo cáo không giấu chuyện đó. **Nhóm cho thấy ngưỡng của mô hình** (`wrong_bound`, `half_signatures`): giả định sai số bit đã biết, hoặc chỉ dùng một nửa số chữ ký, thì cuộc tấn công thất bại — nhất quán với ngưỡng mà sweep ở mục 4.2.3 đã đo.
+
+Hai giới hạn của phép đo này cần nói rõ. Thứ nhất, biến thể `full` là dạng CVP của chuỗi tấn công (dựng lattice → LLL → Babai nearest-plane), **không** phải đường đi sản xuất vốn dùng nhúng Kannan; vì vậy bảng có thêm dòng đối chiếu chạy chính solver sản xuất trên cùng dữ liệu, và kết quả khớp. Thứ hai, cột thời gian là wall-clock của một lần chạy trên một host, nên chỉ đọc theo thứ bậc giữa các biến thể chứ không phải như một hằng số; mọi trial — kể cả thất bại — đều được giữ lại trong tệp kết quả, và tệp ấy tái lập được: chạy lại `python -m lab.track_e.ablation` cho cùng số trial, cùng số lần thu hồi và cùng khoảng tin cậy ở mọi biến thể (chỉ cột thời gian đổi).
+
+#### 4.2.7 Bộ hồi quy CTF: sáu cấu hình rò rỉ của mục 8.2 bản đề xuất
+
+Sweep ở mục 4.2.3 và ablation ở mục 4.2.6 đều đo trên dữ liệu do chính lab sinh. Bản đề xuất còn nêu sáu cấu hình rò rỉ lấy từ các writeup CTF đã công bố (mục 8.2 của `docs/spec/Proposal_Master_Topic14_ECC_Format_v2.docx`), và đợt này dựng chúng thành một bộ hồi quy cho solver: `ctf-benchmarks/` giữ đúng sáu tệp JSON — mỗi tệp ứng với một dòng của bảng 8.2, mang `leak_model`, `parameters`, `fidelity`, `expected` và `provenance` — còn `lab/track_e/ctf_benchmarks.py` sinh instance **tổng hợp** theo cùng cấu hình rò rỉ, gọi solver hiện có rồi tự xác minh ứng viên bằng `d·G == Q` thay vì tin lời khai của solver. Instance ghi ra đĩa chỉ chứa khoá công khai, chữ ký và các bit lộ; khoá riêng, nonce và seed sinh dữ liệu không được ghi.
+
+Cả sáu cấu hình đều khôi phục được khoá và khớp `expected` đã ghi. Bộ test `lab/tests/test_ctf_benchmarks.py` chạy thật cả sáu ở nhóm `@pytest.mark.slow`, còn ở nhóm nhanh nó đối chiếu sáu tệp JSON với chính sáu dòng của bảng 8.2 đọc ra từ tệp `.docx`. Điều ấy chứng minh solver hiện có xử lý đúng sáu dạng rò rỉ mà đề bài nêu tên (`window`, `msb_known`, `lsb_known`, `low_entropy` và một dạng đại số `linear`); nó **không** chứng minh rằng bất kỳ CVE nào được tái hiện, vì dữ liệu là tổng hợp và chỉ theo cấu hình rò rỉ của writeup.
+
+Mức độ trung thực được ghi trong chính từng tệp. Ba cấu hình `faithful` (01, 02, 06) giữ đúng cấu hình rò rỉ mà mục 8.2 mô tả; ba cấu hình `approximation` (03, 04, 05) thay nguồn bit lộ hoặc quan hệ giữa các nonce bằng một mô hình đơn giản hơn, và lý do nằm trong `fidelity.reason` — cấu hình 03 giải bằng đại số chứ không phải lattice, cấu hình 04 hạ độ rộng nonce xuống dưới 128 bit để hai chữ ký đủ thông tin cho LLL, cấu hình 05 mô phỏng kênh bên bằng cách công bố bit cao của nonce thay cho power analysis thật. Riêng curve `secp160r1` của cấu hình 02 không có trong registry D1 nên được khai báo trong module theo tham số chuẩn SEC 2, và test kiểm bậc nguyên tố, điểm sinh cùng cofactor bằng 1. Bảng ánh xạ đầy đủ nằm ở `docs/experiments/ctf-benchmarks.md`; số đo của từng cấu hình nằm trong `expected` của tệp JSON tương ứng, nên báo cáo không chép lại con số thời gian vốn đổi theo máy.
 
 ### 4.3 Track F — kênh phụ thời gian
 
@@ -714,9 +746,9 @@ Cần nhấn mạnh điều mà vòng lặp này **không** chứng minh. Nó ch
 
 ### 4.6 Đối chiếu với mốc công bố
 
-Bảng "So sánh với mốc công bố" ở đầu chương (mục 4.0.2) đặt ba mốc đã công bố cạnh những gì đồ án này có. Cột số lượng đã công bố **trích từ bản đề xuất** `docs/spec/Proposal_Master_Topic14_ECC_Format_v2.docx` — bản đề bài `Topic_14_..._Revised.docx` không có các con số này — và chưa được kiểm chứng độc lập trong repo; báo cáo ghi rõ điều đó ngay trong phần đầu của bảng.
+Bảng "So sánh với mốc công bố" ở đầu chương (mục 4.0.2) đặt ba mốc đã công bố cạnh những gì đồ án này có. Cột số lượng đã công bố **trích từ bản đề xuất** `docs/spec/Proposal_Master_Topic14_ECC_Format_v2.docx` — bản đề bài `Topic_14_..._Revised.docx` không có các con số này — và đã được **đối chiếu với bản gốc ngày 20/12/2026** trên DBLP, IACR ePrint, arXiv và bản PDF của USENIX; log ở `docs/report/verification/dblp-iacr-reference-check-2026-12-20.txt`, bảng tóm tắt ở mục 10.8. Hai điều cần đọc kèm: con số 900 không nằm trong bản arXiv của TPM-FAIL mà nằm trong bài Minerva, và trích dẫn tài liệu thứ ba của bản đề xuất thiếu bốn tác giả cùng số trang.
 
-Ba mốc đó là: PuTTY trên P-521 với độ thiên lệch nonce (CVE-2024-31497), được mô tả là khoảng ~60 chữ ký có thể lộ khoá; Minerva (CVE-2019-14318 và các advisory liên quan) với khoảng ~500 / 1200 / 2100 chữ ký trên dữ liệu mô phỏng / thư viện / smartcard; và TPM-FAIL với khoảng ~40 000 chữ ký, giảm còn ~900 chữ ký khi Minerva chạy trên cùng bộ dữ liệu TPM-FAIL. Chính bản đề xuất ghi ở phần "Ghi chú về nguồn" rằng số liệu Minerva và TPM-FAIL lấy từ bản tóm tắt tìm kiếm và cần đối chiếu với bản gốc.
+Ba mốc đó là: PuTTY trên P-521 với độ thiên lệch nonce (CVE-2024-31497), được mô tả là khoảng ~60 chữ ký có thể lộ khoá; Minerva (CVE-2019-14318 và các advisory liên quan) với khoảng ~500 / 1200 / 2100 chữ ký trên dữ liệu mô phỏng / thư viện / smartcard; và TPM-FAIL với khoảng ~40 000 chữ ký, giảm còn ~900 chữ ký khi Minerva chạy trên cùng bộ dữ liệu TPM-FAIL. Chính bản đề xuất ghi ở phần "Ghi chú về nguồn" rằng số liệu Minerva và TPM-FAIL lấy từ bản tóm tắt tìm kiếm và cần đối chiếu với bản gốc. Việc đối chiếu ấy đã làm ngày 20/12/2026: cả ba con số (500/1200/2100, 40 000 và 900) đều khớp bản gốc, với hai lưu ý nêu ở mục 10.8.
 
 Điều đồ án này **không** làm là đạt tới các con số đó. Với PuTTY, đồ án dùng đường cong P-521 thật và cơ chế thiên lệch 9 bit thật, nhưng chữ ký là synthetic và đồ án không tái hiện PuTTY; chỉ có **cỡ mẫu** của cơ chế là so sánh được — 80 chữ ký trong thí nghiệm của đồ án nằm cùng bậc độ lớn với ~60 chữ ký được công bố. Với Minerva, đồ án đo timing cục bộ với cỡ hiệu ứng và khoảng tin cậy, nhưng trên probe tổng hợp và trên một host không đủ chuẩn; số công bố không được dùng làm mục tiêu phải đạt. Với TPM-FAIL, đồ án chỉ so sánh được **chiều hướng** — sự khác biệt trước và sau khi vá trên cùng một runner — chứ không so sánh con số tuyệt đối, vì leak model, thiết bị và ngưỡng đo đều khác.
 
@@ -1131,6 +1163,10 @@ Thống kê: success rate theo N/Q, CI 95%, p-value, đo trước/sau vá cùng 
 
 *Trạng thái tái hiện 7 CVE (D7)*
 
+![Mô hình tổng quát đồ án — chín bước × bốn track tấn công, W_eff và vòng lặp bằng chứng](figures/model-overview.png)
+
+*Mô hình tổng quát đồ án — chín bước × bốn track tấn công, W_eff và vòng lặp bằng chứng*
+
 ![Topology triển khai (compose profiles)](figures/system-topology.png)
 
 *Topology triển khai (compose profiles)*
@@ -1159,7 +1195,7 @@ Báo cáo dùng ba loại số, và người đọc cần biết mình đang đ�
 
 - **Số đo** — đọc được từ artifact: median thời gian, số truy vấn oracle, số phép toán nhóm, tỉ lệ thành công, độ chính xác trên holdout. Đây là loại số duy nhất được dùng để kết luận.
 - **Số mô hình** — ước lượng từ tham số đại diện, ví dụ bảng `W_eff` ở chương 2. Bảng đó ghi rõ nó là *model estimate*, không phải số đo.
-- **Số trích dẫn từ đề bài** — các mốc công bố (PuTTY, Minerva, TPM-FAIL). Chúng chưa được kiểm chứng độc lập trong repo và không được dùng làm mục tiêu phải đạt.
+- **Số trích dẫn từ đề bài** — các mốc công bố (PuTTY, Minerva, TPM-FAIL). Chúng đã được đối chiếu với bản gốc ngày 20/12/2026 (mục 10.8) nhưng vẫn **không** được dùng làm mục tiêu phải đạt.
 
 Bốn quy tắc thống kê được áp dụng xuyên suốt:
 
@@ -1187,7 +1223,7 @@ Bốn vòng lặp trong `evidence/cycles/*/cycle.json` cho cùng một verdict `
 
 **Track D.** Vòng lặp trong `evidence/` cho 111 truy vấn oracle ở cả hai phía. Bản lỗi khôi phục 5/5 residue nhóm con (bậc 3, 7, 11, 37, 53; tích 452 991 > 65 357 nên ghép CRT trên modulus vượt bậc nhóm), bản vá khôi phục 0/5 và ghi đủ năm bậc đó vào tập `rejected` (tập `ambiguous` rỗng) — tức bản vá không "che" kết quả, nó vẫn trả lời nhưng trả lời từ chối. Cách phân loại là một chính sách duy nhất cho mọi solver của Track D (`lab/track_d/solver/orders.py`): đúng một guess được chấp nhận thì bậc đó được **ghim** (`pinned`), hai guess trở lên thì **mơ hồ** (`ambiguous`, không bao giờ đoán), không guess nào thì bị **từ chối** (`rejected`). Số truy vấn không đổi giữa hai lần chạy, nên chi phí của việc vá là bằng không về mặt truy vấn.
 
-**Track E.** Vòng lặp trong `evidence/` (`evidence/track-e/*/sweep.json`) dùng 10 seed, 6 chữ ký, 8 bit cao của nonce bằng 0, đường cong `toy32`: bản lỗi khôi phục 10/10 (`success_rate = 1,0`), bản vá 0/10. Cả hai tệp ghi `failures_kept = true` và `claims_rejected = 0`, nghĩa là không có lời khai nào của solver bị evaluator bác bỏ. Với 10/10, khoảng tin cậy Wilson 95% là [0,72; 1,0] — đủ để nói "cấu hình này luôn thành công trong 10 lần thử", nhưng **không** đủ để nói tỉ lệ thành công thật là 1,0. Các cấu hình rộng hơn của sweep (8-bit/4 chữ ký: 0,0 [0; 0,28]; 6-bit/8 chữ ký: 1,0; secp256k1 với 24 và 40 chữ ký) được trình bày ở mục 4.2 và đều giữ lại cả thất bại.
+**Track E.** Vòng lặp trong `evidence/` (`evidence/track-e/*/sweep.json`) dùng 10 seed, 6 chữ ký, 8 bit cao của nonce bằng 0, đường cong `toy32`: bản lỗi khôi phục 10/10 (`success_rate = 1,0`), bản vá 0/10. Cả hai tệp ghi `failures_kept = true` và `claims_rejected = 0`, nghĩa là không có lời khai nào của solver bị evaluator bác bỏ. Với 10/10, khoảng tin cậy Wilson 95% là [0,72; 1,0] — đủ để nói "cấu hình này luôn thành công trong 10 lần thử", nhưng **không** đủ để nói tỉ lệ thành công thật là 1,0. Các cấu hình rộng hơn của sweep (8-bit/4 chữ ký: 0,0 [0; 0,28]; 6-bit/8 chữ ký: 1,0; secp256k1 với 24 và 40 chữ ký) được trình bày ở mục 4.2 và đều giữ lại cả thất bại. Phép đo khử biến (ablation) trên chính chuỗi tấn công lattice — giữ cố định dữ liệu, seed và ngân sách, chỉ gỡ đúng một thành phần — nằm ở mục 4.2.6; nó trả lời câu hỏi mà sweep không trả lời được: thành phần nào của pipeline quyết định kết quả.
 
 **Track F.** Có hai đợt đo trong ngày 19/12/2026 và báo cáo giữ cả hai. Vòng lặp trong `evidence/` (`make cycle TRACK=F`, `evidence/track-f/*/analysis.json`): `vuln` median 2000 ns so với 3960 ns, chênh 1960 ns, CI [1960; 1960], p ≈ 9,6·10⁻⁷⁹, cỡ hiệu ứng 1,96, FP/FN = 0,0/0,0 ở ngưỡng 2980 ns (holdout 200/200, accuracy 1,0, CI [0,981; 1,0]); `ct` chênh 0 ns, p ≈ 0,36, `detected = false`, giới hạn nhạy 40 ns. Đợt đo bằng chứng (`lab.track_f.experiments.evidence_run`, `evidence/track-f/20261219T034715Z/`, xem `docs/experiments/track-f.md`): `vuln` median 1960 ns so với 3960 ns, chênh 2000 ns, CI [2000; 2000], p = 1,19·10⁻⁸², cỡ hiệu ứng 2,0; `ct` chênh 0 ns, p = 0,390. Đợt sau bổ sung những thứ vòng lặp không có: **âm tính đối chứng trên số học P-256 thật** (mục 4.3.5), probe hiệu chuẩn timer (mục 4.3.1) và bảng holdout ở cả bốn ô (mục 4.3.3). Cả hai đợt đều trên host aarch64, không ghim nhân, `host_suitable_for_cve_timing = false`.
 
@@ -1243,9 +1279,9 @@ Cần nói rõ ranh giới: các con số trên là **ảnh chụp theo phiên**
 
 Bảng **so sánh với mốc công bố** nằm ở chương 4 (sinh từ `MILESTONES` trong generator). Ba quy tắc đọc bảng đó:
 
-1. **Cột số lượng đã công bố là số trích từ bản đề xuất** (`docs/spec/Proposal_Master_Topic14_ECC_Format_v2.docx`; bản đề bài Revised không có các con số này), chưa được kiểm chứng độc lập trong repo. Không dùng chúng làm mục tiêu.
+1. **Cột số lượng đã công bố là số trích từ bản đề xuất** (`docs/spec/Proposal_Master_Topic14_ECC_Format_v2.docx`; bản đề bài Revised không có các con số này), đã được đối chiếu với bản gốc ngày 20/12/2026 (mục 10.8). Không dùng chúng làm mục tiêu.
 2. **Chỉ so sánh khi cùng mô hình rò rỉ và cùng ngưỡng đo.** PuTTY là P-521 với 9 bit thiên lệch; sweep mới nhất của đồ án (mục 4.2.5) cũng là P-521 với 9 bit cao bằng 0, nhưng dùng bộ ký **tổng hợp** của lab chứ không phải bản dựng PuTTY, nên chỉ so sánh được về **cỡ độ** của ngưỡng; sweep cũ là `toy32` với 8 bit và 6 chữ ký, còn `D3-p521-msb9-80` là 80 chữ ký **tổng hợp** ở mức lớp lỗi. Vì vậy đồ án **không tái hiện PuTTY**; nó chỉ minh hoạ cùng một cơ chế.
-3. **Với timing, so chiều hướng chứ không so số tuyệt đối.** Trên bộ dữ liệu TPM-FAIL, Minerva giảm số chữ ký cần thiết từ khoảng 40 000 xuống khoảng 900 — đó là **hai phương pháp tấn công trên cùng một bộ dữ liệu**, không phải trước/sau khi vá constant-time, và chính bản đề xuất ghi rằng hai con số ấy lấy từ bản tóm tắt tìm kiếm, cần đối chiếu bản gốc. Track F của đồ án so sánh rò rỉ trước/sau trên **cùng một runner**, với cỡ mẫu 200 mỗi lớp và bộ đếm thô 40 ns. Các con số không cùng thang đo, và báo cáo không đặt chúng cạnh nhau như thể là một.
+3. **Với timing, so chiều hướng chứ không so số tuyệt đối.** Trên bộ dữ liệu TPM-FAIL, Minerva giảm số chữ ký cần thiết từ khoảng 40 000 xuống khoảng 900 — đó là **hai phương pháp tấn công trên cùng một bộ dữ liệu**, không phải trước/sau khi vá constant-time, và chính bản đề xuất ghi rằng hai con số ấy lấy từ bản tóm tắt tìm kiếm; đối chiếu bản gốc ngày 20/12/2026 cho thấy cả hai khớp, và con số 900 nằm trong bài Minerva chứ không nằm trong bản arXiv của TPM-FAIL. Track F của đồ án so sánh rò rỉ trước/sau trên **cùng một runner**, với cỡ mẫu 200 mỗi lớp và bộ đếm thô 40 ns. Các con số không cùng thang đo, và báo cáo không đặt chúng cạnh nhau như thể là một.
 
 ### 8.7 Những gì thống kê chưa chứng minh được
 
@@ -1515,3 +1551,54 @@ Ghi chú đầy đủ nằm ở `docs/report/responsible-use.md`; dưới đây 
 | [19] | OpenSSL doc; libsecp256k1; libsodium; pyca/cryptography | — (đề bài không ghi URL) | OpenSSL: chương 1, 4, 6, 7, 8 và Kết luận · pyca/cryptography: chương 1, 3, 4, 6, 7, 8, 9, 10 · libsecp256k1, libsodium: không dùng |
 
 Ngày truy xuất: bảy bản ghi CVE có trong corpus ([8]–[12], [14], [15]) được đối chiếu lại ngày **19/12/2026** bằng NVD API 2.0 (`https://services.nvd.nist.gov/rest/json/cves/2.0?cveId=<CVE>`), riêng [10] đối chiếu thêm bằng OSV (`GHSA-77jf-fjjf-xcww`) và packument npm của `openpgp`; log đối chiếu ở `docs/report/verification/cve-reference-check-2026-12-19.txt` (kèm bảy phản hồi thô của NVD trong `docs/report/verification/nvd-2026-12-19/`). Phiên bản affected/fixed chính xác của từng hồ sơ nằm trong `data/public-corpus/D7/<CVE>.json` (`affected`, `fixed`) cùng URL nguồn trong `provenance.sources`, và giá trị nào là suy luận của tác giả chứ không phải khẳng định của nguồn thì hồ sơ ghi rõ trong `provenance.inference` (hiện chỉ có `fixed` của CVE-2019-9155); nguồn [13] không có hồ sơ trong corpus nên không có phiên bản nào được dùng.
+
+### 10.8 Đối chiếu ba tài liệu (†) và số liệu mốc công bố với bản gốc
+
+Bản đề xuất (`docs/spec/Proposal_Master_Topic14_ECC_Format_v2.docx`) đánh dấu ba tài liệu tham khảo bằng (†) và ghi ở phần "Ghi chú về nguồn" rằng số liệu Minerva và TPM-FAIL lấy từ bản tóm tắt tìm kiếm, cần đối chiếu với bản gốc. Việc đối chiếu ấy đã làm ngày **20/12/2026**. Mọi trường trong bảng dưới đây được đọc từ phản hồi HTTP tải về máy trong ngày (DBLP API, bản ghi BibTeX và trang bản ghi của DBLP, tìm kiếm IACR ePrint, arXiv, PDF của USENIX và của TCHES); không trường nào được gõ từ trí nhớ, và phản hồi thô nằm ngoài repo. Log đầy đủ, kèm URL, mã HTTP, thời điểm UTC và trích dẫn nguyên văn: `docs/report/verification/dblp-iacr-reference-check-2026-12-20.txt`.
+
+| Tài liệu (số thứ tự theo bản đề xuất) | Nguồn đối chiếu | Kết quả | Ghi chú |
+|---|---|---|---|
+| [1] Boneh–Venkatesan, *Hardness of Computing the Most Significant Bits of Secret Keys* (CRYPTO 1996) | DBLP (API, `.bib`); IACR ePrint | khớp | dòng trích thiếu LNCS 1109, trang 129–142 và DOI `10.1007/3-540-68697-5_11`; IACR ePrint không có bản nào của bài này |
+| [2] Howgrave-Graham–Smart, *Lattice Attacks on Digital Signature Schemes* (2001) | DBLP (API, `.bib`, trang bản ghi); IACR ePrint | khớp | dòng trích thiếu tập 23, số 3, trang 283–290; DBLP ghi `DOI: —`; IACR ePrint không có bản nào của bài này |
+| [9] TPM-FAIL (USENIX Security 2020) | DBLP (API, `.bib`); arXiv; PDF của USENIX | lệch (thiếu) | dòng trích không ghi tác giả và số trang; DBLP ghi bốn tác giả và trang 2057–2073; tên bài, hội nghị, năm và URL arXiv khớp |
+| Số 500 / 1200 / 2100 của Minerva | ePrint 2020/728; TCHES 2020(4) | khớp | đúng thứ tự mô phỏng / thư viện / smartcard (trang 281, 295, 297) |
+| Số ~40 000 của TPM-FAIL | arXiv 1911.05673; USENIX 2020 | khớp | bản gốc viết "40,000 signatures"; tóm tắt arXiv nói dưới 40 000 lần quan sát (câu nguyên văn nằm trong log); con số thuộc TPM phần cứng, còn Intel fTPM là khoảng 1 300 |
+| Số ~900 khi Minerva chạy trên bộ dữ liệu TPM-FAIL | bài Minerva (TCHES 2020(4); ePrint 2020/728) | khớp nhưng lệch nguồn | không có trong bản arXiv của TPM-FAIL; bản gốc ghi ở 900 chữ ký tỷ lệ thành công còn thấp |
+
+Hai điều thay đổi cách đọc bảng mốc công bố ở đầu chương 4. Thứ nhất, ba con số 500/1200/2100, 40 000 và 900 giờ đã khớp bản gốc nên không còn là số chưa kiểm chứng; chúng vẫn không phải mục tiêu phải đạt, vì đồ án đo trên bộ dữ liệu và công cụ của riêng mình. Thứ hai, con số 900 thuộc bài Minerva chứ không thuộc bản arXiv của TPM-FAIL, và ở mức 900 chữ ký bản gốc nói rõ tỷ lệ thành công còn thấp — nên bảng so sánh chỉ đối chiếu chiều hướng, không đối chiếu số tuyệt đối.
+
+Giới hạn của lần đối chiếu này, ghi nguyên văn trong log: tệp PDF trên ePrint của bài Minerva không tải được (HTTP 403, trang thử thách) nên dùng PDF chính thức của TCHES; không có bản ePrint nào cho cả ba tài liệu (†) nên IACR không xác nhận được gì thêm; DOI và số trang in của [1] và [2] lấy từ DBLP chứ không từ trang của nhà xuất bản; và phần còn lại của bản đề xuất (bảng 8.1, các con số của PuTTY, LadderLeak và các bài CTF) nằm ngoài phạm vi lần này.
+
+### 10.9 Xuất báo cáo ra DOCX/PDF và đo số trang thật
+
+`scripts/docs/export_report.py` xuất chính `docs/report/report.md` ra `.docx` và `.pdf` (ảnh nhúng, bảng rộng sang trang ngang) rồi **đo số trang thật của PDF** bằng một bộ đọc độc lập với bộ dựng (`pypdf`) và đối chiếu với bộ đếm nội bộ của `reportlab`; hai cách đếm phải khớp, lệch nhau thì số trang bị coi là không đáng tin. Cờ `--split-heading '## 10. Phụ lục: bằng chứng'` dựng thêm hai tệp con (thân bài và phụ lục) ở cùng định dạng để đo riêng từng phần; `--body-pt`, `--margin-cm` và `--wide-cols` đổi định dạng để đo lại. Bộ xuất này **không** phải phụ thuộc của lab: nó chạy bằng một venv tạm ngoài repo (`python-docx`, `reportlab`, `pypdf`), còn `report.md` vẫn là nguồn sự thật.
+
+Bốn định dạng đã được đo: định dạng mặc định của bộ xuất, biến thể chỉ đưa bảng từ bảy cột trở lên sang trang ngang, biến thể thân bài 11 pt/lề 2 cm, và biến thể dày đặc (thân bài 9 pt, lề 1,5 cm, không bảng nào sang trang ngang). Lệnh nguyên văn và số trang nằm trong `docs/report/verification/report-export-2026-12-20.txt`, gồm hai lần đo: lần đầu trên cây của đợt mười hai đo ba định dạng đầu và chỉ ghi số trang tổng; lần sau trên chính cây sinh ra `report.md` của đợt này đo cả bốn định dạng và ghi thêm số trang riêng của thân bài và của phụ lục. Số trang không được chép vào đây vì nó đổi theo đúng cây đã dựng `report.md`; con số hiện hành và cách quy đổi theo mật độ trang nằm ở `docs/report/README.md`.
+
+Những gì phép đo này **không** cho biết. Số trang của tệp `.docx` không đo được — python-docx không dàn trang và máy đo không có `soffice`/`libreoffice` — nên báo cáo không nêu con số nào cho DOCX. Hình thức trình bày (ngắt trang, khoảng trắng, vị trí hình) chưa được nhìn tận mắt vì máy đo không có trình xem PDF; chỉ kiểm được bằng văn bản trích xuất, số XObject ảnh và cmap của font. Số trang gắn với đúng định dạng đã ghi: đổi cỡ chữ, lề hay ngưỡng bảng rộng thì số trang đổi theo.
+
+### 10.10 Đối chiếu solver Track E bằng công cụ ngoài BreakingECDSAwithLLL
+
+Bản đề xuất nêu tên hai công cụ ngoài để đối chiếu solver Track E (bdd-predicate và BreakingECDSAwithLLL), nhưng `lab/track_e/crosscheck.py` trả `external_status="unavailable"` vì lab chạy offline và không vendor hai công cụ ấy. Đợt này chạy thật **một** trong hai: bản clone BreakingECDSAwithLLL ở commit `7cacc09e520e76621f3c6efa4b025118ae570039` (không chỉnh sửa gì), trong một image tạm **nằm ngoài repo** (Python 3.12.16, fpylll 0.6.4, olll 1.0.2), điều khiển bởi `scripts/tests/external_crosscheck.py`. Script sinh chữ ký bằng chính bộ ký của lab, dựng đúng instance HNP mà lab dựng, mã hoá sang định dạng CSV mà công cụ ngoài đọc, chạy công cụ ấy ở tiến trình con, rồi **xác minh độc lập** từng ứng viên bằng `d·G == Q` — không tin output của công cụ ngoài và không tin `d` của bộ ký. Công cụ ngoài in 2–11 ứng viên mỗi ca và không tự xác minh, nên ứng viên nào không thoả `d·G == Q` bị phân loại `wrong_key` chứ không tính là khôi phục. Phép mã hoá CSV là biến đổi dữ liệu do chính driver viết; driver tự kiểm lại nó ở mọi ca (`instance_ok` và `hidden_ok` đúng ở cả 40 ca) và `lab/tests/test_external_crosscheck.py` kiểm lại phép mã hoá ấy trên một đường cong nhỏ mà không cần mạng hay bản clone.
+
+Lưới chính thức là 8 cấu hình × 5 seed = 40 lần chạy. Bảng dưới đếm từ `summary` của `result.json`, nguyên văn trong `docs/report/verification/external-crosscheck-2026-12-20.txt`.
+
+| Cấu hình | Số ca | Công cụ ngoài khôi phục đúng | Ứng viên sai | Lab khôi phục | Khớp với lab |
+|---|---|---|---|---|---|
+| secp256k1 / msb_known / 248 bit / N=10 | 5 | 5 | 0 | 5 | 5 |
+| secp256k1 / msb_known / 248 bit / N=2 | 5 | 0 | 5 | 5 | 0 |
+| secp256k1 / lsb_known / 248 bit / N=10 | 5 | 5 | 0 | 5 | 5 |
+| secp256k1 / lsb_known / 248 bit / N=2 | 5 | 0 | 5 | 5 | 0 |
+| secp256k1 / msb_known / 128 bit / N=5 | 5 | 5 | 0 | 5 | 5 |
+| secp256k1 / msb_known / 128 bit / N=3 | 5 | 3 | 2 | 5 | 3 |
+| secp256k1 / msb_known / 128 bit / N=2 | 5 | 0 | 5 | 5 | 0 |
+| toy32 / msb_known / 24 bit / N=8 | 5 | 5 | 0 | 5 | 5 |
+| **Cộng** | **40** | **23** | **17** | **40** | **23** |
+
+Trong lưới 40 ca không ca nào rơi vào `no_candidate`, `timeout` hay `tool_error`; 23 ca khôi phục đúng thì khoá khôi phục được cũng trùng đúng khoá thật của bộ ký. Số chiều lattice của công cụ ngoài là N+1 (của lab là N+2) và phép rút gọn của nó là LLL thuần Python (`olll`), nên hai cấu hình N=10 tốn 158–183 giây mỗi ca, còn cấu hình N=2 chỉ tốn khoảng 0,13 giây.
+
+Ở các cấu hình đủ thông tin (248 bit đã biết với N=10 cho cả `msb_known` lẫn `lsb_known`, 128 bit với N=5, và toy32 với N=8) công cụ ngoài khôi phục đúng 20/20 và khớp với solver nội bộ 20/20. Ở cấu hình biên (128 bit, N=3) nó đúng 3/5 — có ca thất bại thật và được giữ nguyên trong bảng. Ở các cấu hình thiếu chữ ký (N=2, 15 ca) nó trả về ứng viên sai cả 15 ca, trong khi solver nội bộ khôi phục đúng 40/40 ca của lưới. Nguyên nhân không phải lỗi của bên nào: công cụ ngoài dựng lattice theo **hiệu** nonce so với chữ ký cuối nên chỉ có N−1 phương trình, còn `lab/track_e/lattice.py` dùng cả N chữ ký trong nhúng Kannan. Hai solver vì thế không tương đương, và bất đồng ở các ca thiếu chữ ký **không** phải bằng chứng rằng solver nội bộ sai.
+
+Hai cấu hình E05 của chính sweep Track E (`known_bits=8`, tức 248 bit ẩn, với N=40 và N=24) cũng được thử riêng: công cụ ngoài **không** xong trong 600 giây ở cả hai ca (`timeout`, không in ứng viên nào), vì lattice của nó có 41 và 25 chiều và phép rút gọn là LLL thuần Python (`olll` 1.0.2). Ở ca N=40 solver nội bộ khôi phục đúng khoá trong 0,18 giây; ở ca N=24 solver nội bộ cũng **không** khôi phục được (`candidate=null`) — đúng với chính lưới E05 của lab, nơi 24 chữ ký chỉ rò 192 bit (< 256) nên thất bại còn 40 chữ ký rò 320 bit nên thành công. Ở ca N=24 vì thế cả hai bên cùng không ra khoá, nên không có bất đồng nào để diễn giải. Thời gian hoàn tất thật của công cụ ngoài ở hai ca ấy không đo được.
+
+Giới hạn của lần đối chiếu này. Công cụ ngoài không được vendor vào lab, nên `lab/track_e/crosscheck.py` vẫn trả `external_status="unavailable"` và CI không chạy phép đối chiếu này (nó cần mạng để clone công cụ, `fpylll` và một image khác với `ecclab/lab`); trên host không có `fpylll` hoặc không có bản clone, chính driver in `external_status="unavailable"` rồi thoát 0 chứ không giả vờ chạy. bdd-predicate — công cụ thứ hai mà bản đề xuất nêu tên — **không** được thử trong lần này. Dữ liệu là chữ ký synthetic trên curve của lab, không phải binary thật, và không phải bằng chứng về bất kỳ CVE nào. Hai cấu hình E05 nói trên không cho số liệu đối chiếu nào (công cụ ngoài hết giờ), và lưới chưa thử P-256/P-521 cũng như tuỳ chọn `--bkz` của công cụ ngoài. Lưới 40 ca chạy bằng bản driver trước khi sửa nhánh hết giờ; lỗi ấy chỉ nằm ở nhánh hết giờ và ở bước ghi JSON nên không ảnh hưởng tới số liệu của 40 ca đó, và nhánh hết giờ sau khi sửa đã được thử riêng. Thời gian đo trên máy dùng chung nên có nhiễu: số giây chỉ nên dùng để so sánh tương đối.

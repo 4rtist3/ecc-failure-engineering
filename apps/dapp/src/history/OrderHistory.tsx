@@ -60,17 +60,18 @@ export function OrderHistory({ owner, baseUrl, refreshKey, pollMs = 5000 }: Orde
       )}
       {list && !list.error && list.items.length > 0 && (
         <div className="table-wrap">
-          <table className="table">
-            <thead><tr><th>Order hash</th><th>Trạng thái</th><th>amountIn</th><th>amountOut</th><th>Tx</th><th>Thời gian (UTC)</th></tr></thead>
-            <tbody>
+          <table className="table cards" role="table">
+            <caption className="visually-hidden">Lịch sử lệnh của ví: hash, trạng thái, lượng vào, lượng ra, tx và thời gian.</caption>
+            <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">Order hash</th><th scope="col" role="columnheader">Trạng thái</th><th scope="col" role="columnheader">amountIn</th><th scope="col" role="columnheader">amountOut</th><th scope="col" role="columnheader">Tx</th><th scope="col" role="columnheader">Thời gian (UTC)</th></tr></thead>
+            <tbody role="rowgroup">
               {list.items.map((o) => (
-                <tr key={o.orderHash} data-testid="history-row">
-                  <td><button type="button" className="link mono" onClick={() => void pick(o)}>{shortHex(o.orderHash)}</button></td>
-                  <td><span className={`badge badge-${statusTone(o.status)}`}>{STATUS_VIEW[o.status]?.label ?? o.status}</span></td>
-                  <td className="mono">{o.amountIn ?? "—"}</td>
-                  <td className="mono">{o.amountOut ?? "—"}</td>
-                  <td className="mono">{o.txHash ? shortHex(o.txHash) : "—"}</td>
-                  <td>{when(o.createdAt)}</td>
+                <tr key={o.orderHash} role="row" data-testid="history-row">
+                  <td role="cell" data-label="Order hash"><button type="button" className="link mono" onClick={() => void pick(o)}>{shortHex(o.orderHash)}</button></td>
+                  <td role="cell" data-label="Trạng thái"><span className={`badge badge-${statusTone(o.status)}`}>{STATUS_VIEW[o.status]?.label ?? o.status}</span></td>
+                  <td role="cell" data-label="amountIn" className="mono">{o.amountIn ?? "—"}</td>
+                  <td role="cell" data-label="amountOut" className="mono">{o.amountOut ?? "—"}</td>
+                  <td role="cell" data-label="Tx" className="mono">{o.txHash ? shortHex(o.txHash) : "—"}</td>
+                  <td role="cell" data-label="Thời gian (UTC)">{when(o.createdAt)}</td>
                 </tr>
               ))}
             </tbody>

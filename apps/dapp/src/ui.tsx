@@ -23,6 +23,10 @@ const PATHS: Record<string, ReactNode> = {
   clock: <path d="M12 4a8 8 0 1 1 0 16 8 8 0 0 1 0-16Zm0 4v4.5l3 2" />,
   file: <path d="M7 3h7l5 5v13H7V3Zm7 0v5h5M10 13h5m-5 3h5" />,
   play: <path d="M8 5v14l11-7L8 5Z" />,
+  sun: <path d="M12 7.5a4.5 4.5 0 1 1 0 9 4.5 4.5 0 0 1 0-9ZM12 2.5v2.2M12 19.3v2.2M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.9 19.1l1.6-1.6M17.5 6.5l1.6-1.6" />,
+  moon: <path d="M20 14.2A8.2 8.2 0 0 1 9.8 4a8.2 8.2 0 1 0 10.2 10.2Z" />,
+  chevron: <path d="m6 9 6 6 6-6" />,
+  chevronRight: <path d="m9 6 6 6-6 6" />,
 };
 
 export type IconName = keyof typeof PATHS;
@@ -85,6 +89,17 @@ export function Empty({ icon = "info", title, children }: { icon?: keyof typeof 
 
 export function Skeleton({ w = "100%", h = 14 }: { w?: string | number; h?: number }) {
   return <div className="skeleton" style={{ width: w, height: h }} aria-hidden="true" />;
+}
+
+/** "Working on it": an animated ring plus a label a screen reader announces once (`role="status"`).
+ *  With `prefers-reduced-motion` the ring stops spinning (styles.css) and the label carries the state. */
+export function Spinner({ label, size = 16 }: { label: string; size?: number }) {
+  return (
+    <span className="spinner-wrap" role="status">
+      <span className="spinner" style={{ width: size, height: size }} aria-hidden="true" />
+      <span className="visually-hidden">{label}</span>
+    </span>
+  );
 }
 
 export function Segmented<T extends string>({ options, value, onChange, label }: {

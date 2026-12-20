@@ -3,7 +3,8 @@
 `build_dossiers(attempts)` is pure: it maps each catalog CVE's attempt result to an evidence
 record and lets the dossier status guard derive the honest status. `run(live=...)` either runs
 the real reproductions (slow; Docker/npm/uv) or reads the committed dossiers, then writes
-data/public-corpus/D7/<cve>.json, summary.json, and the registry. A third mode folds in attempts
+`<out>/D7/<cve>.json`, `<out>/D7/summary.json` and `<out>/registry.json` — the registry describing
+the tree `out` names, never the repository's own. A third mode folds in attempts
 captured in their own toolchain containers (`attempts=` / `--attempts-from`); `summary.json`
 records which of the three the run used in `generated_from`.
 """
@@ -161,6 +162,10 @@ def run(live: bool, out: Path, root: Path | None = None, attempts: dict[str, dic
     is missing rather than synthesising seven `literature_only` dossiers from an empty directory.
     `summary.json` records which of the three sources the run really used (`captured` / `live` /
     `committed`), so the value can be read as evidence instead of as a constant.
+
+    The registry is written BESIDE the dossiers (`out/registry.json`) and describes `out` itself: it used to
+    be rebuilt from `root/data/public-corpus` and written there, so a run pointed elsewhere left a registry
+    that described the repository's corpus and not the dossiers the run had just written.
     """
     root = root or Path(__file__).resolve().parents[2]
     out = Path(out)
@@ -182,7 +187,11 @@ def run(live: bool, out: Path, root: Path | None = None, attempts: dict[str, dic
             p = committed / f"{meta.cve}.json"
             if not p.is_file():
                 raise SystemExit(f"committed dossier missing: {p} — refusing to synthesise literature_only")
-            attempts[meta.cve] = json.loads(p.read_text()).get("attempt", {"tier": "literature_only"})
+            dossier = json.loads(p.read_text())
+            if "attempt" not in dossier:
+                raise SystemExit(f"committed dossier carries no `attempt`: {p} — refusing to synthesise "
+                                 "literature_only")
+            attempts[meta.cve] = dossier["attempt"]
     dossiers = build_dossiers(attempts)
     for d in dossiers:
         (d7 / f"{d['cve']}.json").write_text(json.dumps(d, indent=2, ensure_ascii=False) + "\n")
@@ -192,7 +201,10 @@ def run(live: bool, out: Path, root: Path | None = None, attempts: dict[str, dic
                # of the Revised spec §12 (row D7), exactly as D6 metadata does for its own columns.
                "spec_field_mapping": dict(SPEC_FIELD_MAPPING)}
     (out / "D7" / "summary.json").write_text(json.dumps(summary, indent=2, ensure_ascii=False) + "\n")
-    write_registry(root)
+    # The registry describes the tree this run just wrote (`out`), and is written into it: a `--out` that is
+    # not the repository's corpus never rewrites `data/public-corpus/registry.json`, and the registry beside
+    # the dossiers hashes exactly the files that sit next to it.
+    write_registry(root, out=out / "registry.json", corpus_root=out)
     return summary
 
 

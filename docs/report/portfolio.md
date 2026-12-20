@@ -51,6 +51,8 @@ Tổng: **7** CVE.
 
 ![cve-status](figures/cve-status.png)
 
+![model-overview](figures/model-overview.png)
+
 ![system-topology](figures/system-topology.png)
 
 ![track-d-queries](figures/track-d-queries.png)

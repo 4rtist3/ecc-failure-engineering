@@ -1,0 +1,33 @@
+{
+  "id": "05-donjon",
+  "ctf": {
+    "name": "Donjon CTF",
+    "ref": 16,
+    "writeup": "https://ctftime.org/writeup/25128"
+  },
+  "technique": "Power analysis qua tọa độ projective cho bit nonce, rồi giải HNP.",
+  "value": "Chỉ tham khảo: nguồn bit nonce từ kênh bên vật lý.",
+  "leak_model": "msb_known",
+  "generator": "lab.track_e.leak_models.sign_msb_known",
+  "solver": "lab.track_e.leak_models.recover_msb_known",
+  "curve": "P-256",
+  "parameters": {
+    "signatures": 80,
+    "known_bits": 6,
+    "seed": 5505,
+    "note": "80 chữ ký × 6 bit = 480 bit thông tin trên bậc 256 bit. Khi đo 40 seed: 60 chữ ký chỉ khôi phục 39/40, còn 64–80 chữ ký đạt 40/40, nên chọn 80 để có biên."
+  },
+  "fidelity": {
+    "level": "approximation",
+    "reason": "Bit nonce đến từ kênh bên vật lý được mô phỏng bằng cách công bố 6 bit cao của mỗi nonce (đúng giá trị, không nhiễu); không có power analysis thật trên tọa độ projective. §8.2 không nêu curve, số bit mỗi chữ ký và số chữ ký nên đó là lựa chọn của lab."
+  },
+  "expected": {
+    "outcome": "recovered",
+    "seconds": 1.422,
+    "measured_with": "python -m lab.track_e.ctf_benchmarks (image ecclab/lab)"
+  },
+  "provenance": {
+    "data": "synthetic",
+    "statement": "Dữ liệu tổng hợp sinh theo cùng cấu hình rò rỉ của writeup; không phải bằng chứng tái hiện CVE."
+  }
+}

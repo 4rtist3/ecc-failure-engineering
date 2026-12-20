@@ -1,0 +1,580 @@
+Đối chiếu ba tài liệu đánh dấu (†) của bản đề xuất với DBLP và IACR, và đối chiếu số liệu Minerva và TPM-FAIL
+    với bản gốc — 20/12/2026.
+
+Tệp log: docs/report/verification/dblp-iacr-reference-check-2026-12-20.txt
+Tệp đầu vào (không sửa): docs/spec/Proposal_Master_Topic14_ECC_Format_v2.docx, phần 8.4 "Tài liệu Tham khảo" và
+    đoạn "Ghi chú về nguồn".
+Báo cáo dùng các con số này: docs/report/report.md (bảng mốc công bố và các đoạn nói về Minerva và TPM-FAIL).
+
+Lý do đối chiếu — đoạn "Ghi chú về nguồn" của bản đề xuất, nguyên văn:
+  "Ghi chú về nguồn: các mục đánh dấu (†) chưa được đối chiếu lại với nguồn gốc khi tổng hợp (tên bài hoặc
+   thông tin xuất bản lấy từ trí nhớ) và cần kiểm tra trên DBLP hoặc IACR trước khi nộp. Số liệu của Minerva và
+   TPM-FAIL lấy từ bản tóm tắt tìm kiếm, cần đối chiếu với bản gốc. Các bài CTF là writeup của bên thứ ba, chỉ
+   dùng làm dữ liệu tham chiếu."
+
+CÁCH LÀM
+  Mọi URL, mã trạng thái HTTP, thời điểm UTC và số byte dưới đây được lấy từ nhật ký các lần truy xuất thật
+      trong ngày 20/12/2026; không con số nào được gõ từ trí nhớ. Phản hồi thô nằm trong thư mục tạm
+      /tmp/opencode/w13-d/raw/ (không commit). Giá trị các trường của DBLP được đọc thẳng từ phản hồi JSON và
+      tệp .bib đã lưu.
+  Nhãn của các trường (title, author, venue, …) là do người viết đặt; giá trị là nguyên văn từ phản hồi. Trong
+      phản hồi JSON của DBLP, tác giả là một danh sách, được ghép lại bằng dấu chấm phẩy. Trong tệp .bib, giá
+      trị bị xuống dòng được nối lại bằng một khoảng trắng.
+  Trích từ tệp PDF được chuẩn hoá hai điểm: nối từ bị gạch nối ở cuối dòng, và thay ligature ﬁ, ﬃ bằng chữ cái
+      tương ứng; không con số nào bị đổi. Văn bản PDF được trích bằng pypdf 7.4.2. Trong trang HTML, dấu xuống
+      dòng cũng được thay bằng một khoảng trắng, nên một số giá trị có khoảng trắng trước dấu phẩy. Câu trích
+      dài được xuống dòng ở cột ≤ 118 và thụt đầu dòng; dấu xuống dòng không có trong bản gốc. URL dài cũng được
+      xuống dòng: nối hai dòng liền nhau (bỏ khoảng trắng đầu dòng sau) để có URL đầy đủ.
+  Kiểm tra tự động khi sinh tệp này: mọi câu trích phải có mặt trong phản hồi thô tương ứng (sau chuẩn hoá nêu
+      trên); nếu một câu không có mặt thì script dừng lại.
+
+GHI CHÚ KỸ THUẬT VỀ MẠNG
+  dblp.org, dblp.uni-trier.de và tches.iacr.org đứng sau trang thử thách proof-of-work (Anubis): lần gọi đầu trả
+      về trang thử thách, máy giải bài toán rồi tải lại đúng URL đó và nhận nội dung thật. eprint.iacr.org trả
+      tệp PDF kèm HTTP 403.
+
+PHẦN A — BA TÀI LIỆU ĐÁNH DẤU (†) ĐỐI CHIẾU VỚI DBLP VÀ IACR
+
+TÀI LIỆU [1]
+  Dòng trích trong bản đề xuất (phần 8.4), nguyên văn:
+    "[1] Boneh D, Venkatesan R. Hardness of Computing the Most Significant Bits of Secret Keys in
+     Diffie-Hellman and Related Schemes. CRYPTO 1996. (†)"
+
+  Nguồn A1 — DBLP, API tìm kiếm bài báo (JSON):
+    https://dblp.org/search/publ/api?q=Hardness%20of%20Computing%20the%20Most%20Significant%20Bits%20of%20Secret%20
+    Keys&
+    format=json&h=10
+    HTTP   : 202 (trang thử thách Anubis, 7480 byte) rồi 200 (application/json, 1013 byte)
+    UTC    : 2026-12-20T02:56:05Z (lần đầu) · 2026-12-20T02:56:11Z (nội dung)
+    Trường lấy được (nguyên văn từ phản hồi JSON, 1 kết quả):
+      title  : Hardness of Computing the Most Significant Bits of Secret Keys in Diffie-Hellman and Related
+               Schemes.
+      author : Dan Boneh; Ramarathnam Venkatesan
+      venue  : CRYPTO
+      pages  : 129-142
+      year   : 1996
+      type   : Conference and Workshop Papers
+      access : closed
+      key    : conf/crypto/BonehV96
+      doi    : 10.1007/3-540-68697-5_11
+      ee     : https://doi.org/10.1007/3-540-68697-5_11
+      url    : https://dblp.org/rec/conf/crypto/BonehV96
+    Verdict nguồn A1: dùng được — phản hồi JSON hợp lệ, đúng bài cần tìm.
+
+  Nguồn A2 — DBLP, bản ghi BibTeX của cùng bản ghi:
+    https://dblp.org/rec/conf/crypto/BonehV96.bib
+    HTTP   : 202 (trang thử thách Anubis, 7480 byte) rồi 200 (application/x-bibtex, 942 byte)
+    UTC    : 2026-12-20T02:50:01Z (lần đầu) · 2026-12-20T02:50:04Z (nội dung)
+    Trường lấy được (nguyên văn từ tệp .bib):
+      author    = {Dan Boneh and Ramarathnam Venkatesan}
+      editor    = {Neal Koblitz}
+      title     = {Hardness of Computing the Most Significant Bits of Secret Keys in Diffie-Hellman and Related
+                  Schemes}
+      booktitle = {Advances in Cryptology - {CRYPTO} '96, 16th Annual International Cryptology Conference, Santa
+                  Barbara, California, USA, August 18-22, 1996, Proceedings}
+      series    = {Lecture Notes in Computer Science}
+      volume    = {1109}
+      pages     = {129--142}
+      publisher = {Springer}
+      year      = {1996}
+      doi       = {10.1007/3-540-68697-5\_11}
+    Verdict nguồn A2: dùng được — bổ sung sê-ri, tập, trang, nhà xuất bản và DOI.
+
+  Nguồn A3 — IACR ePrint, tìm kiếm:
+    https://eprint.iacr.org/search?q=Hardness+of+Computing+the+Most+Significant+Bits+of+Secret+Keys
+    HTTP   : 200 (text/html, 17406 byte)
+    UTC    : 2026-12-20T02:50:34Z
+    Kết quả (nguyên văn từ trang):
+      "No results"
+      "Possible spell-corrected query: Hardness of Computing the Most Significant bit of Secret key"
+    Verdict nguồn A3: dùng được cho việc xác nhận IACR ePrint không có bản nào của bài này.
+
+  Đối chiếu: tên bài, hai tác giả, hội nghị CRYPTO và năm 1996 trong dòng trích trùng với DBLP. DBLP còn ghi
+      sê-ri Lecture Notes in Computer Science, tập 1109, trang 129-142 và DOI 10.1007/3-540-68697-5_11; dòng
+      trích không ghi ba thông tin này.
+  Verdict [1]: KHỚP.
+
+TÀI LIỆU [2]
+  Dòng trích trong bản đề xuất (phần 8.4), nguyên văn:
+    "[2] Howgrave-Graham N, Smart NP. Lattice Attacks on Digital Signature Schemes. Designs, Codes and
+     Cryptography, 2001. (†)"
+
+  Nguồn B1 — DBLP, API tìm kiếm bài báo (JSON):
+    https://dblp.org/search/publ/api?q=Lattice%20Attacks%20on%20Digital%20Signature%20Schemes&format=json&h=10
+    HTTP   : 202 (trang thử thách Anubis, 7480 byte) rồi 200 (application/json, 900 byte)
+    UTC    : 2026-12-20T02:49:27Z (lần đầu) · 2026-12-20T02:49:31Z (nội dung)
+    Trường lấy được (nguyên văn từ phản hồi JSON, 1 kết quả):
+      title  : Lattice Attacks on Digital Signature Schemes.
+      author : Nick Howgrave-Graham; Nigel P. Smart
+      venue  : Des. Codes Cryptogr.
+      volume : 23
+      number : 3
+      pages  : 283-290
+      year   : 2001
+      type   : Journal Articles
+      access : unavailable
+      key    : journals/dcc/Howgrave-GrahamS01
+      url    : https://dblp.org/rec/journals/dcc/Howgrave-GrahamS01
+      doi    : (phản hồi JSON không có trường doi)
+    Verdict nguồn B1: dùng được — đúng bài, đúng tạp chí và năm.
+
+  Nguồn B2 — DBLP, bản ghi BibTeX:
+    https://dblp.org/rec/journals/dcc/Howgrave-GrahamS01.bib
+    HTTP   : 200 (application/x-bibtex, 536 byte)
+    UTC    : 2026-12-20T02:50:06Z
+    Trường lấy được (nguyên văn từ tệp .bib):
+      author  = {Nick Howgrave{-}Graham and Nigel P. Smart}
+      title   = {Lattice Attacks on Digital Signature Schemes}
+      journal = {Des. Codes Cryptogr.}
+      volume  = {23}
+      number  = {3}
+      pages   = {283--290}
+      year    = {2001}
+    Verdict nguồn B2: dùng được.
+
+  Nguồn B3 — DBLP, trang bản ghi:
+    https://dblp.org/rec/journals/dcc/Howgrave-GrahamS01.html
+    HTTP   : 202 (trang thử thách Anubis, 7480 byte) rồi 200 (text/html, 55066 byte)
+    UTC    : 2026-12-20T02:53:23Z (lần đầu) · 2026-12-20T02:53:26Z (nội dung)
+    Trường lấy được (nguyên văn từ khối "Details and statistics" của trang):
+      DOI: —
+      access: unavailable
+      type: Journal Article
+      metadata version: 2019-06-17
+    Verdict nguồn B3: dùng được — xác nhận DBLP không ghi DOI cho bài này.
+
+  Nguồn B4 — IACR ePrint, tìm kiếm:
+    https://eprint.iacr.org/search?q=Lattice+Attacks+on+Digital+Signature+Schemes
+    HTTP   : 200 (text/html, 50467 byte)
+    UTC    : 2026-12-20T02:50:36Z
+    Kết quả (nguyên văn từ trang):
+      "23 results sorted by ID"
+    Hai mã bài đầu và cuối trong danh sách 23 kết quả (nguyên văn từ trang):
+      "2026/1531"
+      "2005/460"
+    Trong 23 kết quả liệt kê trên trang không có bài nào của Howgrave-Graham và Smart, nên IACR ePrint không có
+        bản của tài liệu này.
+    Verdict nguồn B4: dùng được cho việc xác nhận không có bản ePrint.
+
+  Đối chiếu: tên bài, hai tác giả, tạp chí (DBLP viết tắt "Des. Codes Cryptogr.", dòng trích viết đủ "Designs,
+      Codes and Cryptography") và năm 2001 trùng với DBLP. DBLP còn ghi tập 23, số 3, trang 283-290; dòng trích
+      không ghi ba thông tin này. DBLP không ghi DOI cho bài này.
+  Verdict [2]: KHỚP.
+
+TÀI LIỆU [9]
+  Dòng trích trong bản đề xuất (phần 8.4), nguyên văn:
+    "[9] TPM-FAIL: TPM meets Timing and Lattice Attacks. USENIX Security 2020. https://arxiv.org/pdf/1911.05673
+     (†)"
+
+  Nguồn C1 — DBLP, API tìm kiếm bài báo (JSON):
+    https://dblp.org/search/publ/api?q=TPM-FAIL&format=json&h=10
+    HTTP   : 200 (application/json, 1604 byte)
+    UTC    : 2026-12-20T02:49:33Z
+    Trường lấy được (nguyên văn từ phản hồi JSON, 2 kết quả):
+    Kết quả 1:
+      title  : TPM-FAIL: TPM meets Timing and Lattice Attacks.
+      author : Daniel Moghimi; Berk Sunar; Thomas Eisenbarth 0001; Nadia Heninger
+      venue  : USENIX Security Symposium
+      pages  : 2057-2073
+      year   : 2020
+      type   : Conference and Workshop Papers
+      access : open
+      key    : conf/uss/MoghimiS0H20
+      ee     : https://www.usenix.org/conference/usenixsecurity20/presentation/moghimi-tpm
+      url    : https://dblp.org/rec/conf/uss/MoghimiS0H20
+    Kết quả 2:
+      title  : TPM-FAIL: TPM meets Timing and Lattice Attacks.
+      author : Daniel Moghimi; Berk Sunar; Thomas Eisenbarth 0001; Nadia Heninger
+      venue  : CoRR
+      volume : abs/1911.05673
+      year   : 2019
+      type   : Informal and Other Publications
+      access : open
+      key    : journals/corr/abs-1911-05673
+      doi    : 10.48550/ARXIV.1911.05673
+      ee     : https://doi.org/10.48550/arXiv.1911.05673
+      url    : https://dblp.org/rec/journals/corr/abs-1911-05673
+    Verdict nguồn C1: dùng được — đúng bài, có cả bản hội nghị và bản CoRR.
+
+  Nguồn C1b — DBLP, bản sao dblp.uni-trier.de của cùng truy vấn:
+    https://dblp.uni-trier.de/search/publ/api?q=TPM-FAIL&format=json&h=10
+    HTTP   : 202 (trang thử thách Anubis, 7480 byte) rồi 200 (application/json, 1604 byte)
+    UTC    : 2026-12-20T02:54:02Z (lần đầu) · 2026-12-20T02:54:06Z (nội dung)
+    Số byte: 1604 (bản dblp.org: 1604). Mã băm SHA-256 của phản hồi này:
+        c5be9f6440aa1e3dde2a561956259da53f77834ef40507719382db94d472d5d1
+    Mã băm SHA-256 của phản hồi từ dblp.org: dcc5115b149e41161f8fbb17419eb0f456e206e24c37fd2f99b21d74ce15e6e9
+    Hai phản hồi khác nhau ở mã băm; so từng trường của hai kết quả thì giống hệt nhau, chỉ khác trường thời
+        gian xử lý của API (nguyên văn từ hai phản hồi):
+      time.text (dblp.org): "1.16"
+      time.text (dblp.uni-trier.de): "0.57"
+    Verdict nguồn C1b: dùng được — bản sao cho cùng dữ liệu với dblp.org.
+
+  Nguồn C2 — DBLP, bản ghi BibTeX của bản hội nghị:
+    https://dblp.org/rec/conf/uss/MoghimiS0H20.bib
+    HTTP   : 200 (application/x-bibtex, 835 byte)
+    UTC    : 2026-12-20T02:50:09Z
+    Trường lấy được (nguyên văn từ tệp .bib):
+      author    = {Daniel Moghimi and Berk Sunar and Thomas Eisenbarth and Nadia Heninger}
+      editor    = {Srdjan Capkun and Franziska Roesner}
+      title     = {{TPM-FAIL:} {TPM} meets Timing and Lattice Attacks}
+      booktitle = {29th {USENIX} Security Symposium, {USENIX} Security 2020, August 12-14, 2020}
+      pages     = {2057--2073}
+      publisher = {{USENIX} Association}
+      year      = {2020}
+    Verdict nguồn C2: dùng được.
+
+  Nguồn C3 — DBLP, bản ghi BibTeX của bản CoRR:
+    https://dblp.org/rec/journals/corr/abs-1911-05673.bib
+    HTTP   : 200 (application/x-bibtex, 711 byte)
+    UTC    : 2026-12-20T02:50:11Z
+    Trường lấy được (nguyên văn từ tệp .bib):
+      journal    = {CoRR}
+      volume     = {abs/1911.05673}
+      year       = {2019}
+      doi        = {10.48550/ARXIV.1911.05673}
+      eprinttype = {arXiv}
+      eprint     = {1911.05673}
+    Verdict nguồn C3: dùng được — xác nhận bản arXiv 1911.05673 là cùng bài.
+
+  Nguồn C4 — DBLP, trang bản ghi của bản hội nghị:
+    https://dblp.org/rec/conf/uss/MoghimiS0H20.html
+    HTTP   : 200 (text/html, 55495 byte)
+    UTC    : 2026-12-20T02:53:28Z
+    Trường lấy được (nguyên văn từ trang):
+      title  : TPM-FAIL: TPM meets Timing and Lattice Attacks.
+      venue  : USENIX Security Symposium
+      pages  : 2057-2073
+      DOI: —
+      access: open
+      type: Conference or Workshop Paper
+      metadata version: 2021-01-29
+    Ghi chú của trang (nguyên văn):
+      "Please note that this publication does not have a DOI. Therefore, DOI-based queries won't return any
+       results."
+    Verdict nguồn C4: dùng được.
+
+  Nguồn C5 — IACR ePrint, tìm kiếm:
+    https://eprint.iacr.org/search?q=TPM-FAIL
+    HTTP   : 200 (text/html, 20102 byte)
+    UTC    : 2026-12-20T02:50:38Z
+    Kết quả (nguyên văn từ trang):
+      "2 results sorted by ID"
+      "2021/455"
+      "Guessing Bits: Improved Lattice Attacks on (EC)DSA with Nonce Leakage"
+      "2020/728"
+      "Minerva: The curse of ECDSA nonces"
+    Hai kết quả là 2021/455 và 2020/728; không có bản ePrint nào của chính bài TPM-FAIL.
+    Verdict nguồn C5: dùng được cho việc xác nhận không có bản ePrint của bài này.
+
+  Nguồn C6 — URL ghi trong dòng trích (arXiv, tệp PDF):
+    https://arxiv.org/pdf/1911.05673
+    HTTP   : 200 (application/pdf, 3249103 byte)
+    UTC    : 2026-12-20T02:50:40Z
+    Trang đầu của tệp PDF (nguyên văn, đã chuẩn hoá ligature):
+      "TPM-FAIL: TPM meets Timing and Lattice Attacks Daniel Moghimi1, Berk Sunar1, Thomas Eisenbarth1, 2, and
+       Nadia Heninger3"
+    Tệp PDF có 17 trang; đây là bản arXiv năm 2019 của cùng bài.
+    Verdict nguồn C6: dùng được — URL trong dòng trích trỏ đúng tới bản arXiv của bài.
+
+  Nguồn C7 — bản đã xuất bản trên trang USENIX (tệp PDF):
+    https://files.usenix.org/s3fs-public/cdn/sec20-moghimi-tpm.pdf
+    HTTP   : 200 (application/pdf, 3236235 byte)
+    UTC    : 2026-12-20T02:51:39Z
+    Trang đầu của tệp PDF (nguyên văn):
+      "TPM-Fail: TPM meets Timing and Lattice Attacks Daniel Moghimi and Berk Sunar, Worcester Polytechnic
+       Institute, Worcester, MA, USA; Thomas Eisenbarth, University of Lübeck, Lübeck, Germany; Nadia Heninger,
+       University of California, San Diego, CA, USA"
+    Chân trang của tệp PDF (nguyên văn): trang PDF thứ 2 ghi "2057", trang PDF thứ 18 ghi "2073"; bài chiếm
+        trang 2057-2073 của kỷ yếu, đúng với DBLP.
+    Verdict nguồn C7: dùng được — bản đã xuất bản, khớp số trang với DBLP.
+
+  Đối chiếu: tên bài, hội nghị USENIX Security và năm 2020 trùng với DBLP; URL arXiv trong dòng trích trỏ đúng
+      tới bản CoRR abs/1911.05673 mà DBLP ghi cho chính bài này. Dòng trích không ghi tác giả nào, trong khi
+      DBLP ghi bốn tác giả (Daniel Moghimi, Berk Sunar, Thomas Eisenbarth, Nadia Heninger), và không ghi trang
+      2057-2073. Bản PDF của USENIX viết tên bài là "TPM-Fail" (khác cách viết hoa), nội dung bài giống bản
+      arXiv.
+  Verdict [9]: LỆCH (thiếu) — thiếu toàn bộ danh sách tác giả và thiếu số trang 2057-2073; tên bài, hội nghị,
+      năm và URL arXiv thì khớp.
+
+TÀI LIỆU [8] — KHÔNG ĐÁNH DẤU (†), ĐỐI CHIẾU THÊM VÌ LÀ NGUỒN CỦA CÁC CON SỐ Ở PHẦN B
+  Dòng trích trong bản đề xuất (phần 8.4), nguyên văn:
+    "[8] Jančár J, Sedláček V, Švenda P, Sýs M. Minerva: The Curse of ECDSA Nonces. IACR TCHES 2020(4).
+     https://crocs.fi.muni.cz/public/papers/minerva_tches20"
+
+  Nguồn A4 — DBLP, API tìm kiếm bài báo (JSON):
+    https://dblp.org/search/publ/api?q=Minerva%20Curse%20of%20ECDSA%20Nonces&format=json&h=10
+    HTTP   : 200 (application/json, 1703 byte)
+    UTC    : 2026-12-20T02:49:36Z
+    Trường lấy được (nguyên văn từ phản hồi JSON, 2 kết quả):
+    Kết quả 1:
+      title  : Minerva: The curse of ECDSA nonces Systematic analysis of lattice attacks on noisy leakage of
+               bit-length of ECDSA nonces.
+      author : Jan Jancar; Vladimir Sedlacek; Petr Svenda; Marek Sýs
+      venue  : IACR Trans. Cryptogr. Hardw. Embed. Syst.
+      volume : 2020
+      number : 4
+      pages  : 281-308
+      year   : 2020
+      type   : Journal Articles
+      access : open
+      key    : journals/tches/JancarSSS20
+      doi    : 10.13154/TCHES.V2020.I4.281-308
+      ee     : https://doi.org/10.13154/tches.v2020.i4.281-308
+      url    : https://dblp.org/rec/journals/tches/JancarSSS20
+    Kết quả 2:
+      title  : Minerva: The curse of ECDSA nonces.
+      author : Jan Jancar; Vladimir Sedlacek; Petr Svenda; Marek Sýs
+      venue  : IACR Cryptol. ePrint Arch.
+      volume : 2020
+      pages  : 728
+      year   : 2020
+      type   : Informal and Other Publications
+      access : open
+      key    : journals/iacr/JancarSSS20
+      ee     : https://eprint.iacr.org/2020/728
+      url    : https://dblp.org/rec/journals/iacr/JancarSSS20
+    Verdict nguồn A4: dùng được.
+
+  Nguồn A5 — DBLP, bản ghi BibTeX của bản TCHES:
+    https://dblp.org/rec/journals/tches/JancarSSS20.bib
+    HTTP   : 200 (application/x-bibtex, 832 byte)
+    UTC    : 2026-12-20T02:50:14Z
+    Trường lấy được (nguyên văn từ tệp .bib):
+      author  = {Jan Jancar and Vladimir Sedlacek and Petr Svenda and Marek S{\'{y}}s}
+      title   = {Minerva: The curse of {ECDSA} nonces Systematic analysis of lattice attacks on noisy leakage of
+                bit-length of {ECDSA} nonces}
+      journal = {{IACR} Trans. Cryptogr. Hardw. Embed. Syst.}
+      volume  = {2020}
+      number  = {4}
+      pages   = {281--308}
+      year    = {2020}
+      doi     = {10.13154/TCHES.V2020.I4.281-308}
+    Verdict nguồn A5: dùng được.
+
+  Đối chiếu: tác giả, tạp chí TCHES, năm 2020 và số 4 trùng với DBLP. Tên bài trong dòng trích viết hoa khác đi
+      và không có phần phụ đề mà DBLP ghi; số trang 281-308 và DOI 10.13154/TCHES.V2020.I4.281-308 không có
+      trong dòng trích. URL trong dòng trích là trang wiki của nhóm tác giả, tải được (nguồn D4).
+  Verdict [8] (ngoài phạm vi yêu cầu): KHỚP về tác giả, tạp chí, năm, số; khác cách viết hoa tên bài và thiếu
+      phụ đề.
+
+PHẦN B — SỐ LIỆU MINERVA VÀ TPM-FAIL ĐỐI CHIẾU VỚI BẢN GỐC
+
+B1. Minerva — các nguồn đã tải
+  Nguồn D1 — IACR ePrint 2020/728 (trang bài báo):
+    https://eprint.iacr.org/2020/728
+    HTTP   : 200 (text/html, 16335 byte)
+    UTC    : 2026-12-20T02:50:31Z
+    Trường lấy được (nguyên văn từ trang):
+      Paper   : Minerva: The curse of ECDSA nonces
+      Authors : Jan Jancar, Vladimir Sedlacek, Petr Svenda, and Marek Sys
+      Category: Public-key cryptography
+      Publication info: A minor revision of an IACR publication in TCHES 2020
+      History : 2020-06-17: received
+    Tóm tắt (nguyên văn, hai câu liên quan):
+      "We propose two new methods to recover the full private key requiring just 500 signatures for simulated
+       leakage data, 1200 for real cryptographic library data, and 2100 for smartcard data."
+      "For the TPM-FAIL dataset, we decreased the number of required signatures from approximately 40 000 to
+       mere 900."
+    Verdict nguồn D1: dùng được — tóm tắt của chính bài báo.
+
+  Nguồn D2 — bản đã xuất bản trên TCHES (trang bài báo, mở qua DOI):
+    https://doi.org/10.13154/tches.v2020.i4.281-308
+    URL sau chuyển hướng: https://tches.iacr.org/index.php/TCHES/article/view/8684
+    HTTP   : 200 (trang thử thách Anubis, 7086 byte) rồi 200 (text/html, 28498 byte)
+    UTC    : 2026-12-20T02:52:12Z (lần đầu) · 2026-12-20T02:52:15Z (nội dung)
+    Hai lần gọi đầu tới doi.org (2026-12-20T02:50:48Z và 2026-12-20T02:50:52Z) đều trả về trang thử thách (7085
+        và 7086 byte); lời giải thử thách gửi tới doi.org lúc 2026-12-20T02:50:51Z nhận HTTP 404. Lần gọi ghi ở
+        trên là lần tải lại sau khi giải xong.
+    Trường lấy được (nguyên văn từ thẻ meta citation_* của trang):
+      citation_journal_title : IACR Transactions on Cryptographic Hardware and Embedded Systems
+      citation_title         : Minerva: The curse of ECDSA nonces : Systematic analysis of lattice attacks on
+                               noisy leakage of bit-length of ECDSA nonces
+      citation_date          : 2020/08/26
+      citation_firstpage     : 281
+      citation_lastpage      : 308
+      citation_doi           : 10.13154/tches.v2020.i4.281-308
+      citation_pdf_url       : https://tches.iacr.org/index.php/TCHES/article/download/8684/8243
+    Tóm tắt trên trang này chứa nguyên văn cả hai câu đã trích ở nguồn D1.
+    Verdict nguồn D2: dùng được — trang bài báo chính thức của TCHES.
+
+  Nguồn D3 — bản đã xuất bản trên TCHES (tệp PDF, bản gốc đầy đủ):
+    https://tches.iacr.org/index.php/TCHES/article/download/8684/8243
+    HTTP   : 200 (trang thử thách Anubis, 7086 byte) rồi 200 (application/pdf, 4565352 byte)
+    UTC    : 2026-12-20T02:52:32Z (lần đầu) · 2026-12-20T02:52:40Z (nội dung)
+    Tệp PDF có 28 trang; trang đầu, tức trang 281 của tạp chí (nguyên văn):
+      "IACR Transactions on Cryptographic Hardware and Embedded Systems ISSN 2569-2925, Vol. 2020, No. 4, pp.
+       281–308. DOI:10.13154/tches.v2020.i4.281-308"
+    Trang 295 (tiêu đề con "6.1 Test data"), nguyên văn, định nghĩa các bộ dữ liệu:
+      "The attack variants are evaluated using four separate data sets (denoted as sim, sw, card, tpm) with
+       varying levels of noise."
+      "The sw dataset contains data from a vulnerable version of the software cryptographic library libgcrypt
+       collected from a simple C program on an ordinary Linux laptop."
+      "The tpm dataset contains data from the recent work of Moghimi et al. [MSE+20] collected from a
+       vulnerable STMicroelectronics TPM (Trusted Platform Module)."
+      "The card dataset contains data from the vulnerable Athena IDProtect smartcard, collected by a Python
+       script running on an ordinary Linux laptop with a standard standalone smartcard reader connected."
+    Trang 297 (tiêu đề con "6.4 Recentering"), nguyên văn:
+      "The improved min(N) values are 500, 1200, 900 and 2100 for the sim, sw, tpm and card datasets,
+       respectively."
+    Trang 301 (phần kết luận, gạch đầu dòng cuối; tiêu đề "7 Conclusion" nằm ở trang 299), nguyên văn:
+      "Only 900 signatures (see Figure 9) are sufficient, though the success rate with such amount of
+       signatures is low."
+      "The success rate improves significantly at 2000 signatures, which is still an order of magnitude lower
+       than 40 000 signatures, as reported by [MSE+20]."
+    Giới hạn của lần trích xuất này: pypdf báo "Exceeded 5000 form XObject invocations while extracting text;
+        further form content is skipped", nên phần nội dung nằm trong hình vẽ có thể không có trong văn bản đã
+        trích; các câu trích ở trên nằm trong phần văn bản thường.
+    Verdict nguồn D3: dùng được — bản gốc đầy đủ của bài Minerva.
+
+  Nguồn D4 — URL ghi trong đề xuất cho tài liệu [8] (trang wiki của nhóm tác giả):
+    https://crocs.fi.muni.cz/public/papers/minerva_tches20
+    HTTP   : 200 (text/html, 31670 byte)
+    UTC    : 2026-12-20T02:50:41Z
+    Trang tải được và chứa nguyên văn cả hai câu đã trích ở nguồn D1. Đây là trang wiki, không phải tệp PDF.
+    Verdict nguồn D4: dùng được cho tóm tắt; không dùng làm bản gốc vì không có tệp PDF.
+
+  Hai URL không dùng được (không truy xuất được nội dung):
+  Nguồn D5a — tệp PDF của ePrint:
+    https://eprint.iacr.org/2020/728.pdf
+    HTTP   : 403 (text/html, 5164 byte)
+    UTC    : 2026-12-20T02:50:33Z
+    Nội dung trả về là trang thử thách, không phải PDF (tiêu đề trang, nguyên văn):
+      "Just a moment..."
+    Verdict nguồn D5a: không dùng được — không truy xuất được bản PDF của ePrint.
+
+  Nguồn D5b — tệp PDF trên crocs.fi.muni.cz:
+    https://crocs.fi.muni.cz/public/papers/minerva_tches20.pdf
+    HTTP   : 200 (text/html, 27206 byte)
+    UTC    : 2026-12-20T02:50:44Z
+    Nội dung trả về là trang wiki (tiêu đề trang, nguyên văn):
+      "public:papers:minerva_tches20.pdf [CRoCS wiki]"
+    Verdict nguồn D5b: không dùng được — không truy xuất được tệp PDF.
+
+B2. TPM-FAIL — các nguồn đã tải
+  Nguồn E1 — arXiv, trang tóm tắt:
+    https://arxiv.org/abs/1911.05673
+    HTTP   : 200 (text/html, 42780 byte)
+    UTC    : 2026-12-20T02:50:39Z
+    Trường lấy được (nguyên văn từ trang):
+      Title   : TPM-FAIL: TPM meets Timing and Lattice Attacks
+      Authors : Daniel Moghimi , Berk Sunar , Thomas Eisenbarth , Nadia Heninger
+      Submitted on: 13 Nov 2019
+      Comments: The 29th USENIX Security Symposium (Usenix SEC 2020)
+      Cite as : arXiv:1911.05673 [cs.CR]
+      DOI URL : https://doi.org/10.48550/arXiv.1911.05673
+    Tóm tắt (nguyên văn, ba câu liên quan):
+      "On Intel fTPM, our key recovery succeeds after about 1,300 observations and in less than two minutes."
+      "Similarly, we extract the private ECDSA key from a hardware TPM manufactured by STMicroelectronics,
+       which is certified at Common Criteria (CC) EAL 4+, after fewer than 40,000 observations."
+      "In this attack, the remote client recovers the server's private authentication key by timing only 45,000
+       authentication handshakes via a network connection."
+    Verdict nguồn E1: dùng được — tóm tắt của chính bài TPM-FAIL.
+
+  Nguồn E2 — arXiv, tệp PDF (bản gốc mà đề xuất trích):
+    https://arxiv.org/pdf/1911.05673
+    HTTP   : 200 (application/pdf, 3249103 byte)
+    UTC    : 2026-12-20T02:50:40Z
+    Tệp PDF có 17 trang. Trang 10 (tiêu đề con "STMicroelectronics TPM ECDSA Key Recovery"; tiêu đề mục cha "5.1
+        Threat Model I: System-Level Adversary" nằm ở trang 9), nguyên văn:
+      "We were able to recover the ECDSA key after generating 40,000 signatures."
+      "The required 40,000 samples can be collected in about 80 minutes on this target platform."
+    Tìm trong toàn bộ văn bản đã trích từ 17 trang của tệp này: chuỗi "900" xuất hiện 0 lần, chuỗi "Minerva"
+        xuất hiện 0 lần.
+    Verdict nguồn E2: dùng được — bản gốc mà dòng trích [9] trỏ tới.
+
+  Nguồn E3 — bản đã xuất bản trên USENIX (tệp PDF):
+    https://files.usenix.org/s3fs-public/cdn/sec20-moghimi-tpm.pdf
+    HTTP   : 200 (application/pdf, 3236235 byte)
+    UTC    : 2026-12-20T02:51:39Z
+    Tệp PDF có 18 trang. Trang PDF thứ 11 (chân trang ghi 2066, tức trang 2066 của kỷ yếu), nguyên văn:
+      "We were able to recover the ECDSA key after generating 40,000 signatures."
+    Trang PDF thứ 2 có chân trang 2057 và trang PDF thứ 18 có chân trang 2073.
+    Verdict nguồn E3: dùng được.
+
+  Nguồn E4 — trang bài báo trên usenix.org:
+    https://www.usenix.org/conference/usenixsecurity20/presentation/moghimi-tpm
+    HTTP   : 200 (text/html, 36551 byte)
+    UTC    : 2026-12-20T02:50:45Z
+    Trang tải được; liên kết tới tệp PDF dùng ở nguồn E3 (nguyên văn từ thuộc tính href của trang):
+      "https://files.usenix.org/s3fs-public/cdn/sec20-moghimi-tpm.pdf"
+    Verdict nguồn E4: dùng được — xác nhận tệp PDF ở nguồn E3 là bản chính thức của hội nghị.
+
+B3. Đối chiếu từng con số
+  Báo cáo ghi các con số này như sau (nguyên văn từ docs/report/report.md):
+    "~500 / 1200 / 2100 chữ ký (mô phỏng / thư viện / smartcard)"
+    "~40 000 chữ ký; Minerva giảm còn ~900 chữ ký trên cùng bộ dữ liệu TPM-FAIL"
+    "chưa được kiểm chứng độc lập trong repo"
+
+  Số 1 — Minerva, 500 chữ ký trên dữ liệu mô phỏng.
+    Bản gốc (nguồn D1, D3 trang 281 và 297): "requiring just 500 signatures for simulated leakage data" và "The
+        improved min(N) values are 500, 1200, 900 and 2100 for the sim, sw, tpm and card datasets,
+        respectively."
+    Verdict: KHỚP. Bản gốc viết "just 500" (số tối thiểu); báo cáo viết "~500" — cùng con số, cách viết của báo
+        cáo lỏng hơn.
+  Số 2 — Minerva, 1200 chữ ký trên dữ liệu thư viện.
+    Bản gốc (nguồn D1, D3 trang 281 và 297): "1200 for real cryptographic library data"; bộ dữ liệu sw là dữ
+        liệu của thư viện libgcrypt (trang 295).
+    Verdict: KHỚP.
+  Số 3 — Minerva, 2100 chữ ký trên smartcard.
+    Bản gốc (nguồn D1, D3 trang 281 và 297): "2100 for smartcard data"; bộ dữ liệu card là thẻ Athena IDProtect
+        (trang 295).
+    Verdict: KHỚP.
+  Số 4 — TPM-FAIL, khoảng 40 000 chữ ký.
+    Bản gốc (nguồn E2 trang 10 và E3 trang 2066): "We were able to recover the ECDSA key after generating 40,000
+        signatures." Tóm tắt arXiv (nguồn E1): "after fewer than 40,000 observations". Bài Minerva (nguồn D1):
+        "approximately 40 000".
+    Verdict: KHỚP về con số, kèm hai lưu ý từ bản gốc: (a) câu trong tóm tắt của TPM-FAIL nói "fewer than 40,000
+        observations" chứ không nói "khoảng"; (b) con số này thuộc về TPM phần cứng STMicroelectronics, còn
+        Intel fTPM là "about 1,300 observations" và tấn công từ xa là "45,000 authentication handshakes".
+  Số 5 — Minerva giảm còn khoảng 900 chữ ký trên cùng bộ dữ liệu TPM-FAIL.
+    Bản gốc (nguồn D1 và D3 trang 281): "For the TPM-FAIL dataset, we decreased the number of required
+        signatures from approximately 40 000 to mere 900." Trang 297: giá trị min(N) của bộ dữ liệu tpm là 900.
+        Trang 301: "Only 900 signatures (see Figure 9) are sufficient, though the success rate with such amount
+        of signatures is low."
+    Verdict: KHỚP về con số, nhưng LỆCH về nguồn: con số 900 không có trong arXiv 1911.05673 (tìm toàn văn 17
+        trang: 0 lần xuất hiện của "900" và của "Minerva"); nó nằm trong bài Minerva (TCHES 2020(4), ePrint
+        2020/728). Bản gốc cũng nói rõ ở 900 chữ ký tỷ lệ thành công còn thấp, và 2000 chữ ký cho tỷ lệ tốt hơn
+        hẳn.
+
+PHẦN C — BẢNG TÓM TẮT (tài liệu | nguồn đối chiếu | verdict | ghi chú)
+
+  tài liệu                  | nguồn đối chiếu                  | verdict      | ghi chú
+  [1] Boneh–Venkatesan      | DBLP (API, .bib); IACR ePrint    | khớp         | thiếu LNCS 1109, trang 129-142, DOI
+                            |                                  |              | 10.1007/3-540-68697-5_11; không có bản
+                            |                                  |              | ePrint
+  [2] Howgrave-Graham–Smart | DBLP (API, .bib, trang); IACR    | khớp         | thiếu tập 23, số 3, trang 283-290;
+                            |                                  |              | DBLP ghi "DOI: —"; không có bản ePrint
+  [9] TPM-FAIL              | DBLP (API, .bib, trang); arXiv;  | lệch (thiếu) | thiếu 4 tác giả và trang 2057-2073;
+                            | USENIX                           |              | tên bài, hội nghị, năm, URL arXiv khớp
+  Minerva 500/1200/2100     | ePrint 2020/728; TCHES 2020(4)   | khớp         | đúng thứ tự mô phỏng / thư viện /
+                            |                                  |              | smartcard (trang 281, 295, 297)
+  TPM-FAIL 40 000           | arXiv 1911.05673; USENIX 2020    | khớp         | bản gốc: "40,000 signatures"; tóm tắt:
+                            |                                  |              | "fewer than 40,000 observations"
+  Minerva 900               | Minerva (TCHES 2020(4); ePrint)  | khớp         | không có trong arXiv 1911.05673; ở 900
+                            |                                  |              | chữ ký tỷ lệ thành công thấp
+
+Không xác minh được: tệp PDF của ePrint 2020/728 (HTTP 403); tệp PDF trên crocs.fi.muni.cz (trả về trang wiki);
+    DOI của [2]; bản in của [1] và [2]; con số 900 trong arXiv 1911.05673; phần chữ nằm trong hình vẽ của tệp
+    PDF Minerva.
+
+PHẦN D — NHỮNG GÌ KHÔNG XÁC MINH ĐƯỢC
+  1. Tệp PDF của ePrint 2020/728: không truy xuất được (HTTP 403, trang thử thách). Đã thay bằng tệp PDF chính
+      thức trên TCHES và trang tóm tắt của ePrint.
+  2. Không có bản ePrint nào cho [1], [2] và [9] trên eprint.iacr.org (tìm kiếm trả về "No results" cho [1]; 23
+      kết quả không chứa bài của [2]; 2 kết quả không chứa bài của [9]), nên IACR không xác nhận được gì thêm
+      cho ba tài liệu này.
+  3. DOI của [2]: không xác minh được — DBLP ghi "DOI: —" và "access: unavailable"; không tải trang của nhà xuất
+      bản, nên không kiểm tra được trang 283-290 trên bản in.
+  4. Bản in của [1] (LNCS 1109, trang 129-142): không tải trang của nhà xuất bản; số tập, số trang và DOI lấy từ
+      DBLP.
+  5. Bản PDF của Minerva trên crocs.fi.muni.cz: không truy xuất được — URL .pdf trả về trang wiki (HTTP 200,
+      text/html), không phải PDF.
+  6. Con số 900 trong arXiv 1911.05673: không xác minh được, vì bản arXiv không chứa chuỗi "900"; con số chỉ xác
+      minh được từ bài Minerva.
+  7. Ngoài các câu đã trích, không đối chiếu phần còn lại của bản đề xuất và của báo cáo (ví dụ bảng 8.1 của bản
+      đề xuất, các con số của PuTTY, LadderLeak và các bài CTF): chúng nằm ngoài phạm vi lần đối chiếu này.
+  8. Phần nội dung nằm trong hình vẽ của tệp PDF Minerva có thể thiếu trong văn bản đã trích (pypdf bỏ qua nội
+      dung form XObject sau 5000 lần gọi).
+
+Ghi chú cuối: tệp này là tệp duy nhất được tạo trong repo cho lần đối chiếu này; mọi phản hồi thô nằm ở
+    /tmp/opencode/w13-d/ và không được commit.

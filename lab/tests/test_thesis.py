@@ -47,14 +47,40 @@ def test_thesis_marks_author_prose(monkeypatch):
     ten chapters are all written, and a test that only asserts it is absent stays green on a generator
     that never emits it at all. Chapter 4 is the one whose body is emitted in two parts (the `4.0`
     explainer before the head-of-chapter tables, the rest after them), so it is the chapter dropped here.
+
+    The split itself is pinned at the end of this test: the `### N.0` explainer has to precede the
+    `N.0.1` table in both split chapters, and a body opening with a bare `### 4.0` line (no title after
+    the number) has to be cut there. Those assertions live here rather than in a test of their own because
+    `thesis._guard_tests` counts `^def test_` in this file and prints that number into the report — a new
+    top-level test would change `build_thesis(ROOT)`'s own output.
     """
-    assert _AUTHOR not in build_thesis(ROOT), "mọi chương đã có văn xuôi: marker dự phòng không được lọt vào báo cáo"
+    full = build_thesis(ROOT)
+    assert _AUTHOR not in full, "mọi chương đã có văn xuôi: marker dự phòng không được lọt vào báo cáo"
 
     real = thesis._load_prose
     monkeypatch.setattr(thesis, "_load_prose", lambda root: {k: v for k, v in real(root).items() if k != 4})
     md = build_thesis(ROOT)
     assert md.count(_AUTHOR) == 1, "marker dự phòng phải xuất hiện đúng một lần"
     assert _AUTHOR in md.splitlines(), "marker dự phòng phải nằm trên một dòng riêng"
+
+    # 13B-14 — the explainer comes before the tables it explains, in both chapters that are split in two.
+    # (`full`, not `md`: the patched loader above drops chapter 4's prose on purpose.)
+    for n in (4, 6):
+        chapter = full.split(f"\n## {n}. ", 1)[1].split(f"\n## {n + 1}. ", 1)[0]
+        head = re.search(rf"^### {n}\.0(?![.\d])", chapter, re.M)
+        table = re.search(rf"^### {n}\.0\.1 ", chapter, re.M)
+        assert head, f"chương {n}: không có mục ### {n}.0"
+        assert table, f"chương {n}: không có bảng ### {n}.0.1"
+        assert head.start() < table.start(), f"chương {n}: bảng {n}.0.1 đứng trước mục {n}.0 giải thích nó"
+
+    # … and the cut itself: a body opening with a bare `### 4.0` line used to need a space after the
+    # number, so it came back whole and the tables were emitted in front of the explainer they belong to.
+    from lab.reporting.thesis import _split_head
+
+    head, rest = _split_head("### 4.0\n\nGiải thích.\n\n### 4.1 Track D\n\nPhần còn lại.\n")
+    assert head == "### 4.0\n\nGiải thích.\n" and rest.startswith("### 4.1 Track D")
+    # a body opening with a SUB-section is not cut at it: `4.0.1` is a table number, never the explainer
+    assert _split_head("### 4.0.1 Bảng\n\nx\n\n### 4.1 Track D\n")[0] == ""
 
 
 def test_thesis_no_secret(tmp_path):

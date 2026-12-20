@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Card, Icon, type IconName } from "../ui.js";
 import type { View } from "../overview/Overview.js";
 import { DEMO_STEPS, currentStep, doneCount, isDone, type DemoState, type DemoStep } from "./demoScenario.js";
@@ -14,13 +14,16 @@ export interface DemoGuideProps {
 
 const ICON: IconName = "play";
 
+/** Everything Tab can land on inside the drawer: the trap keeps the keyboard in the dialog. */
+const FOCUSABLE = "a[href], button:not(:disabled), input, select, textarea, [tabindex]:not([tabindex='-1'])";
+
 /** The topbar entry point: one button with the live progress "n/m". */
-export function DemoGuideButton({ state, onOpen }: { state: DemoState; onOpen: () => void }) {
+export function DemoGuideButton({ state, onOpen, open = false }: { state: DemoState; onOpen: () => void; open?: boolean }) {
   const done = doneCount(state);
   const total = DEMO_STEPS.length;
   return (
     <button type="button" className={`btn btn-sm${done === total ? " demo-done" : ""}`} onClick={onOpen}
-            aria-haspopup="dialog" aria-expanded={false} data-testid="demo-open" title="Kịch bản demo có sẵn: làm gì, nói gì, xem ở đâu">
+            aria-haspopup="dialog" aria-expanded={open} aria-controls="demo-drawer" data-testid="demo-open" title="Kịch bản demo có sẵn: làm gì, nói gì, xem ở đâu">
       <Icon name={ICON} size={14} /> Kịch bản demo <span className="mono" data-testid="demo-progress">{done}/{total}</span>
     </button>
   );
@@ -30,6 +33,8 @@ export function DemoGuideButton({ state, onOpen }: { state: DemoState; onOpen: (
  *  observed it, and "presented" when the presenter says they already showed it. */
 export function DemoGuide({ state, open, onClose, onNavigate, onMarkDone, onRestart }: DemoGuideProps) {
   const [active, setActive] = useState(0);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const navigating = useRef(false);
   const done = doneCount(state);
   const total = DEMO_STEPS.length;
 
@@ -39,11 +44,31 @@ export function DemoGuide({ state, open, onClose, onNavigate, onMarkDone, onRest
     setActive(index === -1 ? DEMO_STEPS.length - 1 : index);
   }, [open]); // eslint-disable-line react-hooks/exhaustive-deps -- only when the drawer opens
 
+  // A modal dialog owns the keyboard: focus moves into it, Tab cycles inside it, Escape closes it, and closing
+  // hands the focus back to whatever opened it — unless the drawer navigated away, then the page does.
   useEffect(() => {
     if (!open) return;
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    navigating.current = false;
+    const root = rootRef.current;
+    const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const focusables = () => Array.from(root?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? []);
+    focusables()[0]?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") { onClose(); return; }
+      if (e.key !== "Tab") return;
+      const list = focusables();
+      if (list.length === 0) return;
+      const first = list[0];
+      const last = list[list.length - 1];
+      const active = document.activeElement;
+      if (e.shiftKey && (active === first || !root?.contains(active))) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && (active === last || !root?.contains(active))) { e.preventDefault(); first.focus(); }
+    };
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      if (!navigating.current && previous?.isConnected) previous.focus();
+    };
   }, [open, onClose]);
 
   if (!open) return null;
@@ -53,7 +78,7 @@ export function DemoGuide({ state, open, onClose, onNavigate, onMarkDone, onRest
   const next = DEMO_STEPS.slice(active + 1).find((s) => !isDone(state, s)) ?? null;
 
   return (
-    <div className="drawer-root" role="dialog" aria-modal="true" aria-label="Kịch bản demo" data-testid="demo-drawer">
+    <div className="drawer-root" id="demo-drawer" ref={rootRef} role="dialog" aria-modal="true" aria-label="Kịch bản demo" data-testid="demo-drawer">
       <div className="drawer-overlay" onClick={onClose} />
       <aside className="drawer">
         <header className="drawer-head">
@@ -93,7 +118,7 @@ export function DemoGuide({ state, open, onClose, onNavigate, onMarkDone, onRest
             <p className="small"><b>Làm gì:</b> {step.line}</p>
             <p className="muted small"><b>Nhìn ở đâu:</b> {step.hint}</p>
             <div className="row" style={{ marginTop: ".7rem" }}>
-              <button type="button" className="btn btn-primary btn-sm" onClick={() => { onNavigate(step.view); onClose(); }}>
+              <button type="button" className="btn btn-primary btn-sm" onClick={() => { navigating.current = true; onNavigate(step.view); onClose(); }}>
                 <Icon name="arrow" size={14} /> Đến trang
               </button>
               {!isDone(state, step) && (

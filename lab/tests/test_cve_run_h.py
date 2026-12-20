@@ -81,8 +81,10 @@ def test_generated_from_names_the_source_the_run_really_used(tmp_path, monkeypat
     from lab.cve import run_h
     from lab.cve.catalog import CATALOG
 
-    written: list[Path] = []
-    monkeypatch.setattr(run_h, "write_registry", lambda root: written.append(Path(root)))
+    written: list[tuple[Path, Path, Path]] = []
+    monkeypatch.setattr(run_h, "write_registry",
+                        lambda root, out=None, corpus_root=None: written.append(
+                            (Path(root), Path(out), Path(corpus_root))))
 
     committed = tmp_path / "data" / "public-corpus" / "D7"
     committed.mkdir(parents=True)
@@ -95,7 +97,8 @@ def test_generated_from_names_the_source_the_run_really_used(tmp_path, monkeypat
     assert run_h.run(True, out, root=tmp_path, attempts=_fake_attempts())["generated_from"] == "captured"
     monkeypatch.setattr(run_h, "_live_attempts", lambda root: _fake_attempts())
     assert run_h.run(True, out, root=tmp_path)["generated_from"] == "live"
-    assert written == [tmp_path, tmp_path, tmp_path], "the registry is rebuilt from the run's own root"
+    assert written == [(tmp_path, out / "registry.json", out)] * 3, \
+        "the registry is written beside the dossiers and describes the tree the run wrote into"
 
     # the documented-only CVE comes from the module, so a captured file cannot rewrite its reason
     run_h.run(False, out, root=tmp_path, attempts={"CVE-2019-9155": {"tier": "literature_only",
@@ -110,6 +113,71 @@ def test_generated_from_names_the_source_the_run_really_used(tmp_path, monkeypat
     (committed / "CVE-2015-7940.json").unlink()
     with pytest.raises(SystemExit, match="committed dossier missing"):
         run_h.run(False, out, root=tmp_path)
+
+
+def test_committed_dossier_without_an_attempt_is_refused(tmp_path, monkeypatch):
+    """A dossier file that exists but carries no `attempt` stops the run, exactly like a missing file.
+
+    12-B MAJOR-2 refused to synthesise `literature_only` when the FILE was missing; the same silent
+    downgrade was left behind one line lower, for a file that is there without the key, so a truncated or
+    half-written dossier quietly became a `literature_only` dossier nobody had measured.
+    """
+    from lab.cve import run_h
+    from lab.cve.catalog import CATALOG
+
+    monkeypatch.setattr(run_h, "write_registry", lambda *a, **k: None)
+    committed = tmp_path / "data" / "public-corpus" / "D7"
+    committed.mkdir(parents=True)
+    for meta in CATALOG:
+        (committed / f"{meta.cve}.json").write_text(json.dumps({"attempt": {"tier": "literature_only"}}))
+    broken = committed / "CVE-2016-9121.json"
+    broken.write_text(json.dumps({"cve": "CVE-2016-9121"}))
+    out = tmp_path / "out"
+
+    with pytest.raises(SystemExit) as excinfo:
+        run_h.run(False, out, root=tmp_path)
+    assert "attempt" in str(excinfo.value) and str(broken) in str(excinfo.value), \
+        "the message must name the key and the file"
+    assert not list((out / "D7").glob("*.json")), "nothing may be written from a dossier that has no attempt"
+
+    # the seven committed dossiers all carry the key, so this refusal cannot fire on the real corpus
+    for meta in CATALOG:
+        assert "attempt" in json.loads((ROOT / "data" / "public-corpus" / "D7" / f"{meta.cve}.json").read_text())
+
+
+def test_registry_describes_the_tree_the_run_wrote_into(tmp_path):
+    """The registry lands in `out` and hashes the files that sit next to it — never the repository's.
+
+    `run()` used to call `write_registry(root)`, so the registry was always rebuilt from
+    `root/data/public-corpus` and written there even when `--out` pointed somewhere else: the dossiers the
+    run had just written were not the ones the registry described, and a run that wrote nowhere near the
+    repo still rewrote the committed registry.
+    """
+    import hashlib
+
+    from lab.common.schemas import validate
+    from lab.cve import run_h
+
+    repo_registry = ROOT / "data" / "public-corpus" / "registry.json"
+    before = repo_registry.read_bytes()
+    out = tmp_path / "out"
+
+    run_h.run(False, out)  # default root: the committed dossiers are read, only `out` is written
+
+    assert repo_registry.read_bytes() == before, "the committed registry must not be rewritten"
+    registry = json.loads((out / "registry.json").read_text())
+    assert validate("corpus-registry", registry) == []
+    d7 = next(e for e in registry["entries"] if e["id"] == "D7")
+    assert len(d7["artifacts"]) == 8, "seven dossiers plus summary.json, all written by this run"
+    for art in d7["artifacts"]:
+        p = out / art["relative_path"]  # named inside the tree this registry describes
+        assert p.is_file(), art["relative_path"]
+        assert art["sha256"] == hashlib.sha256(p.read_bytes()).hexdigest(), art["relative_path"]
+        assert art["size"] == p.stat().st_size, art["relative_path"]
+    # a corpus this run did not write is not claimed either: the tree holds D7 and nothing else
+    assert [a for e in registry["entries"] if e["id"] != "D7" for a in e["artifacts"]] == []
+    # the repository's own registry still describes the repository, byte for byte
+    assert json.loads(before)["entries"] != registry["entries"]
 
 
 def test_blocked_on_attempt_error():

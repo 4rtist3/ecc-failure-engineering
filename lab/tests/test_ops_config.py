@@ -1035,3 +1035,32 @@ def test_image_pin_contract_is_in_the_makefile_and_the_pin_file_stays_generated(
     assert "$(MAKE) --no-print-directory verify-images" in mk, "lab-up must run verify-images itself"
     ignored = {line.strip() for line in (ROOT / ".gitignore").read_text().splitlines()}
     assert "runtime/" in ignored, "runtime/ must stay gitignored — the pin file is generated, never committed"
+
+
+def test_makefile_exposes_7_11_contract():
+    """P§7.11: sáu lệnh vận hành mà bản đề xuất nêu tên phải là target thật của Makefile, có công thức.
+
+    `docs/spec/README.md` trích đúng tên test này làm bằng chứng cho hàng 7.11, nên trích dẫn ấy chỉ còn đúng
+    khi test này tồn tại và chính nó kiểm danh sách target (một tên target biến mất hoặc chỉ còn là khai báo
+    rỗng sẽ làm hàng 7.11 đỏ).
+    """
+    mk = (ROOT / "Makefile").read_text()
+    required = ["lab-up", "seed-demo", "smoke", "run-track", "report", "reset-demo"]
+    blocks: dict[str, list[str]] = {}
+    current: list[str] | None = None
+    for line in mk.splitlines():
+        m = re.match(r"^([A-Za-z0-9][A-Za-z0-9._-]*):(?!=)", line)
+        if m:
+            current = blocks.setdefault(m.group(1), [])
+            continue
+        if current is None:
+            continue
+        if line.startswith("\t"):
+            current.append(line)
+        elif line.strip() and not line.startswith("#"):
+            current = None  # a new non-recipe line ends the block
+    for name in required:
+        assert name in blocks, f"Makefile thiếu target {name}"
+        assert [line for line in blocks[name] if line.strip()], f"target {name} không có công thức (recipe)"
+    phony = mk.splitlines()[0]
+    assert all(name in phony for name in required), "cả sáu target phải nằm trong .PHONY"

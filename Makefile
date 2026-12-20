@@ -1,4 +1,4 @@
-.PHONY: images image-lab image-foundry image-backend image-edge image-openssl images-ensure track-f-openssl sol-libs test test-py-c test-sol-c test-ts-c test-host doctor test-ts test-py test-sol test-slow test-m4 test-m5 test-m6 test-dapp test-m7 test-m8 test-m9 test-eplus test-dapp-e2e test-all chain-down chain-reset test-chain db-up db-down test-backend test-backend-smoke chain-up seed-secrets compose-env print-compose lab-config lab-up lab-down lab-logs verify-images seed-demo smoke lab-switch cycle run-track report reset-demo dashboard corpus-d2-perf
+.PHONY: images image-lab image-foundry image-backend image-edge image-openssl images-ensure track-f-openssl sol-libs test test-py-c test-sol-c test-ts-c test-host doctor test-ts test-py test-sol test-slow test-m4 test-m5 test-m6 test-dapp test-m7 test-m8 test-m9 test-eplus test-dapp-e2e test-all chain-down chain-reset test-chain db-up db-down test-backend test-backend-smoke chain-up seed-secrets compose-env print-compose lab-config lab-up lab-down lab-logs verify-images seed-demo smoke lab-switch cycle run-track report reset-demo dashboard corpus-d2-perf guard-mutation reference-probes
 
 doctor:
 	@bash scripts/doctor/doctor.sh
@@ -284,3 +284,19 @@ reset-demo: compose-env
 # Dashboard read-only + bundle bằng chứng cho tab "Kết quả lab" của DApp (apps/dapp/public/lab/).
 dashboard:
 	$(LAB_PY) -m lab.reporting.dashboard --bundle apps/dapp/public/lab
+
+# ---- Hai công cụ tự kiểm không nằm trong CI -------------------------------------
+# `testpaths = ["lab/tests"]` không gom hai script thuần này, và hai bước pytest của CI chỉ nhắm
+# `lab/tests` (+ `tests/integration`), nên không bước nào chạy chúng. Hai target dưới đây chạy lại đúng
+# dạng lệnh mà tệp log kiểm chứng của cây đã ghi ở mục 10 và mục 11: bộ canh thử đột biến áp từng mutation
+# một dòng lên guard rồi khôi phục, còn ba probe của bảng tham khảo phá từng claim rồi khôi phục văn xuôi
+# từng byte. Cả hai ĐỔI cây làm việc trong khi chạy và tự khôi phục, nên chúng ở đây mà không ở trong CI.
+# `--workdir` nằm ngoài repo và đổi được bằng `GUARD_WORKDIR` (mặc định `/tmp/ecclab-guard`), vì máy nào
+# cũng có `/tmp` nhưng không máy nào có sẵn `/tmp/opencode` của máy đo.
+GUARD_WORKDIR ?= /tmp/ecclab-guard
+
+guard-mutation:
+	python3 scripts/tests/guard_mutation_harness.py --workdir $(GUARD_WORKDIR)/mutation
+
+reference-probes:
+	python3 scripts/tests/reference_table_probes.py --workdir $(GUARD_WORKDIR)/probes

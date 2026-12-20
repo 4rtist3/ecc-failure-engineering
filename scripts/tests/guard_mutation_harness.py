@@ -23,7 +23,9 @@ Per mutation it measures two things:
 ESCAPE is the only bad verdict: `clean` green **and** at least one declared probe green.
 `undetected-but-silent` means `clean` stayed green and every probe the mutation declares still went red —
 which includes the case where the edit only weakens a pin, and the case where the edit silently removed
-one alternative of a multi-alternative regex whose pin happens to be gone too.
+one alternative of a multi-alternative regex whose pin happens to be gone too. It is not a failure and the
+exit code stays 0, so the summary line counts it and prints its ids next to the `escapes` line: read on its
+own, `escapes: 0` would say "no rule was silenced", not "nothing got through".
 
 A run only counts as red when an assertion **of the guard itself** failed (`state()`); a red run for any other
 reason — no docker, a missing image, a collection error, a failure in another test file — is `broken`, not a
@@ -579,10 +581,11 @@ def verdict(rec, pdir="", preexisting=()):
         return "unresolved-red-baseline"
     if clean == "red":
         return "caught-by-pin"
-    # The clean run is green, so every declared probe has to have been run: a probe the engine skipped is a
-    # hole in the measurement, not a pass.
-    if [rule for rule in rec["declared"] if rule not in rec["probes"]]:
-        return "BROKEN"
+    # A green clean run means every declared probe WAS run, so there is nothing to check here: `main()`
+    # plants one probe per declared rule exactly when `clean["exit"] == 0`, which is the same condition
+    # `state()` calls green, and every other clean verdict (`broken` / `unrelated` / `red`) has already
+    # returned above. The "a probe the engine skipped is a hole in the measurement" branch that used to
+    # stand here could therefore never be reached.
     collateral = COLLATERAL.get(pdir, ())
     states = {rule: state(p, RULE_TEST[rule], collateral, preexisting) for rule, p in rec["probes"].items()}
     if any(s == "green" for s in states.values()):
@@ -717,11 +720,16 @@ def main():
         escapes = [r["id"] for r in results if r.get("verdict") == "ESCAPE"]
         broken = [r["id"] for r in results if r.get("verdict") == "BROKEN"]
         unresolved = [r["id"] for r in results if r.get("verdict") == "unresolved-red-baseline"]
+        silent = [r["id"] for r in results if r.get("verdict") == "undetected-but-silent"]
         if not finished or ran != expected:
             print(f"INCOMPLETE: {ran} of {expected} mutations ran — this run proves nothing")
             exit_code = 1
         print(f"mutations: {ran}  escapes: {len(escapes)} {escapes}  broken: {len(broken)} {broken}")
         print(f"unresolved (red baseline): {len(unresolved)} {unresolved}")
+        # `escapes: 0` alone reads as "nothing got through", which it does not say: an edit whose clean run
+        # stayed green and whose every probe still went red is `undetected-but-silent`, not an escape. It is
+        # not a failure (the exit code stays 0), so it is named here instead of being left to be inferred.
+        print(f"undetected-but-silent: {len(silent)} {silent}")
         if any(r.get("verdict") == "RED-BASELINE" for r in results):
             print("RED BASELINE: the mutations listed above were never measured — their clean run shows no "
                   "new failure and no probe was planted. Commit a tree whose guard subset is green and run "

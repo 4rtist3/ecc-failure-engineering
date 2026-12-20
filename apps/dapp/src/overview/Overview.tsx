@@ -139,21 +139,22 @@ export function Overview({ config, lab, onNavigate, onRetry, demo, onOpenDemo }:
 
         <Card title="Lỗi ECC nằm ở đâu" description="Bốn điểm gắn lỗi, mỗi điểm một parameter. Bảng bên phải là giá trị ở hai profile.">
           <div className="table-wrap">
-            <table className="table">
-              <thead><tr><th>Track</th><th>Lỗi</th><th>Control</th><th>Lỗi</th><th>Vá</th></tr></thead>
-              <tbody>
+            <table className="table cards" role="table">
+              <caption className="visually-hidden">Bốn điểm gắn lỗi: tham số, control bị tắt, giá trị ở bản lỗi và giá trị ở bản vá.</caption>
+              <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">Track</th><th scope="col" role="columnheader">Lỗi</th><th scope="col" role="columnheader">Control</th><th scope="col" role="columnheader">Lỗi</th><th scope="col" role="columnheader">Vá</th></tr></thead>
+              <tbody role="rowgroup">
                 {LOOP_TRACKS.map((t) => {
                   const i = TRACKS[t];
                   return (
-                    <tr key={t} data-testid={`overview-fault-${t}`}>
-                      <td><Badge tone="accent">Track {t}</Badge></td>
-                      <td>
+                    <tr key={t} role="row" data-testid={`overview-fault-${t}`}>
+                      <td role="cell" data-label="Track"><Badge tone="accent">Track {t}</Badge></td>
+                      <td role="cell" data-label="Lỗi">
                         <span className="mono">{i.parameter}</span>
                         <div className="muted small">{i.title}</div>
                       </td>
-                      <td className="mono">{i.control}</td>
-                      <td><Badge tone="bad" className="mono">{i.vulnerable}</Badge></td>
-                      <td><Badge tone="ok" className="mono">{i.fixed}</Badge></td>
+                      <td role="cell" data-label="Control" className="mono">{i.control}</td>
+                      <td role="cell" data-label="Lỗi"><Badge tone="bad" className="mono">{i.vulnerable}</Badge></td>
+                      <td role="cell" data-label="Vá"><Badge tone="ok" className="mono">{i.fixed}</Badge></td>
                     </tr>
                   );
                 })}

@@ -1,0 +1,33 @@
+{
+  "id": "03-sign-wars",
+  "ctf": {
+    "name": "SECCON 2021 – Sign Wars",
+    "ref": 14,
+    "writeup": "https://ctftime.org/writeup/31821 ; https://robin_jadoul.srht.site/posts/2021-12-13-seccon-signwars"
+  },
+  "technique": "Chỉ 3 chữ ký; kết hợp chữ ký để khử số hạng hash chưa biết và khôi phục bias, sau đó dùng nonce lộ để dự đoán đầu ra Mersenne Twister.",
+  "value": "Rất ít chữ ký; kết hợp lattice với dự đoán PRNG.",
+  "leak_model": "linear",
+  "generator": "lab.track_e.ctf_benchmarks._sign_linear_chain",
+  "solver": "lab.track_e.linear_nonce.recover_linear",
+  "curve": "secp256k1",
+  "parameters": {
+    "signatures": 3,
+    "A": "6364136223846793005",
+    "C": "1442695040888963407",
+    "seed": 3303
+  },
+  "fidelity": {
+    "level": "approximation",
+    "reason": "Giữ đúng 3 chữ ký, nhưng quan hệ giữa các nonce là k_{i+1} = A·k_i + C với A, C công khai thay cho dự đoán đầu ra Mersenne Twister; bước khử số hạng hash chưa biết không được tái hiện (hash công khai trong instance). Vì vậy lời giải là đại số (recover_linear), không phải lattice."
+  },
+  "expected": {
+    "outcome": "recovered",
+    "seconds": 0.035,
+    "measured_with": "python -m lab.track_e.ctf_benchmarks (image ecclab/lab)"
+  },
+  "provenance": {
+    "data": "synthetic",
+    "statement": "Dữ liệu tổng hợp sinh theo cùng cấu hình rò rỉ của writeup; không phải bằng chứng tái hiện CVE."
+  }
+}

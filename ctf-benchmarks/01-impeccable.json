@@ -1,0 +1,34 @@
+{
+  "id": "01-impeccable",
+  "ctf": {
+    "name": "DownUnderCTF 2020 – impeccable",
+    "ref": 12,
+    "writeup": "https://ctftime.org/writeup/23490"
+  },
+  "technique": "Chữ ký gần giống ECDSA, nonce lộ cả bit cao lẫn bit thấp; quy về HNP và giải bằng LLL.",
+  "value": "Bias ở cả MSB và LSB.",
+  "leak_model": "window",
+  "generator": "lab.track_e.leak_models.sign_window",
+  "solver": "lab.track_e.leak_models.recover_window",
+  "curve": "secp256k1",
+  "parameters": {
+    "signatures": 24,
+    "high_bits": 8,
+    "low_bits": 8,
+    "seed": 1201,
+    "note": "24 chữ ký × 16 bit lộ = 384 bit thông tin trên bậc 256 bit. Khi đo 30 seed: 24 chữ ký khôi phục 30/30, 16 chữ ký chỉ 10/30, nên 24 là mức có biên an toàn."
+  },
+  "fidelity": {
+    "level": "faithful",
+    "reason": "Giữ đúng cấu hình rò rỉ của mục: mỗi nonce lộ cả bit cao lẫn bit thấp (cửa sổ biết). Sơ đồ ký là ECDSA chuẩn thay cho biến thể 'gần giống ECDSA' của bài; §8.2 không nêu curve và số bit lộ nên đó là lựa chọn của lab."
+  },
+  "expected": {
+    "outcome": "recovered",
+    "seconds": 0.046,
+    "measured_with": "python -m lab.track_e.ctf_benchmarks (image ecclab/lab)"
+  },
+  "provenance": {
+    "data": "synthetic",
+    "statement": "Dữ liệu tổng hợp sinh theo cùng cấu hình rò rỉ của writeup; không phải bằng chứng tái hiện CVE."
+  }
+}

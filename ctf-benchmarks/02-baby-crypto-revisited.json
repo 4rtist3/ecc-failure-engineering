@@ -1,0 +1,34 @@
+{
+  "id": "02-baby-crypto-revisited",
+  "ctf": {
+    "name": "LINE CTF 2022 – Baby crypto revisited",
+    "ref": 13,
+    "writeup": "https://ctftime.org/writeup/32659"
+  },
+  "technique": "secp160r1, nonce 128 bit, biết 64 bit đầu của mỗi nonce; chuyển thành bias nonce chuẩn; dùng 100 chữ ký.",
+  "value": "Biết một phần nonce trên curve nhỏ.",
+  "leak_model": "msb_known",
+  "generator": "lab.track_e.ctf_benchmarks._sign_bounded_msb",
+  "solver": "lab.track_e.leak_models.recover_msb_known",
+  "curve": "secp160r1",
+  "parameters": {
+    "signatures": 100,
+    "nonce_bits": 128,
+    "known_bits": 97,
+    "seed": 2202,
+    "note": "known_bits = bitlen(n) − nonce_bits + 64 = 97: 33 bit cao bằng 0 vì nonce chỉ 128 bit trên bậc 161 bit, cộng 64 bit đầu của nonce"
+  },
+  "fidelity": {
+    "level": "faithful",
+    "reason": "Đúng như mục: secp160r1, nonce 128 bit, biết 64 bit đầu của mỗi nonce, 100 chữ ký. secp160r1 không có trong load_d1() nên được định nghĩa trong lab/track_e/ctf_benchmarks.py theo tham số chuẩn SEC 2 v2."
+  },
+  "expected": {
+    "outcome": "recovered",
+    "seconds": 1.342,
+    "measured_with": "python -m lab.track_e.ctf_benchmarks (image ecclab/lab)"
+  },
+  "provenance": {
+    "data": "synthetic",
+    "statement": "Dữ liệu tổng hợp sinh theo cùng cấu hình rò rỉ của writeup; không phải bằng chứng tái hiện CVE."
+  }
+}

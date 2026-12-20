@@ -26,6 +26,10 @@ CORPUS_LABELS: dict[str, tuple[str, str, str]] = {
 
 _VALID_LABELS = {"historical", "synthetic", "ctf-style"}
 
+#: Where the committed corpus lives inside the repository. Every path in `_ARTIFACTS` starts with it, so a
+#: registry that describes ANOTHER corpus tree can drop it and name each artifact inside that tree.
+CORPUS_DIR = "data/public-corpus"
+
 # id -> list of candidate artifact relative paths (committed files, if present)
 _ARTIFACTS: dict[str, list[str]] = {
     "D1": ["data/public-corpus/D1/curves.json"],
@@ -69,8 +73,25 @@ def _media_type(p: Path) -> str:
     return "application/octet-stream"
 
 
-def build_registry(root: Path, labels: dict[str, tuple[str, str, str]] | None = None) -> dict:
+def build_registry(root: Path, labels: dict[str, tuple[str, str, str]] | None = None,
+                   corpus_root: Path | None = None) -> dict:
+    """The registry of the corpus tree `corpus_root` describes.
+
+    `corpus_root` defaults to `<root>/data/public-corpus`, the committed corpus, so every existing call keeps
+    describing the repository: each artifact is hashed from the file `root/<relative_path>` names and is
+    itself named repo-relative (`data/public-corpus/D7/<cve>.json`), which is what the consumers of the
+    committed registry resolve against `root`.
+
+    A run that wrote its dossiers into another tree (`lab.cve.run_h` with `--out`) passes that tree instead.
+    The hashes then come from the files THAT tree holds, and each artifact is named relative to it
+    (`D7/<cve>.json`), because a registry written beside a fresh output describes that output — never the
+    repository's committed corpus, which a `--out` elsewhere must not describe and must not overwrite.
+    """
     labels = labels if labels is not None else CORPUS_LABELS
+    corpus_root = Path(corpus_root) if corpus_root is not None else Path(root) / CORPUS_DIR
+    # The repository's own corpus keeps the repo-relative spelling; any other tree is named from its own
+    # root, so a reader of that registry finds the very file its hash was taken from.
+    in_repo = corpus_root.resolve() == (Path(root) / CORPUS_DIR).resolve()
     entries = []
     for cid in sorted(labels):
         label, source_type, description = labels[cid]
@@ -78,13 +99,14 @@ def build_registry(root: Path, labels: dict[str, tuple[str, str, str]] | None = 
             raise ValueError(f"invalid corpus label for {cid}: {label!r} (allowed {_VALID_LABELS})")
         artifacts = []
         for rel in _ARTIFACTS.get(cid, []):
-            p = root / rel
+            inside = rel[len(CORPUS_DIR) + 1:] if rel.startswith(CORPUS_DIR + "/") else rel
+            p = corpus_root / inside
             if not p.exists():
                 continue
             artifacts.append(
                 {
                     "artifact_id": f"{cid}-{p.stem}"[:128],
-                    "relative_path": rel,
+                    "relative_path": rel if in_repo else inside,
                     "sha256": sha256_file(p),
                     "size": p.stat().st_size,
                     "media_type": _media_type(p),
@@ -105,10 +127,15 @@ def build_registry(root: Path, labels: dict[str, tuple[str, str, str]] | None = 
     }
 
 
-def write_registry(root: Path, out: Path | None = None) -> Path:
+def write_registry(root: Path, out: Path | None = None, corpus_root: Path | None = None) -> Path:
+    """Write the registry to `out` (default `<root>/data/public-corpus/registry.json`) and return it.
+
+    `corpus_root` is handed to `build_registry`: it names the corpus tree the registry describes and
+    defaults to the repository's own committed corpus, so every existing call writes exactly what it did.
+    """
     out = out if out is not None else root / "data/public-corpus/registry.json"
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(json.dumps(build_registry(root), indent=2, ensure_ascii=False) + "\n")
+    out.write_text(json.dumps(build_registry(root, corpus_root=corpus_root), indent=2, ensure_ascii=False) + "\n")
     return out
 
 

@@ -76,7 +76,12 @@ def _load_prose(root: Path) -> dict[int, str]:
     return prose
 
 
-_HEAD_SECTION = re.compile(r"### \d+\.0 ")
+#: The `### N.0` heading a chapter's prose opens with. The number must END there: a body opening with
+#: `### 4.0.1` is a sub-section, never the explainer, so the lookahead refuses a `.`/`0` after it. The
+#: heading may be followed by its title (a space) or by nothing at all — a bare `### 4.0` line used to
+#: fail the match, which returned the whole body and put the head-of-chapter tables back in FRONT of the
+#: explainer they belong to.
+_HEAD_SECTION = re.compile(r"### \d+\.0(?=[ \t]|\n|$)")
 
 
 def _split_head(text: str) -> tuple[str, str]:
@@ -510,8 +515,9 @@ def _milestones_table() -> str:
             "Số ở cột 3 **trích từ bản đề xuất** `docs/spec/Proposal_Master_Topic14_ECC_Format_v2.docx` (mục “Bối cảnh "
             "học thuật” của Track F, mục 5.1.4 và bảng 8.1); bản đề bài `docs/spec/Topic_14_..._Revised.docx` "
             "**không** có các con số này. Chính bản đề xuất ghi ở phần “Ghi chú về nguồn” rằng số liệu Minerva và "
-            "TPM-FAIL lấy từ bản tóm tắt tìm kiếm và cần đối chiếu với bản gốc, nên chúng chưa được kiểm chứng độc "
-            "lập trong repo. Cột 4–5 nói rõ đồ án này có gì để so và không so được gì.\n\n"
+            "TPM-FAIL lấy từ bản tóm tắt tìm kiếm và cần đối chiếu với bản gốc; việc đối chiếu ấy đã làm ngày "
+            "20/12/2026 và ghi ở mục 10.8 (cả ba con số khớp bản gốc, riêng con số 900 nằm trong bài Minerva chứ "
+            "không nằm trong bản arXiv của TPM-FAIL). Cột 4–5 nói rõ đồ án này có gì để so và không so được gì.\n\n"
             "| mốc công bố | loại rò rỉ | số lượng đã công bố | trong đồ án này | có so sánh được không |\n"
             "|---|---|---|---|---|\n" + rows)
 
@@ -527,6 +533,7 @@ def _figures_markdown(fig_dir: Path) -> str:
         "architecture-zones.png": "Kiến trúc hệ thống — phân vùng (zones)",
         "system-topology.png": "Topology triển khai (compose profiles)",
         "transaction-flow.png": "Luồng lệnh swap: edge → API → chain",
+        "model-overview.png": "Mô hình tổng quát đồ án — chín bước × bốn track tấn công, W_eff và vòng lặp bằng chứng",
     }
     if not fig_dir.exists():
         return ""
@@ -534,6 +541,17 @@ def _figures_markdown(fig_dir: Path) -> str:
     for p in sorted(fig_dir.glob("*.png")):
         parts.append(f"![{captions.get(p.name, p.stem)}](figures/{p.name})\n\n*{captions.get(p.name, p.stem)}*\n")
     return "\n".join(parts)
+
+
+def _ablation_table(root: Path) -> str:
+    """The Track E ablation table, rendered from the committed result file — never typed by hand.
+
+    `lab.track_e.ablation` imports `fpylll` lazily (only the functions that run an attack need it), so this
+    call works on a host without the C toolchain; a missing result file is a hard error, never an empty table.
+    """
+    from lab.track_e.ablation import ablation_table
+
+    return ablation_table(root / "docs" / "experiments" / "data" / "track-e-ablation-2026-12-20.json")
 
 
 def _cve_count(d7: Path) -> int:
@@ -574,8 +592,9 @@ def build_thesis(root: Path) -> str:
            "để tác giả hoàn thiện. Mọi số liệu truy được tới `evidence/` và `data/public-corpus/`; không chứa "
            "private key. Báo cáo dài **{{REPORT_WORDS}} từ** (đếm bằng `len(md.split())`, cùng cách đếm mà "
            "`docs/report/README.md` ghi); số trang phụ thuộc định dạng nộp nên "
-           "báo cáo không tự nhận một con số trang — cách quy đổi và số đo hiện hành ghi ở `docs/report/README.md`, "
-           "và repo chưa xuất PDF cho `report.md` (chỉ `security-architecture.md` có đường xuất `.docx`/`.pdf`).\n"]
+           "báo cáo không tự nhận một con số trang — cách quy đổi và **số trang đo được** ghi ở `docs/report/README.md`, "
+           "còn `scripts/docs/export_report.py` xuất chính `report.md` ra `.docx`/`.pdf` và đo số trang thật của PDF "
+           "(log đo ở `docs/report/verification/report-export-2026-12-20.txt`).\n"]
 
     out.append(f"\n## 1. {CHAPTERS[0]}\n\nBối cảnh, mục tiêu, phạm vi (sàn swap EVM cục bộ + lab ECC 4 track + {n_cve} CVE).\n")
     out.append(body(1))
@@ -667,6 +686,7 @@ def build_thesis(root: Path) -> str:
         "{{N_BLOCKED}}": str(csum.get("blocked", 0)),
         "{{PENDING_TABLE}}": _pending_table(prose),
         "{{TRACK_D_Q_SWEEP}}": _track_d_q_sweep(root),
+        "{{ABLATION_TABLE}}": _ablation_table(root),
         "{{P256_CRT_TABLE}}": _p256_crt_table(root),
         "{{LATTICE_PROFILE_TABLE}}": _lattice_profile_table(root),
         "{{GUARD_TESTS}}": _guard_tests(root),

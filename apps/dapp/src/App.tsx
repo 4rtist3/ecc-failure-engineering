@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { useAccount, useBalance, useConnect, useDisconnect, useReadContract } from "wagmi";
 import { BACKEND_URL, LAB_RUNS_URL, labChain } from "./chain.js";
 import { erc20Abi } from "./abis.js";
@@ -21,10 +21,11 @@ import { PoolTrades } from "./market/PoolTrades.js";
 import { fmtPrice, usePair } from "./market/pair.js";
 import { LabResults } from "./lab/LabResults.js";
 import { useLabBundle } from "./lab/useLabBundle.js";
-import { Card, Dot, Icon, type IconName } from "./ui.js";
+import { Card, Dot, Icon, Skeleton, Spinner, type IconName } from "./ui.js";
 import { Overview, type ConfigState, type View } from "./overview/Overview.js";
 import { DemoGuide, DemoGuideButton } from "./demo/DemoGuide.js";
 import { INITIAL_DEMO, evidenceFlags, markDone, type DemoState } from "./demo/demoScenario.js";
+import { ThemeToggle } from "./theme/ThemeToggle.js";
 
 export const VIEWS: { id: View; label: string; hint: string; icon: IconName }[] = [
   { id: "overview", label: "Tổng quan", hint: "Vòng lặp đề bài, kiến trúc, hướng dẫn", icon: "home" },
@@ -50,6 +51,9 @@ export function App() {
   const [demoOpen, setDemoOpen] = useState(false);
   const [demo, setDemo] = useState<DemoState>(INITIAL_DEMO);
   const lab = useLabBundle(LAB_RUNS_URL);
+  const navRef = useRef<HTMLElement>(null);
+  const mainRef = useRef<HTMLElement>(null);
+  const firstView = useRef(true);
 
   const cfg = config.kind === "ready" ? config.config : null;
   const tokenAAddress = cfg?.tokenA.address;
@@ -103,6 +107,30 @@ export function App() {
   const closeDemo = useCallback(() => setDemoOpen(false), []);
   const onMarkDone = useCallback((id: string) => setDemo((d) => markDone(d, id)), []);
 
+  // Switching views must never drop the keyboard focus. The nav keeps it (it stays mounted); whatever else
+  // triggered the switch — an in-page shortcut, a button inside the demo drawer — is gone from the DOM, so the
+  // main region takes it and the next Tab starts inside the new view.
+  useEffect(() => {
+    if (firstView.current) { firstView.current = false; return; }
+    const active = document.activeElement;
+    if (!active || active === document.body || !navRef.current?.contains(active)) mainRef.current?.focus();
+  }, [view]);
+
+  /** Arrow keys walk the view buttons (Home/End jump to the ends); Tab still reaches every one of them. */
+  const onNavKey = (e: KeyboardEvent<HTMLElement>) => {
+    if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) return;
+    const items = Array.from(navRef.current?.querySelectorAll<HTMLButtonElement>("button.nav-item") ?? []);
+    if (items.length === 0) return;
+    const at = items.indexOf(document.activeElement as HTMLButtonElement);
+    const next = e.key === "Home" ? 0
+      : e.key === "End" ? items.length - 1
+      : e.key === "ArrowRight" ? (at < 0 ? 0 : (at + 1) % items.length)
+      : (at <= 0 ? items.length - 1 : at - 1);
+    e.preventDefault();
+    items[next]?.focus();
+  };
+  const currentView = VIEWS.find((v) => v.id === view);
+
   // M07: the gate reads the WALLET's chain (useAccount), never the config's last-used chain, and it must match
   // both the chain the app supports and the chain the backend config serves (the domain is signed with cfg.chainId).
   const wrongNetwork = isConnected && (chainId !== labChain.id || (cfg !== null && chainId !== cfg.chainId));
@@ -112,6 +140,7 @@ export function App() {
 
   return (
     <div className="shell">
+      <a className="skip-link" href="#main">Bỏ qua điều hướng, tới nội dung chính</a>
       <header className="topnav">
         <div className="brand">
           <span className="brand-mark" aria-hidden="true"><Icon name="zap" size={20} /></span>
@@ -120,7 +149,7 @@ export function App() {
             <p>Topic 14 · lab mật mã ứng dụng</p>
           </div>
         </div>
-        <nav className="nav" aria-label="chế độ xem">
+        <nav className="nav" aria-label="chế độ xem" ref={navRef} onKeyDown={onNavKey}>
           {VIEWS.map((v) => (
             <button type="button" key={v.id} className={`nav-item${view === v.id ? " active" : ""}`} title={v.hint}
                     aria-current={view === v.id ? "page" : undefined} onClick={() => setView(v.id)}>
@@ -131,7 +160,8 @@ export function App() {
           ))}
         </nav>
         <div className="nav-right">
-          <DemoGuideButton state={demo} onOpen={() => setDemoOpen(true)} />
+          <ThemeToggle />
+          <DemoGuideButton state={demo} open={demoOpen} onOpen={() => setDemoOpen(true)} />
           <ConnectPanel
             compact address={address} chainId={isConnected ? chainId : undefined} expectedChainId={labChain.id}
             balance={eth.data ? eth.data.formatted : undefined}
@@ -143,23 +173,37 @@ export function App() {
       <TickerBar cfg={cfg} backendDot={backendDot} profile={cfg?.profile} />
 
       <div className="body">
-        <main className="main">
+        <main className="main" id="main" ref={mainRef} tabIndex={-1} aria-label="nội dung chính">
+          {/* One polite live region for the whole shell: the view switch is announced here, so a screen reader
+              user knows the page changed without having to go looking for it. */}
+          <p className="visually-hidden" role="status" aria-live="polite" data-testid="view-live">
+            {currentView ? `Đang xem: ${currentView.label}. ${currentView.hint}.` : ""}
+          </p>
           {view === "overview" && (
             <Overview config={config} lab={lab} onNavigate={navigate} onRetry={retry} demo={demo} onOpenDemo={() => setDemoOpen(true)} />
           )}
 
           {config.kind === "error" && view !== "overview" && (
             <section className="card" aria-label="config-error-card">
-              <h2>Chưa kết nối được backend</h2>
+              <h2><Icon name="alert" size={16} /> Chưa kết nối được backend</h2>
               <p className="alert" role="alert" data-testid="config-error">{config.message}</p>
-              <p className="muted">Chạy backend ở <code className="mono">{BACKEND_URL}</code> (xem scripts/backend/smoke.sh), rồi thử lại.</p>
-              <button type="button" className="btn" onClick={retry}>Thử lại</button>
+              <p className="muted">Chạy backend ở <code className="mono">{BACKEND_URL}</code> (xem scripts/backend/smoke.sh), rồi thử lại. Trang Tổng quan và tab Kết quả lab đọc dữ liệu tĩnh nên không cần backend.</p>
+              <button type="button" className="btn" onClick={retry}><Icon name="refresh" size={14} /> Thử lại</button>
             </section>
           )}
           {wrongNetwork && view !== "overview" && (
             <p className="alert" role="alert" data-testid="wrong-network">Ví đang ở chain {chainId}. Chuyển sang chain {labChain.id} để ký lệnh.</p>
           )}
-          {config.kind === "loading" && view !== "overview" && <p className="muted" data-testid="config-loading">Đang kết nối backend…</p>}
+          {config.kind === "loading" && view !== "overview" && (
+            <Card testid="config-loading">
+              <div className="stack" style={{ gap: ".6rem" }}>
+                <Spinner label="Đang kết nối backend" />
+                <Skeleton w="40%" />
+                <Skeleton />
+                <Skeleton w="70%" />
+              </div>
+            </Card>
+          )}
 
           {view === "swap" && (
             <section className="stack" aria-label="swap-view">

@@ -2,7 +2,7 @@
 
 Các deliverable M9. **Quan trọng — trung thực:** phần code sinh `report.md` dựng **khung + bảng số
 thật** từ artifact (`runs/`, `data/public-corpus/`, `evidence/`). **Văn xuôi mười chương đã được viết**
-(`docs/report/prose/NN-*.md`, viết 18/12/2026, cập nhật 19/12/2026) và được ghép vào `report.md` khi chạy `lab.reporting.thesis`;
+(`docs/report/prose/NN-*.md`, viết 18/12/2026, cập nhật 19/12 và 20/12/2026) và được ghép vào `report.md` khi chạy `lab.reporting.thesis`;
 các marker `PENDING` còn lại chỉ đánh dấu những con số **chưa đo được** (xem mục 10.2 của báo cáo).
 **Slide thực và video demo vẫn là của tác giả** — `slides-outline.md` và `demo-script.md` là khung.
 
@@ -11,10 +11,22 @@ các marker `PENDING` còn lại chỉ đánh dấu những con số **chưa đo
 - Khung luận văn: `uv run python -m lab.reporting.thesis` → `docs/report/report.md`
 - So sánh vulnerable/fixed: `uv run python -m lab.reporting.before_after`
 - Dashboard chỉ đọc: `uv run python -m lab.reporting.dashboard` → `runtime/dashboard/index.html`
+  (thẻ tóm tắt theo status/track/kết quả tấn công, lọc + sắp xếp cột bằng vanilla JS, `<details>` mỗi run,
+  thư viện hình lazy-load, chế độ tối, stylesheet in ấn; tắt JavaScript vẫn hiện đủ mọi run — không nút nào chạy run).
 - Sơ đồ Lựa chọn 2 (kiến trúc + luồng lệnh swap): `python -m lab.reporting.architecture` → `docs/report/figures/*.png|svg`.
+- Mô hình tổng quát đồ án (chín bước × bốn track, `W_eff`, vòng lặp bằng chứng): `python -m lab.reporting.model_overview`
+  → `docs/report/figures/model-overview.png|svg`; giải thích hình ở `docs/report/model-overview.md`.
 - Bản gộp để nộp (Word + PDF, ảnh nhúng, bảng rộng ở trang ngang): nguồn là `security-architecture.md`;
   cài tool xuất `uv pip install --python <venv>/bin/python python-docx reportlab` rồi
   `python scripts/docs/export_security_doc.py` → file `.docx`/`.pdf` cùng tên trong `docs/report/` (sinh khi cần, không commit).
+- Bộ hồi quy CTF (sáu cấu hình P§8.2, chỉ đọc, không ghi tệp): `python -m lab.track_e.ctf_benchmarks`
+- Bảng ablation chuỗi tấn công lattice của Track E (chạy lại thí nghiệm, cần `fpylll`): `python -m lab.track_e.ablation --out <tệp mới>`
+  — không truyền `--out` thì nó ghi đè tệp đã commit `docs/experiments/data/track-e-ablation-2026-12-20.json`.
+- Bản gộp của **chính `report.md`** (Word + PDF, ảnh nhúng, bảng rộng ở trang ngang, **đo số trang thật của PDF**):
+  `python scripts/docs/export_report.py` → `.docx`/`.pdf` trong `/tmp/opencode/w13-e` (sinh khi cần, không commit);
+  thêm `--split-heading '## 10. Phụ lục: bằng chứng'` để đo riêng số trang thân bài và phụ lục, và
+  `--body-pt/--margin-cm/--wide-cols` để đo ở định dạng khác. Số đo và các định dạng đã đo ghi ở
+  `docs/report/verification/report-export-2026-12-20.txt`; cách đọc chúng ghi ở mục "Độ dài báo cáo" bên dưới.
 
 > Các entry point lab (`make cycle`, `make run-track`, `make report`, `make dashboard`) chạy Python **trong image
 > `ecclab/lab`** — cùng môi trường sinh artifact đã commit (`fpylll`/`cysignals` cần toolchain C nên `uv run` trên
@@ -23,15 +35,18 @@ các marker `PENDING` còn lại chỉ đánh dấu những con số **chưa đo
 > `lab-runner`; `make verify-images` đối chiếu digest đó với container **đang chạy** (ảnh build lại sau lần `lab-up`
 > gần nhất sẽ báo `DRIFT` thay vì âm thầm ghi manifest cho một image khác).
 
-**Độ dài báo cáo (đo 19/12/2026):** `report.md` có **39 410 từ** (phần đầu đề 124 từ; thân chính chương 1–9: 35 433
-từ; phụ lục chương 10: 3 853 từ), 335 dòng bảng và 9 hình. Số trang **phụ thuộc định dạng nộp**, nên báo cáo không tự
-nhận một con số trang: ở định dạng kỹ thuật dày đặc (A4, 11pt, giãn dòng đơn, lề 2 cm, ≈ 652 từ/trang) báo cáo dài **≈
-60 trang** (60,44), tức ngay tại cận trên của dải 40–60 trang của đề bài và vượt cận ấy 0,44 trang nếu mật độ đúng 652
-từ/trang; ở định dạng luận văn 13pt/giãn dòng 1,5 (≈ 330 từ/trang) thì dài **≈ 119 trang** — khi đó phải cắt bớt hoặc
-tách bảng bằng chứng ra phụ lục riêng. Ngưỡng của dải 40–60 trang ứng với đúng số từ này: mật độ trang phải nằm trong
-khoảng **657–985 từ/trang** (39 410/60 = 656,83 và 39 410/40 = 985,25) — dưới 657 từ/trang thì báo cáo vượt 60 trang.
-Cách đếm: `len(md.split())` cho tổng số từ, cắt tại tiêu đề `## 10. Phụ lục: bằng chứng` cho phần phụ lục, và đếm mọi
-dòng bắt đầu bằng `|` cho số dòng bảng (kể cả dòng tiêu đề và dòng phân cách).
+**Độ dài báo cáo (đo 20/12/2026):** `report.md` có **42 869 từ** (phần đầu đề 129 từ; thân chính chương 1–9: 36 851
+từ; phụ lục chương 10: 5 889 từ), 363 dòng bảng và 10 hình. Số trang **phụ thuộc định dạng nộp**, nên báo cáo không tự
+nhận một con số trang; số trang PDF **đo được** bằng `scripts/docs/export_report.py` là 87 trang ở định dạng mặc định
+của bộ xuất, 71 trang khi chỉ bảng từ 7 cột trở lên sang trang ngang, 103 trang ở thân bài 11 pt/lề 2 cm, và 54 trang
+ở định dạng dày đặc (thân bài 9 pt, lề 1,5 cm, không bảng nào sang trang ngang, ≈ 794 từ/trang) — tức chỉ định dạng
+dày đặc nằm trong dải 40–60 trang của đề bài, còn định dạng mặc định, biến thể `--wide-cols 7`, biến thể thân bài 11
+pt/lề 2 cm thì vượt cận trên. Lệnh nguyên văn, số trang riêng của thân bài và của phụ lục, và những gì phép đo không
+cho biết nằm ở `docs/report/verification/report-export-2026-12-20.txt`. Ngưỡng của dải 40–60 trang ứng với đúng số từ
+này: mật độ trang phải nằm trong khoảng **715–1071 từ/trang** (42 869/60 = 714,48 và 42 869/40 = 1071,72); ở định dạng
+luận văn 13pt/giãn dòng 1,5 (≈ 330 từ/trang) báo cáo dài **≈ 130 trang** — khi đó phải cắt bớt hoặc tách bảng bằng
+chứng ra phụ lục riêng. Cách đếm: `len(md.split())` cho tổng số từ, cắt tại tiêu đề `## 10. Phụ lục: bằng chứng` cho
+phần phụ lục, và đếm mọi dòng bắt đầu bằng `|` cho số dòng bảng (kể cả dòng tiêu đề và dòng phân cách).
 
 ## Vòng lặp đề bài (mục tiêu gốc)
 - Xem lỗi đang bật ở đâu: `cat deploy/profiles/D_missing_validation.yaml` (một file parameter cho mỗi profile; sáu profile: standard, fixed, D_missing_validation, E_nonce_bias, F_vulnerable_build, G_weak_policy).
@@ -49,8 +64,9 @@ dòng bắt đầu bằng `|` cho số dòng bảng (kể cả dòng tiêu đề
   slow, hai test on-chain và `make test-ts-c` được chạy lại trên **cây `d8a0cfc`** (đợt rà soát độc lập thứ chín;
   mục 8 của `docs/report/verification/final-tree-guard-2026-12-19.txt`, kèm hash của cây đó) — đó là nguồn của các con số
   dưới đây, và `make test-ts-c` chạy lại vì đợt ấy sửa `packages/schemas/cve/cve-dossier.schema.json`. Lần chạy mới nhất
-  là mục 10 của tệp log canh (do commit đóng đợt thêm vào sau commit sinh ra tệp này): đợt rà soát thứ mười hai sửa mã và corpus, tái sinh `report.md` rồi chạy lại chính các bộ ấy trên cây
-  đã commit sinh ra `report.md`; số test của cây hiện hành so với các con số ấy được ghi trong chính mục ấy. Các bộ còn lại giữ số của lần đo cuối có log thô
+  là mục 11 của tệp log canh (do commit đóng đợt thêm vào sau commit sinh ra tệp này): đợt rà soát thứ mười ba sửa mã,
+  thêm bộ hồi quy CTF, bảng ablation và phép đối chiếu ngoài, tái sinh `report.md` rồi chạy lại chính các bộ ấy trên
+  cây đã commit sinh ra `report.md`; số test của cây hiện hành so với các con số ấy được ghi trong chính mục ấy. Các bộ còn lại giữ số của lần đo cuối có log thô
   đã commit (`docs/report/verification/final-measurement-2026-12-19.txt`, cây mã `3a86616` — commit bỏ hai dạng hex
   không tiền tố của phép quét khoá và siết guard tham chiếu sau đợt rà soát độc lập thứ năm; sau đó còn hai commit mã
   `0894981` chỉ sửa `lab/tests/test_no_dangling_refs.py`, `de9473e` của đợt rà soát thứ bảy, cùng commit đóng đợt tám
@@ -86,14 +102,17 @@ dòng bắt đầu bằng `|` cho số dòng bảng (kể cả dòng tiêu đề
 - `demo-script.md` — kịch bản demo chạy thật (các lệnh có thật trong repo).
 - `security-architecture.md` — bài Lựa chọn 2 (kiến trúc, thành phần bảo mật, rủi ro & giảm thiểu);
   bản gộp `.docx`/`.pdf` được sinh từ file này, không lưu trong repo.
-- `verification/` — log kiểm chứng đã commit (18–19/12/2026): đo lại mọi bộ kiểm thử
+- `verification/` — log kiểm chứng đã commit (18–20/12/2026): đo lại mọi bộ kiểm thử
   (`final-measurement-2026-12-19.txt`), chạy lại bộ canh + bộ fast trên cây tài liệu đã commit kèm phép thử mutation
   của guard (`final-tree-guard-2026-12-19.txt`), chứng minh hai test hợp đồng không rỗng
   (`mutation-check-2026-12-19.txt`), tái sinh corpus trùng byte (`corpus-regeneration-2026-12-19.txt`), hai test
   on-chain (`onchain-impact-2026-12-18.txt` và `onchain-impact-2026-12-19.txt`), phần dư của phép quét khoá
   (`secret-scan-coincidence-2026-12-19.txt`), đo lại chi phí dò cache P-256 (`p256-cache-search-2026-12-19.txt`), đối
   chiếu lại bảy hồ sơ CVE với NVD/OSV (`cve-reference-check-2026-12-19.txt`) và chu kỳ CPU của corpus D2
-  (`d2-cpu-cycles-2026-12-18.txt`).
+  (`d2-cpu-cycles-2026-12-18.txt`); đối chiếu tên tài liệu tham khảo với DBLP/IACR
+  (`dblp-iacr-reference-check-2026-12-20.txt`), đo số trang PDF của `report.md`
+  (`report-export-2026-12-20.txt`) và đối chiếu solver Track E bằng công cụ ngoài
+  (`external-crosscheck-2026-12-20.txt`).
 - Kịch bản demo theo profile (6 profile, control tắt, bằng chứng, giới hạn) ở `docs/demo/demo-15-20.md`.
 
 ## Hạ tầng bàn giao

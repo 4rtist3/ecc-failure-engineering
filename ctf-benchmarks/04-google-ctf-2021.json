@@ -1,0 +1,32 @@
+{
+  "id": "04-google-ctf-2021",
+  "ctf": {
+    "name": "Google CTF 2021",
+    "ref": 15,
+    "writeup": "https://ctftime.org/writeup/29324"
+  },
+  "technique": "Nonce chỉ khoảng 128 bit entropy; lattice trên hai thông điệp đã ký để khôi phục khóa của một bên.",
+  "value": "Nonce entropy thấp.",
+  "leak_model": "low_entropy",
+  "generator": "lab.corpus.d8_low_entropy.build_instance (truncated_nonce)",
+  "solver": "lab.track_e.leak_models.recover_msb_known",
+  "curve": "secp256k1",
+  "parameters": {
+    "signatures": 2,
+    "nonce_bits": 124,
+    "seed": 4404
+  },
+  "fidelity": {
+    "level": "approximation",
+    "reason": "Giữ đúng hai thông điệp đã ký và nonce entropy thấp, nhưng nonce là 124 bit thay vì đúng 128 bit: với hai chữ ký, mỗi chữ ký chỉ góp bitlen(n) − nonce_bits bit thông tin về khóa, nên ở 128 bit lattice nằm đúng ngưỡng (2·128 = 256 = bitlen(n)) và solver LLL hiện có chỉ khôi phục 128/200 seed khi đo (126 bit: 194/200; 124 bit: 200/200). 'Khôi phục khóa của một bên' (hai bên ký) không được mô hình hóa."
+  },
+  "expected": {
+    "outcome": "recovered",
+    "seconds": 0.012,
+    "measured_with": "python -m lab.track_e.ctf_benchmarks (image ecclab/lab)"
+  },
+  "provenance": {
+    "data": "synthetic",
+    "statement": "Dữ liệu tổng hợp sinh theo cùng cấu hình rò rỉ của writeup; không phải bằng chứng tái hiện CVE."
+  }
+}

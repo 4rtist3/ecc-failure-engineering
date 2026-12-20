@@ -1,0 +1,32 @@
+{
+  "id": "06-ctftime-31588",
+  "ctf": {
+    "name": "Writeup ctftime #31588",
+    "ref": 17,
+    "writeup": "https://ctftime.org/writeup/31588"
+  },
+  "technique": "200 chữ ký, mỗi chữ ký lộ 7 bit nonce; biến đổi từng phương trình về dạng HNP.",
+  "value": "Bias k bit trên số chữ ký lớn.",
+  "leak_model": "lsb_known",
+  "generator": "lab.track_e.leak_models.sign_lsb_known",
+  "solver": "lab.track_e.leak_models.recover_lsb_known",
+  "curve": "secp256k1",
+  "parameters": {
+    "signatures": 200,
+    "known_bits": 7,
+    "seed": 6606
+  },
+  "fidelity": {
+    "level": "faithful",
+    "reason": "Đúng như mục: 200 chữ ký, mỗi chữ ký lộ 7 bit nonce. §8.2 không nêu vị trí 7 bit; instance dùng 7 bit thấp (lsb_known), cùng một dạng HNP."
+  },
+  "expected": {
+    "outcome": "recovered",
+    "seconds": 10.220,
+    "measured_with": "python -m lab.track_e.ctf_benchmarks (image ecclab/lab)"
+  },
+  "provenance": {
+    "data": "synthetic",
+    "statement": "Dữ liệu tổng hợp sinh theo cùng cấu hình rò rỉ của writeup; không phải bằng chứng tái hiện CVE."
+  }
+}

@@ -4,7 +4,7 @@ import {
   TRACK_ORDER, disabledControls, fetchLabRuns, newestFirst, outcomeLabel, outcomeTone, trackCounts,
   type LabRun,
 } from "../lib/labRuns.js";
-import { Badge, Card, Dot, Empty, Icon, Segmented, Skeleton, when } from "../ui.js";
+import { Badge, Card, Dot, Empty, Icon, Segmented, Skeleton, Spinner, when } from "../ui.js";
 import { FIGURE_CAPTIONS, TRACKS, TRACK_TITLES } from "./trackInfo.js";
 import { FAULT_PROFILE_BY_TRACK, isFaultProfile } from "../lib/config.js";
 
@@ -43,10 +43,37 @@ function tracksOf(runs: LabRun[]): string[] {
   return [...seen].sort((a, b) => (TRACK_ORDER.indexOf(a) + 100) % 100 - (TRACK_ORDER.indexOf(b) + 100) % 100 || a.localeCompare(b));
 }
 
+/** How one side of a before/after pair answered the SAME attack. */
+function attackWord(r: LabRun): string {
+  return r.attack_succeeded === true ? "xuyên qua" : r.attack_succeeded === false ? "chặn lại" : "—";
+}
+
+/** One sentence for the cycle verdict row, so the badge is not the only thing a reader gets. */
+function verdictNote(cycle: LabRun): string {
+  if (cycle.outcome === "fixed_verified") return "Cùng một tấn công: xuyên qua ở bản lỗi, chặn lại ở bản vá.";
+  if (cycle.outcome === "not_fixed") return "Đổi parameter rồi mà tấn công vẫn xuyên qua — parameter chưa đủ.";
+  if (cycle.outcome === "attack_never_worked") return "Tấn công không xuyên qua ngay ở bản lỗi, nên chưa có bằng chứng về lỗi.";
+  return `Verdict của vòng lặp: ${cycle.outcome}.`;
+}
+
+/** The facts of one side of a track pair, all read from that run's manifest. */
+function PairFacts({ run, param }: { run: LabRun; param?: string }) {
+  return (
+    <ul className="pair-facts">
+      <li><span>Tham số</span><b className="mono">{param ?? "—"}</b></li>
+      <li><span>Control tắt</span><b className="mono">{disabledControls(run) ?? "—"}</b></li>
+      <li><span>Tấn công</span><b>{attackWord(run)}</b></li>
+      <li><span>Số mẫu</span><b className="mono">{run.sample_count ?? "—"}</b></li>
+      <li><span>Lúc</span><b>{when(run.created_at)}</b></li>
+    </ul>
+  );
+}
+
 /** Read-only lab dashboard (Proposal 7.4): the runs the OPERATOR created, track by track, before and after the
  *  parameter change. No button starts a run and no control switches a fault — evidence is read from the bundle. */
 export function LabResults({ url = LAB_RUNS_URL }: LabResultsProps) {
   const [state, setState] = useState<State>({ kind: "loading" });
+  const [attempt, setAttempt] = useState(0);
   const [track, setTrack] = useState("all");
   const [chosenProfile, setChosenProfile] = useState("all");
   const [query, setQuery] = useState("");
@@ -54,6 +81,7 @@ export function LabResults({ url = LAB_RUNS_URL }: LabResultsProps) {
 
   useEffect(() => {
     const ctrl = new AbortController();
+    setState({ kind: "loading" });
     fetchLabRuns(url, ctrl.signal)
       .then((b) => setState(b.runs.length ? { kind: "ready", runs: b.runs, figures: b.figures, generatedAt: b.generated_at } : { kind: "empty" }))
       .catch((e: Error) => {
@@ -61,7 +89,7 @@ export function LabResults({ url = LAB_RUNS_URL }: LabResultsProps) {
         setState(/HTTP 404/.test(e.message) ? { kind: "empty" } : { kind: "error", message: e.message });
       });
     return () => ctrl.abort();
-  }, [url]);
+  }, [url, attempt]);
 
   const ready = state.kind === "ready" ? state : null;
   const tracks = useMemo(() => (ready ? tracksOf(ready.runs) : []), [ready]);
@@ -88,17 +116,28 @@ export function LabResults({ url = LAB_RUNS_URL }: LabResultsProps) {
     };
   }, [ready]);
 
+  const filtered = track !== "all" || chosenProfile !== "all" || query.trim() !== "";
+  const resetFilters = () => { setTrack("all"); setChosenProfile("all"); setQuery(""); };
   const figureBase = url.slice(0, url.lastIndexOf("/") + 1);
   return (
     <section className="stack" aria-label="lab-results">
       <Card
         title="Bảng kết quả lab (chỉ đọc)"
         description="Run do người vận hành tạo ở từng track D–G, trước và sau vá. Một run chỉ bật một lỗi; manifest ghi control đã tắt. Không có nút chạy hay đổi profile ở đây."
-        actions={ready && <><Dot tone={track === "all" && chosenProfile === "all" ? "ok" : "pending"} /><span className="small muted">{rows.length} / {ready.runs.length} run{ready.generatedAt ? ` · sinh ${when(ready.generatedAt)}` : ""}</span></>}
+        actions={ready && (
+          <span className="small muted" role="status" aria-live="polite">
+            <Dot tone={filtered ? "pending" : "ok"} /> {rows.length} trên {ready.runs.length} run{ready.generatedAt ? ` · sinh ${when(ready.generatedAt)}` : ""}
+          </span>
+        )}
       />
 
       {state.kind === "loading" && (
-        <Card><div className="stack" style={{ gap: ".6rem" }}><Skeleton w="40%" /><Skeleton /><Skeleton w="70%" /></div></Card>
+        <Card>
+          <div className="stack" style={{ gap: ".6rem" }}>
+            <Spinner label="Đang tải bằng chứng lab" />
+            <Skeleton w="40%" /><Skeleton /><Skeleton w="70%" />
+          </div>
+        </Card>
       )}
       {state.kind === "empty" && (
         <Card testid="lab-empty">
@@ -108,7 +147,11 @@ export function LabResults({ url = LAB_RUNS_URL }: LabResultsProps) {
         </Card>
       )}
       {state.kind === "error" && (
-        <Card><p className="alert" role="alert" data-testid="lab-error">Không tải được lab-runs.json: {state.message}</p></Card>
+        <Card>
+          <p className="alert" role="alert" data-testid="lab-error">Không tải được lab-runs.json: {state.message}</p>
+          <p className="muted small">File này do <code className="mono">make dashboard</code> sinh ra và được phục vụ cùng DApp. Nếu nó chắc chắn có ở <code className="mono">{url}</code> thì lỗi nằm ở mạng hoặc ở bản build.</p>
+          <button type="button" className="btn" onClick={() => setAttempt((n) => n + 1)}><Icon name="refresh" size={14} /> Tải lại</button>
+        </Card>
       )}
 
       {ready && summary && (
@@ -166,18 +209,19 @@ export function LabResults({ url = LAB_RUNS_URL }: LabResultsProps) {
                       <span><code>{info.parameter}</code></span>
                     </div>
                   )}
+                  {/* Before / after: the same attack, the same corpus and seed — only the parameter differs. */}
                   <div className="pair" data-testid={`lab-pair-${t}`}>
                     <div className="pair-side">
                       <small>{FAULT_PROFILE_BY_TRACK[t] ?? "bản lỗi"}</small>
                       {vuln
-                        ? <Badge tone={outcomeTone(vuln.outcome, vuln.attack_succeeded)} className="mono">{vuln.outcome}</Badge>
+                        ? <><Badge tone={outcomeTone(vuln.outcome, vuln.attack_succeeded)} className="mono">{vuln.outcome}</Badge><PairFacts run={vuln} param={info?.vulnerable} /></>
                         : <span className="muted-side">chưa có run</span>}
                     </div>
                     <span className="pair-arrow" aria-hidden="true">→</span>
                     <div className="pair-side">
                       <small>fixed</small>
                       {fix
-                        ? <Badge tone={outcomeTone(fix.outcome, fix.attack_succeeded)} className="mono">{fix.outcome}</Badge>
+                        ? <><Badge tone={outcomeTone(fix.outcome, fix.attack_succeeded)} className="mono">{fix.outcome}</Badge><PairFacts run={fix} param={info?.fixed} /></>
                         : <span className="muted-side">chưa có run</span>}
                     </div>
                   </div>
@@ -189,6 +233,7 @@ export function LabResults({ url = LAB_RUNS_URL }: LabResultsProps) {
                       Lọc bảng theo {t}
                     </button>
                   </div>
+                  {cycle && <p className="verdict-note">{verdictNote(cycle)}</p>}
                 </Card>
               );
             })}
@@ -196,7 +241,7 @@ export function LabResults({ url = LAB_RUNS_URL }: LabResultsProps) {
 
           <Card
             title="Toàn bộ run"
-            description="Mới nhất trước. Bấm một dòng để xem manifest: đường cong, build, nguồn dữ liệu."
+            description="Mới nhất trước. Bấm một dòng hay nút Chi tiết để xem manifest: đường cong, build, nguồn dữ liệu."
           >
             <div className="toolbar">
               <div className="group">
@@ -212,11 +257,12 @@ export function LabResults({ url = LAB_RUNS_URL }: LabResultsProps) {
               </label>
             </div>
             <div className="table-wrap" style={{ marginTop: ".75rem" }}>
-              <table className="table">
-                <thead>
-                  <tr><th>run_id</th><th>track</th><th>profile</th><th>trạng thái</th><th>outcome</th><th>tấn công</th><th className="num">mẫu</th><th>control đã tắt</th></tr>
+              <table className="table cards" role="table">
+                <caption className="visually-hidden">Danh sách run của bằng chứng lab, mới nhất trước. Mỗi dòng mở thêm phần chi tiết của run đó.</caption>
+                <thead role="rowgroup">
+                  <tr role="row"><th scope="col" role="columnheader">run_id</th><th scope="col" role="columnheader">track</th><th scope="col" role="columnheader">profile</th><th scope="col" role="columnheader">trạng thái</th><th scope="col" role="columnheader">outcome</th><th scope="col" role="columnheader">tấn công</th><th scope="col" role="columnheader" className="num">mẫu</th><th scope="col" role="columnheader">control đã tắt</th><th scope="col" role="columnheader"><span className="visually-hidden">chi tiết</span></th></tr>
                 </thead>
-                <tbody>
+                <tbody role="rowgroup">
                   {rows.map((r) => {
                     const expanded = open === r.run_id;
                     return (
@@ -225,7 +271,14 @@ export function LabResults({ url = LAB_RUNS_URL }: LabResultsProps) {
                   })}
                 </tbody>
               </table>
-              {rows.length === 0 && <div style={{ padding: "1rem 0" }}><Empty icon="search" title="Không run nào khớp bộ lọc" /></div>}
+              {rows.length === 0 && (
+                <div style={{ padding: "1rem 0" }}>
+                  <Empty icon="search" title="Không run nào khớp bộ lọc">
+                    <p>Đang lọc theo: track {track === "all" ? "bất kỳ" : track}, profile {chosenProfile === "all" ? "bất kỳ" : chosenProfile}{query.trim() ? `, từ khóa ${query.trim()}` : ""}.</p>
+                    <button type="button" className="btn btn-sm" onClick={resetFilters}>Xóa bộ lọc</button>
+                  </Empty>
+                </div>
+              )}
             </div>
             <p className="muted small">Nguồn: <code className="mono">runs/**/manifest.json</code> · sinh lúc {ready.generatedAt ? when(ready.generatedAt) : "—"} · {ready.runs.length} run, kể cả thất bại/timeout.</p>
           </Card>
@@ -233,12 +286,17 @@ export function LabResults({ url = LAB_RUNS_URL }: LabResultsProps) {
           {ready.figures.length > 0 && (
             <Card title="Chart" description="Sinh từ artifact thật (matplotlib), không sửa tay.">
               <div className="figure-grid">
-                {ready.figures.map((f) => (
-                  <figure key={f}>
-                    <img src={`${figureBase}figures/${f}`} alt={f} loading="lazy" />
-                    <figcaption>{FIGURE_CAPTIONS[f] ?? "Chart từ artifact"}<span className="mono">{f}</span></figcaption>
-                  </figure>
-                ))}
+                {ready.figures.map((f) => {
+                  const captionId = `lab-figure-${f.replace(/[^A-Za-z0-9_-]/g, "-")}`;
+                  return (
+                    <figure key={f}>
+                      {/* alt stays the artifact name: it identifies the file a reader can look up, and the
+                          caption (aria-describedby) carries the meaning. */}
+                      <img src={`${figureBase}figures/${f}`} alt={f} aria-describedby={captionId} loading="lazy" />
+                      <figcaption id={captionId}>{FIGURE_CAPTIONS[f] ?? "Chart từ artifact"}<span className="mono">{f}</span></figcaption>
+                    </figure>
+                  );
+                })}
               </div>
             </Card>
           )}
@@ -251,24 +309,37 @@ export function LabResults({ url = LAB_RUNS_URL }: LabResultsProps) {
 function RowGroup({ r, expanded, onToggle }: { r: LabRun; expanded: boolean; onToggle: () => void }) {
   const attack = r.attack_succeeded === true ? "thành công" : r.attack_succeeded === false ? "bị chặn" : "—";
   const facts: [string, string | number | null | undefined][] = [
-    ["created_at", when(r.created_at)], ["curve", r.curve], ["build", r.build], ["source_type", r.source_type],
+    ["created_at", when(r.created_at)], ["status", r.status], ["outcome", r.outcome],
+    ["attack_succeeded", r.attack_succeeded === null ? "null" : r.attack_succeeded === undefined ? undefined : String(r.attack_succeeded)],
+    ["sample_count", r.sample_count ?? undefined],
+    ["curve", r.curve], ["build", r.build], ["source_type", r.source_type],
     ["controls (manifest)", r.controls?.disabled?.length ? r.controls.disabled.join(", ") : r.controls ? "[]" : "—"],
+    ["disabled_control", r.disabled_control ?? undefined],
   ];
+  const detailId = `lab-detail-${r.run_id.replace(/[^A-Za-z0-9_-]/g, "-")}`;
   return (
     <>
-      <tr className={`clickable${expanded ? " expanded" : ""}`} data-testid="lab-row" onClick={onToggle} aria-expanded={expanded}>
-        <td className={`mono runid${expanded ? " expanded" : ""}`}>{r.run_id}</td>
-        <td><Badge tone="accent">Track {r.track}</Badge></td>
-        <td><Badge tone={profileTone(r.profile)}>{r.profile}</Badge></td>
-        <td><Badge tone={r.status === "completed" ? "ok" : "bad"}>{r.status}</Badge></td>
-        <td>{outcomeLabel(r.outcome)} <span className="mono muted">({r.outcome})</span></td>
-        <td><Badge tone={outcomeTone(r.outcome, r.attack_succeeded)}>{attack}</Badge></td>
-        <td className="mono num">{r.sample_count ?? "—"}</td>
-        <td className="mono" data-testid="lab-disabled">{disabledControls(r) ?? "—"}</td>
+      <tr className={`clickable${expanded ? " expanded" : ""}`} role="row" data-testid="lab-row" onClick={onToggle} aria-expanded={expanded}>
+        <td role="cell" data-label="run_id" className={`mono runid${expanded ? " expanded" : ""}`}>{r.run_id}</td>
+        <td role="cell" data-label="track"><Badge tone="accent">Track {r.track}</Badge></td>
+        <td role="cell" data-label="profile"><Badge tone={profileTone(r.profile)}>{r.profile}</Badge></td>
+        <td role="cell" data-label="trạng thái"><Badge tone={r.status === "completed" ? "ok" : "bad"}>{r.status}</Badge></td>
+        <td role="cell" data-label="outcome">{outcomeLabel(r.outcome)} <span className="mono muted">({r.outcome})</span></td>
+        <td role="cell" data-label="tấn công"><Badge tone={outcomeTone(r.outcome, r.attack_succeeded)}>{attack}</Badge></td>
+        <td role="cell" data-label="mẫu" className="mono num">{r.sample_count ?? "—"}</td>
+        <td role="cell" data-label="control đã tắt" className="mono" data-testid="lab-disabled">{disabledControls(r) ?? "—"}</td>
+        <td role="cell" data-label="chi tiết" className="num">
+          {/* The keyboard path: a real button, so Enter/Space work and the state is announced. The row itself
+              stays clickable for the mouse; stopPropagation keeps one click from toggling twice. */}
+          <button type="button" className="btn btn-sm btn-ghost row-toggle" aria-expanded={expanded} aria-controls={detailId}
+                  onClick={(e) => { e.stopPropagation(); onToggle(); }}>
+            <Icon name="chevronRight" size={13} className="chev" /> Chi tiết
+          </button>
+        </td>
       </tr>
       {expanded && (
-        <tr className="detail" data-testid="lab-row-detail">
-          <td colSpan={9}>
+        <tr className="detail" role="row" id={detailId} data-testid="lab-row-detail">
+          <td role="cell" colSpan={9}>
             <div className="facts">
               {facts.filter(([, v]) => v !== undefined).map(([k, v]) => (
                 <div key={k} className="fact"><span>{k}</span><span className="mono wrap">{v ?? "—"}</span></div>

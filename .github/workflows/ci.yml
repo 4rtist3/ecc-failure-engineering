@@ -49,8 +49,9 @@ jobs:
           # `evidence` + `deploy/postgres` are read by test_thesis/test_manifest (evidence/index.json) and
           # test_ops_config (deploy/postgres/init-roles.sql); without them the job dies on a clean runner.
           # lab/tests/test_ops_config.py::test_ci_mount_list_covers_every_path_the_tests_read keeps this list honest.
+          # `ctf-benchmarks` is read by lab/tests/test_ctf_benchmarks.py (six regression configurations).
           for e in lab tests data docs scripts apps services packages ontology contracts .github deployments \
-                   deploy/compose deploy/profiles deploy/nginx deploy/postgres evidence; do
+                   deploy/compose deploy/profiles deploy/nginx deploy/postgres evidence ctf-benchmarks; do
             M+=(--mount "type=bind,src=$PWD/$e,dst=/w/$e,readonly")
           done
           for f in Makefile pyproject.toml uv.lock README.md .gitignore; do
