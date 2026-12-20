@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import { acquireSingleton, runOnce } from "../src/relayer/worker.js";
 import { backendFixture } from "./helpers/backend.js";
-import { approveRouter, OTHER_PK } from "./helpers/orders.js";
+import { approveRouter, dripFromFaucet, OTHER_PK } from "./helpers/orders.js";
 
 let fx: Awaited<ReturnType<typeof backendFixture>>;
 beforeEach(async () => {
@@ -27,7 +27,14 @@ describe("relay worker", () => {
   });
 
   test("simulation_revert_rejects_without_broadcast", async () => {
-    const o = await fx.submit({}, OTHER_PK); // account #3 never approved the Router
+    // The premise is "this account has no allowance", not "no earlier file granted one": vitest orders the
+    // files by its results cache (node_modules/.vite), and faults-live's CLI submit approves the Router for
+    // account #3 whenever it runs after the last chain reset. So the state is set here — a faucet drip for
+    // the balance, then an explicit zero allowance, which is what the simulation has to trip over
+    // (OpenZeppelin checks the allowance before the balance).
+    await dripFromFaucet(fx.cfg, OTHER_PK);
+    await approveRouter(fx.cfg, OTHER_PK, 0n);
+    const o = await fx.submit({}, OTHER_PK);
     expect(await runOnce(deps())).toBe("rejected");
     const row = await fx.order(o.orderHash);
     expect(row.status).toBe("rejected");

@@ -1,5 +1,5 @@
 import type { JWK } from "jose";
-import { createWalletClient, http, type Hex } from "viem";
+import { createWalletClient, http, parseAbi, type Hex } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { erc20Abi, labChain, makeClient, routerAbi } from "../../src/chain.js";
 import type { AppConfig } from "../../src/config.js";
@@ -51,5 +51,16 @@ export async function approveRouter(cfg: AppConfig, pk: Hex = OWNER_PK, amount =
   const acct = privateKeyToAccount(pk);
   const wallet = createWalletClient({ account: acct, chain: labChain(cfg), transport: http(cfg.rpcUrl) });
   const hash = await wallet.writeContract({ address: cfg.tokenA.address, abi: erc20Abi, functionName: "approve", args: [cfg.router, amount] });
+  await makeClient(cfg).waitForTransactionReceipt({ hash });
+}
+
+const faucetAbi = parseAbi(["function drip(address)"]);
+
+/** Lab faucet drip for `pk` (lab chain only): mints `dripA` LBA and `dripB` LBB, so a test that needs a funded
+ *  account never depends on what an earlier file left on the chain. */
+export async function dripFromFaucet(cfg: AppConfig, pk: Hex) {
+  const acct = privateKeyToAccount(pk);
+  const wallet = createWalletClient({ account: acct, chain: labChain(cfg), transport: http(cfg.rpcUrl) });
+  const hash = await wallet.writeContract({ address: cfg.faucet, abi: faucetAbi, functionName: "drip", args: [acct.address] });
   await makeClient(cfg).waitForTransactionReceipt({ hash });
 }

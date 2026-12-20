@@ -1,7 +1,7 @@
 /** Regression tests for the M3 final review (I1-I7). Runs after indexer.test (alphabetical) and resets the chain itself. */
 import { execFileSync } from "node:child_process";
 import { join } from "node:path";
-import { ContractFunctionRevertedError, createWalletClient, http, parseAbi } from "viem";
+import { ContractFunctionRevertedError, createWalletClient, http } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import { buildApp } from "../src/api/app.js";
@@ -14,7 +14,7 @@ import { reconcile } from "../src/relayer/reconcile.js";
 import { classifySimulationError, faultyRpc, viemRelayRpc } from "../src/relayer/rpc.js";
 import { runOnce } from "../src/relayer/worker.js";
 import { backendFixture } from "./helpers/backend.js";
-import { approveRouter, makeOrder, OTHER_PK, RELAYER_PK, seal } from "./helpers/orders.js";
+import { approveRouter, dripFromFaucet, makeOrder, OTHER_PK, RELAYER_PK, seal } from "./helpers/orders.js";
 
 let fx: Awaited<ReturnType<typeof backendFixture>>;
 beforeEach(async () => {
@@ -22,9 +22,7 @@ beforeEach(async () => {
   await approveRouter(fx.cfg);
   await approveRouter(fx.cfg, OTHER_PK);
   // account #3 is not seeded: give it lab tokens from the faucet
-  const w = createWalletClient({ account: privateKeyToAccount(OTHER_PK), chain: labChain(fx.cfg), transport: http(fx.cfg.rpcUrl) });
-  const h = await w.writeContract({ address: fx.cfg.faucet, abi: parseAbi(["function drip(address)"]), functionName: "drip", args: [w.account.address] });
-  await fx.client.waitForTransactionReceipt({ hash: h });
+  await dripFromFaucet(fx.cfg, OTHER_PK);
 });
 afterEach(async () => {
   await fx.db.close();
