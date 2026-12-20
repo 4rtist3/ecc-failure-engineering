@@ -249,3 +249,130 @@ Những gì KHÔNG xác minh được:
 Các tệp trong repo đổi ở phần B: docs/report/prose/08-danh-gia-thong-ke.md (văn xuôi §8.5),
 docs/report/report.md (sinh lại), docs/report/verification/report-export-w14-2026-12-20.txt (chính tệp này, viết
 lại tại chỗ) và docs/requirements/requirements-map.md (ghi sai lệch (d)).
+
+PHẦN C — đo lại sau khi sửa câu `reason` của hồ sơ CVE-2024-13176 và một câu ở phụ lục 10.1 (commit S4)
+==========================================================================================================
+
+Mục đích: hai thay đổi của commit S4 làm đổi `docs/report/report.md`. Một là phát hiện 14C-8 của đợt rà soát C — ô
+"ghi chú" của bảng §6.0.1 không nhắc `exceeds_tick` — được sửa ở nguồn
+`lab/cve/reproductions/openssl_timing.py`, nên hồ sơ `data/public-corpus/D7/CVE-2024-13176.json` và
+`data/public-corpus/registry.json` được sinh lại (xem log
+`docs/report/verification/corpus-regeneration-w14-2026-12-20.txt`). Hai là câu ở `docs/report/prose/10-phu-luc.md`
+dòng 3 — vốn ghi "bảy mục `cve-raw-log`" trong khi index có 9 — được viết lại thành câu không gõ tay con số nào.
+`docs/report/report.md` vì thế được sinh lại bằng `python -m lab.reporting.thesis`. Tệp nguồn không còn là tệp mà
+phần B đo. Phần C đo lại chính tệp `report.md` mà commit S4 commit, bằng đúng năm lệnh của phần B (cùng cờ, cùng
+thứ tự). Câu "Đây là số hiện hành" ở PHẦN 0 chỉ đúng tại commit S3; số hiện hành là số của phần C này.
+
+Tệp nguồn và cây đo:
+- docs/report/report.md, sha256 4e478c920abfdf32a03b9a0ecfeb437b0cfddaf8211b57c29c6c7ff8729b7f3b
+- 45 167 từ (đếm bằng len(md.split()), cùng cách đếm mà docs/report/README.md ghi): phần đầu đề 129 từ, chương 1–9
+  38 839 từ, phụ lục 6 199 từ; 576 khối (bullets=20, code=2, h1=1, h2=10, h3=78, h4=34, image=10, numbers=21,
+  para=364, table=36, table_merged=1); 366 dòng bảng; 10 khối ảnh
+- gốc repo /home/ubuntu/learning/ecc-ra-w14, nhánh wave14-2026-12-20; HEAD 487aad2 cộng các thay đổi chưa commit
+  của commit S4. Tệp nguồn được commit cùng phần C này, nên ai kiểm lại chỉ cần so sha256 ở trên với tệp đã commit.
+
+Lệnh đã chạy (nguyên văn; mỗi lệnh kèm --split-heading để có số trang riêng của thân bài và của phụ lục; cả năm
+lần chạy thoát 0):
+
+/tmp/ecclab-venv/bin/python scripts/docs/export_report.py --split-heading '## 10. Phụ lục: bằng chứng' --outdir
+  /tmp/opencode/w14/export5/default
+  (lệnh được xuống dòng ở đây cho vừa 118 cột; nội dung không đổi)
+/tmp/ecclab-venv/bin/python scripts/docs/export_report.py --wide-cols 7 --split-heading '## 10. Phụ lục: bằng chứng'
+  --outdir /tmp/opencode/w14/export5/w7
+  (lệnh được xuống dòng ở đây cho vừa 118 cột; nội dung không đổi)
+/tmp/ecclab-venv/bin/python scripts/docs/export_report.py --body-pt 11 --margin-cm 2 --split-heading
+  '## 10. Phụ lục: bằng chứng' --outdir /tmp/opencode/w14/export5/p11
+  (lệnh được xuống dòng ở đây cho vừa 118 cột; nội dung không đổi)
+/tmp/ecclab-venv/bin/python scripts/docs/export_report.py --wide-cols 99 --body-pt 9.0 --margin-cm 1.5 --split-heading
+  '## 10. Phụ lục: bằng chứng' --outdir /tmp/opencode/w14/export5/dense
+  (lệnh được xuống dòng ở đây cho vừa 118 cột; nội dung không đổi)
+/tmp/ecclab-venv/bin/python scripts/docs/export_report.py --split-heading '## 10. Phụ lục: bằng chứng' --outdir
+  /tmp/opencode/w14/export5/default2
+  (lần chạy thứ năm: cùng lệnh với định dạng mặc định, thư mục ra khác, để đối chiếu tất định)
+
+Công cụ: python 3.12.3; python-docx 1.2.0; reportlab 5.1.3; pypdf 7.4.2; Pillow 13.0.0. Font: DejaVu, lấy từ
+matplotlib trong venv (/tmp/ecclab-venv/lib/python3.12/site-packages/matplotlib/mpl-data/fonts/ttf). Mọi con số dưới
+đây được đọc ra từ stdout của chính bộ xuất.
+
+Cấu trúc Markdown mà bộ xuất xử lý thêm (do chính bộ xuất in ra, giống nhau ở cả bốn định dạng): bảng ở dòng 329 bị
+ngắt bởi một dòng trống sau dòng phân cách nên được gộp 24 dòng dữ liệu vào cùng bảng; hai khối mã bash ở dòng 1459
+và dòng 1470 được render nguyên văn.
+
+Định dạng 1 — mặc định của bộ xuất (thân bài 9,8 pt, lề 1,8 cm, bảng từ 5 cột trở lên ở trang ngang):
+- Số trang PDF gộp: 90 (đo bằng pypdf; bộ đếm nội bộ của reportlab cũng vẽ đúng 90 trang nên hai cách đếm khớp nhau).
+- Tách tại `## 10. Phụ lục: bằng chứng`: thân bài 79 trang (38 968 từ, 527 khối, 30 bảng, 10 hình), phụ lục 12 trang
+  (6 199 từ, 49 khối, 6 bảng, 0 hình). Tổng hai phần là 91 trang so với 90 trang của bản gộp: hai tệp con được dàn
+  trang độc lập nên không cần bằng nhau.
+- Hình đã nhúng: 10 khối ảnh trong bộ đọc, đếm lại được 10 XObject ảnh trong PDF. Bảng đã render: 36. Glyph thiếu: 0.
+- Kiểm chứng nội dung trên chính tệp đã ghi: 10/10 tiêu đề chương, 364/364 đoạn văn, 139/139 mục danh sách, 36/36
+  tiêu đề bảng, 1507/1507 ô bảng, 10/10 chú thích hình; 0 run không phải code còn chứa dấu *.
+- DOCX đọc lại: 724 đoạn, 36 bảng, 10 ảnh, 122 tiêu đề, 41 section (20 section ngang); 364/364 đoạn văn và 1507/1507 ô
+  bảng có mặt trong tệp .docx.
+- Tệp sinh ra (ngoài repo, không commit): 3302 KB PDF và 2828 KB DOCX trong /tmp/opencode/w14/export5/default. Thời
+  điểm chạy (UTC): 2026-12-20T17:37:11Z.
+
+Định dạng 2 — chỉ bảng từ 7 cột trở lên mới sang trang ngang:
+- Số trang PDF gộp: 74 (đo bằng pypdf; bộ đếm nội bộ của reportlab cũng vẽ đúng 74 trang nên hai cách đếm khớp nhau).
+- Tách tại `## 10. Phụ lục: bằng chứng`: thân bài 64 trang (38 968 từ, 527 khối, 30 bảng, 10 hình), phụ lục 10 trang
+  (6 199 từ, 49 khối, 6 bảng, 0 hình). Tổng hai phần là 74 trang, trùng với bản gộp.
+- Hình đã nhúng: 10 khối ảnh trong bộ đọc, đếm lại được 10 XObject ảnh trong PDF. Bảng đã render: 36. Glyph thiếu: 0.
+- Kiểm chứng nội dung trên chính tệp đã ghi: 10/10 tiêu đề chương, 364/364 đoạn văn, 139/139 mục danh sách, 36/36
+  tiêu đề bảng, 1507/1507 ô bảng, 10/10 chú thích hình; 0 run không phải code còn chứa dấu *.
+- DOCX đọc lại: 696 đoạn, 36 bảng, 10 ảnh, 122 tiêu đề, 13 section (6 section ngang); 364/364 đoạn văn và 1507/1507 ô
+  bảng có mặt trong tệp .docx.
+- Tệp sinh ra (ngoài repo, không commit): 3294 KB PDF và 2828 KB DOCX trong /tmp/opencode/w14/export5/w7. Thời điểm
+  chạy (UTC): 2026-12-20T17:37:49Z.
+
+Định dạng 3 — thân bài 11 pt, lề 2 cm:
+- Số trang PDF gộp: 107 (đo bằng pypdf; bộ đếm nội bộ của reportlab cũng vẽ đúng 107 trang nên hai cách đếm khớp
+  nhau).
+- Tách tại `## 10. Phụ lục: bằng chứng`: thân bài 92 trang (38 968 từ, 527 khối, 30 bảng, 10 hình), phụ lục 15 trang
+  (6 199 từ, 49 khối, 6 bảng, 0 hình). Tổng hai phần là 107 trang, trùng với bản gộp.
+- Hình đã nhúng: 10 khối ảnh trong bộ đọc, đếm lại được 10 XObject ảnh trong PDF. Bảng đã render: 36. Glyph thiếu: 0.
+- Kiểm chứng nội dung trên chính tệp đã ghi: 10/10 tiêu đề chương, 364/364 đoạn văn, 139/139 mục danh sách, 36/36
+  tiêu đề bảng, 1507/1507 ô bảng, 10/10 chú thích hình; 0 run không phải code còn chứa dấu *.
+- DOCX đọc lại: 724 đoạn, 36 bảng, 10 ảnh, 122 tiêu đề, 41 section (20 section ngang); 364/364 đoạn văn và 1507/1507 ô
+  bảng có mặt trong tệp .docx.
+- Tệp sinh ra (ngoài repo, không commit): 3319 KB PDF và 2828 KB DOCX trong /tmp/opencode/w14/export5/p11. Thời điểm
+  chạy (UTC): 2026-12-20T17:38:26Z.
+
+Định dạng 4 — dày đặc (thân bài 9 pt, lề 1,5 cm, không bảng nào sang trang ngang):
+- Số trang PDF gộp: 57 (đo bằng pypdf; bộ đếm nội bộ của reportlab cũng vẽ đúng 57 trang nên hai cách đếm khớp nhau).
+- Tách tại `## 10. Phụ lục: bằng chứng`: thân bài 49 trang (38 968 từ, 527 khối, 30 bảng, 10 hình), phụ lục 9 trang
+  (6 199 từ, 49 khối, 6 bảng, 0 hình). Tổng hai phần là 58 trang so với 57 trang của bản gộp: hai tệp con được dàn
+  trang độc lập nên không cần bằng nhau.
+- Hình đã nhúng: 10 khối ảnh trong bộ đọc, đếm lại được 10 XObject ảnh trong PDF. Bảng đã render: 36. Glyph thiếu: 0.
+- Kiểm chứng nội dung trên chính tệp đã ghi: 10/10 tiêu đề chương, 364/364 đoạn văn, 139/139 mục danh sách, 36/36
+  tiêu đề bảng, 1507/1507 ô bảng, 10/10 chú thích hình; 0 run không phải code còn chứa dấu *.
+- DOCX đọc lại: 684 đoạn, 36 bảng, 10 ảnh, 122 tiêu đề, 1 section (0 section ngang); 364/364 đoạn văn và 1507/1507 ô
+  bảng có mặt trong tệp .docx.
+- Tệp sinh ra (ngoài repo, không commit): 3277 KB PDF và 2827 KB DOCX trong /tmp/opencode/w14/export5/dense. Thời
+  điểm chạy (UTC): 2026-12-20T17:39:03Z.
+
+Kết luận: số trang gộp của bốn định dạng lần lượt là 90, 74, 107, 57 — KHÔNG đổi so với phần B, và cả bốn lần tách
+thân bài/phụ lục cũng cho đúng số trang của phần B (79+12, 64+10, 92+15, 49+9). Số từ tăng đúng 28 (45 139 → 45 167):
+8 từ ở ô bảng §6.0.1 (chương 1–9: 38 831 → 38 839) và 20 từ ở câu phụ lục 10.1 (phụ lục: 6 179 → 6 199); phần đầu đề
+giữ 129 từ. Số khối (576), số bảng (36), số ô bảng (1507), số đoạn văn (364), số mục danh sách (139) và số hình (10)
+không đổi. Kích thước tệp (làm tròn KB) trùng với phần B ở cả bốn định dạng. Chỉ định dạng dày đặc nằm trong dải
+40–60 trang của đề bài; ba định dạng còn lại vượt cận trên. Số trang vì thế là hàm của định dạng nộp chứ không phải
+của nội dung. Báo cáo không tự nhận con số trang nào; con số hiện hành và cách quy đổi theo mật độ trang nằm ở
+docs/report/README.md.
+
+- Chạy lại định dạng mặc định lần thứ hai (cùng lệnh, thư mục ra khác) cho đúng mọi con số của lần đầu — đối chiếu
+  từng dòng stdout, chỉ khác đường dẫn tệp ra và thời điểm chạy — nên số đo là tất định trên tệp nguồn này. So byte
+  hai tệp PDF của hai lần chạy: cùng độ dài 3 381 507 byte, khác đúng 68 byte trong ba cụm — `/CreationDate` (3 byte,
+  17:36:43 so với 17:39:14), `/ModDate` (3 byte) và `/ID` của trailer (62 byte trong một đoạn 66 byte). Tệp DOCX cùng
+  độ dài 2 896 247 byte, khác 54 byte, và cả 54 byte ấy nằm trong trường thời gian/ngày của 54 header zip.
+
+Sửa bộ xuất trong đợt này: phần C không sửa `scripts/docs/export_report.py`.
+
+Những gì KHÔNG xác minh được:
+- Số trang của tệp .docx: KHÔNG ĐO ĐƯỢC — python-docx không dàn trang, máy không có soffice/libreoffice.
+- Bản in ra giấy từ tệp DOCX có thể khác số trang PDF, vì DOCX dùng Calibri 10,5 pt còn PDF dùng DejaVu.
+- Hình thức trình bày (ngắt trang, khoảng trắng, vị trí hình) chưa được nhìn tận mắt: máy không có trình xem PDF.
+- Số trang gắn với đúng định dạng ghi ở trên; đổi cỡ chữ, lề hay ngưỡng bảng rộng thì số trang đổi theo.
+
+Các tệp trong repo đổi ở phần C: lab/cve/reproductions/openssl_timing.py, lab/tests/test_cve_repro_logic.py,
+data/public-corpus/D7/CVE-2024-13176.json, data/public-corpus/registry.json, docs/report/prose/10-phu-luc.md,
+docs/report/report.md (sinh lại), docs/report/verification/corpus-regeneration-w14-2026-12-20.txt (log mới) và
+docs/report/verification/report-export-w14-2026-12-20.txt (chính tệp này, thêm phần C tại chỗ).

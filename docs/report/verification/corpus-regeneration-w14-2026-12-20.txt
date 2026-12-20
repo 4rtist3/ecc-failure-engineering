@@ -1,0 +1,350 @@
+KIỂM CHỨNG TÁI SINH HỒ SƠ D7 CVE-2024-13176 VÀ REGISTRY CORPUS — ngày 2026-12-20
+================================================================================
+
+Tệp này là bản ghi của bước sửa phát hiện 14C-8 của đợt rà soát C: ô "ghi chú" của bảng §6.0.1 trong
+`docs/report/report.md` chỉ ghi `detectable=false`, trong khi record D6 nói ngược lại — khoảng cách trung vị LỚN
+hơn một tick của bộ đếm, chỉ có hai khoảng p10/p90 là chồng nhau. Câu `reason` vì thế được sửa ở nguồn
+(`lab/cve/reproductions/openssl_timing.py`) và hai tệp dữ liệu phải được sinh lại bằng chính writer đã commit:
+`data/public-corpus/D7/CVE-2024-13176.json` và `data/public-corpus/registry.json`. Nó KHÔNG dùng tiêu đề
+markdown, nên không được trích dẫn theo kiểu "mục N của tệp này".
+
+1. Mục đích, cây đo, và điều KHÔNG được làm lại
+   Ba lần chạy dưới đây trả lời ba câu hỏi, theo đúng thứ tự:
+   (a) trước khi sửa, writer có sinh lại đúng từng byte tệp đã commit không — nếu không, lần sinh lại sẽ lẫn
+       thay đổi của ta với thay đổi của writer;
+   (b) sau khi sửa, có đúng hai tệp dữ liệu và đúng các lá `attempt.reason` / `evidence.notes` đổi không;
+   (c) sau khi sinh lại, dựng lại hồ sơ từ mã có cho đúng từng byte tệp đã commit không.
+   Cây đo: /home/ubuntu/learning/ecc-ra-w14, nhánh wave14-2026-12-20. Lần (a) chạy trên worktree tách
+   /tmp/opencode/w14/pre-tree ở commit 487aad2c7bc426c43cd0c4c66b2880e04a78c45e (tạo bằng
+   `git worktree add --detach`, xoá ngay sau khi chạy); lần (b) và (c) chạy trên cây làm việc, tức 487aad2 cộng
+   các thay đổi chưa commit của commit S4.
+   KHÔNG phép đo nào bị chạy lại: `openssl_timing.attempt()` chỉ đọc record D6 đã commit
+   (`data/public-corpus/D6/openssl-cve-2024-13176-timing.json`, sha256
+   a7444e2b3252bff6a2cec7276d65e7f37cd0d5ae502cf6f16203e9f8512627c9 — không đổi sau lần (b)) và tóm tắt nó.
+   `D7/summary.json` không chứa `reason` nên không được sinh lại; sáu hồ sơ CVE còn lại không bị đụng tới.
+
+2. Lệnh đã chạy (nguyên văn) và mã thoát
+   Lần (a) — trên worktree tách:
+   $ git worktree add --detach /tmp/opencode/w14/pre-tree 487aad2
+   $ sudo -n docker run --rm --init --user 1001:1001 -v /tmp/opencode/w14/pre-tree:/w -w /w
+       + -v /tmp/opencode:/tmp/opencode:ro ecclab/lab python /tmp/opencode/w14/verify-d7-regen.py
+   $ git worktree remove /tmp/opencode/w14/pre-tree
+   Lần (b) — sinh lại trên cây làm việc:
+   $ sudo -n docker run --rm --init --user 1001:1001 -v "$PWD":/w -w /w -v /tmp/opencode:/tmp/opencode:ro
+       + ecclab/lab python /tmp/opencode/w14/regen-d7-13176.py
+   Lần (c) — kiểm chứng sau khi sinh lại:
+   $ sudo -n docker run --rm --init --user 1001:1001 -v "$PWD":/w -w /w -v /tmp/opencode:/tmp/opencode:ro
+       + ecclab/lab python /tmp/opencode/w14/verify-d7-after.py
+   Cả ba lần thoát 0; stderr rỗng. Ba script nằm ngoài repo; nguồn đầy đủ của chúng được chép nguyên văn ở phần 6,
+   nên ai kiểm lại chỉ cần dựng lại đúng ba tệp ấy rồi chạy lại ba lệnh trên. Script (b) là script DUY NHẤT ghi
+   vào repo, và nó chỉ ghi đúng hai tệp nêu ở phần 1.
+
+3. Đầu ra thô — lần (a) — trên worktree tách 487aad2 (14 dòng, nguyên văn)
+   sha256 của đầu ra thô: 090686f4af972c86b0fafc614afac4addd6b583b008901bdef9bc8a641d35ff9
+   QUY ƯỚC: dòng nối tiếp bắt đầu bằng `+ ` và được thụt thêm 4 cột so với dòng bắt đầu của khối; nối lại = bỏ
+   phần thụt lề cùng dấu `+ ` rồi NỐI THẲNG vào dòng trước, vì dấu cách nằm sẵn ở cuối đoạn trên. Chỉ dòng dài
+   hơn 118 cột mới bị xuống dòng; phần thụt lề đầu dòng là của bản ghi này, không phải của đầu ra thô.
+   1. attempt() == committed['attempt'] : True
+   2. rebuilt dossier bytes == committed bytes : True
+   3. reason length: 329  notes length: 329
+      notes == reason: True
+      notes ends with ellipsis: False
+      reason: real OpenSSL 3.0.15 3 Sep 2024 vs OpenSSL 3.0.16 11 Feb 2025 timed at detection level (counter 
+       + arm_cntvct_el0, 3000 signatures/build): median 5 157 560 ns vs 5 152 320 ns, detectable=false; 
+       + host_suitable_for_cve_timing=false (needs Linux x86_64, core pinning, turbo off); key extraction not 
+       + attempted — blocked from reproduction.
+      record: median_diff_ns = 5240.0  exceeds_tick = True  p10_p90_disjoint = False  detectable = False  
+       + tick_resolution_ns = 40.0  counter_hz = 25000000
+      candidate clause: exceeds_tick=true (5 240 ns > 40 ns/tick), p10_p90_disjoint=false
+      clause length: 65
+      new reason length: 396 (cap 400 -> notes uncut: True )
+      new reason: real OpenSSL 3.0.15 3 Sep 2024 vs OpenSSL 3.0.16 11 Feb 2025 timed at detection level (counter 
+       + arm_cntvct_el0, 3000 signatures/build): median 5 157 560 ns vs 5 152 320 ns, detectable=false; 
+       + exceeds_tick=true (5 240 ns > 40 ns/tick), p10_p90_disjoint=false; host_suitable_for_cve_timing=false (needs 
+       + Linux x86_64, core pinning, turbo off); key extraction not attempted — blocked from reproduction.
+      split still yields only the two medians: 5 157 560 ns vs 5 152 320 ns
+      evidence.relative_path: data/public-corpus/D6/openssl-cve-2024-13176-timing.json
+      status: blocked
+
+4. Đầu ra thô — lần (b) — trên cây làm việc (17 dòng, nguyên văn)
+   sha256 của đầu ra thô: 7153653bb54cea030adcc707626bf5f1687b2936b069512d79475ede14bc83b5
+   QUY ƯỚC: dòng nối tiếp bắt đầu bằng `+ ` và được thụt thêm 4 cột so với dòng bắt đầu của khối; nối lại = bỏ
+   phần thụt lề cùng dấu `+ ` rồi NỐI THẲNG vào dòng trước, vì dấu cách nằm sẵn ở cuối đoạn trên. Chỉ dòng dài
+   hơn 118 cột mới bị xuống dòng; phần thụt lề đầu dòng là của bản ghi này, không phải của đầu ra thô.
+   files under data/public-corpus that changed:
+     data/public-corpus/D7/CVE-2024-13176.json: ea2cd92547dd89ca050b3278fe637285740deb7f06d15c538d75223072630030 -> 
+       + 91dc0dd361f975d321a8a59d9174d131839a9c70ff51061dc4c96b58b470ff1e (3116 bytes)
+     data/public-corpus/registry.json: f5228c496a019fcda8250f767c7304cb071c65d5b5d88ce741245761aaa7409c -> 
+       + 363ca193864b8f3a15f7e9ada2ec03a1cbbeb09155091b8c556fb19bc6c3a9cb (9515 bytes)
+   dossier leaves that changed:
+     attempt.reason
+       before: real OpenSSL 3.0.15 3 Sep 2024 vs OpenSSL 3.0.16 11 Feb 2025 timed at detection level (counter 
+       + arm_cntvct_el0, 3000 sign
+       after : real OpenSSL 3.0.15 3 Sep 2024 vs OpenSSL 3.0.16 11 Feb 2025 timed at detection level (counter 
+       + arm_cntvct_el0, 3000 sign
+     evidence.notes
+       before: real OpenSSL 3.0.15 3 Sep 2024 vs OpenSSL 3.0.16 11 Feb 2025 timed at detection level (counter 
+       + arm_cntvct_el0, 3000 sign
+       after : real OpenSSL 3.0.15 3 Sep 2024 vs OpenSSL 3.0.16 11 Feb 2025 timed at detection level (counter 
+       + arm_cntvct_el0, 3000 sign
+   dossier key order unchanged: True
+   status: blocked -> blocked
+   reason length: 396  notes == reason: True
+   registry generated_at: 2026-12-20T12:57:42Z -> 2026-12-20T17:26:55Z
+   registry artifacts that changed:
+     D7-D7-CVE-2024-13176: ('ea2cd92547dd89ca050b3278fe637285740deb7f06d15c538d75223072630030', 2982) -> 
+       + ('91dc0dd361f975d321a8a59d9174d131839a9c70ff51061dc4c96b58b470ff1e', 3116)
+   registry entries: 8 -> 8  artifacts: 25 -> 25
+
+5. Đầu ra thô — lần (c) — trên cây làm việc (9 dòng, nguyên văn)
+   sha256 của đầu ra thô: bc38dea306995923d32bfb676a2864dbc120b6007f67728e1f850feeef4e2573
+   QUY ƯỚC: dòng nối tiếp bắt đầu bằng `+ ` và được thụt thêm 4 cột so với dòng bắt đầu của khối; nối lại = bỏ
+   phần thụt lề cùng dấu `+ ` rồi NỐI THẲNG vào dòng trước, vì dấu cách nằm sẵn ở cuối đoạn trên. Chỉ dòng dài
+   hơn 118 cột mới bị xuống dòng; phần thụt lề đầu dòng là của bản ghi này, không phải của đầu ra thô.
+   attempt() == committed['attempt'] : True
+   rebuilt dossier bytes == committed bytes : True
+   committed sha256 : 91dc0dd361f975d321a8a59d9174d131839a9c70ff51061dc4c96b58b470ff1e
+   committed bytes  : 3116
+   status           : blocked
+   reason length    : 396
+   notes == reason  : True
+   notes cut        : False
+   reason           : real OpenSSL 3.0.15 3 Sep 2024 vs OpenSSL 3.0.16 11 Feb 2025 timed at detection level (counter 
+       + arm_cntvct_el0, 3000 signatures/build): median 5 157 560 ns vs 5 152 320 ns, detectable=false; 
+       + exceeds_tick=true (5 240 ns > 40 ns/tick), p10_p90_disjoint=false; host_suitable_for_cve_timing=false (needs 
+       + Linux x86_64, core pinning, turbo off); key extraction not attempted — blocked from reproduction.
+
+6. Nguồn ba script (nguyên văn)
+   6.1 `verify-d7-regen.py` — lần (a): kiểm trước khi sửa
+   81 dòng; không dòng nào dài hơn 118 cột
+   sha256: a9ff0ed741efa4608880844d6db6901cf35a6a12c51dfa55661ba28c546b492a
+   """Kiểm chứng đường sinh lại hồ sơ D7 CVE-2024-13176 TRƯỚC khi sửa câu `reason` (14C-8).
+
+   Chỉ đọc và in; không ghi tệp nào trong repo. Ba câu hỏi:
+   1. `openssl_timing.attempt()` của mã HIỆN TẠI có trùng đúng `attempt` đã commit trong
+      `data/public-corpus/D7/CVE-2024-13176.json` không?
+   2. `make_dossier` + `_evidence_for` có dựng lại đúng từng byte tệp đã commit không?
+   3. Câu `reason` dài bao nhiêu cột, và chèn thêm mệnh đề `exceeds_tick` thì dài bao nhiêu (trần 400)?
+   """
+
+   import json
+   from pathlib import Path
+
+   from lab.cve.catalog import CATALOG
+   from lab.cve.dossier import make_dossier, validate_dossier
+   from lab.cve.reproductions import openssl_timing
+   from lab.cve.run_h import _evidence_for
+
+   ROOT = Path(__file__).resolve().parents[0] if False else Path("/w")
+   COMMITTED = ROOT / "data" / "public-corpus" / "D7" / "CVE-2024-13176.json"
+
+   committed_text = COMMITTED.read_text(encoding="utf-8")
+   committed = json.loads(committed_text)
+
+   meta = next(m for m in CATALOG if m.cve == "CVE-2024-13176")
+   att = openssl_timing.attempt()
+
+   print("1. attempt() == committed['attempt'] :", att == committed["attempt"])
+   if att != committed["attempt"]:
+       print("   keys fresh   :", list(att))
+       print("   keys commit  :", list(committed["attempt"]))
+       for k in set(att) | set(committed["attempt"]):
+           if att.get(k) != committed["attempt"].get(k):
+               print("   DIFF", k)
+               print("     fresh :", json.dumps(att.get(k), ensure_ascii=False)[:400])
+               print("     commit:", json.dumps(committed["attempt"].get(k), ensure_ascii=False)[:400])
+
+   ev = _evidence_for(att)
+   d = make_dossier(meta, attempt=att, evidence=ev)
+   validate_dossier(d)
+   rebuilt_text = json.dumps(d, indent=2, ensure_ascii=False) + "\n"
+   print("2. rebuilt dossier bytes == committed bytes :", rebuilt_text == committed_text)
+   if rebuilt_text != committed_text:
+       a = committed_text.splitlines()
+       b = rebuilt_text.splitlines()
+       print("   committed lines:", len(a), "rebuilt lines:", len(b))
+       for i, (x, y) in enumerate(zip(a, b), 1):
+           if x != y:
+               print(f"   line {i}\n     commit: {x[:200]}\n     rebuilt: {y[:200]}")
+               break
+
+   reason = att["reason"]
+   print("3. reason length:", len(reason), " notes length:", len(ev["notes"]))
+   print("   notes == reason:", ev["notes"] == reason)
+   print("   notes ends with ellipsis:", ev["notes"].endswith("…"))
+   print("   reason:", reason)
+
+   rec = json.loads((ROOT / "data" / "public-corpus" / "D6" / "openssl-cve-2024-13176-timing.json")
+                    .read_text(encoding="utf-8"))["record"]
+   diff = rec["difference"]
+   vuln = rec["builds"]["vuln"]
+   print("   record: median_diff_ns =", diff["median_diff_ns"], " exceeds_tick =", diff["exceeds_tick"],
+         " p10_p90_disjoint =", diff["p10_p90_disjoint"], " detectable =", diff["detectable"],
+         " tick_resolution_ns =", vuln["tick_resolution_ns"], " counter_hz =", rec["counter_hz"])
+
+   # Mệnh đề ứng viên, dựng ĐÚNG như mã sẽ dựng (mọi giá trị đọc từ record).
+   ns = openssl_timing._ns
+   exceeds = bool(diff.get("exceeds_tick"))
+   disjoint = bool(diff.get("p10_p90_disjoint"))
+   tick = vuln.get("tick_resolution_ns") or rec["builds"]["patched"].get("tick_resolution_ns")
+   clause = (f"exceeds_tick={str(exceeds).lower()} "
+             f"({ns(diff['median_diff_ns'])} ns {'>' if exceeds else '<='} {ns(tick)} ns/tick), "
+             f"p10_p90_disjoint={str(disjoint).lower()}")
+   print("   candidate clause:", clause)
+   print("   clause length:", len(clause))
+   new_reason = reason.replace("detectable=false; ", f"detectable=false; {clause}; ", 1)
+   print("   new reason length:", len(new_reason), "(cap 400 -> notes uncut:", len(new_reason) <= 400, ")")
+   print("   new reason:", new_reason)
+   print("   split still yields only the two medians:",
+         new_reason.split("median ", 1)[1].split(", detectable", 1)[0])
+   print("   evidence.relative_path:", ev.get("relative_path"))
+   print("   status:", d["status"])
+   6.2 `regen-d7-13176.py` — lần (b): script DUY NHẤT ghi vào repo
+   83 dòng; không dòng nào dài hơn 118 cột
+   sha256: 969a198bca6a662021dc5e54ee6b89fcad5ddb7c813ebebffe421639532db7aa
+   """Sinh lại hồ sơ D7 CVE-2024-13176 và registry corpus sau khi sửa câu `reason` (14C-8).
+
+   Chỉ ghi ĐÚNG hai tệp trong `data/public-corpus/`: `D7/CVE-2024-13176.json` và `registry.json`.
+   Không đo lại phép đo nào: `openssl_timing.attempt()` chỉ đọc record D6 đã commit
+   (`data/public-corpus/D6/openssl-cve-2024-13176-timing.json`) và tóm tắt nó.
+   """
+
+   import hashlib
+   import json
+   from pathlib import Path
+
+   from lab.cve.catalog import CATALOG
+   from lab.cve.dossier import make_dossier, validate_dossier
+   from lab.cve.reproductions import openssl_timing
+   from lab.cve.run_h import _evidence_for
+   from lab.corpus.registry import write_registry
+
+   ROOT = Path("/w")
+   CORPUS = ROOT / "data" / "public-corpus"
+   TARGET = CORPUS / "D7" / "CVE-2024-13176.json"
+   REGISTRY = CORPUS / "registry.json"
+
+
+   def sha(p: Path) -> str:
+       return hashlib.sha256(p.read_bytes()).hexdigest()
+
+
+   def leaves(doc, prefix=""):
+       out = {}
+       if isinstance(doc, dict):
+           for k, v in doc.items():
+               out.update(leaves(v, f"{prefix}.{k}" if prefix else str(k)))
+       elif isinstance(doc, list):
+           for i, v in enumerate(doc):
+               out.update(leaves(v, f"{prefix}[{i}]"))
+       else:
+           out[prefix] = doc
+       return out
+
+
+   before_files = {p: sha(p) for p in sorted(CORPUS.rglob("*")) if p.is_file()}
+   before_doc = json.loads(TARGET.read_text(encoding="utf-8"))
+   before_registry = json.loads(REGISTRY.read_text(encoding="utf-8"))
+
+   meta = next(m for m in CATALOG if m.cve == "CVE-2024-13176")
+   att = openssl_timing.attempt()
+   d = make_dossier(meta, attempt=att, evidence=_evidence_for(att))
+   validate_dossier(d)
+   TARGET.write_text(json.dumps(d, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+   write_registry(ROOT)
+
+   after_files = {p: sha(p) for p in sorted(CORPUS.rglob("*")) if p.is_file()}
+   after_doc = json.loads(TARGET.read_text(encoding="utf-8"))
+   after_registry = json.loads(REGISTRY.read_text(encoding="utf-8"))
+
+   print("files under data/public-corpus that changed:")
+   for p in sorted(set(before_files) | set(after_files)):
+       b, a = before_files.get(p), after_files.get(p)
+       if b != a:
+           print(f"  {p.relative_to(ROOT)}: {b} -> {a} ({p.stat().st_size} bytes)")
+
+   lb, la = leaves(before_doc), leaves(after_doc)
+   print("dossier leaves that changed:")
+   for k in sorted(set(lb) | set(la)):
+       if lb.get(k) != la.get(k):
+           print(f"  {k}")
+           print(f"    before: {str(lb.get(k))[:120]}")
+           print(f"    after : {str(la.get(k))[:120]}")
+   print("dossier key order unchanged:", list(before_doc) == list(after_doc))
+   print("status:", before_doc["status"], "->", after_doc["status"])
+   print("reason length:", len(after_doc["attempt"]["reason"]),
+         " notes == reason:", after_doc["evidence"]["notes"] == after_doc["attempt"]["reason"])
+   print("registry generated_at:", before_registry["generated_at"], "->", after_registry["generated_at"])
+   rb = {(e["id"], a["artifact_id"]): (a["sha256"], a["size"])
+         for e in before_registry["entries"] for a in e["artifacts"]}
+   ra = {(e["id"], a["artifact_id"]): (a["sha256"], a["size"])
+         for e in after_registry["entries"] for a in e["artifacts"]}
+   print("registry artifacts that changed:")
+   for k in sorted(set(rb) | set(ra)):
+       if rb.get(k) != ra.get(k):
+           print(f"  {k[0]}-{k[1]}: {rb.get(k)} -> {ra.get(k)}")
+   print("registry entries:", len(before_registry["entries"]), "->", len(after_registry["entries"]),
+         " artifacts:", len(rb), "->", len(ra))
+   6.3 `verify-d7-after.py` — lần (c): kiểm sau khi sinh lại
+   35 dòng; không dòng nào dài hơn 118 cột
+   sha256: 2d7889a0539d7aa0d9328c4476abadb64502b58c58b5751ce5163209fc65492a
+   """Kiểm chứng hồ sơ D7 CVE-2024-13176 SAU khi sửa câu `reason` và sinh lại (14C-8).
+
+   Chỉ đọc và in; không ghi tệp nào trong repo.
+   """
+
+   import hashlib
+   import json
+   from pathlib import Path
+
+   from lab.cve.catalog import CATALOG
+   from lab.cve.dossier import make_dossier, validate_dossier
+   from lab.cve.reproductions import openssl_timing
+   from lab.cve.run_h import _evidence_for
+
+   ROOT = Path("/w")
+   COMMITTED = ROOT / "data" / "public-corpus" / "D7" / "CVE-2024-13176.json"
+
+   committed_text = COMMITTED.read_text(encoding="utf-8")
+   committed = json.loads(committed_text)
+   meta = next(m for m in CATALOG if m.cve == "CVE-2024-13176")
+   att = openssl_timing.attempt()
+   ev = _evidence_for(att)
+   d = make_dossier(meta, attempt=att, evidence=ev)
+   validate_dossier(d)
+   rebuilt_text = json.dumps(d, indent=2, ensure_ascii=False) + "\n"
+
+   print("attempt() == committed['attempt'] :", att == committed["attempt"])
+   print("rebuilt dossier bytes == committed bytes :", rebuilt_text == committed_text)
+   print("committed sha256 :", hashlib.sha256(committed_text.encode("utf-8")).hexdigest())
+   print("committed bytes  :", len(committed_text.encode("utf-8")))
+   print("status           :", d["status"])
+   print("reason length    :", len(att["reason"]))
+   print("notes == reason  :", ev["notes"] == att["reason"])
+   print("notes cut        :", ev["notes"].endswith("…"))
+   print("reason           :", att["reason"])
+
+7. Đọc kết quả
+   - Lần (a): `attempt() == committed['attempt']` và `rebuilt dossier bytes == committed bytes` đều True — trên
+     cây 487aad2, writer sinh lại đúng từng byte tệp đã commit. Câu `reason` cũ dài 329 ký tự, `notes == reason`,
+     không bị cắt. Mệnh đề ứng viên mà script tính sẵn cho ra 396 ký tự, tức vẫn dưới trần 400 ký tự của
+     `run_h._evidence_for`, và phép tách `median … , detectable` vẫn chỉ ra đúng hai trung vị.
+   - Lần (b): dưới `data/public-corpus/` chỉ ĐÚNG hai tệp đổi — `D7/CVE-2024-13176.json`
+     (ea2cd925… → 91dc0dd3…, 3 116 byte) và `registry.json` (f5228c49… → 363ca193…, 9 515 byte). Trong hồ sơ chỉ
+     hai lá đổi (`attempt.reason`, `evidence.notes`), thứ tự khoá không đổi, `status` vẫn `blocked`, `reason` dài
+     396 và `notes == reason`. Trong registry chỉ `generated_at` (12:57:42Z → 17:26:55Z) và đúng một artifact
+     (`D7-D7-CVE-2024-13176`: sha256 + kích thước) đổi; số entry (8) và số artifact (25) không đổi.
+   - Lần (c): dựng lại hồ sơ từ mã cho byte trùng tệp đã commit (sha256 91dc0dd3…, 3 116 byte), `notes` không bị
+     cắt. Nghĩa là tệp đã commit chính là thứ mà mã sinh ra, không phải bản sửa tay.
+   - Mệnh đề mới đọc thẳng từ record D6, không gõ tay: `exceeds_tick=true (5 240 ns > 40 ns/tick),
+     p10_p90_disjoint=false` — khớp với `difference.median_diff_ns = 5240.0`, `exceeds_tick = True`,
+     `p10_p90_disjoint = False` và `builds.*.tick_resolution_ns = 40.0` của record.
+
+8. Những gì log này KHÔNG nói
+   - Nó không chạy lại phép đo timing nào; mọi con số trong `reason` đến từ record D6 đã commit.
+   - Nó không sinh lại `D7/summary.json` (tệp ấy không chứa `reason`) và không đụng tới sáu hồ sơ CVE còn lại;
+     `build_dossiers()` cố ý KHÔNG được dùng ở đây vì nó sẽ tổng hợp lại cả bảy hồ sơ.
+   - Nó không kiểm chứng ý nghĩa thống kê của `exceeds_tick` (đó là số của record), cũng không kiểm chứng việc
+     hồ sơ có được bên thứ ba xác nhận hay không.
+   - Số đo của `docs/report/report.md` sau lần sinh lại nằm ở
+     `docs/report/verification/report-export-w14-2026-12-20.txt` (phần C), không phải ở tệp này.

@@ -150,6 +150,18 @@ def test_openssl_reason_names_the_library_once_and_prints_the_record_unit():
     assert medians == (f"{_ns(record['builds']['vuln']['median_ns'])} ns vs "
                        f"{_ns(record['builds']['patched']['median_ns'])} ns"), medians
     assert "." not in medians and "," not in medians, medians
+    # 14C-8: `detectable=false` on its own reads as "the gap is below the counter's resolution", and the
+    # record says the opposite — the gap is larger than one tick, the p10/p90 ranges simply overlap. Both
+    # facts belong in the sentence the report's §6.0.1 table quotes, and both are read from the record.
+    diff = record["difference"]
+    tick = record["builds"]["vuln"]["tick_resolution_ns"]
+    exceeds = bool(diff["exceeds_tick"])
+    assert f"exceeds_tick={str(exceeds).lower()}" in reason
+    assert f"p10_p90_disjoint={str(bool(diff['p10_p90_disjoint'])).lower()}" in reason
+    assert f"({_ns(diff['median_diff_ns'])} ns {'>' if exceeds else '<='} {_ns(tick)} ns/tick)" in reason
+    # `run_h._evidence_for` cuts `evidence.notes` at 400 characters and marks the cut with an ellipsis, so a
+    # longer reason would leave the dossier quoting a different string than the report table does.
+    assert len(reason) <= 400, len(reason)
 
 
 def test_openssl_without_record_stays_literature_only(tmp_path):

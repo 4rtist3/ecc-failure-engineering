@@ -80,11 +80,26 @@ def _from_record(doc: dict, path: Path) -> dict:
     diff = rec.get("difference", {})
     vuln, patched = builds.get("vuln", {}), builds.get("patched", {})
     suitable = bool(rec.get("host_suitable_for_cve_timing", False))
+    # `detectable=false` on its own reads as "the gap is smaller than the counter's resolution", and the
+    # record says the opposite: the gap is LARGER than one tick, the p10/p90 ranges simply overlap. Both
+    # facts are read from the record (never typed), and the clause stays short enough that the whole
+    # sentence fits the 400-character cap of `run_h._evidence_for` — a longer reason would leave the
+    # dossier's `evidence.notes` cut with an ellipsis while `attempt.reason` kept the full text.
+    exceeds = bool(diff.get("exceeds_tick"))
+    tick_ns = vuln.get("tick_resolution_ns")
+    if tick_ns is None:  # a tick of 0 is not "missing", so this is an explicit None check, not `or`
+        tick_ns = patched.get("tick_resolution_ns")
+    gap = ""
+    if tick_ns is not None and diff.get("median_diff_ns") is not None:
+        gap = f" ({_ns(diff['median_diff_ns'])} ns {'>' if exceeds else '<='} {_ns(tick_ns)} ns/tick)"
+    resolution = (f"exceeds_tick={str(exceeds).lower()}{gap}, "
+                  f"p10_p90_disjoint={str(bool(diff.get('p10_p90_disjoint'))).lower()}")
     reason = (
         f"real {_build_label(vuln)} vs {_build_label(patched)} timed at detection level "
         f"(counter {rec.get('counter_source', '?')}, {vuln.get('n', '?')} signatures/build): "
         f"median {_ns(vuln.get('median_ns'))} ns vs {_ns(patched.get('median_ns'))} ns, "
-        f"detectable={str(bool(diff.get('detectable'))).lower()}; host_suitable_for_cve_timing={str(suitable).lower()} "
+        f"detectable={str(bool(diff.get('detectable'))).lower()}; {resolution}; "
+        f"host_suitable_for_cve_timing={str(suitable).lower()} "
         "(needs Linux x86_64, core pinning, turbo off); key extraction not attempted — blocked from reproduction."
     )
     # `attempt(record_path=...)` chỉ được phát con trỏ tới record nó thật sự đọc, nên cả `measurement.record`

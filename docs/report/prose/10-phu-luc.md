@@ -1,6 +1,6 @@
 ### 10.1 Chỉ mục bằng chứng trong `evidence/`
 
-`evidence/` là bản biên tập của `runs/` (mục 7.7). Bảng dưới đây **không được gõ tay**: `lab/reporting/thesis.py` sinh nó trực tiếp từ `evidence/index.json` khi chạy `python -m lab.reporting.thesis`, nên nó không thể lệch khỏi index. {{EVIDENCE_SUMMARY}} Người đọc có thể kiểm lại bằng `sha256sum` trên từng tệp; `evidence/index.json` ghi cả `source_sha256` (băm tệp nguồn: trong `runs/` với 39 mục, chính tệp stdout thô trong `evidence/cve/` với bảy mục `cve-raw-log`, quy tắc 8) lẫn `sha256` (bản đã biên tập; trùng `source_sha256` ở bảy mục ấy).
+`evidence/` là bản biên tập của `runs/` (mục 7.7). Bảng dưới đây **không được gõ tay**: `lab/reporting/thesis.py` sinh nó trực tiếp từ `evidence/index.json` khi chạy `python -m lab.reporting.thesis`, nên nó không thể lệch khỏi index. {{EVIDENCE_SUMMARY}} Người đọc có thể kiểm lại bằng `sha256sum` trên từng tệp; `evidence/index.json` ghi cả `source_sha256` (băm tệp nguồn: tệp trong `runs/` với mọi mục không phải `cve-raw-log`, chính tệp stdout thô trong `evidence/cve/` với các mục `cve-raw-log`, quy tắc 8) lẫn `sha256` (bản đã biên tập; trùng `source_sha256` ở các mục `cve-raw-log`, vì tệp ấy tự là nguồn của chính nó nên không có gì để biên tập).
 
 {{EVIDENCE_TABLE}}
 

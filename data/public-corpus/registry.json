@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-20T12:57:42Z",
+  "generated_at": "2026-12-20T17:26:55Z",
   "entries": [
     {
       "id": "D1",
@@ -135,8 +135,8 @@
         {
           "artifact_id": "D7-CVE-2024-13176",
           "relative_path": "data/public-corpus/D7/CVE-2024-13176.json",
-          "sha256": "ea2cd92547dd89ca050b3278fe637285740deb7f06d15c538d75223072630030",
-          "size": 2982,
+          "sha256": "91dc0dd361f975d321a8a59d9174d131839a9c70ff51061dc4c96b58b470ff1e",
+          "size": 3116,
           "media_type": "application/json"
         },
         {
