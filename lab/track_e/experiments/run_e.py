@@ -1,6 +1,7 @@
-"""Track E E05 sweep: measure HNP success rate across a pre-committed grid of (curve, bias,
-sample count), over several seeds, with a 95% Wilson confidence interval. Every trial is kept —
-including failures and the config with too few signatures — so the rate is not cherry-picked.
+"""Track E E05 sweep: measure HNP success rate across a grid of (curve, bias, sample count), over
+several seeds, with a 95% Wilson confidence interval. The E05 rows of the grid were fixed before
+running; the Track E+ rows were added later (see GRID). Every trial is kept — including failures
+and the config with too few signatures — so the rate is not cherry-picked.
 """
 
 import json
@@ -11,7 +12,9 @@ from lab.common.paths import new_run_dir
 from lab.common.stats import wilson_interval
 from lab.track_e.hnp import biased_signatures, recover_msb
 
-# Fixed BEFORE running (E05): an easy config and a too-few-signatures config on a toy curve.
+# Fixed BEFORE running (E05): the three toy32 rows — an easy config, a too-few-signatures config and a
+# more-leaked-bits config on a toy curve. The four secp256k1 rows are NOT part of that E05 pre-commit:
+# they were added later by Track E+ and re-tuned to a small 8-bit leak (commit 3947d86), see below.
 GRID = [
     {"model": "msb_zero", "curve": "toy32", "zero_msb_bits": 8, "count": 6},   # easy: recovers
     {"model": "msb_zero", "curve": "toy32", "zero_msb_bits": 8, "count": 4},   # hard: too few
@@ -75,12 +78,14 @@ def run_profile(profile: str, seeds: list[int], runs_root: Path | None = None) -
         # recover_msb returns (d | None, meta): the candidate is the FIRST element.
         cand, _meta = recover_msb(c, Q, sigs, zero_msb_bits=ATTACK_ZERO_MSB_BITS)
         claimed = cand is not None
+        row = {"seed": seed, "solver_claimed": claimed, "verified": False}
         try:
-            verified = claimed and 0 < int(cand) < c.n and mul(c, int(cand), c.G) == Q
+            row["verified"] = claimed and 0 < int(cand) < c.n and mul(c, int(cand), c.G) == Q
         except (TypeError, ValueError) as exc:  # a malformed candidate is a failed recovery, not a crash
-            verified = False
-            _meta = {**(_meta or {}), "verification_error": f"{type(exc).__name__}: {exc}"}
-        rows.append({"seed": seed, "solver_claimed": claimed, "verified": verified})
+            # Keep WHY the independent check could not be carried out: a claim that is rejected in the
+            # evidence must carry its reason, not just `verified: false`.
+            row["verification_error"] = f"{type(exc).__name__}: {exc}"
+        rows.append(row)
     out = {"profile": profile, "signer": {"implementation": signer_impl, "nonce": par.nonce,
                                            "zero_msb_bits": par.zero_msb_bits, "curve": par.curve, "samples": par.samples},
            "attack": {"zero_msb_bits_assumed": ATTACK_ZERO_MSB_BITS, "solver": "HNP + LLL (recover_msb)"},
@@ -90,8 +95,8 @@ def run_profile(profile: str, seeds: list[int], runs_root: Path | None = None) -
            "claims_rejected": sum(r["solver_claimed"] and not r["verified"] for r in rows)}
     if runs_root is not None:
         out_dir = new_run_dir(runs_root / "track-e")
+        out["run_dir"] = str(out_dir)  # set BEFORE writing, so the artifact on disk and the returned dict agree
         (out_dir / "sweep.json").write_text(json.dumps(out, indent=2) + "\n")
-        out["run_dir"] = str(out_dir)
     return out
 
 
@@ -104,7 +109,9 @@ def sweep(seeds: list[int], runs_root: Path | None = None) -> list[dict]:
             "config": cfg,
             "trials": len(seeds),
             "successes": successes,
-            "success_rate": successes / len(seeds),
+            # no seeds = no trials: the rate is 0.0 and the Wilson interval is the full (0, 1), same
+            # convention as run_profile; the CLI refuses --seeds < 1 so this is only reachable via the API
+            "success_rate": successes / len(seeds) if seeds else 0.0,
             "ci_low": round(lo, 4),
             "ci_high": round(hi, 4),
             "failures_kept": True,
@@ -141,7 +148,8 @@ def sweep_rows(values, trial, seeds, key: str) -> list[dict]:
     for v in values:
         recovered = sum(bool(trial(v, s)) for s in seeds)
         lo, hi = wilson_interval(recovered, len(seeds))
-        rows.append({key: v, "trials": len(seeds), "recovered": recovered, "rate": recovered / len(seeds),
+        rows.append({key: v, "trials": len(seeds), "recovered": recovered,
+                     "rate": recovered / len(seeds) if seeds else 0.0,  # zero trials: 0.0, CI is the full (0, 1)
                      "ci_low": round(lo, 4), "ci_high": round(hi, 4)})
     return rows
 
@@ -153,6 +161,31 @@ def sweep_n_p521(seeds: list[int], runs_root: Path | None = None, ns: list[int] 
         (out_dir / "sweep_n.json").write_text(json.dumps(
             {"curve": "P-521", "zero_msb_bits": P521_ZERO_MSB_BITS, "seeds": seeds, "rows": rows}, indent=2) + "\n")
     return rows
+
+
+def _seeds_arg(text: str) -> int:
+    """argparse `type` for --seeds: a positive integer (the rate of every row is successes / len(seeds))."""
+    import argparse
+
+    try:
+        value = int(text)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"not an integer: {text!r}") from None
+    if value < 1:
+        raise argparse.ArgumentTypeError(f"must be >= 1, got {value}")
+    return value
+
+
+def _ns_arg(text: str) -> list[int] | None:
+    """argparse `type` for --ns: "24,32,40" -> [24, 32, 40]; the empty string -> None (use P521_N_GRID)."""
+    import argparse
+
+    try:
+        ns = [int(x) for x in text.split(",") if x.strip()]
+    except ValueError:
+        raise argparse.ArgumentTypeError(
+            f"expected comma-separated integers, got {text!r}") from None
+    return ns or None
 
 
 def main(argv=None) -> int:
@@ -169,15 +202,15 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="python -m lab.track_e.experiments.run_e")
     ap.add_argument("--sweep-n", action="store_true",
                     help="P-521 success-vs-N sweep (writes sweep_n.json) instead of the E05 grid sweep")
-    ap.add_argument("--seeds", type=int, default=10, help="public seeds 1..SEEDS (default 10)")
-    ap.add_argument("--ns", default="", help="comma-separated N values for --sweep-n (default: P521_N_GRID)")
+    ap.add_argument("--seeds", type=_seeds_arg, default=10, help="public seeds 1..SEEDS (default 10, must be >= 1)")
+    ap.add_argument("--ns", type=_ns_arg, default=None,
+                    help="comma-separated N values for --sweep-n (default: P521_N_GRID)")
     ap.add_argument("--runs-root", type=Path, default=REPO_ROOT / "runs",
                     help="where evidence goes (default: <repo>/runs)")
     args = ap.parse_args(argv)
     seeds = list(range(1, args.seeds + 1))
     if args.sweep_n:
-        ns = [int(x) for x in args.ns.split(",") if x.strip()] or None
-        rows = sweep_n_p521(seeds, args.runs_root, ns=ns)
+        rows = sweep_n_p521(seeds, args.runs_root, ns=args.ns)
     else:
         rows = sweep(seeds, args.runs_root)
     print(json.dumps(rows, indent=2))

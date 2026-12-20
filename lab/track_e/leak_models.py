@@ -49,6 +49,11 @@ def hnp_from_window(c: Curve, sigs, high_vals, high_bits, low_vals, low_bits):
     n = c.n
     nb = n.bit_length()
     W = nb - high_bits - low_bits
+    if W <= 0:
+        # An empty or inverted hidden window has no bound to build a lattice from (1 << W with W < 0 is a
+        # bare "negative shift count"); say what is wrong instead.
+        raise ValueError(f"leak window leaves no hidden nonce bits: high_bits + low_bits = "
+                         f"{high_bits + low_bits} >= bitlen(n) = {nb}")
     B = 1 << W
     inv_low = pow(1 << low_bits, -1, n) if low_bits > 0 else 1
     t, a = [], []

@@ -18,7 +18,10 @@ from lab.track_e.hnp import biased_signatures
 
 class EcdsaNonceTarget:
     def __init__(self, profile: str) -> None:
-        assert profile in {"biased", "secure"}
+        # An explicit check, not `assert`: asserts vanish under `python -O`, and an unknown profile would
+        # then silently behave like "biased" (line below keeps `bits` for every profile != "secure").
+        if profile not in {"biased", "secure"}:
+            raise ValueError(f"unknown Track E profile {profile!r}; expected 'biased' or 'secure'")
         self.profile = profile
         self.curve = None
         self.d = None
