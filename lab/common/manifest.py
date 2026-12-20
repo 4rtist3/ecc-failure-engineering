@@ -93,7 +93,15 @@ def verify_manifest(run_dir: Path) -> list[str]:
     for art in manifest.get("artifacts", []):
         rel = str(art.get("relative_path", ""))
         target = run_dir / rel
-        if Path(rel).is_absolute() or not _inside(run_dir, target):
+        try:
+            inside = not Path(rel).is_absolute() and _inside(run_dir, target)
+        except ValueError:
+            # A path the OS refuses to stat (a NUL byte, say) is neither inside nor outside the run dir — it is
+            # not a usable path at all. `verify_manifest` answers with a list of problems, so it reports this
+            # one instead of raising out of the middle of the loop.
+            errors.append(f"{rel}: invalid path")
+            continue
+        if not inside:
             errors.append(f"{rel}: outside run dir")
             outside.add(rel)
             continue

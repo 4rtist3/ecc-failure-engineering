@@ -11,6 +11,7 @@ import json
 from pathlib import Path
 
 from lab.common.hashing import sha256_file
+from lab.common.schemas import validate
 
 # id -> (label, source_type, description). Labels: historical | synthetic | ctf-style.
 CORPUS_LABELS: dict[str, tuple[str, str, str]] = {
@@ -103,9 +104,14 @@ def build_registry(root: Path, labels: dict[str, tuple[str, str, str]] | None = 
             p = corpus_root / inside
             if not p.exists():
                 continue
+            artifact_id = f"{cid}-{p.stem}"[:128]
+            if any(a["artifact_id"] == artifact_id for a in artifacts):
+                # two candidate paths with the same stem would make `artifact_id` ambiguous for every consumer
+                # that keys artifacts by it; a silent duplicate is worse than a loud failure.
+                raise ValueError(f"duplicate artifact_id {artifact_id!r} in corpus entry {cid}")
             artifacts.append(
                 {
-                    "artifact_id": f"{cid}-{p.stem}"[:128],
+                    "artifact_id": artifact_id,
                     "relative_path": rel if in_repo else inside,
                     "sha256": sha256_file(p),
                     "size": p.stat().st_size,
@@ -132,10 +138,18 @@ def write_registry(root: Path, out: Path | None = None, corpus_root: Path | None
 
     `corpus_root` is handed to `build_registry`: it names the corpus tree the registry describes and
     defaults to the repository's own committed corpus, so every existing call writes exactly what it did.
+
+    The registry is validated against `packages/schemas/corpus/corpus-registry.schema.json` BEFORE it is
+    written — the docstring of this module has always promised that, and a registry that no consumer can
+    parse must never reach the disk.
     """
+    registry = build_registry(root, corpus_root=corpus_root)
+    errors = validate("corpus-registry", registry)
+    if errors:
+        raise ValueError(f"registry không khớp packages/schemas/corpus/corpus-registry.schema.json: {errors}")
     out = out if out is not None else root / "data/public-corpus/registry.json"
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(json.dumps(build_registry(root, corpus_root=corpus_root), indent=2, ensure_ascii=False) + "\n")
+    out.write_text(json.dumps(registry, indent=2, ensure_ascii=False) + "\n")
     return out
 
 

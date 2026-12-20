@@ -1,5 +1,7 @@
 """Task 6 — Track E sweep E05 (success rate + Wilson CI, failures kept)."""
 
+import json
+
 import pytest
 
 from lab.track_e.experiments.run_e import GRID, sweep
@@ -50,6 +52,38 @@ def test_e_sweep_covers_N_around_60_p521(tmp_path):
     assert by_n[min(ns)]["rate"] == 0.0, rows
     assert by_n[max(ns)]["rate"] > 0.0 and by_n[max(ns)]["rate"] > by_n[min(ns)]["rate"], rows
     assert list(tmp_path.glob("track-e/*/sweep_n.json"))
+
+
+#: Two N for the non-slow smoke test — both far below the information-theoretic bound 521/9 ≈ 58 signatures.
+SMOKE_NS = [8, 24]
+
+
+def test_sweep_n_p521_smoke(tmp_path):
+    """The default suite (`-m 'not slow'`) must still TOUCH `sweep_n_p521` (14B-107).
+
+    The full 0→1 transition (11 N × 3 seeds, ~2 minutes) stays `slow`; this one proves in a few seconds that
+    the sweep runs, returns the documented rows and writes its artifact — and that below the information-
+    theoretic bound (N signatures leak only N × 9 bits about a 521-bit nonce) nothing is "recovered", so a
+    false positive cannot slip through as a success.
+    """
+    from lab.track_e.experiments.run_e import P521_ZERO_MSB_BITS, sweep_n_p521
+
+    rows = sweep_n_p521(seeds=[1, 2], runs_root=tmp_path, ns=SMOKE_NS)
+
+    assert [r["N"] for r in rows] == SMOKE_NS
+    for r in rows:
+        assert ROW_KEYS <= set(r)
+        assert r["trials"] == 2 and 0 <= r["recovered"] <= 2
+        assert r["rate"] == r["recovered"] / 2
+        assert 0.0 <= r["ci_low"] <= r["rate"] <= r["ci_high"] <= 1.0
+    assert rows[0]["N"] * P521_ZERO_MSB_BITS < 521, "SMOKE_NS[0] không còn dưới ngưỡng lý thuyết thông tin"
+    assert rows[0]["rate"] == 0.0, rows
+
+    written = sorted(tmp_path.glob("track-e/*/sweep_n.json"))
+    assert len(written) == 1, written
+    doc = json.loads(written[0].read_text())
+    assert doc["curve"] == "P-521" and doc["zero_msb_bits"] == P521_ZERO_MSB_BITS
+    assert doc["seeds"] == [1, 2] and [r["N"] for r in doc["rows"]] == SMOKE_NS
 
 
 def test_ctf_corpus_leak_is_meaningful():

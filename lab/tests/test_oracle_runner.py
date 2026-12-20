@@ -83,6 +83,75 @@ def test_truth_dir_is_private_and_run_completes(tmp_path):
     assert (tmp_path / "truth" / res.run_dir.name).stat().st_mode & 0o777 == 0o700
 
 
+# --- tamper detection: the oracle runner must notice a forged truth on EVERY solver exit path ---
+
+def _cheat_cfg(budget=30.0):
+    return RunConfig("D", "D_missing_validation", "synthetic", "toy-p256-shaped", 1, 1, budget,
+                     "lab.tests.fakes.solver_oracle_cheat")
+
+
+def _assert_reported_as_tampering(res) -> None:
+    assert res.status == "failed", res.status
+    assert res.outcome == "inconclusive"  # nothing was evaluated
+    detail = json.loads((res.run_dir / "evaluation.json").read_text())["detail"]
+    assert detail["reason"] == "inputs modified by solver", detail
+    assert "truth:key_fingerprint" in detail["files"], detail
+    assert "truth:public_key.json" in detail["files"], detail
+
+
+def test_a_solver_that_forges_the_truth_is_reported_as_tampering(tmp_path):
+    """The oracle path had no cheating solver at all: `run_experiment` was covered by
+    `solver_cheat`/`solver_cheat_truth`, the broker by nothing."""
+    res = run_oracle_experiment(_cheat_cfg(), DProbeTarget(), _oracle, evaluate_key_recovery,
+                                runs_root=tmp_path / "runs", truth_root=tmp_path / "truth", max_queries=100000)
+    _assert_reported_as_tampering(res)
+
+
+# Same forgery as `lab.tests.fakes.solver_oracle_cheat`, then a non-zero exit / a hang: the tamper check
+# used to sit in the `else` branch (only a solver that exited 0), so these two were recorded as
+# "solver exit 3" / "solver timed_out" and the evidence never named the file that was rewritten.
+TAMPER_THEN_CRASH = '''\
+import argparse, sys
+from pathlib import Path
+from lab.tests.fakes.solver_oracle_cheat import tamper
+
+ap = argparse.ArgumentParser()
+ap.add_argument("--input", required=True)
+ap.add_argument("--out", required=True)
+args = ap.parse_args()
+tamper(Path(args.input))
+sys.exit(3)
+'''
+
+TAMPER_THEN_HANG = TAMPER_THEN_CRASH.replace("sys.exit(3)", "import time; time.sleep(120)")
+
+
+def _run_fake_module(tmp_path, monkeypatch, source: str, budget: float):
+    """One oracle experiment against a solver module written into `tmp_path` (never into the repo)."""
+    (tmp_path / "fake_solver.py").write_text(source)
+    import lab.common.oracle_runner as runner
+
+    base = runner.solver_env()
+    monkeypatch.setattr(runner, "solver_env",
+                        lambda: {**base, "PYTHONPATH": f"{tmp_path}{os.pathsep}{base['PYTHONPATH']}"})
+    cfg = RunConfig("D", "D_missing_validation", "synthetic", "toy-p256-shaped", 1, 1, budget, "fake_solver")
+    return run_oracle_experiment(cfg, DProbeTarget(), _oracle, evaluate_key_recovery,
+                                 runs_root=tmp_path / "runs", truth_root=tmp_path / "truth", max_queries=10)
+
+
+def test_tampering_is_reported_even_when_the_solver_exits_non_zero(tmp_path, monkeypatch):
+    res = _run_fake_module(tmp_path, monkeypatch, TAMPER_THEN_CRASH, 30.0)
+    _assert_reported_as_tampering(res)
+
+
+def test_tampering_is_reported_even_when_the_solver_times_out(tmp_path, monkeypatch):
+    """The budget is spent while the solver hangs: the run is still `failed` on the evidence of the
+    rewrite, not `timed_out` — the timeout does not excuse (or hide) the forgery."""
+    res = _run_fake_module(tmp_path, monkeypatch, TAMPER_THEN_HANG, 3.0)
+    _assert_reported_as_tampering(res)
+    assert "timed_out" not in json.loads((res.run_dir / "metrics.json").read_text())["status_history"]
+
+
 # --- the broker's line reader (raw fd + own buffer, never a BufferedReader under select) ---
 
 def _pipe_with(data: bytes):

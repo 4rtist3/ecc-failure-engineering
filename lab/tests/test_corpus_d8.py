@@ -151,6 +151,18 @@ def test_every_d8_file_carries_provenance_and_no_key_material():
             assert key not in ("d", "k", "nonce", "nonces", "secret", "state", "private_key"), (path.name, key)
 
 
+def test_ground_truth_wording_is_the_shared_one_in_every_file():
+    """`lab/common/provenance.py` defines the claim once: no D8 file may carry another spelling of it (a
+    substring check passes for any rewording), and each file must name the generator that really wrote it."""
+    from lab.common.provenance import D8_GROUND_TRUTH
+
+    expected = {stem: "lab/track_e/ctf_corpus.py" for stem in EXISTING}
+    expected |= {spec.stem: "lab/corpus/d8_low_entropy.py" for spec in INSTANCES}
+    assert set(expected) == {p.stem for p in sorted(D8.glob("*.json"))}, "D8 có file không thuộc generator nào"
+    for stem, module in expected.items():
+        assert _load(stem)["ground_truth"] == D8_GROUND_TRUTH.format(module=module), stem
+
+
 def test_committed_ctf_files_match_the_generator(tmp_path):
     from lab.track_e.ctf_corpus import build
 

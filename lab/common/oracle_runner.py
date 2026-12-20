@@ -198,24 +198,26 @@ def run_oracle_experiment(cfg: RunConfig, adapter: Adapter, oracle_factory: Orac
         if solver_metrics:
             metrics["solver"] = solver_metrics
 
-        if solver_status == "timed_out":
+        # Tamper detection runs BEFORE the solver-status branch, exactly as in lab.common.runner: a solver
+        # that rewrote its inputs and then crashed or hung must be reported for what it did ("inputs
+        # modified by solver", with the file names), not hidden behind "solver exit N"/"solver timed_out".
+        tampered = (
+            [f"public:{k}" for k in changed(public_before, digests(run_dir, RUNNER_LOGS), allow_new=True)]
+            + [f"truth:{k}" for k in changed(truth_before, digests(truth_dir), allow_new=False)]
+        )
+        if tampered:
+            move("failed")
+            evaluation = Evaluation("inconclusive", False, {"reason": "inputs modified by solver", "files": tampered})
+        elif solver_status == "timed_out":
             move("timed_out")
             evaluation = Evaluation("inconclusive", False, {"reason": "solver timed_out"})
         elif rc != 0:
             move("failed")
             evaluation = Evaluation("inconclusive", False, {"reason": f"solver exit {rc}"})
         else:
-            tampered = (
-                [f"public:{k}" for k in changed(public_before, digests(run_dir, RUNNER_LOGS), allow_new=True)]
-                + [f"truth:{k}" for k in changed(truth_before, digests(truth_dir), allow_new=False)]
-            )
-            if tampered:
-                move("failed")
-                evaluation = Evaluation("inconclusive", False, {"reason": "inputs modified by solver", "files": tampered})
-            else:
-                move("evaluating")
-                evaluation = evaluator(run_dir, truth_dir, cfg)
-                move("completed")
+            move("evaluating")
+            evaluation = evaluator(run_dir, truth_dir, cfg)
+            move("completed")
     except Exception:
         with open(run_dir / "stderr.log", "a") as err:
             err.write("\n[oracle_runner] " + traceback.format_exc())
