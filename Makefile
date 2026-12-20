@@ -245,6 +245,11 @@ lab-up: images-ensure certs seed-secrets sol-libs lab-config
 	# happened above; `up` must reuse exactly the image that was just pinned.
 	@DOCKER='$(DOCKER)' bash scripts/ops/image-digests.sh | sed 's/^export //' > runtime/image-pins.env; \
 	  cat runtime/image-pins.env >> $(COMPOSE_ENV); $(COMPOSE) up -d --wait
+	# `up -d --wait` returns 0 even when a service crash-loops: it samples "running" for a few hundred ms, and a
+	# container under `restart: unless-stopped` is running that often. The real state is asserted here — every
+	# expected service up, nothing restarting, and the published edge answering /api/health/live (2026-12-20).
+	@DOCKER='$(DOCKER)' EDGE_PORT='$(EDGE_PORT)' EDGE_BIND='$(EDGE_BIND)' \
+	  bash scripts/ops/assert-stack-up.sh '$(COMPOSE_PROJECT_NAME)' $$($(COMPOSE) config --services | tr '\n' ' ')
 	# Fail loudly, at up time, if the running containers are not the pinned images (a rebuild outside `make lab-up`).
 	@$(MAKE) --no-print-directory verify-images
 	@echo "profile=$(PROFILE) up. DApp+API: https://127.0.0.1:$(or $(EDGE_PORT),8443)  (build the DApp with VITE_BACKEND_URL=/api)"

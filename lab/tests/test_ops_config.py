@@ -1337,3 +1337,197 @@ def test_makefile_exposes_7_11_contract():
         assert [line for line in blocks[name] if line.strip()], f"target {name} không có công thức (recipe)"
     phony = mk.splitlines()[0]
     assert all(name in phony for name in required), "cả sáu target phải nằm trong .PHONY"
+
+
+def test_edge_tmpfs_is_writable_by_the_non_root_uid():
+    """The edge runs non-root (14B-82) and must still be able to create nginx's temp dirs and its pid file.
+
+    A bare `tmpfs:` entry inherits the mode of the directory it shadows — measured on 2026-12-20 with Docker
+    29.1.3: `/var/cache/nginx` and `/run` are 0755 root-owned in nginx:1.27-alpine, so uid 1001 got EACCES on
+    `mkdir("/var/cache/nginx/client_temp")`, the container crash-looped, and `compose up -d --wait` still returned
+    0. The two mounts nginx writes into must name the operator uid and must not be world-writable — the same shape
+    as the chain/deployer/lab-runner mounts.
+    """
+    svc = _compose("edge.yml")["services"]["edge"]
+    assert "UIDGID" in svc["user"], "edge must run as the operator uid, not as root"
+    entries = {e.split(":", 1)[0]: (e.split(":", 1)[1] if ":" in e else "") for e in svc["tmpfs"]}
+    assert set(entries) == {"/tmp", "/var/cache/nginx", "/var/run"}
+    for path in ("/var/cache/nginx", "/var/run"):
+        opts = entries[path]
+        assert "uid=${UID:-1000}" in opts and "gid=${GID:-1000}" in opts, (path, opts)
+        mode = re.search(r"mode=(\d+)", opts)
+        assert mode is not None and mode.group(1) == "1770", (path, opts)
+        assert "1777" not in opts, (path, opts)
+    assert entries["/tmp"] == "", "/tmp is already 1777 in the image, so a bare entry stays writable"
+
+
+def test_lab_up_gates_on_the_real_stack_state():
+    """`make lab-up` must run the state gate AFTER `up -d --wait` — the bug it exists for was invisible without it.
+
+    `--wait` returns 0 as soon as every container is `running` at the instant it samples them, and a service that
+    crash-loops under `restart: unless-stopped` is running a few hundred milliseconds at a time.
+    """
+    mk = (ROOT / "Makefile").read_text()
+    m = re.search(r"^lab-up:.*\n((?:\t.*\n)+)", mk, re.M)
+    assert m, "Makefile must expose a lab-up recipe"
+    recipe = m.group(1)
+    assert "scripts/ops/assert-stack-up.sh" in recipe, "lab-up must run the stack-state gate"
+    assert "$(COMPOSE) config --services" in recipe, "the gate must be given the services compose really declares"
+    assert "'$(COMPOSE_PROJECT_NAME)'" in recipe, "the gate must be given the compose project"
+    assert "EDGE_PORT='$(EDGE_PORT)'" in recipe and "EDGE_BIND='$(EDGE_BIND)'" in recipe, \
+        "the HTTPS probe must use the port/bind the stack was started with"
+    assert recipe.index("up -d --wait") < recipe.index("assert-stack-up.sh"), \
+        "the gate must run after `up -d --wait`, not before it"
+    assert recipe.index("assert-stack-up.sh") < recipe.index("@$(MAKE) --no-print-directory verify-images"), \
+        "a stack that is not up must be reported before image provenance is compared"
+
+
+def _stack_up_stub(tmp_path, first, second=None):
+    """A stub `docker` for scripts/ops/assert-stack-up.sh.
+
+    `ps -a` prints the container ids of `first`; the second `ps` call (the observation window) answers from
+    `second` (defaults to `first`). `inspect -f … <id>` prints that container's single line.
+    """
+    stub = tmp_path / "stub"
+    stub.mkdir(exist_ok=True)
+    for name, rows in (("map1", first), ("map2", second or first)):
+        (stub / name).write_text("".join(f"{i}\t{row}\n" for i, row in enumerate(rows)))
+    (stub / "count").write_text("0\n")
+    docker = stub / "docker"
+    docker.write_text(r"""#!/bin/sh
+last=""
+for a in "$@"; do last="$a"; done
+case "$1" in
+  ps)
+    n=$(cat "$STUB/count"); n=$((n + 1)); echo "$n" > "$STUB/count"
+    if [ "$n" -gt 1 ]; then cut -f1 "$STUB/map2"; else cut -f1 "$STUB/map1"; fi
+    ;;
+  inspect)
+    map="$STUB/map1"
+    if [ "$(cat "$STUB/count")" -gt 1 ]; then map="$STUB/map2"; fi
+    awk -F'\t' -v id="$last" '$1 == id { print substr($0, index($0, "\t") + 1) }' "$map"
+    ;;
+esac
+""")
+    docker.chmod(0o755)
+    return docker, stub
+
+
+def _stack_up_line(svc, status="running", restarting="false", exitcode="0", restarts="0", health="none"):
+    return f"{svc}|ecclab-standard-{svc}-1|{status}|{restarting}|{exitcode}|{restarts}|{health}"
+
+
+_STACK_UP_SERVICES = ["api", "chain", "dashboard", "db", "deployer", "edge", "indexer", "lab-runner", "relayer"]
+
+
+def _healthy_stack():
+    # chain/api/db declare a healthcheck (stack.yml, db.yml); the rest do not, so their health is `none`.
+    return [
+        _stack_up_line("api", health="healthy"),
+        _stack_up_line("chain", health="healthy"),
+        _stack_up_line("dashboard"),
+        _stack_up_line("db", health="healthy"),
+        _stack_up_line("deployer", status="exited"),
+        _stack_up_line("edge"),
+        _stack_up_line("indexer"),
+        _stack_up_line("lab-runner"),
+        _stack_up_line("relayer"),
+    ]
+
+
+def _run_assert_stack_up(docker, stub, rows, second=None, observe="0", probe="0", extra_env=None):
+    import os
+    import subprocess
+
+    env = {**os.environ, "DOCKER": str(docker), "STUB": str(stub), "EDGE_PROBE": probe,
+           "OBSERVE_SECONDS": observe, "EDGE_PORT": "", "EDGE_BIND": ""}
+    env.update(extra_env or {})
+    return subprocess.run(["bash", str(ROOT / "scripts" / "ops" / "assert-stack-up.sh"),
+                           "ecclab-standard", *_STACK_UP_SERVICES],
+                          capture_output=True, text=True, env=env, timeout=60)
+
+
+def test_assert_stack_up_accepts_a_healthy_stack_and_refuses_every_failure_mode(tmp_path):
+    """The gate must say OK exactly when the stack is really up, and name the service when it is not.
+
+    Every case below is a state `compose up -d --wait` returned 0 on in the past or can return 0 on: a healthy
+    stack, a crash-looping container caught mid-restart, a container still `starting`, a one-shot that failed,
+    a service that never got a container at all, and a restart that happens while the gate is looking.
+    """
+    rows = _healthy_stack()
+    docker, stub = _stack_up_stub(tmp_path, rows)
+    ok = _run_assert_stack_up(docker, stub, rows)
+    assert ok.returncode == 0, ok.stderr
+    assert "stack state OK" in ok.stdout
+
+    restarting = [r for r in rows if not r.startswith("edge|")] + [_stack_up_line("edge", restarting="true")]
+    docker, stub = _stack_up_stub(tmp_path, restarting)
+    r = _run_assert_stack_up(docker, stub, restarting)
+    assert r.returncode == 1 and "ecclab-standard-edge-1" in r.stderr and "restarting" in r.stderr, r.stderr
+
+    starting = [row for row in rows if not row.startswith("api|")] + [_stack_up_line("api", health="starting")]
+    docker, stub = _stack_up_stub(tmp_path, starting)
+    r = _run_assert_stack_up(docker, stub, starting)
+    assert r.returncode == 1 and "ecclab-standard-api-1" in r.stderr and "starting" in r.stderr, r.stderr
+
+    failed_oneshot = [row for row in rows if not row.startswith("deployer|")] + [
+        _stack_up_line("deployer", status="exited", exitcode="1")]
+    docker, stub = _stack_up_stub(tmp_path, failed_oneshot)
+    r = _run_assert_stack_up(docker, stub, failed_oneshot)
+    assert r.returncode == 1 and "one-shot service deployer" in r.stderr, r.stderr
+
+    missing = [row for row in rows if not row.startswith("edge|")]
+    docker, stub = _stack_up_stub(tmp_path, missing)
+    r = _run_assert_stack_up(docker, stub, missing)
+    assert r.returncode == 1 and "service edge has 0 containers" in r.stderr, r.stderr
+
+    # The crash-loop that is up at both samples: only the moving RestartCount gives it away.
+    after = [row for row in rows if not row.startswith("edge|")] + [_stack_up_line("edge", restarts="1")]
+    docker, stub = _stack_up_stub(tmp_path, rows, second=after)
+    r = _run_assert_stack_up(docker, stub, rows, second=after, observe="1")
+    assert r.returncode == 1 and "RestartCount 0 -> 1" in r.stderr, r.stderr
+
+    # The same stack, observed again after the restart has settled, is healthy — the gate must not cry wolf.
+    docker, stub = _stack_up_stub(tmp_path, after)
+    r = _run_assert_stack_up(docker, stub, after, observe="1")
+    assert r.returncode == 0, r.stderr
+
+
+def test_assert_stack_up_waits_for_the_one_shot_service(tmp_path):
+    """`--wait` may return while the deployer is still deploying: the gate waits (bounded), it does not cry wolf.
+
+    A one-shot that never finishes is still a failure — after ONESHOT_WAIT_SECONDS the gate reports it.
+    """
+    rows = _healthy_stack()
+    deploying = [row for row in rows if not row.startswith("deployer|")] + [_stack_up_line("deployer")]
+    done = _healthy_stack()
+
+    docker, stub = _stack_up_stub(tmp_path, deploying, second=done)
+    r = _run_assert_stack_up(docker, stub, deploying, second=done, observe="0")
+    assert r.returncode == 0, r.stderr
+
+    docker, stub = _stack_up_stub(tmp_path, deploying)
+    r = _run_assert_stack_up(docker, stub, deploying, observe="0", extra_env={"ONESHOT_WAIT_SECONDS": "1"})
+    assert r.returncode == 1 and "one-shot service deployer" in r.stderr, r.stderr
+
+
+def test_assert_stack_up_probes_the_published_edge(tmp_path):
+    """The gate ends on the product path: the HTTPS edge must answer /api/health/live, not merely run."""
+    import os
+
+    rows = _healthy_stack()
+    docker, stub = _stack_up_stub(tmp_path, rows)
+    curl = stub / "curl"
+    curl.write_text("#!/bin/sh\necho \"$@\" >> \"$STUB/curl.log\"\nexit \"${CURL_RC:-0}\"\n")
+    curl.chmod(0o755)
+
+    r = _run_assert_stack_up(docker, stub, rows, probe="1", extra_env={"PATH": f"{stub}:{os.environ['PATH']}",
+                                                                    "CURL_RC": "7"})
+    assert r.returncode == 1 and "did not answer" in r.stderr, r.stderr
+
+    r = _run_assert_stack_up(docker, stub, rows, probe="1", extra_env={"PATH": f"{stub}:{os.environ['PATH']}",
+                                                                    "CURL_RC": "0"})
+    assert r.returncode == 0, r.stderr
+    calls = (stub / "curl.log").read_text().splitlines()
+    assert calls and all("/api/health/live" in c and c.startswith("-fsk https://127.0.0.1:8443") for c in calls), calls
+
