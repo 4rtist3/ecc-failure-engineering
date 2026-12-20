@@ -1733,3 +1733,138 @@ chính cây đã commit sinh ra `report.md`. Mọi phát hiện đều được 
   canh báo cáo, bộ fast, bộ slow, hai test on-chain, bộ TS, bộ corpus, bộ canh thử đột biến và ba phép thử
   §10.7 đều chạy trên `c5b2230`. Cây đóng chỉ thêm phần 10 vào tệp log canh và chính gạch đầu dòng này, nên
   nó không có lần chạy nào được commit; lần chạy trên nó là việc của đợt sau.
+
+### 8.20 Đợt rà soát độc lập thứ mười ba (20/12/2026) — trên `87155fc`
+
+Sau commit `87155fc` (commit đóng đợt mười hai), ba agent rà soát **chỉ đọc** chạy độc lập trên chính cây đó. 13-A đối
+chiếu từng con số của báo cáo, của tệp log canh và của hai tệp tài liệu tự đánh giá với tệp đã commit (tái lập độ dài báo
+cáo, bảy đính chính của §10.2, phân bố verdict của bộ canh thử đột biến, số test, hash của artifact). 13-B rà soát mã,
+test, bộ canh thử đột biến, `lab/cve/run_h.py`, `lab/reporting/thesis.py` và CI. 13-C đối chiếu từng yêu cầu của hai bản đề
+bài với tệp, dữ liệu và artifact thật (33 hàng yêu cầu, tự tính lại hash của 25 artifact registry và 46 mục evidence). Kết
+quả: 13-A **0 BLOCKER / 0 MAJOR / 2 MINOR / 3 NIT**; 13-B **0 MAJOR / 7 MINOR / 8 NIT**; 13-C **3 MAJOR / 8 MINOR–NIT**.
+Log của ba bản rà soát **không** được commit (chúng nằm ngoài repo), nên mục này không trích số đo nào từ chúng; bằng chứng
+đo của cây mang các sửa đổi ấy là mục 11 của tệp log canh (do commit đóng đợt thêm vào sau commit sinh ra tệp này), đo trên
+chính cây đã commit sinh ra `report.md`.
+
+- **Ba MAJOR của 13-C là ba khoảng trống của đề bài, và đợt này đóng cả ba.** [13C-1] `requirements-map.md` ghi REQ-21
+  `done` trong khi hai công cụ đối chiếu ngoài (bdd-predicate và BreakingECDSAwithLLL) không chạy được trong lab
+  (`external_status = "unavailable"`): hàng ấy đã hạ thành `partial`; đợt này chạy thật **một** trong hai công cụ ấy ngoài
+  lab (mục 10.10 của báo cáo, log `docs/report/verification/external-crosscheck-2026-12-20.txt`, script
+  `scripts/tests/external_crosscheck.py`) và ghi lại đúng phần còn thiếu (bdd-predicate). [13C-2] bộ hồi quy
+  `ctf-benchmarks/` theo sáu cấu hình CTF của P§8.2 chưa tồn tại và không có ghi chú sai lệch: đợt này dựng thư mục ấy
+  (sáu cấu hình JSON, `lab/track_e/ctf_benchmarks.py`, test và tài liệu `docs/experiments/ctf-benchmarks.md`). [13C-3] yêu
+  cầu đối chiếu ba tài liệu (†) trên DBLP/IACR chưa làm: đợt này làm và commit log
+  `docs/report/verification/dblp-iacr-reference-check-2026-12-20.txt`, thêm mục 10.8 vào phụ lục và sửa hai chỗ văn xuôi
+  nói rằng các con số mốc công bố "chưa được kiểm chứng". Ba tài liệu (†) thuộc danh mục của **bản đề xuất**, không phải 19
+  nguồn của bản Revised, nên chúng có mục riêng ở 10.8 thay vì thêm hàng vào bảng 10.7 (bảng ấy được test đối chiếu từng
+  hàng với nội dung báo cáo).
+
+- **[13C-4] MINOR — `docs/spec/README.md:44` dẫn một test không tồn tại.** Đã thêm
+  `test_makefile_exposes_7_11_contract` vào `lab/tests/test_ops_config.py` (kiểm đúng sáu lệnh `make` mà §7.11 nêu), nên
+  dòng dẫn ấy nay đúng.
+
+- **[13C-5] MINOR — V05/REQ-29 ghi `done` cho "báo cáo 40–60 trang" trong khi chính hàng ấy cho thấy báo cáo vượt cận trên.**
+  Đã đổi thành `partial`. Đợt này thêm đường xuất `scripts/docs/export_report.py` (Word + PDF, ảnh nhúng, bảng rộng ở trang
+  ngang) và đo số trang thật của PDF; số đo ấy nằm ở `docs/report/README.md` cùng cách quy đổi, vì báo cáo không tự nhận
+  con số trang. Mục 10.9 của báo cáo giải thích phép đo và những gì nó không cho biết.
+
+- **[13C-6] MINOR — checklist mục 10 dẫn `cpu_cycles` của D6 làm bằng chứng cho "CPU cycles … reported".** Đã ghi rõ trong
+  chính hàng ấy rằng cột `cpu_cycles` của D6 là tick `cntvct_el0` (metadata của D6 ghi "not core cycles"), còn D2 mới là
+  `perf_event_open(PERF_COUNT_HW_CPU_CYCLES)`.
+
+- **[13C-7] MINOR — REQ-15 ghi `done` cho "ground truth chỉ evaluator đọc" mà không nêu phạm vi.** Đã ghi rõ ranh giới tiến
+  trình chỉ áp dụng cho track A và D; E/F/G gọi solver trong cùng tiến trình và bù bằng kiểm chứng toán học.
+
+- **[13C-8] MINOR — REQ-30 ghi `done` kèm "runs/ (failed/timed_out giữ nguyên)" nhưng không có run nào ở trạng thái đó.**
+  Đã ghi rõ: 90 run trong `evidence/run-index.json` đều `completed`, thất bại chỉ được giữ ở mức dòng sweep
+  (`failures_kept = true`), và `runs/` bị `.gitignore` nên bản clone sạch chỉ có `evidence/`.
+
+- **[13C-9] MINOR — checklist mục 12 ghi `met` cho phạm vi cao học trong khi Revised §14 còn yêu cầu ablation.** Đợt này thêm
+  thí nghiệm ablation cho chuỗi tấn công lattice của Track E (`lab/track_e/ablation.py`, kết quả ở
+  `docs/experiments/data/track-e-ablation-2026-12-20.json`, bảng ở mục 4.2.6) và cập nhật hàng ấy.
+
+- **[13C-10] và [13C-11] NIT — REQ-10.** Đã tách rõ trong hàng: job `compose-smoke` chưa từng chạy trên runner GitHub, và cấu
+  trúc thư mục thực tế khác tên trong P§7.1 (kèm ánh xạ tên).
+
+- **Hai MINOR + ba NIT của 13-A.** [13A-1] (REQ-26 vẫn viết số TPM-FAIL theo kiểu dấu chấm ngăn nghìn) — đã đổi sang
+  `~40 000`; §8.19 nói "đã sửa hai chỗ", đúng ra là ba chỗ. [13A-2] (docstring của `test_cve_dossier.py` mô tả sai chính
+  test vừa sửa) — đã viết lại thành "need not" và nêu `CVE-2026-26007` là ví dụ ngược lại. [13A-3] (dòng 2263 của tệp log
+  canh chép nhầm chú thích script của mục 9), [13A-4] (`independent-review.md:1694` nói "chỉ `registry.json` đổi
+  `generated_at`" trong khi diff có 5 dòng) và [13A-5] (`independent-review.md:1697` nói "`evidence/` không đổi" quá rộng) —
+  đính chính tại đây, vì các dòng ấy thuộc phần đã đóng của hai tệp: mục 10 do appender của **mục 10** thêm vào (không phải
+  của mục 9); `registry.json` đổi `generated_at` cộng `sha256`/`size` của hai dossier D7 đã sửa (2889 → 2982 byte và
+  2773 → 2807 byte); `evidence/index.json` và 46 mục không đổi, còn `evidence/extract_evidence.py` chỉ bỏ một
+  `import subprocess` thừa.
+
+- **Bảy MINOR + tám NIT của 13-B.** Đã sửa: [13B-7] (nhánh "probe bị bỏ qua" không bao giờ chạy tới — xoá, thay bằng chú
+  thích), [13B-8] (dòng tổng kết của harness không đếm `undetected-but-silent` — nay in thêm số và danh sách id), [13B-11]
+  (`run_h.py` ghi registry vào repo kể cả khi `--out` trỏ đi nơi khác — `build_registry`/`write_registry` nhận thêm tham số
+  `corpus_root` tương thích ngược, registry mô tả đúng cây `out`), [13B-12] (chế độ `committed` hạ cấp im lặng khi dossier
+  thiếu khoá `attempt` — nay `SystemExit`), [13B-13] (lọc phiên bản bằng so sánh chuỗi — đổi sang tuple số nguyên), [13B-14]
+  (`_split_head` chỉ khớp `### N.0 ` có dấu cách — nới regex, và thêm các khẳng định thứ tự cho chương 4 và 6
+  vào test `test_thesis_marks_author_prose` sẵn có, vì một test cấp cao mới sẽ đổi số test mà chính báo cáo in ra), [13B-15] (CI không chạy
+  harness hay ba probe §10.7 — thêm hai target `make guard-mutation` và `make reference-probes`; **không** sửa
+  `.github/workflows/ci.yml`, vì job `containers` mount từng thư mục ở chế độ chỉ đọc nên harness không thể ghi và ta không
+  kiểm được CI trên nhánh này).
+
+- **Tám phát hiện của 13-B còn lại là giới hạn đã ghi, không sửa trong đợt này** (quyết định của đợt này là giữ nguyên
+  regex của bộ canh; mở rộng chúng cần thêm violation tổng hợp và thêm mutation của harness):
+  [13B-1] quy tắc mục-log chưa thấy ba dạng đảo/đồng vị (nêu tệp log trước rồi mới tới số mục; dạng "§N, log `<đường
+  dẫn>`"; phối hợp với nickname) — sáu ca trong `independent-review.md` hiện đều trỏ tới mục có thật;
+  [13B-2] lookahead chặn dấu chấm câu đứng ngay sau tên nên tham chiếu viết cuối câu không được thấy (cây đã commit có 0
+  dòng dạng này); [13B-3] nhánh module spike không có ranh giới cuối (ví dụ `lab/spike` + `s` + `foo` viết tách, vì viết liền
+  thì chính bộ canh báo mục này); [13B-4] quy tắc tệp theo gate
+  và glob của `test_deleted_files_stay_deleted` chỉ phủ gate một chữ số (lịch sử git mới có Q1–Q6); [13B-5] `OLD_PROFILE`
+  không thấy dạng danh sách có ngoặc vuông, khoá `profile_name:` và câu "profile named …"; [13B-6] guard tự ghi vào cây
+  (decoy dưới `runs/`) và đọc cứng `final-measurement-2026-12-19.txt`; [13B-9] mutation và probe của harness được ghi thẳng
+  vào cây làm việc, chỉ `finally` khôi phục; [13B-10] `verdict()` vẫn không truyền `expect_test` cho lần chạy sạch (đã ghi
+  từ §8.19).
+
+- **Giao diện.** Đợt này nâng cấp cả hai mặt giao diện mà không đổi hợp đồng nào. **DApp** (`apps/dapp/**`): thêm liên kết
+  bỏ qua điều hướng, vùng `<main id="main" tabIndex={-1}>`, điều hướng bàn phím mũi tên/Home/End, vùng view `aria-live`,
+  nút chế độ sáng/tối (`localStorage` khoá `ecclab.theme`, `try/catch`, `aria-pressed`), `Spinner` và khung xương; thêm bốn
+  tệp test a11y, `styles.test.ts` và hai tệp test của theme (`theme/ThemeToggle.test.tsx`,
+  `theme/theme.test.ts`). Mọi hợp đồng cũ vẫn xanh: đúng một `<select aria-label="lọc theo profile"` và không
+  `fetch(` trong `LabResults.tsx`, không `XMLHttpRequest`/`axios`/`sendBeacon` trong `apps/dapp/src`, không POST mới (hai
+  POST sẵn có nằm ở `auth/useSession.ts` và `lib/submit.ts`, không nằm trong diff), khoá dev của anvil vẫn là chunk tải lười.
+  **Dashboard lab** (`lab/reporting/dashboard.py`): thêm thẻ tóm tắt, lọc và sắp xếp cột bằng vanilla JS, `<details>` cho
+  từng run, thư viện hình tải lười, chế độ tối và stylesheet in ấn; bản dựng lại từ `evidence/run-index.json` là tất định
+  (123 329 ký tự) và chứa 8 nút, 3 `<select>`, 90 `<details>`, 181 `<tr>`, 90 `<td class="s-completed">`, 4 thẻ tóm tắt,
+  1 `<noscript>` và **0** `<form>`/`fetch(`/`XMLHttpRequest`/`sendBeacon`/`WebSocket`/`<iframe`/URL ngoài — tức vẫn chỉ đọc.
+  `lab/reporting/portfolio.py` không bị sửa.
+
+- **Sơ đồ mô hình tổng quát.** `lab/reporting/model_overview.py` sinh `docs/report/figures/model-overview.png|svg`
+  (4284×2796 px, 624 510 byte; SVG 48 061 byte) cùng `docs/report/model-overview.md`. Hình là **sơ đồ dẫn xuất**, không ai
+  gõ tay: nó ghép chín bước × bốn track, hộp `W_eff`, dòng corpus → run → cycle → dossier và luồng pipeline, được kiểm bằng
+  `lab/tests/test_model_overview.py` (8 test). Hình hiện ở mục 8.0 của báo cáo (danh sách hình sinh từ `docs/report/figures/*.png`,
+  nay là 10 hình) và được giải thích ở mục 1.5.
+
+- **Những gì đợt này không sửa hoặc không kiểm được.** Bốn thứ không kiểm lại được trên cây này vẫn giữ nguyên như §8.19 đã
+  ghi: đoạn log bốn dòng của phép quét trùng hợp, kết quả M1/M2 của log kiểm đột biến, host macOS của Baseline A và lần
+  chạy cô lập stack sống ngày 18/12. 13-C liệt kê chín khoảng trống không đóng được trên máy này: Track F trên x86_64 có
+  core ghim và RDTSC, witness SECT thật cho pyca, build/oracle OpenPGP.js cho CVE-2019-9155, phủ CRT 256 bit đầy đủ cho
+  P-256, cô lập truth ở mức container cho E/F/G, chạy script clean-rebuild, kiểm chứng bên thứ ba cho bảy hồ sơ CVE, slide
+  và video demo, và định dạng nộp 40–60 trang cuối cùng. Phép đối chiếu bằng công cụ ngoài chạy ngoài lab (image tạm, bản
+  clone công cụ, cần mạng) nên không nằm trong CI, và bdd-predicate vẫn chưa chạy. Job `compose-smoke` vẫn chưa từng chạy
+  trên runner GitHub vì nhánh chưa có pull request. Log của ba bản rà soát 13-A/13-B/13-C không được commit.
+
+- **Commit của đợt mười ba.** Commit `03090faafb61b4475bdd6e06e03eeef4da1ffea2` chứa mã (`lab/corpus/registry.py`, `lab/cve/run_h.py`,
+  `lab/reporting/dashboard.py`, `lab/reporting/model_overview.py`, `lab/reporting/thesis.py`,
+  `lab/tests/test_ctf_benchmarks.py`, `lab/tests/test_cve_dossier.py`, `lab/tests/test_cve_run_h.py`,
+  `lab/tests/test_dashboard.py`, `lab/tests/test_external_crosscheck.py`, `lab/tests/test_model_overview.py`,
+  `lab/tests/test_ops_config.py`, `lab/tests/test_thesis.py`, `lab/tests/test_track_e_ablation.py`,
+  `lab/track_e/ablation.py`, `lab/track_e/ctf_benchmarks.py`, `scripts/docs/export_report.py`,
+  `scripts/tests/external_crosscheck.py`, `scripts/tests/guard_mutation_harness.py`, `apps/dapp/src/**`), sáu cấu hình
+  `ctf-benchmarks/` cùng tài liệu của chúng, dữ liệu ablation, sơ đồ mô hình tổng quát, ba tệp log kiểm chứng mới,
+  `Makefile` và `.github/workflows/ci.yml`, bốn chương văn xuôi được sửa (`prose/01`, `prose/04`, `prose/08`,
+  `prose/10`), `report.md` và `portfolio.md` được tái sinh, các con số gõ tay được làm mới trong
+  `docs/report/README.md`, `docs/report/slides-outline.md`, `docs/requirements/requirements-map.md`,
+  `docs/experiments/acceptance.md` và `docs/spec/checklist.md`, và chính mục này.
+  So với cây `87155fc`, cây này thêm `46` test ở bộ fast; bộ canh báo cáo giữ nguyên 47 test.
+
+- **Cây đóng của đợt mười ba không có lần chạy nào của chính nó.** Lần chạy đo của đợt này nằm ở
+  mục 11 của tệp log canh (do commit đóng đợt thêm vào sau commit sinh ra tệp này),
+  được đo trên cây `03090fa` — chính cây sinh ra `report.md` của đợt này — chứ không phải trên cây đóng: bộ canh báo
+  cáo, bộ fast, bộ slow, hai test on-chain, bộ TS, bộ corpus, bộ canh thử đột biến và ba phép thử §10.7 đều chạy trên
+  `03090fa`. Cây đóng chỉ thêm phần 11 vào tệp log canh, mục 8.20 này và chính gạch đầu dòng này, nên nó không có lần
+  chạy nào được commit; lần chạy trên nó là việc của đợt sau.
