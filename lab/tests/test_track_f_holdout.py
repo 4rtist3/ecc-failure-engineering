@@ -1,7 +1,10 @@
 """Track F — held-out FP/FN: ngưỡng học trên nửa train, mọi tỉ lệ chấm trên nửa holdout (mục 1.b)."""
 
+import statistics
+
 from lab.track_f.analysis import analyze
 from lab.track_f.holdout import _valid_rows, heldout_report, split_rows
+from lab.track_f.threshold import unlabeled_threshold
 
 
 def _traces(bits: str, ns_for_bit) -> list[dict]:
@@ -94,3 +97,24 @@ def test_analysis_exposes_the_held_out_report_and_keeps_the_old_fp_fn_keys():
     assert a["fp_fn"]["n_train"] + a["fp_fn"]["n_holdout"] == len(bits)
     assert a["holdout"]["threshold_mode"] == "unlabeled"
     assert a["holdout"]["accuracy"] == 1.0
+
+
+def test_fp_fn_says_whether_anything_was_scored_and_why_not():
+    """A rate computed over nothing must not read like a result: `fp_fn` carries `evaluated`/`reason`."""
+    scored = analyze(_leaky("01" * 60))["fp_fn"]
+    assert scored["evaluated"] is True and scored["reason"] is None
+    empty = analyze(_leaky("010"))["fp_fn"]  # 3 usable traces: nothing can be scored
+    assert empty["evaluated"] is False and empty["reason"]
+    assert empty["accuracy"] is None and empty["false_positive_rate"] is None
+
+
+def test_unlabeled_threshold_belongs_to_the_final_partition():
+    """The returned threshold must be the midpoint of the clusters the loop ENDS on; with `iters=1` the
+    loop stops one update early, and the stale value (5.5) is the midpoint of the previous split."""
+    values = [0.0, 1.0, 2.0, 3.0, 10.0, 11.0]
+    thr = unlabeled_threshold(values, iters=1)
+    lo = [v for v in values if v < thr]
+    hi = [v for v in values if v >= thr]
+    assert (lo, hi) == ([0.0, 1.0, 2.0, 3.0], [10.0, 11.0])
+    assert thr == (statistics.median(lo) + statistics.median(hi)) / 2 == 6.0
+    assert unlabeled_threshold(values) == 6.0  # a converged run keeps the value it always had

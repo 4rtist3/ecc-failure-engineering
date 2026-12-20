@@ -92,3 +92,23 @@ def test_main_sweep_keeps_the_trials_out_of_the_evidence_root(tmp_path, capsys):
     assert len(list((tmp_path / "runs" / "track-d").glob("*/sweep_q.json"))) == 1
     assert not list((tmp_path / "runs" / "track-d").glob("*/candidate.json"))
     assert not scratch.exists()  # wiped, whatever happened
+
+
+def test_a_run_without_a_candidate_reports_zero_residues(tmp_path, monkeypatch):
+    """A solver that writes no candidate.json is legitimate (`read_candidate` -> {}): the comparison must
+    record "nothing recovered" instead of raising KeyError on `metrics.candidates`."""
+    import lab.track_d.experiments.run_d as run_d
+    from lab.common.runner import RunResult
+
+    run_dir = tmp_path / "runs" / "D-nocand"
+    run_dir.mkdir(parents=True)
+    (run_dir / "metrics.json").write_text(json.dumps({"oracle_queries": 12}))
+    (run_dir / "evaluation.json").write_text(json.dumps({"outcome": "not_recovered", "ok": False, "detail": {}}))
+
+    def fake_run(cfg, adapter, oracle_factory, evaluator, *, runs_root, truth_root, max_queries):
+        return RunResult("D-nocand", "completed", "not_recovered", run_dir)
+
+    monkeypatch.setattr(run_d, "run_oracle_experiment", fake_run)
+    side = run_d._run("fixed", tmp_path / "runs", tmp_path / "truth", seed=1, budget=1.0, max_queries=1)
+    assert side["residues_recovered"] == 0 and side["outcome"] == "not_recovered"
+    assert side["oracle_queries"] == 12 and side["ambiguous"] == [] and side["rejected"] == []

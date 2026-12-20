@@ -50,6 +50,7 @@ class P256EcdhOracle:
 
     `scalar_ops` đếm phép nhân vô hướng THỰC SỰ chạy: d·P được nhớ theo điểm (xem `_shared_point`),
     còn kiểm tra on-curve của bản vá chạy lại ở MỌI truy vấn — nó chính là control, không được nhớ.
+    Một giá trị đoán bằng 0 không được đếm: `mul(c, 0, P)` trả về điểm vô cực mà không nhân gì.
     """
 
     def __init__(self, d: int, *, validate: bool, x_only: bool = False) -> None:
@@ -87,8 +88,12 @@ class P256EcdhOracle:
             x, y = P
             c = arith_curve((y * y - x * x * x - P256.a * x) % P256.p)
         shared = self._shared_point(c, P)
-        self.scalar_ops += 1  # phép nhân của giá trị đoán
         probe = mul(c, guess, P)
+        if guess != 0:
+            # `mul(c, 0, P)` trả về điểm vô cực ngay mà không chạy một phép toán điểm nào: một giá trị
+            # đoán bằng 0 không tốn phép nhân vô hướng nào, nên không được đếm (số phép nhân báo cáo
+            # phải khớp công việc thật của receiver).
+            self.scalar_ops += 1  # phép nhân của giá trị đoán
         if self._x_only:
             return x_only_key(shared) == x_only_key(probe)
         return shared == probe

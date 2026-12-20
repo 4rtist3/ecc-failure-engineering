@@ -119,6 +119,18 @@ def test_ed25519_missing_dependency_is_an_error_not_a_reject(monkeypatch):
     assert run_adapter(ed25519_strict, fx) == "error"
 
 
+def test_ed25519_na_rejects_an_ed25519_fixture():
+    """`ed25519_na` is the EVM verifier's answer: it cannot verify Ed25519, so it rejects it.
+
+    `build_d5` only calls it from its `else` branch (fixtures that are neither ed25519 nor jwt-es256), so
+    the `reject` arm is unreachable from the committed corpus and is pinned here by a direct call.
+    """
+    fx = next(f for f in build_d5()["fixtures"] if f["scheme"] == "ed25519")
+    assert fx["scheme"] == "ed25519"
+    assert ed25519_na(fx) == "reject"
+    assert ed25519_na(_one("valid")) == "n_a"  # a secp256k1 fixture: this adapter does not apply
+
+
 def test_d5_has_jwt_es256_cases():
     d5 = build_d5()
     jwt = [f for f in d5["fixtures"] if f["scheme"] == "jwt-es256"]
@@ -174,6 +186,14 @@ def test_d5_rows_carry_library_version():
 # ---- Task 15: five-library cross-library differential --------------------------------------------------
 FIVE = ["pyca", "secp256k1_ref", "openssl", "bouncycastle", "node_forge"]
 
+from lab.track_g.adapters.differential import bouncycastle_available, openssl_version
+
+# The openssl column comes from the `openssl` CLI on PATH and the bouncycastle column from the ecclab/bc
+# image (or the committed BC run log): on a host that has neither, the adapters answer N/A *with a reason*
+# and there is no verdict to compare, so these two tests SKIP (with the reason) instead of failing on a
+# host dependency nobody documented. Everything host-independent is still asserted before the skip.
+_NEED_OPENSSL = "no `openssl` binary on PATH: lab.track_g.adapters.differential.openssl() answers N/A here"
+
 
 def test_differential_runs_five_libraries():
     d5 = build_d5()
@@ -195,6 +215,12 @@ def test_differential_runs_five_libraries():
     assert by_fx["G-jwt-valid-0"]["node_forge"] == "N/A"
     assert by_fx["G-ed25519-valid-0"]["node_forge"] == "accept"
     assert by_fx["G-ed25519-noncanon-0"]["node_forge"] == "accept"  # vulnerable 1.3.3: a real differential finding
+    # From here on every assertion needs a REAL verdict from pyca, openssl and bouncycastle.
+    if openssl_version() is None:
+        pytest.skip(_NEED_OPENSSL)
+    if not bouncycastle_available(d5["fixtures"]):
+        pytest.skip("no ecclab/bc image and no committed BC run log covering every fixture: "
+                    "differential.bouncycastle() answers N/A here")
     # the other libraries actually ran (no blanket N/A, no error)
     for fx, v in by_fx.items():
         for lib in ("pyca", "openssl", "bouncycastle"):
@@ -217,6 +243,7 @@ def test_unsupported_cell_is_na_with_reason():
     assert cells["pyca"]["verdict"] == "accept"
 
 
+@pytest.mark.skipif(openssl_version() is None, reason=_NEED_OPENSSL)
 def test_openssl_adapter_matches_pyca_on_secp256k1_mutations():
     from lab.track_g.adapters.differential import openssl, pyca
 

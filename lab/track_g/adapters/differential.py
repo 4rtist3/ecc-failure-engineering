@@ -208,6 +208,21 @@ def bouncycastle_version() -> str:
     return BC_VERSION
 
 
+def bouncycastle_available(fixtures: list[dict]) -> bool:
+    """True when every fixture can get a REAL BC verdict here: the ecclab/bc image is present, or the
+    committed run log covers every input. The adapter itself still answers N/A with its own reason; this
+    is the predicate a caller uses to SKIP (with a reason) instead of failing on a host that has neither.
+    """
+    lines = [ln for ln in (bc_line(f) for f in fixtures) if ln]
+    if bc_docker_available():
+        return True
+    try:
+        verdicts = json.loads(BC_CACHE.read_text()).get("verdicts", {})
+    except (OSError, json.JSONDecodeError):
+        return False
+    return all(verdicts.get(_line_key(ln)) for ln in lines)
+
+
 def bouncycastle(f):
     line = bc_line(f)
     if line is None:

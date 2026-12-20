@@ -69,6 +69,17 @@ def read_candidate(run_dir: Path) -> dict:
     return cand if isinstance(cand, dict) else {}
 
 
+def candidate_metrics(cand: dict) -> dict:
+    """The solver's `metrics` block out of a `read_candidate` dict, or {} when it wrote none.
+
+    A solver that writes no candidate.json is legitimate (nothing was recovered), and `read_candidate`
+    then returns {} — callers must never index `cand["metrics"]` directly. Same tolerance as
+    `scrub_solver_metrics`, which also refuses a non-object `metrics`.
+    """
+    m = cand.get("metrics")
+    return m if isinstance(m, dict) else {}
+
+
 def scrub_solver_metrics(run_dir: Path) -> dict:
     """The allowlisted, finite, numeric part of the solver's `metrics` block."""
     m = read_candidate(run_dir).get("metrics")

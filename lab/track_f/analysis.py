@@ -38,10 +38,13 @@ def analyze(traces: list[dict], seed: int = 1) -> dict:
         "median0_ns": m0, "median1_ns": m1, "median_diff_ns": diff,
         "effect_size": effect, "ci_median_diff": list(ci), "mann_whitney_p": p,
         "detected": detected,
-        # Same three keys as before; the rates are now scored on the held-out half only.
+        # Same three keys as before; the rates are now scored on the held-out half only. `evaluated` /
+        # `reason` come straight from the held-out report so a reader can see whether anything was
+        # actually scored and why not (a rate over an empty set is never printed without them).
         "fp_fn": {k: labeled.get(k) for k in (
             "threshold_ns", "false_positive_rate", "false_negative_rate", "accuracy",
-            "n_train", "n_holdout", "split", "holdout_labels_used_for_threshold")}
+            "n_train", "n_holdout", "split", "holdout_labels_used_for_threshold",
+            "evaluated", "reason")}
         | {"threshold_mode": "labeled_train (train labels only)"},
         # The attacker's own threshold: fitted on the train half WITHOUT any label.
         "holdout": heldout_report(traces, mode="unlabeled"),

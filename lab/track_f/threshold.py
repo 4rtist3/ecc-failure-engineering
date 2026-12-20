@@ -17,17 +17,19 @@ VALIDATION_THRESHOLD = 0.9
 
 def unlabeled_threshold(values: list[float], iters: int = 20) -> float:
     """Two-cluster 1-D split from timings ONLY (no truth labels): deterministic median split refined by
-    Lloyd iterations; returns the midpoint between the two cluster medians."""
+    Lloyd iterations; returns the midpoint between the two cluster medians.
+
+    The threshold is recomputed from the FINAL partition, so a run that ends on `iters` (or any loop
+    that stops moving) cannot return the midpoint of the partition before the last update.
+    """
     mid = statistics.median(values)
     lo = [v for v in values if v < mid] or [mid]
     hi = [v for v in values if v >= mid] or [mid]
-    thr = mid
     for _ in range(iters):
-        mlo, mhi = statistics.median(lo), statistics.median(hi)
-        thr = (mlo + mhi) / 2.0
+        thr = (statistics.median(lo) + statistics.median(hi)) / 2.0
         new_lo = [v for v in values if v < thr]
         new_hi = [v for v in values if v >= thr]
         if not new_lo or not new_hi:
             break
         lo, hi = new_lo, new_hi
-    return thr
+    return (statistics.median(lo) + statistics.median(hi)) / 2.0
