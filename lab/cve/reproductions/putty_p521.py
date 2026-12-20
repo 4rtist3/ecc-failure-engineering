@@ -23,10 +23,19 @@ def summarize(recovered, d_true) -> bool:
 def interpret(observed: dict) -> bool:
     """Vulnerable class iff the requested P-521 signatures were ALL generated with the 9-bit nonce bias.
 
-    The bias is deterministic by construction, so this is the reproduction decision; a lattice miss
+    `p521_bias_enforced_by_construction` is measured on the generated signatures (every nonce recovered
+    from them has its top 9 bits zero), so this is the reproduction decision; a lattice miss
     (`p521_recovered` false) is bonus evidence, never a failed reproduction.
     """
     return bool(observed.get("p521_bias_enforced_by_construction"))
+
+
+def _bias_holds(c, sigs, d, zero_msb_bits: int) -> bool:
+    """Quan sát trên chính các chữ ký đã sinh: nonce khôi phục được từ (h, r, s) và khoá thật
+    (k = s⁻¹·(h + r·d) mod n) phải có `zero_msb_bits` bit cao bằng 0 ở MỌI chữ ký."""
+    n = c.n
+    top = n.bit_length() - zero_msb_bits
+    return all((pow(s, -1, n) * (h + r * d) % n) >> top == 0 for h, r, s in sigs)
 
 
 def attempt(p521_count: int = 80, seed: int = 20240415) -> dict:
@@ -45,10 +54,11 @@ def attempt(p521_count: int = 80, seed: int = 20240415) -> dict:
         rec, meta = recover_hnp(cp, qp, t, a, B, recenter=True)
         observed = {
             "p521_bias_signatures": len(psigs),
-            # every signature comes from `biased_signatures(cp, n, ZERO_MSB_BITS, seed)`, which forces
-            # the top 9 nonce bits to zero; the flag records that the WHOLE requested corpus was
-            # produced (a truncated corpus would not be the bias this dossier claims to reproduce)
-            "p521_bias_enforced_by_construction": len(psigs) == p521_count,
+            # Tên khoá là cách `interpret` và dossier đã commit nói về cờ này; giá trị thì được ĐO trên chữ ký
+            # đã sinh (9 bit cao của nonce bằng 0 ở mọi chữ ký), không phải phát biểu lại tham số của bộ sinh.
+            # Độ dài corpus vẫn phải đủ: một corpus bị cắt không phải bias mà dossier này hứa tái lập.
+            "p521_bias_enforced_by_construction": (len(psigs) == p521_count
+                                                  and _bias_holds(cp, psigs, dp, ZERO_MSB_BITS)),
             "p521_recovered": summarize(rec, dp),  # real key recovery on the real curve (if LLL converges)
             "lattice_dim": meta.get("lattice_dim"),
             "reduction": meta.get("reductions"),

@@ -53,6 +53,10 @@ def attempt(workdir: Path, runner=default_runner, image: str = _GO_IMAGE,
             return {"tier": "real_build", "component": "go-jose", "version": VULN_VERSION,
                     "error": vuln.get("error", "no observation"), "reason": vuln.get("detail", "")[:400]}
         fixed = _run_version(workdir, FIXED_VERSION, runner, image, raw_log_dir)
+        if fixed.get("error") or "invalid_point_rejected" not in fixed:
+            # Control hỏng thì không có phép đối chiếu trước/sau: trả attempt lỗi như phía vulnerable.
+            return {"tier": "real_build", "component": "go-jose", "version": VULN_VERSION,
+                    "error": fixed.get("error", "no observation"), "reason": fixed.get("detail", "")[:400]}
         ok = interpret(vuln)
         # flaw confirmed, but stdlib backstop (not a silent key leak) -> partial
         partial = ok and vuln.get("outcome") == "stdlib_backstop"

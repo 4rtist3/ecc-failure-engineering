@@ -15,7 +15,9 @@ describes the live host; it never claims a measurement it does not have.
 import json
 from pathlib import Path
 
-_RECORD = Path(__file__).resolve().parents[3] / "data" / "public-corpus" / "D6" / "openssl-cve-2024-13176-timing.json"
+_REPO_ROOT = Path(__file__).resolve().parents[3]
+_RECORD = _REPO_ROOT / "data" / "public-corpus" / "D6" / "openssl-cve-2024-13176-timing.json"
+_COMPONENT = "OpenSSL (ECDSA inversion timing)"
 
 
 def interpret(observed: dict) -> bool:
@@ -27,16 +29,23 @@ def interpret(observed: dict) -> bool:
     return bool(observed.get("detectable")) and bool(observed.get("key_recovered"))
 
 
-def _load_record(path: Path | None = None) -> dict | None:
-    p = path or _RECORD
+def _load_record(path: Path) -> dict | None:
     try:
-        doc = json.loads(p.read_text())
+        doc = json.loads(path.read_text())
     except (OSError, json.JSONDecodeError):
         return None
     rec = doc.get("record") or {}
     if rec.get("cve") != "CVE-2024-13176" or rec.get("level") != "detection":
         return None
     return doc
+
+
+def _record_ref(path: Path) -> str | None:
+    """Cách viết repo-relative của record đã đọc; None khi nó nằm ngoài repo này."""
+    try:
+        return path.resolve().relative_to(_REPO_ROOT).as_posix()
+    except ValueError:
+        return None
 
 
 def _build_label(build: dict) -> str:
@@ -60,50 +69,60 @@ def _ns(value: object) -> str:
     """
     try:
         return f"{round(float(value)):,}".replace(",", " ")
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         return "?"
 
 
-def attempt(record_path: Path | None = None) -> dict:
-    """Summarise the committed detection-level measurement (or literature_only if it is absent)."""
-    doc = _load_record(record_path)
-    if doc is not None:
-        rec = doc["record"]
-        builds = rec.get("builds", {})
-        diff = rec.get("difference", {})
-        vuln, patched = builds.get("vuln", {}), builds.get("patched", {})
-        suitable = bool(rec.get("host_suitable_for_cve_timing", False))
-        reason = (
-            f"real {_build_label(vuln)} vs {_build_label(patched)} timed at detection level "
-            f"(counter {rec.get('counter_source', '?')}, {vuln.get('n', '?')} signatures/build): "
-            f"median {_ns(vuln.get('median_ns'))} ns vs {_ns(patched.get('median_ns'))} ns, "
-            f"detectable={str(bool(diff.get('detectable'))).lower()}; host_suitable_for_cve_timing={str(suitable).lower()} "
-            "(needs Linux x86_64, core pinning, turbo off); key extraction not attempted — blocked from reproduction."
-        )
-        measurement = {
-            "level": rec.get("level"),
-            "record": "data/public-corpus/D6/openssl-cve-2024-13176-timing.json",
-            "not_rdtsc": rec.get("not_rdtsc"),
-            "counter_source": rec.get("counter_source"),
-            "iters": vuln.get("n"),
-            "vuln_median_ns": vuln.get("median_ns"),
-            "patched_median_ns": patched.get("median_ns"),
-            "median_diff_ns": diff.get("median_diff_ns"),
-            "relative_diff": diff.get("relative_diff"),
-            "detectable": diff.get("detectable"),
-            "key_extraction_attempted": rec.get("key_extraction_attempted"),
-            "key_recovered": rec.get("key_recovered"),
-        }
-        return {
-            "tier": "real_build",
-            "component": "OpenSSL (ECDSA inversion timing)",
-            "ok": interpret(measurement),
-            "host_suitable_for_cve_timing": suitable,
-            "measurement": measurement,
-            "evidence_path": "data/public-corpus/D6/openssl-cve-2024-13176-timing.json",
-            "reason": reason,
-        }
+def _from_record(doc: dict, path: Path) -> dict:
+    """Tóm tắt record phát hiện đã commit; cả hai con trỏ bằng chứng đến từ cùng một đường đã resolve."""
+    rec = doc["record"]
+    builds = rec.get("builds", {})
+    diff = rec.get("difference", {})
+    vuln, patched = builds.get("vuln", {}), builds.get("patched", {})
+    suitable = bool(rec.get("host_suitable_for_cve_timing", False))
+    reason = (
+        f"real {_build_label(vuln)} vs {_build_label(patched)} timed at detection level "
+        f"(counter {rec.get('counter_source', '?')}, {vuln.get('n', '?')} signatures/build): "
+        f"median {_ns(vuln.get('median_ns'))} ns vs {_ns(patched.get('median_ns'))} ns, "
+        f"detectable={str(bool(diff.get('detectable'))).lower()}; host_suitable_for_cve_timing={str(suitable).lower()} "
+        "(needs Linux x86_64, core pinning, turbo off); key extraction not attempted — blocked from reproduction."
+    )
+    # `attempt(record_path=...)` chỉ được phát con trỏ tới record nó thật sự đọc, nên cả `measurement.record`
+    # lẫn `evidence_path` lấy cùng một `ref` suy ra từ `path` — hai giá trị này không thể lệch nhau.
+    ref = _record_ref(path)
+    measurement = {
+        "level": rec.get("level"),
+        "record": ref,
+        "not_rdtsc": rec.get("not_rdtsc"),
+        "counter_source": rec.get("counter_source"),
+        "iters": vuln.get("n"),
+        "vuln_median_ns": vuln.get("median_ns"),
+        "patched_median_ns": patched.get("median_ns"),
+        "median_diff_ns": diff.get("median_diff_ns"),
+        "relative_diff": diff.get("relative_diff"),
+        "detectable": diff.get("detectable"),
+        "key_extraction_attempted": rec.get("key_extraction_attempted"),
+        "key_recovered": rec.get("key_recovered"),
+    }
+    out = {
+        "tier": "real_build",
+        "component": _COMPONENT,
+        "ok": interpret(measurement),
+        "host_suitable_for_cve_timing": suitable,
+        "measurement": measurement,
+    }
+    if ref is None:
+        # Một record nằm ngoài repo này không thể được trích dẫn như bằng chứng đã commit: bỏ hẳn con trỏ
+        # thay vì điền một đường dẫn không tồn tại trong cây.
+        measurement.pop("record")
+    else:
+        out["evidence_path"] = ref
+    out["reason"] = reason
+    return out
 
+
+def _without_record() -> dict:
+    """Không có record D6 đã commit: báo `literature_only` với lý do mô tả host, không bịa phép đo."""
     from lab.track_f.environment import describe_timing_host
 
     host = describe_timing_host()
@@ -116,11 +135,25 @@ def attempt(record_path: Path | None = None) -> dict:
                   "ECDSA timing (ADR 0010): needs Linux x86_64, core pinning, turbo off.")
     return {
         "tier": "literature_only",
-        "component": "OpenSSL (ECDSA inversion timing)",
+        "component": _COMPONENT,
         "ok": False,   # no observation at all here — nothing to interpret
         "host_suitable_for_cve_timing": suitable,
         "reason": reason,
     }
+
+
+def attempt(record_path: Path | None = None) -> dict:
+    """Summarise the committed detection-level measurement (or literature_only if it is absent)."""
+    path = Path(record_path) if record_path is not None else _RECORD
+    tier = "literature_only"  # nhánh đang chạy; chỉ thành real_build khi đã đọc được record
+    try:
+        doc = _load_record(path)
+        if doc is None:
+            return _without_record()
+        tier = "real_build"
+        return _from_record(doc, path)
+    except Exception as e:  # noqa: BLE001 — như năm module anh em: lỗi thành attempt blocked, không abort cả run
+        return {"tier": tier, "component": _COMPONENT, "error": type(e).__name__, "reason": str(e)[:400]}
 
 
 if __name__ == "__main__":

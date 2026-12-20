@@ -32,21 +32,29 @@ def _run_version(workdir: Path, version: str, runner, raw_log_dir: Path | None =
     return json.loads(out or "{}")
 
 
-def attempt(workdir: Path, runner=default_runner, version: str = VULN_VERSION,
-            raw_log_dir: Path | None = None) -> dict:
-    """Install node-forge in an isolated workdir and observe Ed25519 S+L acceptance (vuln vs fixed)."""
+def attempt(workdir: Path, runner=default_runner, raw_log_dir: Path | None = None) -> dict:
+    """Install node-forge in an isolated workdir and observe Ed25519 S+L acceptance (vuln vs fixed).
+
+    The vulnerable build is always VULN_VERSION: a caller-chosen version could name the patched build, which
+    would run it twice into the same sub-directory and overwrite the same raw log, collapsing the
+    before/after comparison this attempt exists to make.
+    """
     try:
         workdir = Path(workdir)
-        observed = _run_version(workdir, version, runner, raw_log_dir)
+        observed = _run_version(workdir, VULN_VERSION, runner, raw_log_dir)
         if "error" in observed:
-            return {"tier": "real_build", "component": "node-forge", "version": version,
+            return {"tier": "real_build", "component": "node-forge", "version": VULN_VERSION,
                     "error": observed["error"], "reason": observed.get("reason", "node script error")}
         fixed = _run_version(workdir, FIXED_VERSION, runner, raw_log_dir)
+        if "error" in fixed:
+            # Control hỏng thì không có phép đối chiếu trước/sau: trả attempt lỗi như phía vulnerable.
+            return {"tier": "real_build", "component": "node-forge", "version": VULN_VERSION,
+                    "error": fixed["error"], "reason": fixed.get("reason", "node script error")}
         logs = sorted(str(p) for p in raw_log_dir.glob("node-forge-*.stdout.json")) if raw_log_dir else []
-        return {"tier": "real_build", "component": "node-forge", "version": version,
+        return {"tier": "real_build", "component": "node-forge", "version": VULN_VERSION,
                 "observed": observed, "control_fixed": fixed, "ok": interpret(observed), "raw_logs": logs}
     except Exception as e:  # noqa: BLE001 — any toolchain failure is blocked, never reproduced
-        return {"tier": "real_build", "component": "node-forge", "version": version,
+        return {"tier": "real_build", "component": "node-forge", "version": VULN_VERSION,
                 "error": type(e).__name__, "reason": str(e)[:400]}
 
 

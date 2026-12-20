@@ -10,6 +10,7 @@ records which of the three the run used in `generated_from`.
 """
 
 import json
+import re
 from pathlib import Path
 
 from lab.cve.catalog import CATALOG
@@ -61,7 +62,12 @@ def build_dossiers(attempts: dict[str, dict]) -> list[dict]:
     """Assemble one validated dossier per catalog CVE from its attempt result."""
     out = []
     for meta in CATALOG:
-        attempt = attempts.get(meta.cve, {"tier": "literature_only"})
+        attempt = attempts.get(meta.cve)
+        if attempt is None:
+            # Một CVE vắng trong `attempts` không được thành dossier `literature_only` với notes rỗng ("{}"):
+            # bản ghi đó nói rõ chưa có reproduction nào chạy cho CVE ấy trong lab này.
+            attempt = {"tier": "literature_only",
+                       "reason": "no attempt was captured for this CVE: no reproduction ran in this lab"}
         dossier = make_dossier(meta, attempt=attempt, evidence=_evidence_for(attempt))
         validate_dossier(dossier)
         out.append(dossier)
@@ -96,6 +102,10 @@ def _repo_relative(p: str, root: Path) -> str:
     return p
 
 
+#: Một token phiên bản trong tên tệp log (`bcprov-1.50.stdout.json` -> `1.50`).
+_VERSION_TOKEN = re.compile(r"\d+(?:\.\d+)*")
+
+
 def _vulnerable_log(logs: list[str], version: str | None) -> str:
     """The raw log of the VULNERABLE build among `logs`.
 
@@ -103,13 +113,16 @@ def _vulnerable_log(logs: list[str], version: str | None) -> str:
     the version it measured as vulnerable. Taking the first log in sorted order was an accident of the
     pinned version numbers: a bump that sorts the other way would attach the FIXED build's stdout as the
     vulnerable evidence. Select by name, and refuse to guess when that is ambiguous.
+
+    The match is a WHOLE version token, not a substring: `1.5` is not the build `1.51` (`needle in name`
+    said it was), so a version that is a prefix of another one no longer hits both logs.
     """
     if not logs:
         raise ValueError("no raw log to choose the vulnerable build from")
     if len(logs) == 1 and not version:
         return logs[0]  # one build was run and the attempt does not name it: nothing to confuse it with
-    needle = (version or "").lstrip("v")
-    hits = [p for p in logs if needle and needle in Path(p).name]
+    needle = (version or "").removeprefix("v")  # go-jose writes `v1.0.3`; only the leading `v` is a prefix
+    hits = [p for p in logs if needle and needle in _VERSION_TOKEN.findall(Path(p).name)]
     if len(hits) != 1:
         raise ValueError(f"cannot tell which raw log is the vulnerable build {version!r} among {logs}")
     return hits[0]
@@ -121,7 +134,7 @@ def _with_logs(attempt: dict, root: Path) -> dict:
     Without this the dossier pointed at ITSELF (`data/public-corpus/D7/<cve>.json`), so a reader had
     no committed artifact proving the tool was ever run. The raw stdout of the tool now is that artifact.
     """
-    logs = [_repo_relative(p, root) for p in attempt.get("raw_logs", [])]
+    logs = [_repo_relative(p, root) for p in (attempt.get("raw_logs") or [])]
     if not logs:
         return attempt
     attempt["raw_logs"] = logs
@@ -155,7 +168,9 @@ def run(live: bool, out: Path, root: Path | None = None, attempts: dict[str, dic
 
     `attempts` overrides both modes: it is how a reproduction captured elsewhere (each toolchain lives
     in its own container — Bouncy Castle needs a JDK, go-jose needs `docker run golang`) is folded back
-    in without pretending the whole chain ran in one process.
+    in without pretending the whole chain ran in one process. The CLI (`--attempts-from`) refuses a
+    captured file that omits a catalog CVE, so an incomplete capture stops the run instead of writing a
+    `literature_only` dossier nobody measured; a library caller that omits one gets the reason spelled out.
 
     `out` names where the result is WRITTEN and never where the input is read from: the default mode
     rebuilds from the dossiers committed in this repository, and refuses to run at all when one of them
@@ -215,7 +230,22 @@ if __name__ == "__main__":
     ap.add_argument("--live", action="store_true")
     ap.add_argument("--attempts-from", type=Path, default=None,
                     help="JSON {cve: attempt} captured by running each reproduction in its own toolchain container")
-    ap.add_argument("--out", default="data/public-corpus")
+    ap.add_argument("--root", type=Path, default=None,
+                    help="checkout whose committed dossiers are read (default: the one this module lives in)")
+    ap.add_argument("--out", default=None,
+                    help="tree to write; default <root>/data/public-corpus, so a run started from a "
+                         "sub-directory writes beside the dossiers it read instead of under the CWD")
     args = ap.parse_args()
+    root = args.root or Path(__file__).resolve().parents[2]
     captured = json.loads(args.attempts_from.read_text()) if args.attempts_from else None
-    print(json.dumps(run(args.live, Path(args.out), attempts=captured), indent=2, ensure_ascii=False))
+    if captured is not None:
+        if not isinstance(captured, dict):
+            ap.error(f"--attempts-from must hold a JSON object {{cve: attempt}}, not {type(captured).__name__}")
+        # Nhánh committed dừng khi thiếu một dossier; một file captured thiếu CVE thì cũng phải dừng, vì
+        # `build_dossiers` sẽ thay mỗi CVE vắng mặt bằng một dossier `literature_only` không ai đo.
+        missing = [m.cve for m in CATALOG if m.cve not in captured and m.cve not in _LITERATURE_ONLY]
+        if missing:
+            ap.error("--attempts-from is missing " + ", ".join(missing)
+                     + " — refusing to synthesise literature_only for them")
+    out = Path(args.out) if args.out else root / "data" / "public-corpus"
+    print(json.dumps(run(args.live, out, root=root, attempts=captured), indent=2, ensure_ascii=False))
