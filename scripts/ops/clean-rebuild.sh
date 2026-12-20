@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Clean-rebuild drill: reproduce the project from a clean tree and prove the suite passes.
 # Destructive to generated/ignored artifacts only (node_modules, runtime, .venv) — it does NOT
-# touch tracked files. Review before running; intended for the handoff reproducibility check.
+# touch tracked files, and it refuses while runtime/backup still holds exported lab evidence.
+# Review before running; intended for the handoff reproducibility check.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$ROOT"
@@ -16,9 +17,20 @@ if [ -n "$STACKS" ]; then
   echo "stop it first: make lab-down PROFILE=<profile>   (or make reset-demo PROFILE=<profile>)" >&2
   exit 1
 fi
+# runtime/backup is NOT cache: it holds exported lab evidence (the runs/ tarball and the pg_dump of the
+# profile that was running, written by scripts/ops/backup.sh and by a lab-switch export). The stack guard
+# above does not cover a stack that is already down, so refuse here and name what would be deleted.
+if [ -d runtime/backup ] && [ -n "$(ls -A runtime/backup 2>/dev/null)" ]; then
+  echo "ERROR: refusing to clean-rebuild: runtime/backup still holds exported lab evidence:" >&2
+  ls -A runtime/backup | sed 's/^/  /' >&2
+  echo "move it out of the tree (e.g. mv runtime/backup ~/ecclab-backup) and re-run" >&2
+  exit 1
+fi
 echo "== removing generated artifacts (ignored only) =="
 rm -rf node_modules runtime .venv
-find . -name node_modules -maxdepth 3 -type d -prune -exec rm -rf {} + 2>/dev/null || true
+# -maxdepth is a GLOBAL option: GNU find warns and ignores it when it is written after a positional
+# argument, and the 2>/dev/null || true below would swallow exactly that warning.
+find . -maxdepth 3 -name node_modules -type d -prune -exec rm -rf {} + 2>/dev/null || true
 echo "== reinstall =="
 pnpm install --frozen-lockfile
 uv sync

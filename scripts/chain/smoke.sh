@@ -24,6 +24,9 @@ NONCE=$(cast call "$ROUTER" 'nonces(address)(uint256)' "$OWNER" --rpc-url $RPC)
 [ "$NONCE" = "0" ] || fail "fresh chain nonce is $NONCE"
 DEADLINE=$(( $(cast block latest --field timestamp --rpc-url $RPC) + 600 ))
 TYPED=$(mktemp)
+# The file holds a signed EIP-712 order: a failed run (this script is re-run while debugging) must not leave
+# it behind in /tmp, so remove it on EVERY exit, not only on the success path below.
+trap 'rm -f "$TYPED"' EXIT
 cat > "$TYPED" <<JSON
 {"types":{"EIP712Domain":[{"name":"name","type":"string"},{"name":"version","type":"string"},{"name":"chainId","type":"uint256"},{"name":"verifyingContract","type":"address"}],
 "SwapOrder":[{"name":"owner","type":"address"},{"name":"tokenIn","type":"address"},{"name":"tokenOut","type":"address"},{"name":"amountIn","type":"uint256"},{"name":"minAmountOut","type":"uint256"},{"name":"recipient","type":"address"},{"name":"nonce","type":"uint256"},{"name":"deadline","type":"uint256"}]},

@@ -23,3 +23,51 @@ stop_tree() {
   done
   kill -9 "$pid" 2>/dev/null || true
 }
+
+# ---- pidfile + port hygiene (host smoke / e2e runs) -----------------------------
+# A service is stopped only when the script that wants it stopped recorded its pid AND that pid still runs
+# one of the three backend entry points: a pid recycled by another process is never signalled, and nothing
+# is ever matched by pattern ("whatever holds the port").
+BACKEND_SERVICE_RE='src/main/(api|relayer|indexer)\.ts'
+
+is_our_service() {
+  local pid="$1" args
+  [ -n "$pid" ] || return 1
+  args="$(ps -p "$pid" -o args= 2>/dev/null || true)"
+  [ -n "$args" ] || return 1
+  grep -Eq "$BACKEND_SERVICE_RE" <<<"$args"
+}
+
+# Stop what an earlier run of THIS script left behind (pids in $1), then forget the file.
+# Without this a SIGKILLed run leaves api/relayer/indexer holding the port and the DB advisory lock, and
+# every later run dies at "api not ready" without ever saying why.
+stop_recorded_services() {
+  local pidfile="$1" p
+  [ -f "$pidfile" ] || return 0
+  for p in $(cat "$pidfile"); do
+    if is_our_service "$p"; then stop_tree "$p"; fi
+  done
+  rm -f "$pidfile"
+}
+
+port_pids() {
+  local port="$1"
+  if command -v lsof >/dev/null 2>&1; then
+    lsof -tiTCP:"$port" -sTCP:LISTEN 2>/dev/null || true
+  elif command -v ss >/dev/null 2>&1; then
+    ss -ltnpH "sport = :$port" 2>/dev/null | grep -oE 'pid=[0-9]+' | cut -d= -f2 || true
+  else
+    echo "WARN: no lsof/ss — cannot check port $port before starting" >&2
+  fi
+}
+
+# A port held by something this script did not start: stop and say so. Never kill an unknown process.
+require_port_free() {
+  local port="$1" p
+  for p in $(port_pids "$port"); do
+    echo "SMOKE FAIL: port $port is held by a process this script did not start:" >&2
+    echo "  pid $p: $(ps -p "$p" -o args= 2>/dev/null || echo '?')" >&2
+    echo "  Refusing to kill an unknown process — stop it by hand (or set PORT) and re-run." >&2
+    exit 1
+  done
+}

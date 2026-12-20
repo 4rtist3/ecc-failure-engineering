@@ -9,9 +9,11 @@ uv run python -m lab.ops.backup "$OUT"
 # hardcoded probe next to a parameterised dump drifts silently — and a probe that fails NAMES itself instead of
 # dropping the dump without a word.
 DB_HOST="${DB_HOST:-127.0.0.1}" DB_PORT="${DB_PORT:-55432}" DB_USER="${DB_USER:-ecclab}" DB_NAME="${DB_NAME:-ecclab}"
-PROBE="pg_isready -h $DB_HOST -p $DB_PORT -U $DB_USER -d $DB_NAME"
+# One argv ARRAY feeds both the probe and the message that names it: the arguments are quoted once, by the
+# array, so a value carrying a space stays one argument instead of being re-split by an unquoted expansion.
+PROBE=(pg_isready -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME")
 SQL="${OUT%.tar.gz}.sql"
-if $PROBE >/dev/null 2>&1; then
+if "${PROBE[@]}" >/dev/null 2>&1; then
   if ! PGPASSWORD="${PGPASSWORD:-ecclab}" pg_dump -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" "$DB_NAME" > "$SQL"; then
     rm -f "$SQL"
     echo "ERROR: pg_dump failed; evidence tarball kept at $OUT" >&2
@@ -19,6 +21,6 @@ if $PROBE >/dev/null 2>&1; then
   fi
   echo "db dump -> $SQL"
 else
-  echo "WARNING: no DB dump — probe failed: $PROBE" >&2
+  echo "WARNING: no DB dump — probe failed: ${PROBE[*]}" >&2
 fi
 echo "backup -> $OUT"

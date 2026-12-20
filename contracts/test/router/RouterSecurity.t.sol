@@ -42,6 +42,14 @@ contract RouterSecurityTest is RouterFixture {
         );
     }
 
+    function _rsv(bytes memory sig) internal pure returns (bytes32 r, bytes32 s, uint8 v) {
+        assembly {
+            r := mload(add(sig, 32))
+            s := mload(add(sig, 64))
+            v := byte(0, mload(add(sig, 96)))
+        }
+    }
+
     function _ok(SwapOrderLib.SwapOrder memory o, bytes memory sig) internal returns (uint256) {
         vm.prank(relayer);
         return router.executeSwap(o, sig);
@@ -82,22 +90,52 @@ contract RouterSecurityTest is RouterFixture {
         _expectRejected(o2, s2, SwapRouter.InvalidNonce.selector);
     }
 
+    /// @dev The check that must reject each tamper, in the order `_validate` runs them: structure -> pair ->
+    /// deadline -> nonce -> signature. A field the pair/deadline/nonce check sees first never reaches signature
+    /// recovery, so expecting "any revert" would let a broken struct hash hide behind an unrelated earlier
+    /// rejection.
+    function _expectedTamperError(uint256 i) internal pure returns (bytes4) {
+        if (i == 2) return SwapRouter.InvalidPair.selector;
+        if (i == 6) return SwapRouter.InvalidNonce.selector;
+        return SwapRouter.InvalidSignature.selector;
+    }
+
     function test_SC04_field_tamper() public {
         SwapOrderLib.SwapOrder memory o = _order(1e18);
         bytes memory sig = _sign(o);
         for (uint256 i = 0; i < 8; i++) {
-            SwapOrderLib.SwapOrder memory t = _copy(o); // memory structs alias on assignment
+            SwapOrderLib.SwapOrder memory t = _copy(o);
             if (i == 0) t.owner = makeAddr("mallory");
-            if (i == 1) (t.tokenIn, t.tokenOut) = (o.tokenOut, o.tokenIn);
+            if (i == 1) (t.tokenIn, t.tokenOut) = (o.tokenOut, o.tokenIn); // valid pair: only the signature objects
             if (i == 2) t.tokenOut = address(0xBEEF);
             if (i == 3) t.amountIn = o.amountIn + 1;
             if (i == 4) t.minAmountOut = o.minAmountOut + 1;
             if (i == 5) t.recipient = makeAddr("mallory");
             if (i == 6) t.nonce = o.nonce + 1;
             if (i == 7) t.deadline = o.deadline + 1;
-            _expectRejected(t, sig, bytes4(0));
+            _expectRejected(t, sig, _expectedTamperError(i));
         }
+        // tokenOut replaced by the pool's OTHER valid token: both fields are real pool tokens, but now
+        // tokenIn == tokenOut, so _checkPair rejects before any signature is recovered — the mirror image of
+        // case 1, where the pair stays valid and only the signature can object.
+        SwapOrderLib.SwapOrder memory sameToken = _copy(o);
+        sameToken.tokenOut = o.tokenIn;
+        _expectRejected(sameToken, sig, SwapRouter.InvalidPair.selector);
         _ok(o, sig); // the untampered order still works
+    }
+
+    function test_SC05_chainid_change_invalidates_domain() public {
+        bytes32 before = router.domainSeparator();
+        SwapOrderLib.SwapOrder memory o = _order(1e18);
+        bytes memory sig = _sign(o); // signed while the chain is 31337
+        vm.chainId(1);
+        // OZ caches the separator for the chain it was deployed on; a fork/chain change must rebuild it.
+        bytes32 afterDs = router.domainSeparator();
+        assertTrue(afterDs != before, "domain separator ignored the chain id");
+        assertEq(afterDs, _domain("ECCLabSwapRouter", "1", 1, address(router)));
+        _expectRejected(o, sig, SwapRouter.InvalidSignature.selector);
+        // and the very same order, signed under the new chain, is accepted
+        _ok(o, _sign(OWNER_PK, o, afterDs));
     }
 
     function test_SC05_wrong_chainid() public {
@@ -145,6 +183,14 @@ contract RouterSecurityTest is RouterFixture {
         _expectRejected(o, _sign(o), SwapRouter.InvalidOrder.selector);
         o = _order(0);
         _expectRejected(o, _sign(o), SwapRouter.InvalidOrder.selector);
+        // The two remaining InvalidOrder branches: the fixture pins minAmountOut: 1 and no test ever zeroes
+        // the owner, so a router that dropped the minAmountOut guard (or the owner guard) would still pass.
+        o = _order(1e18);
+        o.minAmountOut = 0;
+        _expectRejected(o, _sign(o), SwapRouter.InvalidOrder.selector);
+        o = _order(1e18);
+        o.owner = address(0);
+        _expectRejected(o, _sign(o), SwapRouter.InvalidOrder.selector);
         o = _order(1e18);
         o.tokenOut = address(0xBEEF);
         _expectRejected(o, _sign(o), SwapRouter.InvalidPair.selector);
@@ -181,6 +227,16 @@ contract RouterSecurityTest is RouterFixture {
         _expectRejected(o, short, SwapRouter.InvalidSignature.selector);
         bytes memory badV = bytes.concat(short, bytes1(uint8(29)));
         _expectRejected(o, badV, SwapRouter.InvalidSignature.selector);
+        // v in {0, 1}: ECDSA.tryRecover does not normalise v, so ecrecover yields address(0). The encodings a
+        // relayer or a backend is expected to reject or normalise must not be accepted on-chain either.
+        _expectRejected(o, bytes.concat(short, bytes1(uint8(0))), SwapRouter.InvalidSignature.selector);
+        _expectRejected(o, bytes.concat(short, bytes1(uint8(1))), SwapRouter.InvalidSignature.selector);
+        // 66 bytes: rejected by the length check before any recovery happens.
+        _expectRejected(o, bytes.concat(sig, bytes1(uint8(0))), SwapRouter.InvalidSignature.selector);
+        // r = 0 and s = 0: no curve point / no scalar, so ecrecover yields address(0).
+        (bytes32 r, bytes32 s, uint8 v) = _rsv(sig);
+        _expectRejected(o, abi.encodePacked(bytes32(0), s, v), SwapRouter.InvalidSignature.selector);
+        _expectRejected(o, abi.encodePacked(r, bytes32(0), v), SwapRouter.InvalidSignature.selector);
         _ok(o, sig);
     }
 

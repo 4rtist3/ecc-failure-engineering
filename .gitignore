@@ -34,3 +34,10 @@ services/backend/dist/
 # `!evidence/**` ở trên kéo theo cả bytecode mà `python evidence/extract_evidence.py` sinh ra trong
 # `evidence/__pycache__/` (git lấy luật khớp CUỐI CÙNG) — chặn lại để không commit file nhị phân.
 evidence/__pycache__/
+
+# Artefact sinh ra khi chạy (không phải nguồn, không commit): bản xuất .docx/.pdf của scripts/docs/export_*.py
+# và thư mục tạm của scripts/d5_bc_refresh.sh. Không có các luật này thì mỗi lần chạy để cây dirty, và
+# make guard-mutation / make reference-probes từ chối chạy trên cây dirty.
+docs/report/*.docx
+docs/report/*.pdf
+.bc-refresh.*/

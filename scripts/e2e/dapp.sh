@@ -10,7 +10,9 @@ export PORT=18080
 export BACKEND_URL="http://127.0.0.1:$PORT"
 LOGS=runtime/dappe2e-logs; mkdir -p "$LOGS" "$SECRETS_DIR"
 PIDFILE=runtime/dappe2e.pids
-PSQL=psql; command -v psql >/dev/null || PSQL="$(brew --prefix libpq)/bin/psql"
+# Shared resolver (scripts/lib/psql.sh): psql on PATH, else a Homebrew libpq, else one clear message.
+. "$ROOT/scripts/lib/psql.sh"
+PSQL="$(lab_psql)"
 
 # ---- process hygiene (review L12–L22) ------------------------------------------------
 # Không bao giờ kill "thứ gì đang chiếm cổng" hay "thứ gì khớp một pattern": chỉ dừng tiến trình CHÍNH script

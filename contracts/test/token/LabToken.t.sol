@@ -2,10 +2,14 @@
 pragma solidity 0.8.28;
 
 import {Test} from "forge-std/Test.sol";
+import {IERC20Errors} from "@openzeppelin/contracts/interfaces/draft-IERC6093.sol";
 import {LabToken} from "../../src/LabToken.sol";
 import {Faucet} from "../../src/Faucet.sol";
 
 contract LabTokenTest is Test {
+    // Mirrors Faucet.Dripped so the event can be asserted without inheriting the contract.
+    event Dripped(address indexed to, uint256 amountA, uint256 amountB);
+
     LabToken a;
     LabToken b;
     Faucet faucet;
@@ -47,7 +51,24 @@ contract LabTokenTest is Test {
         assertEq(b.balanceOf(user), 2_000e6);
     }
 
-    function test_faucet_is_only_minter_path() public {
+    /// @notice The Faucet had only a positive test; the event it is supposed to emit was never asserted.
+    function test_faucet_drip_emits_dripped() public {
+        vm.expectEmit(true, false, false, true, address(faucet));
+        emit Dripped(user, 1_000e18, 2_000e6);
+        faucet.drip(user);
+    }
+
+    /// @notice A real Faucet negative case: minting to the zero address must revert and mint nothing.
+    function test_faucet_drip_to_zero_address_reverts() public {
+        uint256 supplyA = a.totalSupply();
+        uint256 supplyB = b.totalSupply();
+        vm.expectRevert(abi.encodeWithSelector(IERC20Errors.ERC20InvalidReceiver.selector, address(0)));
+        faucet.drip(address(0));
+        assertEq(a.totalSupply(), supplyA);
+        assertEq(b.totalSupply(), supplyB);
+    }
+
+    function test_non_minter_cannot_mint_token_b() public {
         vm.prank(address(0xBEEF));
         vm.expectRevert(LabToken.NotMinter.selector);
         b.mint(user, 1);

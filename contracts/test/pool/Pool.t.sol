@@ -42,6 +42,19 @@ contract PoolTest is Test {
         return (x, y);
     }
 
+    /// @dev The three constructor guards (zero token0, zero token1, token0 == token1) have no other test: every
+    /// other `new ConstantProductPool` in the suite uses two distinct non-zero tokens.
+    function _expectInvalidToken(address t0, address t1) internal returns (ConstantProductPool) {
+        vm.expectRevert(ConstantProductPool.InvalidToken.selector);
+        return new ConstantProductPool(t0, t1, router);
+    }
+
+    function test_constructor_rejects_zero_or_identical_tokens() public {
+        _expectInvalidToken(address(0), address(b));
+        _expectInvalidToken(address(a), address(0));
+        _expectInvalidToken(address(a), address(a));
+    }
+
     function test_SC13_swap_only_router() public {
         _seed(1e24, 2e12);
         vm.prank(alice);
@@ -60,7 +73,11 @@ contract PoolTest is Test {
         (uint256 u0, uint256 u1, uint256 liq2) = pool.addLiquidity(1e22, 4e10, 0, 0, lp2, block.timestamp);
         assertEq(u0, 1e22);
         assertEq(u1, 4e10);
-        assertEq(liq2, Math.min(1e22 * supply / 1e24, 4e10 * supply / 4e12));
+        // Pinned, not recomputed with the implementation's own formula: the first add mints
+        // sqrt(1e24 * 4e12) - 1000 = 2e18 - 1000 to lp and 1000 to DEAD (totalSupply = 2e18), so the second add
+        // mints min(1e22 * 2e18 / 1e24, 4e10 * 2e18 / 4e12) = min(2e16, 2e16) = 20000000000000000. A constant
+        // computed from the spec catches a shared misreading (min<->max, floor<->ceil) that the formula cannot.
+        assertEq(liq2, 20000000000000000);
     }
 
     function test_add_uses_optimal_amounts() public {
@@ -88,8 +105,15 @@ contract PoolTest is Test {
         uint256 supply = pool.totalSupply();
         vm.prank(lp);
         (uint256 o0, uint256 o1) = pool.removeLiquidity(liq / 2, 0, 0, lp, block.timestamp);
-        assertEq(o0, (liq / 2) * r0 / supply);
-        assertEq(o1, (liq / 2) * r1 / supply);
+        // Pinned, not recomputed with the implementation's own formula: _seed(1e24, 2e12) mints
+        // sqrt(1e24 * 2e12) - 1000 = 1414213562373094048 to lp and 1000 to DEAD, so the burn of
+        // liq / 2 = 707106781186547024 against totalSupply = 1414213562373095048 returns
+        // 707106781186547024 * 1e24 / 1414213562373095048 = 499999999999999646446609 wei of LBA and
+        // 707106781186547024 * 2e12 / 1414213562373095048 = 999999999999 of LBB. Constants computed from the
+        // spec catch a shared misreading that an assertion written with the same formula cannot.
+        assertEq(supply, 1414213562373095048);
+        assertEq(o0, 499999999999999646446609);
+        assertEq(o1, 999999999999);
         uint256 rest = pool.balanceOf(lp);
         vm.prank(lp);
         pool.removeLiquidity(rest, 0, 0, lp, block.timestamp);
