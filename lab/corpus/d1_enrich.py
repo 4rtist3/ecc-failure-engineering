@@ -20,7 +20,7 @@ def is_probable_prime(n: int) -> bool:
     """Miller–Rabin. Deterministic for n < 3.3e24 with these bases; probable above."""
     if n < 2:
         return False
-    for p in (2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37):
+    for p in _MR_BASES:  # cùng bộ base với vòng Miller–Rabin bên dưới: không ghim lại danh sách thứ hai
         if n % p == 0:
             return n == p
     d, r = n - 1, 0
@@ -128,6 +128,12 @@ def enrich_curve(entry: dict) -> dict:
         "anomalous": n * h == p,
         "embedding_degree": embedding_degree(p, n) if discriminant_ok(p, a, b) else None,
     })
+    if largest is None:
+        # factorize() trả [] khi không phân tích được: nêu lý do thay vì để trường null không lời giải thích.
+        # Không tới được với các curve đã commit (mọi n đều phân tích được).
+        out["largest_prime_factor_null_reason"] = (
+            "n <= 1: no prime factor" if n <= 1 else
+            "n >= 2**40 and composite: trial division is out of scope")
     return out
 
 

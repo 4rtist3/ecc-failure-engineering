@@ -14,9 +14,16 @@ def run(method: str) -> None:
     ap.add_argument("--out", required=True)
     args = ap.parse_args()
     run_dir = Path(args.input)
-    obs = json.loads((run_dir / "observations.jsonl").read_text().splitlines()[0])
+    # Chỉ dòng ĐẦU của observations.jsonl được dùng: target ghi đúng một dòng public_key (xem target.py).
+    obs_lines = (run_dir / "observations.jsonl").read_text().splitlines()
+    if not obs_lines:
+        raise SystemExit(f"{run_dir / 'observations.jsonl'} is empty: expected one public_key line")
+    obs = json.loads(obs_lines[0])
     config = json.loads((run_dir / "config.json").read_text())
-    c = {TOY17.name: TOY17, **load_d1()}[obs["curve"]]
+    curves = {TOY17.name: TOY17, **load_d1()}
+    if obs.get("curve") not in curves:
+        raise SystemExit(f"unknown curve {obs.get('curve')!r} in observations.jsonl (known: {sorted(curves)})")
+    c = curves[obs["curve"]]
     Q = (int(obs["Qx"]), int(obs["Qy"]))
     if method == "bsgs":
         from lab.baselines.ecdlp.bsgs import bsgs
@@ -29,7 +36,15 @@ def run(method: str) -> None:
     else:
         from lab.baselines.ecdlp.rho import pollard_rho
 
-        max_steps = int(config.get("params", {}).get("max_steps_factor", 50)) * isqrt(c.n)
+        try:
+            factor = int((config.get("params") or {}).get("max_steps_factor", 50))
+        except (TypeError, ValueError):
+            raise SystemExit("params.max_steps_factor must be an integer")
+        if factor < 1:
+            raise SystemExit("params.max_steps_factor must be >= 1")
+        max_steps = factor * isqrt(c.n)
         d, ops = pollard_rho(c, c.G, Q, c.n, seed=config["seed"], max_steps=max_steps)
     out = {"d": None if d is None else str(d), "metrics": {"group_ops": ops}}
-    Path(args.out).write_text(json.dumps(out))
+    out_path = Path(args.out)
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    out_path.write_text(json.dumps(out))

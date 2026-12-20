@@ -1,6 +1,9 @@
 """Pollard's rho for ECDLP with Pollard's 3-partition walk and Floyd cycle detection.
 
 Returns (d, group_ops); d is verified (d*G == Q) before returning, None if max_steps is hit.
+
+`group_ops` chỉ đếm các phép cộng của bước đi (`_step`): hai phép `mul` dựng điểm khởi đầu và phép `mul`
+kiểm `d·G == Q` KHÔNG được tính — cùng quy ước với `bsgs` và `pohlig_hellman.solve`.
 """
 
 import random

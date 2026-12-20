@@ -21,6 +21,9 @@ _CLASS_TO_SUBGROUP = {
     "subgroup": "small_subgroup",
 }
 
+#: curve_id ghi trong artifact D4 (dùng chung cho enrich_point và build_d4)
+_CURVE_ID = "D4-target"
+
 
 def _on_curve(p: int, a: int, b: int, x, y) -> bool:
     if x is None or y is None:
@@ -32,24 +35,29 @@ def enrich_point(point: dict, target: dict) -> dict:
     p, a, b = int(target["p"]), int(target["a"]), int(target["b"])
     on_curve = _on_curve(p, a, b, point.get("x"), point.get("y"))
     cls = point["class"]
+    if cls not in _CLASS_TO_SUBGROUP:
+        raise ValueError(f"unknown point class {cls!r} (known: {sorted(_CLASS_TO_SUBGROUP)})")
     valid = cls == "valid"
     out = dict(point)
     out.update({
-        "curve_id": "D4-target",
+        "curve_id": _CURVE_ID,
         "point_class": cls,  # spec field name; `class` kept as the legacy alias
         "on_curve": on_curve,
         "subgroup_class": _CLASS_TO_SUBGROUP[cls],
+        # `infinity` không có toạ độ (x/y là None nên on_curve là False) nhưng vẫn "in_range": lớp này chỉ
+        # nói toạ độ không nằm ngoài [0, p), khác hẳn lớp out_of_range; giữ nguyên giá trị đã commit.
         "coordinate_range": "in_range" if cls != "out_of_range" else "out_of_range",
         "validator_result": "accept" if valid else "reject",
         "protocol_result": "accept" if valid else "reject",
-        "vulnerable_behavior": "accept" if cls in {"off_curve", "subgroup"} else ("accept" if valid else "reject"),
+        # Receiver lỗi chấp nhận điểm off-curve và điểm bậc nhỏ; điểm hợp lệ thì ai cũng nhận.
+        "vulnerable_behavior": "accept" if cls in {"valid", "off_curve", "subgroup"} else "reject",
     })
     return out
 
 
 def build_d4(path: Path = D4_PATH) -> dict:
     data = json.loads(path.read_text())
-    return {**data, "curve_id": "D4-target",
+    return {**data, "curve_id": _CURVE_ID,
             "points": [enrich_point(pt, data["target"]) for pt in data["points"]]}
 
 

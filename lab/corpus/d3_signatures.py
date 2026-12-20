@@ -23,6 +23,7 @@ from lab.common.curves import load_d1
 from lab.common.ec import mul
 from lab.common.ecdsa import sign as ecdsa_sign, verify as ecdsa_verify
 from lab.common.hashing import sha256_int, sha256_text
+from lab.track_e.experiments.fixed.run_fixed import deterministic_signatures
 from lab.track_e.hnp import biased_signatures
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -69,18 +70,10 @@ def _key_id(Q) -> str:
 def build_set(set_id: str, curve_name: str, count: int, zero_msb_bits: int, seed: int) -> dict:
     c = load_d1()[curve_name]
     d, Q, sigs = biased_signatures(c, count, zero_msb_bits, seed)
-    assert mul(c, d, c.G) == Q  # ground truth stays in memory only
-    seen_r = set()
-    signatures = []
-    for h, r, s in sigs:
-        repeated = r in seen_r
-        seen_r.add(r)
-        signatures.append({
-            "msg_hash": f"{h:064x}",
-            "r": str(r),
-            "s": str(s),
-            "repeated_r": repeated,
-        })
+    # ground truth stays in memory only; `assert` sẽ biến mất dưới python -O nên tự kiểm này phải raise.
+    if mul(c, d, c.G) != Q:
+        raise RuntimeError("biased_signatures returned a key that does not match its public key")
+    signatures = _sig_rows(sigs)
     return {
         "set_id": set_id,
         "source_type": "synthetic",
@@ -115,11 +108,11 @@ def build_rfc6979_control(set_id: str = CONTROL_SETS[0], curve_name: str = "toy3
     expected outcome is no recovery. No key or nonce value leaves the generator; the seed is a
     committed default argument, so this lab key is regenerable from source.
     """
-    from lab.track_e.experiments.fixed.run_fixed import deterministic_signatures
-
     c = load_d1()[curve_name]
     d, Q, sigs = deterministic_signatures(c, count, seed)
-    assert mul(c, d, c.G) == Q  # ground truth stays in memory only
+    # ground truth stays in memory only; `assert` sẽ biến mất dưới python -O nên tự kiểm này phải raise.
+    if mul(c, d, c.G) != Q:
+        raise RuntimeError("deterministic_signatures returned a key that does not match its public key")
     return {
         "set_id": set_id,
         "source_type": "synthetic",
@@ -159,10 +152,14 @@ def build_nonce_reuse_control(set_id: str = CONTROL_SETS[1], curve_name: str = "
             r2, s2 = ecdsa_sign(c, d, h2, k)
         except ValueError:
             continue  # degenerate (d, k): sign() refuses to return an invalid (r, s) — draw another pair
-        if r1 == r2:
-            break
+        break
+    # r = x(k·G) mod n chỉ phụ thuộc k nên hai chữ ký cùng nonce luôn cùng r; nếu không thì tập "nonce
+    # reuse" sai (repeated_r sẽ là False). Bất biến, nên raise chứ không assert (assert mất dưới python -O).
+    if r1 != r2:
+        raise RuntimeError("nonce-reuse control: the two signatures do not share r")
     Q = mul(c, d, c.G)
-    assert ecdsa_verify(c, Q, h1, r1, s1) and ecdsa_verify(c, Q, h2, r2, s2)
+    if not (ecdsa_verify(c, Q, h1, r1, s1) and ecdsa_verify(c, Q, h2, r2, s2)):
+        raise RuntimeError("nonce-reuse control: the signatures do not verify under the public key")
     return {
         "set_id": set_id,
         "source_type": "synthetic",

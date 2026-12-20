@@ -46,7 +46,9 @@ def _open_perf_cycles_fd() -> tuple[int, str]:
         return -1, f"perf_event_open syscall number unknown for {platform.machine()}"
     libc = ctypes.CDLL(None, use_errno=True)
     attr = bytearray(128)
-    attr[4:8] = (128).to_bytes(4, "little")  # size; type=0 (HARDWARE), config=0 (CPU_CYCLES)
+    # struct perf_event_attr: type (offset 0-3) = 0 (PERF_TYPE_HARDWARE) và config (offset 8-15) = 0
+    # (PERF_COUNT_HW_CPU_CYCLES) giữ giá trị 0 mặc định của bytearray; chỉ size được ghi tường minh.
+    attr[4:8] = (128).to_bytes(4, "little")  # size
     attr[40:48] = ((1 << 5) | (1 << 6)).to_bytes(8, "little")  # exclude_kernel | exclude_hv
     buf = (ctypes.c_char * 128).from_buffer(attr)
     fd = libc.syscall(nr, buf, 0, -1, -1, 0)
@@ -79,7 +81,12 @@ class CycleCounter:
         self._fd = fd
 
     def read(self) -> int:
-        return int.from_bytes(os.read(self._fd, 8), "little")
+        if self._fd < 0:
+            raise ValueError("cycle counter is closed: read() after close()")
+        data = os.read(self._fd, 8)
+        if len(data) != 8:
+            raise OSError(f"perf counter returned {len(data)} bytes, expected 8")
+        return int.from_bytes(data, "little")
 
     def close(self) -> None:
         if self._fd >= 0:

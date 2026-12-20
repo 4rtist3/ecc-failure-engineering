@@ -33,6 +33,8 @@ def _point_of_order(b: int, r: int):
     order = count_points(P, A, b)
     if order % r:
         return None
+    # Generator giữ chỗ (0, 0) không nằm trên curve: mul/add của lab.common.ec chỉ dùng p và a (không kiểm
+    # toạ độ), nên an toàn ở đây — đừng gọi is_on_curve/verify trên curve này.
     c = Curve(f"i{b}", P, A, b, (0, 0), order, 1)
     cof = order // r
     for x in range(1, P):
@@ -60,6 +62,8 @@ def main() -> None:
                     break
         if target:
             break
+    if target is None:
+        raise RuntimeError(f"no prime-order curve with a point on it found for p={P}, a={A} with b in 1..399")
     b_t, G, n = target
     print(f"TARGET p={P} a={A} b={b_t} G={G} n={n}")
     collected = {}

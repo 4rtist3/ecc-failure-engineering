@@ -1,3 +1,4 @@
 from lab.baselines.ecdlp._solver_cli import run
 
-run("bsgs")
+if __name__ == "__main__":
+    run("bsgs")

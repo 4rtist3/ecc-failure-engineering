@@ -174,8 +174,10 @@ def summarize_groups(rows: list[dict]) -> list[dict]:
             "median_operations": statistics.median([x["operations"] for x in rs]),
             "median_wall_time_s": round(statistics.median([x["wall_time_s"] for x in rs]), 6),
             "median_operations_per_sqrt_n": round(statistics.median([x["operations_per_sqrt_n"] for x in rs]), 4),
-            "median_timer_ticks": median_measured(measured, "timer_ticks"),
-            "median_cpu_cycles": median_measured(measured, "cpu_cycles"),
+            # Mỗi cột container được lọc theo chính cột đó (median_measured), không theo sự có mặt của
+            # `cpu_seconds`: một hàng có timer_ticks mà thiếu cpu_seconds vẫn phải vào median của nó.
+            "median_timer_ticks": median_measured(rs, "timer_ticks"),
+            "median_cpu_cycles": median_measured(rs, "cpu_cycles"),
             "median_cpu_seconds": round(statistics.median([x["cpu_seconds"] for x in measured]), 9) if measured else None,
             "median_memory_bytes": statistics.median([x["memory_bytes"] for x in measured]) if measured else None,
             "container_success_rate": (round(sum(1 for x in measured if x["container_recovered"]) / len(measured), 4)
@@ -188,9 +190,10 @@ def build_d2(csv_path: Path = CSV_PATH, d1_path: Path = D1_PATH, measure: bool =
     perf_ok, perf_detail = perf_cycles_probe()
     if measure:
         BUILD_DIR.mkdir(parents=True, exist_ok=True)
-        read, tick_info = open_tick_counter(BUILD_DIR)
+        # Chỉ cần thông tin counter; hàm đọc tick là của child (child tự nạp thư viện qua TICK_LIBRARY_ENV).
+        _, tick_info = open_tick_counter(BUILD_DIR)
     else:
-        read, tick_info = None, "not measured in this build (build_d2(measure=False))"
+        _, tick_info = None, "not measured in this build (build_d2(measure=False))"
     if not perf_ok:
         null_reason = perf_detail + "; no CPU-cycle counter in this container"
     elif not measure:
@@ -205,6 +208,10 @@ def build_d2(csv_path: Path = CSV_PATH, d1_path: Path = D1_PATH, measure: bool =
         for r in csv.DictReader(f):
             bits = int(r["bits"])
             curve_id = f"toy{bits}"
+            if curve_id not in curves:
+                # Hàng sweep mới trong CSV mà D1 chưa có curve: nêu rõ thay vì để KeyError trần.
+                raise ValueError(f"baseline-A CSV row (bits={bits}, solver={r['solver']}, trial={r['trial']}) "
+                                 f"needs curve '{curve_id}', which is not in {d1_path}")
             n = int(curves[curve_id])
             ops = int(r["group_ops"])
             row_extra = {}
@@ -256,7 +263,9 @@ def build_d2(csv_path: Path = CSV_PATH, d1_path: Path = D1_PATH, measure: bool =
     else:
         cycles_counter = None
         if perf_ok and child_reasons:
-            null_reason = child_reasons[0]
+            # Các child có thể hỏng vì lý do khác nhau: nêu mọi lý do phân biệt (theo thứ tự xuất hiện) để
+            # câu "mọi hàng null cùng một lý do" ở trên vẫn đúng, thay vì chỉ giữ lý do của child đầu tiên.
+            null_reason = "; ".join(dict.fromkeys(child_reasons))
         elif perf_ok and null_reason is None:
             null_reason = "perf_event_open(CPU_CYCLES) could not be opened by the measurement child"
     for r in rows:
@@ -284,11 +293,15 @@ def build_d2(csv_path: Path = CSV_PATH, d1_path: Path = D1_PATH, measure: bool =
         "null means not measured, not zero. cpu_seconds/memory_bytes/timer_ticks are container measurements "
         "of this run and vary between runs; operations/wall_time_s are the committed baseline-A values."
     )
+    try:
+        source = str(csv_path.relative_to(ROOT))
+    except ValueError:  # csv_path nằm ngoài repo: ghi đường dẫn của chính nó thay vì crash
+        source = str(csv_path)
     return {
         "schema_version": 1,
         "description": "D2: ECDLP benchmark corpus (baseline A: BSGS vs Pollard rho on toy curves; exhaustive solver available separately in lab/baselines/ecdlp/exhaustive.py).",
         "source_type": "synthetic",
-        "source": str(csv_path.relative_to(ROOT)),
+        "source": source,
         "source_sha256": sha256_file(csv_path),
         "measurement": {
             "timer": "python monotonic wall clock (seconds)",

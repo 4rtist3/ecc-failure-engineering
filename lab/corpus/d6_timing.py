@@ -70,8 +70,8 @@ def compiler() -> str | None:
         return None
 
 
-def compile_probe(src: Path = PROBE_SRC, out_dir: Path = BUILD_DIR) -> Path:
-    cc = compiler()
+def compile_probe(src: Path = PROBE_SRC, out_dir: Path = BUILD_DIR, cc: str | None = None) -> Path:
+    cc = cc or compiler()
     if cc is None:
         raise FileNotFoundError("no C compiler for the D6 probe: install gcc/clang or set $CC")
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -107,7 +107,9 @@ def _python_sample(bit: int, target: str) -> tuple[int, int]:
     for i in range(_PY_WORK if (target == "vuln" and bit) or target == "ct" else 1):
         acc += i & 1
     t1 = time.perf_counter_ns()
-    return t1 - t0 + (acc & 0), stamp
+    # Vòng lặp trên là khối lượng công việc được đo; `acc` giữ cho thân vòng lặp có việc làm thật. Số hạng
+    # `acc & 0` từng được cộng vào kết quả nhưng luôn bằng 0 nên đã bỏ (không đổi phép đo).
+    return t1 - t0, stamp
 
 
 def _medians(rows: list[dict], key: str) -> dict:
@@ -121,20 +123,28 @@ def build_d6(traces_per_class: int = DEFAULT_TRACES_PER_CLASS, collector: str = 
     """The D6 corpus. `collector` = native | python | auto (native when a compiler exists, else python)."""
     if collector not in ("auto", "native", "python"):
         raise ValueError("collector must be auto, native or python")
+    if traces_per_class < 1:
+        raise ValueError("traces_per_class must be >= 1")
+    # Bắt compiler đúng một lần: dùng lại cho compile_probe và cho chuỗi `--version` bên dưới, để không
+    # gọi lại một hàm có thể trả None giữa hai lần gọi.
+    cc = compiler() if collector in ("auto", "native") else None
     if collector == "auto":
-        collector = "native" if compiler() is not None else "python"
+        collector = "native" if cc is not None else "python"
     rows: list[dict] = []
     info: dict = {}
     if collector == "native":
-        binary = compile_probe()
+        if cc is None:
+            raise FileNotFoundError("no C compiler for the D6 probe: install gcc/clang or set $CC")
+        binary = compile_probe(cc=cc)
         raw, footer = _native_rows(traces_per_class, binary)
         build, operation, timer = "c-native-1.0", "scalar_mult_step_stand-in", "clock_gettime(CLOCK_MONOTONIC)"
         cycles_counter = footer["cycles_counter"]
+        version = subprocess.run(cc.split() + ["--version"], capture_output=True, text=True,
+                                 timeout=60).stdout.splitlines()
         info = {
             "collector": "native-c",
             "probe_source": "lab/corpus/d6_probe.c",
-            "compiler": subprocess.run(compiler().split() + ["--version"], capture_output=True, text=True,
-                                      timeout=60).stdout.splitlines()[0],
+            "compiler": version[0] if version else f"{cc} (--version printed nothing)",
             "cycles_counter": cycles_counter,
             "cycles_note": {
                 "rdtsc": "x86 time-stamp counter ticks (core cycles; frequency not locked on this host)",
