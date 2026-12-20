@@ -24,6 +24,17 @@ over 2 MB and non-UTF-8 files; EXISTS skips none of those, because a name that i
 The blind spots are listed in §8.14 of docs/report/independent-review.md, and the six written shapes the
 log-section rule does not see are added in §8.19 of the same file.
 
+The fourteenth wave widened six shapes, each measured on the committed tree to add no new report (the
+measurement is recorded in §8.21 of docs/report/independent-review.md): the `verification/` prefix is matched
+case-insensitively, a verification reference may straddle ONE line break, a directory-shaped verification
+reference must exist as a directory, a date-stamped name written WITH a directory prefix has to resolve at
+that prefix instead of anywhere in the tree, the extension may be one of
+`txt|log|json|md|jsonl|csv|html|png` in any case, and a config that writes the profile key in quotes
+(`"profile": "vulnerable"`) is the old profile again. The same wave added the one rule that compares a NUMBER
+in a document with the artifact it comes from — a mutation count that does not match
+`scripts/tests/guard_mutation_harness.py` — and left the counts inside the closed review records alone,
+because those state what their own wave measured, not what the harness in the tree does.
+
 What is pinned, and why by value: the filters (`EXEMPT_PREFIXES`, `NON_REPO_DIRS`, `GENERATED_DIRS`,
 `GENERATED_PATHS`), the coverage of the read walk (`REQUIRED_READ_PATHS`, one file per subtree), and every
 rule on synthetic input with two files per probe. The ninth review wave measured that a one-line edit which
@@ -32,10 +43,11 @@ files outside `docs/`, or only the first three lines — silenced a rule while t
 the eighth wave's pins were a size threshold and one-file probes.
 """
 
-import re
-from pathlib import Path
+import ast
 import os
+import re
 import sys
+from pathlib import Path
 
 from lab.common.environment import REPO_ROOT
 
@@ -69,6 +81,11 @@ OLD_PROFILE = [
     r"(?i:\bprofiles?\s+[`'\"]?vulnerable\b)",
     r"(?i:\bvulnerable\s+profile\b)",
     r"(?i:\bstandard\s*[,/]\s*vulnerable\b)",
+    # The shape a committed JSON/YAML-ish config really uses: `"profile": "vulnerable"`. The first alternative
+    # wants the key followed by the colon directly, so a QUOTED key was invisible to it (14B-87). The quotes
+    # are required here on purpose: an unquoted key is already the first alternative's shape, and an
+    # alternative that subsumes another would let one mutation silence two shapes at once.
+    r"(?i:[\"']profile[\"'][ \t]*[:=][ \t]*[`'\"]?vulnerable\b)",
 ]
 # A path under docs/report/verification/ named by any text file must exist: the 18/12 review wave found the
 # report pointing at a log that had never been committed, and nothing else caught it. The eleventh wave
@@ -78,8 +95,20 @@ OLD_PROFILE = [
 # (`…-2026-12-19.txt.bak`), and a reference that is only a prefix of a longer path — the lookahead makes the
 # regex take the whole name instead of stopping at the first extension it knows.
 VERIFICATION_REF = re.compile(
-    r"docs/report/verification/([A-Za-z0-9._/-]+\.(?:txt|log|json|jsonl|md|html)(?:\.[A-Za-z0-9]+)*)"
+    r"(?i:docs/report/verification/)(?:\n[ \t]*)?((?:[A-Za-z0-9._-]|/(?:\n[ \t]*)?)+\.(?:txt|log|json|jsonl|md|html)(?:\.[A-Za-z0-9]+)*)"
     r"(?![A-Za-z0-9._/-])")
+# The fourteenth wave widened what counts as the same reference, each shape measured on the committed tree to
+# add no new report: the prefix is matched case-insensitively (`Docs/Report/Verification/x.txt` is a reference)
+# and a reference may straddle ONE line break after the prefix or after any `/` inside the name — never a
+# blank line, the same rule the log-section anchor applies. An empty component stays a violation on purpose:
+# `Path` joins `//nvd-…` as an absolute path, so normalising `//` away (14B-85's suggestion) would remove a
+# refusal two pins exercise, not a blind spot.
+# A directory-shaped reference (`…/nvd-2026-12-19/`, nothing path-like after the trailing slash) must exist as
+# a directory; the lookahead is what keeps the directory PREFIX of a file path from being reported a second
+# time. A path with a `..` component is not checked here: the closed review record quotes the A05 probe path
+# `docs/report/verification/../verification/…`, and the file-shaped rule already refuses to climb out.
+VERIFICATION_DIR = re.compile(
+    r"(?i:docs/report/verification/)(?:\n[ \t]*)?((?:[A-Za-z0-9._-]+/(?:\n[ \t]*)?)+)(?![A-Za-z0-9._/-])")
 # A section of a verification log named by a text file must exist in it: the eleventh wave found twelve
 # places claiming "mục 9 của …final-tree-guard-2026-12-19.txt" while the file ended at §8. The docs write
 # the reference three ways — the log's path in backticks (sometimes on the next line, behind a blockquote
@@ -107,14 +136,35 @@ CLOSING_COMMIT_MARK = "do commit đóng đợt thêm vào"
 # (`final-tree-guard-2026-12-19.txt`) must exist somewhere in the tree.
 #
 # The exact shape, so that a reader knows what is and is not a reference: at least one `[A-Za-z0-9]` before
-# the date (a glob such as `*-2026-12-19.txt` therefore is not one), the date written `-YYYY-MM-DD`, and a
-# lower-case extension out of `txt|log|json|md`. The date itself is not validated (`zz-2026-13-45.txt` is
-# still a reference) and a URL path ending in such a name counts as one. Deliberately not seen: a bare date
-# (`2026-12-19.txt`), an underscore before the date (`run_2026-12-19.txt`), another extension (`.csv`,
-# `.jsonl`, `.png`) and an upper-case one (`.TXT`).
+# the date (a glob such as `*-2026-12-19.txt` therefore is not one), the date written `-YYYY-MM-DD` after a
+# `-` separator, and an extension out of `txt|log|json|md|jsonl|csv|html|png`, matched case-insensitively.
+# The date itself is not validated (`zz-2026-13-45.txt` is still a reference). Deliberately still not seen:
+# a bare date (`2026-12-19.txt`) and a `_` before the date (`run_2026-12-19.txt`) — the closed review record
+# quotes BOTH as examples of a shape the rule does not match (§8.19, `docs/report/independent-review.md`
+# lines 880-881), so matching either would turn a record that is never edited again red. Both are listed
+# with the other blind spots in §8.21 of the same file.
+#
+# The captured string is the PATH as the text writes it. A name that carries a directory prefix has to
+# resolve AT that prefix (`docs/experiments/data/x-2026-12-18.json` is not satisfied by a file of the same
+# name under `evidence/`), either from the repository root or from the directory of the file that writes it.
+# A prefix that climbs out (`..`), starts at the filesystem root or belongs to a URL falls back to the
+# basename rule: resolving it would mean guessing what the writer meant.
 DATED_ARTIFACT = re.compile(
-    r"([A-Za-z0-9][A-Za-z0-9._-]*-20\d{2}-\d{2}-\d{2}\.(?:txt|log|json|md))(?![A-Za-z0-9._-])"
+    r"((?:[A-Za-z0-9._/-]*/)?[A-Za-z0-9][A-Za-z0-9._-]*-20\d{2}-\d{2}-\d{2}\.(?i:txt|log|json|md|jsonl|csv|html|png))"
+    r"(?![A-Za-z0-9._-])"
 )
+
+#: Files that record what a past wave measured and are never edited again: a count inside them is a statement
+#: about that wave's harness, not about the harness committed in the tree.
+CLOSED_RECORD_PREFIXES = ("docs/report/verification/", "docs/report/independent-review.md")
+#: The one numeric claim this guard compares with its artifact: "bộ canh có N mutation". `N thư mục` is
+#: deliberately not a claim shape — the same words count unrelated directories elsewhere
+#: (`docs/report/security-architecture.md` counts a secrets directory), so a rule on them would report
+#: sentences that are not claims about the harness at all.
+MUTATION_CLAIM = re.compile(r"(?<![\w.])(\d+)[ \t]+mutations?\b")
+#: The directory count that belongs to the same sentence. It is only read on a line that already carries a
+#: mutation claim, because `N thư mục` counts unrelated directories in other documents.
+DIRCOUNT_CLAIM = re.compile(r"(?<![\w.])(\d+)[ \t]+thư mục\b")
 
 # Not repository content at all: never read, and a name that exists only here does not count as existing.
 NON_REPO_DIRS = {".git", "node_modules"}
@@ -188,12 +238,14 @@ def _tracked_text_files():
         for name in files:
             path = Path(dirpath) / name
             rel = path.relative_to(REPO_ROOT).as_posix()
-            if rel.startswith(EXEMPT_PREFIXES) or "pnpm-lock" in rel or path.stat().st_size > 2_000_000:
-                continue
             try:
+                # `stat()` belongs inside the try (14B-140): a broken symlink anywhere in the pruned tree used
+                # to make the whole guard ERROR instead of reporting, because only the read was protected.
+                if rel.startswith(EXEMPT_PREFIXES) or "pnpm-lock" in rel or path.stat().st_size > 2_000_000:
+                    continue
                 yield rel, path.read_text(encoding="utf-8")
             except (UnicodeDecodeError, OSError):
-                continue  # binary (png/docx/pdf)
+                continue  # binary (png/docx/pdf), or a name that does not resolve
 
 
 def _hits(patterns, files=None):
@@ -219,18 +271,30 @@ def _missing_verification_refs(files=None):
     `_missing_dated_artifacts`. A name with an empty or a `..` component is reported whatever exists above the
     directory: a reference may name a file inside `docs/report/verification/`, never climb out of it
     (`../README.md`) and never restart at the filesystem root (`//nvd-2026-12-19/CVE-2015-7940.json`, which
-    `Path` would otherwise join as an absolute path).
+    `Path` would otherwise join as an absolute path). The scan runs over the file with its blockquote markers
+    stripped and its lines joined, so a reference that straddles one line break is the same reference; a
+    directory-shaped name is checked against the directory, not against a file of that name.
     """
     files = _tracked_text_files() if files is None else files
     missing = set()
     for rel, text in files:
-        for i, line in enumerate(text.splitlines(), 1):
-            for name in VERIFICATION_REF.findall(line):
-                if "" in name.split("/") or ".." in name.split("/"):
-                    missing.add(f"{rel}:{i}: {name}")
+        flat = "\n".join(line.lstrip("> \t") for line in text.splitlines())
+        file_starts = {m.start() for m in VERIFICATION_REF.finditer(flat)}
+        for rx, is_dir in ((VERIFICATION_REF, False), (VERIFICATION_DIR, True)):
+            for m in rx.finditer(flat):
+                if is_dir and m.start() in file_starts:
+                    continue  # a file-shaped reference starts here (it may straddle the next line break)
+                i = flat.count("\n", 0, m.start())
+                name = re.sub(r"\n[ \t]*", "", m.group(1))  # a reference that straddles a line break is one name
+                parts = name.rstrip("/").split("/") if is_dir else name.split("/")
+                if is_dir and ".." in parts:
+                    continue  # a directory reference that climbs out is not checked (see VERIFICATION_DIR)
+                if "" in parts or ".." in parts:
+                    missing.add(f"{rel}:{i + 1}: {name}")
                     continue
-                if not (REPO_ROOT / "docs" / "report" / "verification" / name).is_file():
-                    missing.add(f"{rel}:{i}: {name}")
+                base = REPO_ROOT / "docs" / "report" / "verification" / name
+                if not (base.is_dir() if is_dir else base.is_file()):
+                    missing.add(f"{rel}:{i + 1}: {name}")
     return sorted(missing)
 
 
@@ -315,13 +379,32 @@ def _existing_names():
     return names
 
 
-def _missing_dated_names(text, known):
-    """Date-stamped artifact names in `text` that exist nowhere in the tree."""
-    return sorted({name for name in DATED_ARTIFACT.findall(text) if name not in known})
+def _missing_dated_names(text, known, rel=""):
+    """Date-stamped artifact names in `text` that the tree does not have where the text says they are.
+
+    A bare name (`final-tree-guard-2026-12-19.txt`) has to exist SOMEWHERE in the pruned tree — that is what
+    `known` is. A name written WITH a directory prefix has to resolve AT that prefix, either from the
+    repository root or from the directory of the file that writes it (`rel`, relative to the root): a file of
+    the same name under another directory is not the artifact the sentence points at. A prefix that climbs
+    out (`..`), starts at the filesystem root or belongs to a URL cannot be resolved without guessing what the
+    writer meant, so it falls back to the bare-name rule.
+    """
+    missing = set()
+    for path in DATED_ARTIFACT.findall(text):
+        prefix, _, name = path.rpartition("/")
+        unresolvable = prefix.startswith("/") or ".." in prefix.split("/") or "://" in prefix
+        if not prefix or unresolvable:
+            if name not in known:
+                missing.add(path)
+            continue
+        here = (REPO_ROOT / rel).parent if rel else REPO_ROOT
+        if not ((REPO_ROOT / prefix / name).is_file() or (here / prefix / name).is_file()):
+            missing.add(path)
+    return sorted(missing)
 
 
 def _missing_dated_artifacts(files=None, known=None):
-    """Every date-stamped artifact name a text file mentions must exist somewhere in the tree.
+    """Every date-stamped artifact name a text file mentions must exist where the text says it is.
 
     `files` / `known` default to the whole tree and exist so the rule can be pinned on synthetic input: a
     test that only checked the regex would not notice if this function stopped reporting anything.
@@ -331,8 +414,54 @@ def _missing_dated_artifacts(files=None, known=None):
     missing = set()
     for rel, text in files:
         for i, line in enumerate(text.splitlines(), 1):
-            missing.update(f"{rel}:{i}: {name}" for name in _missing_dated_names(line, known))
+            missing.update(f"{rel}:{i}: {name}" for name in _missing_dated_names(line, known, rel))
     return sorted(missing)
+
+
+def _harness_shape(src=None):
+    """`(mutations, directories)` that `scripts/tests/guard_mutation_harness.py` declares.
+
+    The harness is PARSED, never imported: importing it would run `_docker_argv()`, which shells out to the
+    docker daemon from inside a test. `src` exists so the counting rule itself can be pinned.
+    """
+    if src is None:
+        src = (REPO_ROOT / "scripts/tests/guard_mutation_harness.py").read_text(encoding="utf-8")
+    mutations, pdirs = 0, set()
+    for node in ast.walk(ast.parse(src)):
+        if not (isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "M"):
+            continue
+        mutations += 1
+        pdir = node.args[3] if len(node.args) > 3 else next(
+            (kw.value for kw in node.keywords if kw.arg == "pdir"), None)
+        if not (isinstance(pdir, ast.Constant) and isinstance(pdir.value, str)):
+            raise AssertionError("guard_mutation_harness.py: an M() call does not pass a literal pdir")
+        pdirs.add(pdir.value)
+    return mutations, len(pdirs)
+
+
+def _wrong_mutation_claims(files=None):
+    """Every live document that states a mutation count the harness in this tree does not have.
+
+    The one rule that compares a NUMBER in a document with the artifact the number comes from. Closed records
+    (`CLOSED_RECORD_PREFIXES`) are exempt on purpose: a count inside them states what their own wave
+    measured, and they are never edited again.
+    """
+    files = _tracked_text_files() if files is None else files
+    mutations, pdirs = _harness_shape()
+    wrong = set()
+    for rel, text in files:
+        if rel.startswith(CLOSED_RECORD_PREFIXES):
+            continue
+        for i, line in enumerate(text.splitlines(), 1):
+            m = MUTATION_CLAIM.search(line)
+            if not m:
+                continue
+            if int(m.group(1)) != mutations:
+                wrong.add(f"{rel}:{i}: {m.group(1)} mutation (the harness has {mutations})")
+            d = DIRCOUNT_CLAIM.search(line)
+            if d and int(d.group(1)) != pdirs:
+                wrong.add(f"{rel}:{i}: {d.group(1)} thư mục (the harness plants in {pdirs})")
+    return sorted(wrong)
 
 
 def test_no_dangling_doc_references(monkeypatch):
@@ -366,10 +495,13 @@ def test_no_dangling_doc_references(monkeypatch):
     assert not dated, "date-stamped artifacts named but absent from the tree:\n" + "\n".join(dated)
     sections = _missing_log_sections(files)
     assert not sections, "references to log sections that do not exist:\n" + "\n".join(sections)
+    claims = _wrong_mutation_claims(files)
+    assert not claims, "documents state a mutation count the harness does not have:\n" + "\n".join(claims)
 
     # A name that exists only under the gitignored `runs/` must not count as existing — the property the
     # module docstring promises. Plant one and require both the name set and the dated rule to ignore it.
     decoy = REPO_ROOT / "runs" / "zz-runsonly-2026-12-19.txt"
+    runs_existed = decoy.parent.is_dir()
     decoy.parent.mkdir(parents=True, exist_ok=True)
     decoy.write_text("decoy\n", encoding="utf-8")
     try:
@@ -378,6 +510,11 @@ def test_no_dangling_doc_references(monkeypatch):
             "p.md:1: zz-runsonly-2026-12-19.txt"]
     finally:
         decoy.unlink()
+        if not runs_existed:
+            try:
+                decoy.parent.rmdir()  # 14B-141: the guard must not leave an empty runs/ behind
+            except OSError:
+                pass
 
     # The bare-filename shape is the one VERIFICATION_REF cannot see, so pin it on synthetic lines …
     assert DATED_ARTIFACT.findall("xem `zz-2026-12-19.txt`") == ["zz-2026-12-19.txt"]
@@ -424,6 +561,20 @@ def test_no_dangling_doc_references(monkeypatch):
     absolute = f"docs/report/verification/{REPO_ROOT}/docs/report/verification/final-tree-guard-2026-12-19.txt"
     assert _missing_verification_refs([("p.md", "xem " + absolute)]) == [
         f"p.md:1: {REPO_ROOT}/docs/report/verification/final-tree-guard-2026-12-19.txt"]
+    # … the shapes the fourteenth wave widened: a prefix in another case, a reference that straddles one line
+    # break (after the prefix, and after a `/` inside the name — never across a blank line), and a
+    # directory-shaped reference, which has to exist as a DIRECTORY
+    assert _missing_verification_refs([("p.md", "xem Docs/Report/Verification/aa-nope.txt")]) == [
+        "p.md:1: aa-nope.txt"]
+    assert _missing_verification_refs([("p.md", "xem docs/report/verification/\naa-nope.txt")]) == [
+        "p.md:1: aa-nope.txt"]
+    assert _missing_verification_refs([("p.md", "xem docs/report/verification/zz-sub/\naa-nope.txt")]) == [
+        "p.md:1: zz-sub/aa-nope.txt"]
+    assert _missing_verification_refs([("p.md", "xem docs/report/verification/\n\naa-nope.txt")]) == []
+    assert _missing_verification_refs([("p.md", "xem docs/report/verification/zz-nope-dir/")]) == [
+        "p.md:1: zz-nope-dir/"]
+    assert _missing_verification_refs([("p.md", "xem docs/report/verification/nvd-2026-12-19/")]) == []
+    assert _missing_verification_refs([("p.md", "xem docs/report/verification/../verification/")]) == []
     # … and the section anchor: a file that exists may still lack the section a text cites.
     log = TREE_GUARD_LOG
     assert _missing_log_sections(_probe([f"xem mục 99 của `{log}`", f"xem mục 8 của `{log}`"])) == _expect(
@@ -502,6 +653,35 @@ def test_no_dangling_doc_references(monkeypatch):
     assert _missing_dated_artifacts([("p.md", "xem `zz-2026-12-19.log`")], set()) == [
         "p.md:1: zz-2026-12-19.log"]
     assert _missing_dated_names("xem `final-measurement-2026-12-19.txt`", known) == []
+    # … the dated shapes the same wave widened: more extensions in any case, and a name written WITH a prefix,
+    # which has to resolve at that prefix (from the root, or from the directory of the file that writes it) —
+    # a prefix that climbs out or starts at the filesystem root falls back to the bare-name rule
+    assert DATED_ARTIFACT.findall("xem `zz-probe-2026-12-19.CSV`") == ["zz-probe-2026-12-19.CSV"]
+    assert DATED_ARTIFACT.findall("xem `zz_probe_2026-12-19.txt`") == []  # the `_` shape stays a blind spot
+    assert DATED_ARTIFACT.findall("xem `2026-12-19.txt`") == []  # and so does a bare date
+    assert _missing_dated_artifacts([("p.md", "xem `docs/zz-nodir/final-measurement-2026-12-19.txt`")], known) == [
+        "p.md:1: docs/zz-nodir/final-measurement-2026-12-19.txt"]
+    assert _missing_dated_artifacts(
+        [("p.md", "xem `docs/report/verification/final-measurement-2026-12-19.txt`")], known) == []
+    assert _missing_dated_artifacts(
+        [("docs/report/p.md", "xem `verification/final-measurement-2026-12-19.txt`")], known) == []
+    assert _missing_dated_artifacts([("p.md", "xem `../zz-nodir/final-measurement-2026-12-19.txt`")], known) == []
+    assert _missing_dated_artifacts([("p.md", "xem `//w/docs/final-measurement-2026-12-19.txt`")], known) == []
+    # … the numeric claim the guard compares with the harness itself: the count is read from the file on disk
+    # (and pinned by a second, independent way of counting it), and a document that states another number is
+    # reported unless it is a closed record
+    mutations, pdirs = _harness_shape()
+    harness_src = (REPO_ROOT / "scripts/tests/guard_mutation_harness.py").read_text(encoding="utf-8")
+    assert mutations == len(re.findall(r'^M\("', harness_src, re.M)), "the two counts disagree"
+    assert _harness_shape('M("A", "d", [], "docs")\nM("B", "d", [], "lab", probes=["hits"])\n') == (2, 2)
+    assert _harness_shape('M("A", "d", [], "docs")\nM("B", "d", [], pdir="docs")\n') == (2, 1)
+    assert _wrong_mutation_claims([("docs/a.md", f"bộ canh có {mutations} mutation và {pdirs} thư mục")]) == []
+    assert _wrong_mutation_claims([("docs/a.md", f"bộ canh có {mutations + 1} mutation")]) == [
+        f"docs/a.md:1: {mutations + 1} mutation (the harness has {mutations})"]
+    assert _wrong_mutation_claims([("docs/a.md", f"bộ canh có {mutations} mutation trên {pdirs + 1} thư mục")]) == [
+        f"docs/a.md:1: {pdirs + 1} thư mục (the harness plants in {pdirs})"]
+    assert _wrong_mutation_claims([("docs/report/verification/x.txt", "bộ canh có 1 mutation"),
+                                   ("docs/report/independent-review.md", "bộ canh có 1 mutation")]) == []
     # … including the wiring: the no-argument calls must read the module's own walks.
     wiring = [("docs/a.md", "xem docs/plans/old.md\nxem docs/report/verification/aa-nope.txt\n"
                             "xem `aa-2026-12-19.txt`\nxem mục 99 của tệp log canh"),
@@ -522,7 +702,7 @@ def test_no_old_vulnerable_profile_vocabulary():
     # drops an alternative, stops after the first hit, scans only the first file, skips `docs/` or any
     # other subtree, or reads only the first three lines has to show up here.
     profile = ["PROFILE=vulnerable", "--profile vulnerable", "deploy/profiles/vulnerable.yaml",
-               "the vulnerable profile", "standard,vulnerable"]
+               "the vulnerable profile", "standard,vulnerable", '{"profile": "vulnerable"}']
     assert _hits(OLD_PROFILE, _probe(profile)) == _expect(profile, ordered=True)
 
 

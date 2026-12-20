@@ -35,9 +35,11 @@ declared in `COLLATERAL`: a test that a planted probe breaks by construction (th
 co-fail without making the run `broken`. When the controls run (no `--ids`), every control has to be red; a
 subset run says `controls: SKIPPED`, and a run that did not finish says `INCOMPLETE` — neither may be read as
 "0 escapes". The script exits non-zero when a control is not red, when the pristine baseline is not green,
-when a mutation escapes, when any run is broken, or when the run did not finish.
+when a mutation escapes, when any run is broken, when a mutation's clean run is red only in a guard test it
+does not declare (`caught-by-unrelated-pin` — the rule it declares was then never probed), or when the run
+did not finish.
 
-The control phase runs before any mutation and on the pristine guard: the five default probes in every
+The control phase runs before any mutation and on the pristine guard: the default probe of every rule in every
 directory a mutation targets, plus every distinct probe the mutation table declares. A probe the unmutated
 guard does not report is a broken probe, not a pass.
 
@@ -107,11 +109,16 @@ RULE_TEST = {
     "verif": f"{GUARD_TEST}::test_no_dangling_doc_references",
     "dated": f"{GUARD_TEST}::test_no_dangling_doc_references",
     "anchor": f"{GUARD_TEST}::test_no_dangling_doc_references",
+    "claim": f"{GUARD_TEST}::test_no_dangling_doc_references",
     "profile": f"{GUARD_TEST}::test_no_old_vulnerable_profile_vocabulary",
 }
-ALL_RULES = ("hits", "verif", "dated", "anchor", "profile")
+ALL_RULES = ("hits", "verif", "dated", "anchor", "claim", "profile")
 #: The `M()` keyword that carries the probe of each rule.
-PROBE_KEY = {"hits": "ph", "verif": "pv", "dated": "pd", "anchor": "pa", "profile": "pp"}
+PROBE_KEY = {"hits": "ph", "verif": "pv", "dated": "pd", "anchor": "pa", "claim": "pc", "profile": "pp"}
+#: Where the control matrix plants a rule whose probe cannot be red in every directory: the numeric-claim
+#: rule does not read a closed record (`docs/report/verification/**`, `docs/report/independent-review.md`) at
+#: all, so a claim planted there is exempt BY DESIGN and the control would read as "not red".
+CONTROL_PDIR = {"claim": "docs"}
 
 #: Tests that legitimately co-fail when a probe file is planted in a directory, because they enforce that the
 #: directory holds nothing but what is listed. A run that fails there **and** in the guard is still a guard
@@ -222,16 +229,45 @@ PROBE_VERIF_JSONL = FILLER + "xem " + _VERIF_JSONL
 PROBE_VERIF_HTML = FILLER + "xem " + _VERIF_HTML
 PROBE_VERIF_SUFFIXED = FILLER + "xem " + _VERIF_SUFFIXED
 PROBE_VERIF_ABSOLUTE = FILLER + "xem " + _VERIF_ABSOLUTE
+#: the shapes the fourteenth wave added: a prefix in another case, a reference that straddles one line break
+#: after the prefix and after a `/` inside the name, a directory-shaped reference, and the dated names the
+#: widened DATED_ARTIFACT now reads (a `.csv` and an upper-case extension, a name written WITH a prefix that
+#: does not resolve there)
+PROBE_VERIF_UPPER = FILLER + "xem " + "Docs/Report/" + "Verification" + "/zz-nope.txt"
+PROBE_VERIF_SPLIT_PREFIX = FILLER + "xem " + _VERIF_PREFIX + "\nzz-nope.txt"
+PROBE_VERIF_SPLIT_SLASH = FILLER + "xem " + _VERIF_PREFIX + "zz-sub/\nzz-nope.txt"
+PROBE_VERIF_DIR = FILLER + "xem " + _VERIF_PREFIX + "zz-nope-dir/"
+PROBE_DATED_CSV = FILLER + "xem `" + "zz-probe-" + "2026-12-19" + ".csv`"
+PROBE_DATED_UPPER = FILLER + "xem `" + "zz-probe-" + "2026-12-19" + ".TXT`"
+PROBE_DATED_PREFIXED = FILLER + "xem `" + "docs/zz-nodir/" + "final-measurement-" + "2026-12-19" + ".txt`"
+PROBE_PROFILE_JSON = FILLER + '{"profile": "' + "vulnerable" + '"}'
 
 # ------------------------------------------------------------------------------------------ mutations
 MUTS = []
+
+
+def _claim_probe(wrong_pdirs=False):
+    """A numeric claim the guard has to report, built from the table itself so it can never go stale.
+
+    Assembled at run time on purpose: a literal `N mutation` written in this file would be a claim the guard
+    reads (this file is scanned), and the guard would then have to agree with it.
+    """
+    mutations = len(MUTS)
+    pdirs = len({m["pdir"] for m in MUTS})
+    if wrong_pdirs:
+        return FILLER + f"bộ canh có {mutations} mutation trên {pdirs + 1} thư mục"
+    return FILLER + f"bộ canh có {mutations + 1} mutation"
+
+
+def _default_probe(rule):
+    return _claim_probe() if rule == "claim" else DEFAULT_PROBES[rule]
 
 
 def M(mid, desc, edits, pdir, probes=None, **overrides):
     """One mutation: the exact source edits, the directory its probe is planted in, the rules it declares.
 
     `probes` defaults to every rule; a mutation that can only affect one rule declares that one, so the
-    harness plants the shape that mutation removes instead of five shapes none of which it exercises. An
+    harness plants the shape that mutation removes instead of one shape per rule, none of which it exercises. An
     empty list declares nothing: an edit that can only ADD reports — a widened gap, a dropped lookahead —
     silences no shape, so no probe can stand in for it and only a pin can catch it.
     """
@@ -243,7 +279,7 @@ def M(mid, desc, edits, pdir, probes=None, **overrides):
         raise SystemExit(f"{mid}: unknown rule(s): {sorted(set(declared) - set(ALL_RULES))}")
     rec = dict(id=mid, desc=desc, edits=edits, pdir=pdir, probes=declared)
     for rule, key in PROBE_KEY.items():
-        rec[key] = overrides.get(key) or DEFAULT_PROBES[rule]
+        rec[key] = overrides.get(key) or _default_probe(rule)
     MUTS.append(rec)
 
 
@@ -254,19 +290,37 @@ WALK_SKIP = '            if rel.startswith(EXEMPT_PREFIXES) or "pnpm-lock" in re
 HITS_LOOP = ('    for rel, text in files:\n        for i, line in enumerate(text.splitlines(), 1):\n'
              '            if rx.search(line):')
 HITS_OPEN = '    found = []\n    for rel, text in files:'
-VERIF_LOOP = ('    for rel, text in files:\n        for i, line in enumerate(text.splitlines(), 1):\n'
-              '            for name in VERIFICATION_REF.findall(line):')
+VERIF_SCAN = '        flat = "\\n".join(line.lstrip("> \\t") for line in text.splitlines())'
+VERIF_SCAN_FIRST3 = '        flat = "\\n".join(line.lstrip("> \\t") for line in text.splitlines()[:3])'
+VERIF_LOOP = '    for rel, text in files:\n' + VERIF_SCAN
 DATED_LOOP = ('    for rel, text in files:\n        for i, line in enumerate(text.splitlines(), 1):\n'
               '            missing.update')
 FIRST_THREE = 'for i, line in [(i, l) for i, l in enumerate(text.splitlines(), 1) if i <= 3]'
 OUTSIDE_DOCS = '(f for f in files if not f[0].startswith("docs/"))'
 #: The fragments of VERIFICATION_REF. The twelfth wave made the regex three lines long, so every mutation
-#: patches the one fragment it attacks instead of the whole statement.
+#: patches the one fragment it attacks instead of the whole statement; the fourteenth wave widened it (a
+#: case-insensitive prefix, a line break after the prefix and after every `/`) and added the directory rule.
+VERIF_PREFIX = r'(?i:docs/report/verification/)(?:\n[ \t]*)?((?:[A-Za-z0-9._-]|/(?:\n[ \t]*)?)+'
+VERIF_NAME = r'((?:[A-Za-z0-9._-]|/(?:\n[ \t]*)?)+\.'
 VERIF_EXT = r'(?:txt|log|json|jsonl|md|html)'
-VERIF_NAME = r'([A-Za-z0-9._/-]+\.'
 VERIF_SUFFIX = r')(?:\.[A-Za-z0-9]+)*)"'
 VERIF_LOOKAHEAD = '    r"(?![A-Za-z0-9._/-])")'
-VERIF_REFUSAL = '                if "" in name.split("/") or ".." in name.split("/"):'
+VERIF_REFUSAL = '                if "" in parts or ".." in parts:'
+VERIF_ISFILE = '                if not (base.is_dir() if is_dir else base.is_file()):'
+VERIF_RULES = '        for rx, is_dir in ((VERIFICATION_REF, False), (VERIFICATION_DIR, True)):'
+VERIF_FILE_BEFORE_DIR = '                if is_dir and m.start() in file_starts:'
+VERIF_DIR_DOTDOT = '                if is_dir and ".." in parts:'
+#: The fragments of DATED_ARTIFACT and of the path-aware resolution the fourteenth wave added.
+DATED_EXT = r'\.(?i:txt|log|json|md|jsonl|csv|html|png))"'
+DATED_CALL = ('            missing.update(f"{rel}:{i}: {name}" for name in '
+              '_missing_dated_names(line, known, rel))')
+DATED_RESOLVE = '        if not ((REPO_ROOT / prefix / name).is_file() or (here / prefix / name).is_file()):'
+#: The fragments of the numeric-claim rule and of the OLD_PROFILE alternative the same wave added.
+CLAIM_RETURN = '    return sorted(wrong)'
+CLAIM_COUNT = '        mutations += 1'
+CLAIM_DIRS = '            if d and int(d.group(1)) != pdirs:'
+CLAIM_EXEMPT = '        if rel.startswith(CLOSED_RECORD_PREFIXES):'
+QUOTED_KEY_ALT = r'''r"(?i:[\"']profile[\"'][ \t]*[:=][ \t]*[`'\"]?vulnerable\b)"'''
 SECTIONS_LOOP = ('    for rel, text in files:\n'
                  '        lines = [line.lstrip("> \\t") for line in text.splitlines()]')
 HAS_SECTION_RET = r'    return re.search(rf"^#{{2,4}} {re.escape(number)}(?:[ \t]|$|\.(?!\d))", body, re.M) is not None'
@@ -301,27 +355,22 @@ M("M07", "_hits(): only the first 3 lines of each file",
   [(HITS_LOOP, HITS_LOOP.replace("for i, line in enumerate(text.splitlines(), 1)", FIRST_THREE))],
   "docs/report", probes=["hits", "profile"])
 M("M08", "_missing_verification_refs(): only the first 3 lines of each file",
-  [(VERIF_LOOP, VERIF_LOOP.replace("for i, line in enumerate(text.splitlines(), 1)", FIRST_THREE))],
+  [(VERIF_SCAN, VERIF_SCAN_FIRST3)],
   "docs/report", probes=["verif"])
 M("M09", "_missing_dated_artifacts(): only the first 3 lines of each file",
   [(DATED_LOOP, DATED_LOOP.replace("for i, line in enumerate(text.splitlines(), 1)", FIRST_THREE))],
   "docs/report", probes=["dated"])
 M("M10", "_missing_verification_refs(): never reports a `final-*` name",
-  [('                if not (REPO_ROOT / "docs" / "report" / "verification" / name).is_file():',
-    '                if not (REPO_ROOT / "docs" / "report" / "verification" / name).is_file()'
-    ' and not name.startswith("final-"):')],
+  [(VERIF_ISFILE, VERIF_ISFILE[:-1] + ' and not name.startswith("final-"):')],
   "docs/report", probes=["verif"], pv=FILLER + "xem " + _VERIF_FINAL)
 M("M11", "_missing_dated_artifacts(): never reports a `.log` name",
-  [('            missing.update(f"{rel}:{i}: {name}" for name in _missing_dated_names(line, known))',
-    '            missing.update(f"{rel}:{i}: {name}" for name in _missing_dated_names(line, known)'
-    ' if not name.endswith(".log"))')],
+  [(DATED_CALL, DATED_CALL[:-1] + ' if not name.endswith(".log"))')],
   "docs/report", probes=["dated"], pd=FILLER + "xem `" + _DATED_LOG + "`")
 M("M12", "DATED_ARTIFACT drops the `log` extension",
-  [(r'    r"([A-Za-z0-9][A-Za-z0-9._-]*-20\d{2}-\d{2}-\d{2}\.(?:txt|log|json|md))(?![A-Za-z0-9._-])"',
-    r'    r"([A-Za-z0-9][A-Za-z0-9._-]*-20\d{2}-\d{2}-\d{2}\.(?:txt|json|md))(?![A-Za-z0-9._-])"')],
+  [(DATED_EXT, r'\.(?i:txt|json|md|jsonl|csv|html|png))"')],
   "docs/report", probes=["dated"], pd=FILLER + "xem `" + _DATED_LOG + "`")
 M("M13", "VERIFICATION_REF never matches a name whose path contains `final-`",
-  [(VERIF_NAME, r'((?![A-Za-z0-9._/-]*final-)[A-Za-z0-9._/-]+\.')],
+  [(VERIF_NAME, r'((?![A-Za-z0-9._/-]*final-)(?:[A-Za-z0-9._-]|/(?:\n[ \t]*)?)+\.')],
   "docs/report", probes=["verif"], pv=FILLER + "xem " + _VERIF_FINAL)
 M("M14", "_hits(): only scans files OUTSIDE docs/",
   [(HITS_OPEN, '    found = []\n    for rel, text in ' + OUTSIDE_DOCS + ':')],
@@ -331,9 +380,8 @@ M("M15", "_missing_dated_artifacts(): only scans files OUTSIDE docs/",
     ':\n        for i, line in enumerate(text.splitlines(), 1):\n            missing.update')],
   "docs/report", probes=["dated"])
 M("M16", "_missing_verification_refs(): only scans files OUTSIDE docs/",
-  [('    missing = set()\n' + VERIF_LOOP, '    missing = set()\n    for rel, text in ' + OUTSIDE_DOCS +
-    ':\n        for i, line in enumerate(text.splitlines(), 1):\n'
-    '            for name in VERIFICATION_REF.findall(line):')],
+  [('    missing = set()\n' + VERIF_LOOP,
+    '    missing = set()\n    for rel, text in ' + OUTSIDE_DOCS + ':\n' + VERIF_SCAN)],
   "docs/report", probes=["verif"])
 M("M17", "_existing_names(): no pruning (names under runs/ count as existing)",
   [('    names = set()\n    for dirpath, dirs, files in os.walk(REPO_ROOT):\n        dirs[:] = _pruned(dirs, dirpath)',
@@ -346,9 +394,8 @@ M("M19", "_hits(): only scans the FIRST file of the walk",
   [(HITS_OPEN, '    found = []\n    for rel, text in files[:1]:')],
   "docs/report", probes=["hits", "profile"])
 M("M20", "_missing_verification_refs(): only scans the FIRST file of the walk",
-  [('    missing = set()\n' + VERIF_LOOP, '    missing = set()\n    for rel, text in files[:1]:\n'
-    '        for i, line in enumerate(text.splitlines(), 1):\n'
-    '            for name in VERIFICATION_REF.findall(line):')],
+  [('    missing = set()\n' + VERIF_LOOP,
+    '    missing = set()\n    for rel, text in files[:1]:\n' + VERIF_SCAN)],
   "docs/report", probes=["verif"])
 M("M21", "_missing_dated_artifacts(): only scans the FIRST file of the walk",
   [('    missing = set()\n' + DATED_LOOP, '    missing = set()\n    for rel, text in files[:1]:\n'
@@ -405,7 +452,7 @@ M("A04", "_missing_log_sections(): a nickname with no log above it resolves to t
   "docs/report", probes=["anchor"], pa=PROBE_ANCHOR_UNRESOLVED)
 M("A05", "_missing_log_sections() and _missing_verification_refs(): a `..` component is no longer refused",
   [(LOG_REFUSAL, "            if False:"),
-   (VERIF_REFUSAL, '                if "" in name.split("/"):')],
+   (VERIF_REFUSAL, '                if "" in parts:')],
   "docs/report", probes=["anchor"], pa=PROBE_ANCHOR_DOTDOT)
 M("A06", "_missing_log_sections(): only scans the FIRST file of the walk",
   [(SECTIONS_LOOP, '    for rel, text in files[:1]:\n'
@@ -464,7 +511,7 @@ M("X11", "OLD_PROFILE: the profile-list form is gone",
   [('r"(?i:\\bstandard\\s*[,/]\\s*vulnerable\\b)"', 'r"(?!)"')],
   "docs/report", probes=["profile"], pp=PROBE_PROFILE_LIST)
 M("X12", "DATED_ARTIFACT drops the `json` extension",
-  [(r'(?:txt|log|json|md))(?![A-Za-z0-9._-])', r'(?:txt|log|md))(?![A-Za-z0-9._-])')],
+  [(DATED_EXT, r'\.(?i:txt|log|md|jsonl|csv|html|png))"')],
   "docs/report", probes=["dated"], pd=PROBE_DATED_JSON)
 M("X13", "VERIFICATION_REF drops the `jsonl` extension",
   [(VERIF_EXT, r'(?:txt|log|json|md|html)')], "docs/report", probes=["verif"], pv=PROBE_VERIF_JSONL)
@@ -478,16 +525,15 @@ M("X17", "nickname: `before[-1]` -> `before[0]` (the FIRST path instead of the N
   [(NICKNAME_FALLBACK, "                    log = before[0].group(0) if before else None")],
   "docs/report", probes=["anchor"], pa=PROBE_ANCHOR_NEAREST)
 M("X18", "_missing_verification_refs(): a name that restarts at the filesystem root is no longer refused",
-  [(VERIF_REFUSAL, '                if ".." in name.split("/"):')],
+  [(VERIF_REFUSAL, '                if ".." in parts:')],
   "docs/report", probes=["verif"], pv=PROBE_VERIF_ABSOLUTE)
 M("X19", "_hits(): never scans `evidence/`",
   [(HITS_OPEN, '    found = []\n    for rel, text in (f for f in files if not f[0].startswith("evidence/")):')],
   "evidence", probes=["hits", "profile"])
 M("X20", "_missing_verification_refs(): never scans `data/`",
-  [('    missing = set()\n' + VERIF_LOOP, '    missing = set()\n'
-    '    for rel, text in (f for f in files if not f[0].startswith("data/")):\n'
-    '        for i, line in enumerate(text.splitlines(), 1):\n'
-    '            for name in VERIFICATION_REF.findall(line):')],
+  [('    missing = set()\n' + VERIF_LOOP,
+    '    missing = set()\n    for rel, text in (f for f in files if not f[0].startswith("data/")):\n'
+    + VERIF_SCAN)],
   "data", probes=["verif"])
 M("X21", "_missing_log_sections(): never scans `scripts/`",
   [(SECTIONS_LOOP, '    for rel, text in (f for f in files if not f[0].startswith("scripts/")):\n'
@@ -502,6 +548,57 @@ M("X22", "LOG_SECTION_REF: `_GAP` allows two line breaks (a blank line no longer
 M("X23", "LOG_SECTION_REF: `_GAP` allows no line break at all (a split reference is not seen)",
   [(GAP_LINE, r'_GAP = r"[ \t]*"')], "docs/report", probes=["anchor"], pa=PROBE_ANCHOR_SPLIT)
 
+# The fourteenth wave widened the verification rule (a case-insensitive prefix, one line break, a
+# directory-shaped reference), made a date-stamped name resolve at the prefix it is written with, widened the
+# extension set, added the quoted-key shape of the old profile and the numeric-claim rule. One mutation per
+# new branch, each with the probe that branch is the only one to see — and each with a pin in the guard, so
+# that dropping the branch reads as `caught-by-pin` instead of an escape.
+M("Y01", "OLD_PROFILE: the quoted-key form is gone",
+  [(QUOTED_KEY_ALT, 'r"(?!)"')],
+  "docs/report", probes=["profile"], pp=PROBE_PROFILE_JSON)
+M("Y02", "VERIFICATION_REF: the prefix is case-sensitive again",
+  [(VERIF_PREFIX, r'docs/report/verification/(?:\n[ \t]*)?((?:[A-Za-z0-9._-]|/(?:\n[ \t]*)?)+')],
+  "docs/report", probes=["verif"], pv=PROBE_VERIF_UPPER)
+M("Y03", "VERIFICATION_REF: no line break after the prefix (a split reference is not seen)",
+  [(VERIF_PREFIX, r'(?i:docs/report/verification/)((?:[A-Za-z0-9._-]|/(?:\n[ \t]*)?)+')],
+  "docs/report", probes=["verif"], pv=PROBE_VERIF_SPLIT_PREFIX)
+M("Y04", "VERIFICATION_REF: no line break after a `/` inside the name",
+  [(VERIF_NAME, r'((?:[A-Za-z0-9._-]|/)+\.')],
+  "docs/report", probes=["verif"], pv=PROBE_VERIF_SPLIT_SLASH)
+M("Y05", "_missing_verification_refs(): the directory-shaped rule is gone",
+  [(VERIF_RULES, '        for rx, is_dir in ((VERIFICATION_REF, False),):')],
+  "docs/report", probes=["verif"], pv=PROBE_VERIF_DIR)
+M("Y06", "_missing_dated_names(): a prefixed name falls back to the bare-name rule",
+  [(DATED_RESOLVE, '        if name not in known:')],
+  "docs/report", probes=["dated"], pd=PROBE_DATED_PREFIXED)
+M("Y07", "_missing_dated_names(): a prefixed name no longer resolves from the directory that writes it",
+  [(DATED_RESOLVE, '        if not (REPO_ROOT / prefix / name).is_file():')],
+  "docs/report", probes=[])
+M("Y08", "DATED_ARTIFACT drops the `csv` extension",
+  [(DATED_EXT, r'\.(?i:txt|log|json|md|jsonl|html|png))"')],
+  "docs/report", probes=["dated"], pd=PROBE_DATED_CSV)
+M("Y09", "DATED_ARTIFACT: the extension is case-sensitive again",
+  [(DATED_EXT, r'\.(?:txt|log|json|md|jsonl|csv|html|png))"')],
+  "docs/report", probes=["dated"], pd=PROBE_DATED_UPPER)
+M("Y10", "_wrong_mutation_claims(): the numeric-claim rule reports nothing",
+  [(CLAIM_RETURN, "    return []")],
+  "docs/report", probes=["claim"])
+M("Y11", "_harness_shape(): counts no mutation at all",
+  [(CLAIM_COUNT, "        mutations += 0")],
+  "docs/report", probes=["claim"])
+M("Y12", "_wrong_mutation_claims(): the directory count is not compared",
+  [(CLAIM_DIRS, "            if False:")],
+  "docs/report", probes=["claim"], pc=_claim_probe(wrong_pdirs=True))
+M("Y13", "_wrong_mutation_claims(): closed records are no longer exempt",
+  [(CLAIM_EXEMPT, "        if False:")],
+  "docs/report", probes=[])
+M("Y14", "_missing_verification_refs(): the file rule no longer takes precedence over the directory rule",
+  [(VERIF_FILE_BEFORE_DIR, "                if False:")],
+  "docs/report", probes=[])
+M("Y15", "_missing_verification_refs(): a directory reference that climbs out is checked again",
+  [(VERIF_DIR_DOTDOT, "                if False:")],
+  "docs/report", probes=[])
+
 # --------------------------------------------------------------------------------------------- engine
 def sha():
     return hashlib.sha256(GUARD.read_bytes()).hexdigest()
@@ -510,19 +607,59 @@ def sha():
 _SUMMARY_FAILED = re.compile(r"^FAILED (\S+)", re.M)
 _SUMMARY_ERROR = re.compile(r"^ERROR (\S+)", re.M)
 _BLOCK_HEAD = re.compile(r"^_{3,} (\S+) _{3,}\s*$")
+#: A frame header (`path.py:12: in test_x`) or the location line pytest ends a block with.
+_FRAME_FILE = re.compile(r"^(?:E[ \t]+)?([^\s:]+\.py):\d+: ")
 
 
 def _traceback_blocks(out):
-    """`{test name: every line of its traceback block}` — pytest prints one block per failed test."""
-    blocks, name = {}, None
+    """`{node id: every line of its traceback block}` — pytest prints one block per failed test.
+
+    The block head carries only the test NAME, so two tests of the same name in two files used to share one
+    block and the AssertionError could be attributed to the wrong test (14B-145). The file of the failing
+    frame is read out of the block and the block is keyed by `file::name`, which is what the summary line
+    (`FAILED path::name`) carries; a block whose file cannot be read stays keyed by the bare name.
+    """
+    blocks, cur = [], None
     for line in out.splitlines():
         head = _BLOCK_HEAD.match(line)
         if head:
-            name = head.group(1)
-            blocks.setdefault(name, [])
-        elif name is not None:
-            blocks[name].append(line)
-    return blocks
+            cur = {"name": head.group(1), "lines": [], "files": []}
+            blocks.append(cur)
+            continue
+        if cur is None:
+            continue
+        cur["lines"].append(line)
+        m = _FRAME_FILE.match(line)
+        if m:
+            path = m.group(1)
+            if path.startswith(MOUNT + "/"):
+                path = path[len(MOUNT) + 1:]
+            cur["files"].append(path)
+    keyed = {}
+    for b in blocks:
+        # the frame of the test itself is the outermost one, and the only one that can be one of the files
+        # under test when a helper in another module asserts
+        own = [p for p in b["files"] if p in PATHS]
+        keyed[f"{own[0]}::{b['name']}" if own else b["name"]] = b["lines"]
+        keyed.setdefault(b["name"], b["lines"])
+    return keyed
+
+
+def _pin_text(lines):
+    """The line of a traceback block that names the pin that caught an edit.
+
+    pytest prints an `AssertionError` on an `E` line only for an assertion that carries a message; for a bare
+    `assert a == b` the word stands on the frame location line at the end of the block, so the old extraction
+    reported an empty pin for every such test (the profile rule was the one that showed it). The `E assert …`
+    line is the useful one in both cases; the location line is the last resort.
+    """
+    for l in lines:
+        if l.startswith("E ") and "AssertionError" in l:
+            return l.strip()
+    for l in lines:
+        if l.startswith("E ") and " assert " in l:
+            return l.strip()
+    return next((l.strip() for l in lines if "AssertionError" in l and ".py:" in l), "")
 
 
 def run():
@@ -536,11 +673,18 @@ def run():
     blocks = _traceback_blocks(out)
     failed = sorted(set(_SUMMARY_FAILED.findall(out)))
     errors = sorted(set(_SUMMARY_ERROR.findall(out)))
-    # pytest names the block after the test function; the summary line carries the whole node id.
-    asserts = {f: blocks.get(f.rsplit("::", 1)[-1].split("[")[0], []) for f in failed}
+    # pytest names the block after the test function and the file its failing frame sits in; the summary line
+    # carries the whole node id. Fall back to the bare name for a block whose file could not be read.
+    asserts = {}
+    for f in failed:
+        for key in (f, f.split("[")[0], f.rsplit("::", 1)[-1].split("[")[0]):
+            if key in blocks:
+                asserts[f] = blocks[key]
+                break
+        else:
+            asserts[f] = []
     # the assertion each failed test ended on, so a report can name the pin that caught an edit
-    pins = {f: next((l.strip() for l in lines if l.startswith("E ") and "AssertionError" in l), "")
-            for f, lines in asserts.items()}
+    pins = {f: _pin_text(lines) for f, lines in asserts.items()}
     return {"exit": p.returncode, "summary": summary.strip(), "failed": failed, "errors": errors,
             "asserts": asserts, "pins": pins}
 
@@ -575,10 +719,26 @@ def is_assertion_red(rec, expect_test=None, collateral=(), preexisting=()):
     allowed = (GUARD_TEST + "::",) + tuple(f"{c}::" for c in collateral)
     if not all(f.startswith(allowed) for f in failed):
         return False
-    if expect_test is not None and expect_test not in failed:
+    expected = () if expect_test is None else ((expect_test,) if isinstance(expect_test, str) else tuple(expect_test))
+    if expected and not any(t in failed for t in expected):
         return False
-    targets = [expect_test] if expect_test else [f for f in failed if f.startswith(GUARD_TEST + "::")]
+    targets = [t for t in expected if t in failed] or [f for f in failed if f.startswith(GUARD_TEST + "::")]
     return any("AssertionError" in "\n".join(rec["asserts"].get(t, ())) for t in targets)
+
+
+def red_elsewhere(rec, preexisting=()):
+    """True when a red run's new failures are all guard assertions, whatever test they sit in.
+
+    `verdict()` uses it to tell a run that was caught by a pin of a rule the mutation DECLARES from one that
+    was caught by an unrelated pin (14B-95): in the second case the declared rule was never probed, so the
+    edit must not be reported as `caught-by-pin`.
+    """
+    if rec["exit"] == 0 or rec["errors"]:
+        return False
+    failed = [f for f in rec["failed"] if f not in preexisting]
+    if not failed or not all(f.startswith(GUARD_TEST + "::") for f in failed):
+        return False
+    return any("AssertionError" in "\n".join(rec["asserts"].get(f, ())) for f in failed)
 
 
 def state(rec, expect_test=None, collateral=(), preexisting=()):
@@ -600,7 +760,12 @@ def state(rec, expect_test=None, collateral=(), preexisting=()):
 
 def verdict(rec, pdir="", preexisting=()):
     """The one word a mutation is reported with, from its clean run and the probes it declared."""
-    clean = state(rec["clean"], preexisting=preexisting)
+    expected = tuple(dict.fromkeys(RULE_TEST[r] for r in rec["declared"]))
+    clean = state(rec["clean"], expect_test=expected or None, preexisting=preexisting)
+    if clean == "broken" and red_elsewhere(rec["clean"], preexisting):
+        # the edit WAS caught, but by a pin of a rule the mutation does not declare: the declared rule was
+        # never probed, so this is not evidence that it is protected (14B-95)
+        return "caught-by-unrelated-pin"
     if clean == "broken":
         return "BROKEN"
     if clean == "unrelated":
@@ -649,12 +814,19 @@ def main():
     src = backup.read_text(encoding="utf-8")
     expect_sha = hashlib.sha256(backup.read_bytes()).hexdigest()
     planted = []
+    created_dirs = []
     results = []
     finished = False
 
     def plant(dirrel, name, content):
         f = ROOT / dirrel / name
+        missing = []
+        d = f.parent
+        while not d.exists():
+            missing.append(d)
+            d = d.parent
         f.parent.mkdir(parents=True, exist_ok=True)
+        created_dirs.extend(missing)  # deepest first; unplant() takes them away again (14B-144)
         f.write_text(content + "\n", encoding="utf-8")
         planted.append(f)
         return f
@@ -667,6 +839,12 @@ def main():
                 pass
             if f in planted:
                 planted.remove(f)
+        for d in created_dirs:
+            try:
+                d.rmdir()  # only succeeds while the directory is still empty
+            except OSError:
+                pass
+        created_dirs.clear()
 
     def restore():
         shutil.copy2(backup, GUARD)
@@ -687,14 +865,14 @@ def main():
             exit_code = 1
 
         if not args.ids:
-            # Every control is the pristine guard with one probe planted: the five default probes in every
-            # directory a mutation targets, plus every distinct probe the mutation table declares (planted
+            # Every control is the pristine guard with one probe planted: the default probe of every rule in
+            # every directory a mutation targets, plus every distinct probe the mutation table declares (planted
             # where its mutation plants it). A probe the unmutated guard does not report is a broken probe,
             # not a pass.
             entries, seen = [], set()
             for d in sorted({m["pdir"] for m in MUTS}):
                 for rule in ALL_RULES:
-                    entries.append((d, rule, DEFAULT_PROBES[rule], "matrix"))
+                    entries.append((CONTROL_PDIR.get(rule, d), rule, _default_probe(rule), "matrix"))
             for m in MUTS:
                 for rule in m["probes"]:
                     entries.append((m["pdir"], rule, m[PROBE_KEY[rule]], m["id"]))
@@ -747,6 +925,7 @@ def main():
         broken = [r["id"] for r in results if r.get("verdict") == "BROKEN"]
         unresolved = [r["id"] for r in results if r.get("verdict") == "unresolved-red-baseline"]
         silent = [r["id"] for r in results if r.get("verdict") == "undetected-but-silent"]
+        unrelated_pin = [r["id"] for r in results if r.get("verdict") == "caught-by-unrelated-pin"]
         if not finished or ran != expected:
             print(f"INCOMPLETE: {ran} of {expected} mutations ran — this run proves nothing")
             exit_code = 1
@@ -756,6 +935,10 @@ def main():
         # stayed green and whose every probe still went red is `undetected-but-silent`, not an escape. It is
         # not a failure (the exit code stays 0), so it is named here instead of being left to be inferred.
         print(f"undetected-but-silent: {len(silent)} {silent}")
+        # A mutation whose clean run is red only in a guard test it does not declare was never probed for the
+        # rule it declares: it is named here and it fails the run, because `caught-by-pin` would claim a
+        # measurement that was not made.
+        print(f"caught-by-unrelated-pin: {len(unrelated_pin)} {unrelated_pin}")
         if any(r.get("verdict") == "RED-BASELINE" for r in results):
             print("RED BASELINE: the mutations listed above were never measured — their clean run shows no "
                   "new failure and no probe was planted. Commit a tree whose guard subset is green and run "
@@ -767,7 +950,7 @@ def main():
             print(f"controls: {len(ctrl)}  not red: {len(not_red)} {not_red}")
             if not_red:
                 exit_code = 1
-        if escapes or broken or unresolved:
+        if escapes or broken or unresolved or unrelated_pin:
             exit_code = 1
     sys.exit(exit_code)
 
