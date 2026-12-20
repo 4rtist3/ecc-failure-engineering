@@ -111,7 +111,9 @@ def track_table() -> list[dict]:
         ("E", "HNP, 60 sigs × 9 bits", hnp(60, 9, 521), "lattice dim 62, P-521",
          "P-521, 9 bit: 0/10 ở N ≤ 64, 1/10 ở N = 68, 10/10 ở N ≥ 76 ⇒ mô hình là cận dưới thông tin, lattice cần nhiều chữ ký hơn"),
         ("F", "Timing, 100k traces × 1 bit", timing(100_000, 1, 256), "100k trace budget",
-         "chỉ ở mức phát hiện (2000 vs 3960 ns, 200 vết mỗi lớp, probe tổng hợp) ⇒ chưa trích xuất khoá; phép đo ~300 ns trên x86_64 chưa có"),
+         "chỉ ở mức phát hiện (vòng lặp `evidence/track-f/20261219T033133Z`: 2000 vs 3960 ns; đợt đo bằng chứng "
+         "`evidence/track-f/20261219T034715Z`: 1960 vs 3960 ns; 200 vết mỗi lớp, probe tổng hợp) ⇒ chưa trích "
+         "xuất khoá; phép đo ~300 ns trên x86_64 chưa có"),
         ("G", "Verifier non-canonical acceptance", verifier_bypass(), "policy bypass",
          "6 fixture lớp gốc + 28 dòng ma trận D5; bản vá chặn 100% fixture không chuẩn, `regressions = []`"),
     ]

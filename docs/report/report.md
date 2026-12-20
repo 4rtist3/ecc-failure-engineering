@@ -1,6 +1,6 @@
 # Báo cáo: ECC Cryptanalysis & Implementation Failure Engineering
 
-**Khung báo cáo 40–60 trang** — cấu trúc + bảng số **thật** từ artifact. Văn xuôi diễn giải do tác giả biên soạn; các mục còn mở được đánh dấu `<!-- PENDING:… -->` và liệt kê ở phụ lục 10.2 để tác giả hoàn thiện. Mọi số liệu truy được tới `evidence/` và `data/public-corpus/`; không chứa private key. Báo cáo dài **42 869 từ** (đếm bằng `len(md.split())`, cùng cách đếm mà `docs/report/README.md` ghi); số trang phụ thuộc định dạng nộp nên báo cáo không tự nhận một con số trang — cách quy đổi và **số trang đo được** ghi ở `docs/report/README.md`, còn `scripts/docs/export_report.py` xuất chính `report.md` ra `.docx`/`.pdf` và đo số trang thật của PDF (log đo ở `docs/report/verification/report-export-2026-12-20.txt`).
+**Khung báo cáo 40–60 trang** — cấu trúc + bảng số **thật** từ artifact. Văn xuôi diễn giải do tác giả biên soạn; các mục còn mở được đánh dấu `<!-- PENDING:… -->` và liệt kê ở phụ lục 10.2 để tác giả hoàn thiện. Mọi số liệu truy được tới `evidence/` và `data/public-corpus/`; không chứa private key. Báo cáo dài **42 881 từ** (đếm bằng `len(md.split())`, cùng cách đếm mà `docs/report/README.md` ghi); số trang phụ thuộc định dạng nộp nên báo cáo không tự nhận một con số trang — cách quy đổi và **số trang đo được** ghi ở `docs/report/README.md`, còn `scripts/docs/export_report.py` xuất chính `report.md` ra `.docx`/`.pdf` và đo số trang thật của PDF (log đo ở `docs/report/verification/report-export-2026-12-20.txt`).
 
 
 ## 1. Mở đầu
@@ -186,7 +186,7 @@ Bảng dưới đây (mục 2.10) áp dụng mô hình `W_eff` cho bảy kịch 
 | C | ECDSA nonce reuse | 0.0 | W_nonce | closed form | đối chứng dương trong D3 (`nonce_reuse`) ⇒ khôi phục bằng công thức đóng, evaluator xác minh |
 | D | Invalid-curve CRT oracle | 6.39 | W_oracle | residues 3·7·37 of n=65 357 | 5 bậc 3·7·11·37·53 (tích 452 991 > n) ⇒ khôi phục trọn khoá sau 111 truy vấn; nhánh P-256 thật phủ 2^84,118/256 bit ⇒ `d = null` |
 | E | HNP, 60 sigs × 9 bits | 0.0 | W_nonce | lattice dim 62, P-521 | P-521, 9 bit: 0/10 ở N ≤ 64, 1/10 ở N = 68, 10/10 ở N ≥ 76 ⇒ mô hình là cận dưới thông tin, lattice cần nhiều chữ ký hơn |
-| F | Timing, 100k traces × 1 bit | 0.0 | W_side-channel | 100k trace budget | chỉ ở mức phát hiện (2000 vs 3960 ns, 200 vết mỗi lớp, probe tổng hợp) ⇒ chưa trích xuất khoá; phép đo ~300 ns trên x86_64 chưa có |
+| F | Timing, 100k traces × 1 bit | 0.0 | W_side-channel | 100k trace budget | chỉ ở mức phát hiện (vòng lặp `evidence/track-f/20261219T033133Z`: 2000 vs 3960 ns; đợt đo bằng chứng `evidence/track-f/20261219T034715Z`: 1960 vs 3960 ns; 200 vết mỗi lớp, probe tổng hợp) ⇒ chưa trích xuất khoá; phép đo ~300 ns trên x86_64 chưa có |
 | G | Verifier non-canonical acceptance | 0.0 | W_verifier | policy bypass | 6 fixture lớp gốc + 28 dòng ma trận D5; bản vá chặn 100% fixture không chuẩn, `regressions = []` |
 
 

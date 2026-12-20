@@ -166,9 +166,27 @@ def test_evidence_provenance_is_generated_not_typed():
     assert f"`source_runs_git_commit = {idx['source_runs_git_commit'][:8]}…" in md
 
 
-def test_committed_report_is_exactly_what_the_generator_produces():
-    """`report.md` is generated, never hand-edited: a rebuild must be byte-identical."""
+def test_committed_report_is_exactly_what_the_generator_produces(tmp_path):
+    """`report.md` is generated, never hand-edited: a rebuild must be byte-identical.
+
+    The appendix also prints how many tests the two guard files hold, and that number is computed from the
+    files themselves (`thesis._guard_tests`). Its counting rule is pinned here: a test that moved into a
+    class or became `async def` used to leave the printed number silently, and a `def test_` line written
+    inside a docstring used to be counted (14B-179). The pin lives inside this test on purpose — a new
+    top-level `def test_` in this file would change the very number the report prints.
+    """
     assert (ROOT / "docs" / "report" / "report.md").read_text() == build_thesis(ROOT)
+
+    guard_dir = tmp_path / "lab" / "tests"
+    guard_dir.mkdir(parents=True)
+    (guard_dir / "test_thesis.py").write_text(
+        "def test_a():\n    pass\n\n\n"
+        "class C:\n    def test_b(self):\n        pass\n\n\n"
+        "async def test_c():\n    pass\n\n\n"
+        "def helper():\n    \"\"\"\ndef test_not_a_test\n    \"\"\"\n", encoding="utf-8")
+    (guard_dir / "test_no_dangling_refs.py").write_text("def test_d():\n    pass\n", encoding="utf-8")
+    assert thesis._guard_tests(tmp_path) == (
+        "4 test (3 trong `test_thesis.py` và 1 trong `test_no_dangling_refs.py`)")
 
 
 def test_report_is_reproducible_from_a_clean_clone(tmp_path):

@@ -13,6 +13,7 @@ resolved from the data on disk, and an unresolved `{{` aborts the build. Numbers
 nothing is fabricated, and no private key is surfaced.
 """
 
+import ast
 import json
 import re
 from collections import Counter
@@ -403,18 +404,22 @@ _GUARD_TEST_FILES = ("lab/tests/test_thesis.py", "lab/tests/test_no_dangling_ref
 
 
 def _guard_tests(root: Path) -> str:
-    """Số test canh báo cáo, đếm từ `def test_` trên đĩa.
+    """Số test canh báo cáo, đếm từ cây cú pháp của hai tệp test trên đĩa.
 
     Văn xuôi không gõ tay con số này: thêm hay bớt một test trong hai tệp canh thì báo cáo đổi theo, nên
-    phụ lục không thể lệch khỏi tệp test như nó đã từng lệch.
+    phụ lục không thể lệch khỏi tệp test như nó đã từng lệch. Tệp được PARSE chứ không quét bằng regex
+    (`^def test_` chỉ thấy một test ở cột 0): một test chuyển vào trong class hay đổi thành `async def` vẫn
+    được đếm, và một dòng `def test_…` nằm trong docstring thì không (14B-179).
     """
     counts = []
     for rel in _GUARD_TEST_FILES:
         try:
-            src = (Path(root) / rel).read_text(encoding="utf-8")
-        except OSError as exc:
-            raise ValueError(f"không đọc được {rel}: {exc}") from exc
-        counts.append(len(re.findall(r"^def test_", src, re.M)))
+            tree = ast.parse((Path(root) / rel).read_text(encoding="utf-8"), filename=rel)
+        except (OSError, SyntaxError) as exc:
+            raise ValueError(f"không đọc/parse được {rel}: {exc}") from exc
+        counts.append(sum(1 for node in ast.walk(tree)
+                          if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+                          and node.name.startswith("test_")))
     return f"{sum(counts)} test ({counts[0]} trong `test_thesis.py` và {counts[1]} trong `test_no_dangling_refs.py`)"
 
 

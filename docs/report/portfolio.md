@@ -1,6 +1,6 @@
 # Portfolio reproducibility report (L06)
 
-Tổng hợp **chỉ từ artifact thật** (`evidence/run-index.json`, `data/public-corpus/`). Hiện cả run failed/timed_out. Không chứa private key — chỉ trạng thái/fingerprint.
+Tổng hợp **chỉ từ artifact thật** (`evidence/run-index.json`, `data/public-corpus/`). Hiện không có run failed/timed_out nào trong 90 run đã commit. Không chứa private key — chỉ trạng thái/fingerprint.
 
 ## Runs theo track
 
@@ -12,7 +12,7 @@ Tổng hợp **chỉ từ artifact thật** (`evidence/run-index.json`, `data/pu
 | G | 18 | {"completed": 18} |
 
 
-Tổng số run: **90**. Mọi status được liệt kê (gồm failed/timed_out).
+Tổng số run: **90**. Mọi status được liệt kê (không có run failed/timed_out nào trong 90 run đã commit).
 
 
 ## CVE historical (D7)

@@ -120,14 +120,23 @@ def build_report(runs: list[dict], d7_dir: Path, registry_path: Path) -> str:
     """`runs` = rows from `scan_runs` (live) or `load_run_index` (committed) — same shape either way."""
     tsum = track_summary(runs)
     csum = cve_summary(d7_dir)
+    # What the INDEX holds, not what the generator is able to show: "Hiện cả run failed/timed_out" read as
+    # "there are failed/timed_out runs" while every committed row is `completed` (14C-15). The capability
+    # ("mọi status được liệt kê") stays; the fact is computed from the rows, so it cannot go stale again.
+    unfinished = [r for r in runs if (r.get("status") or "") != "completed"]
+    statuses = ", ".join(f"`{s}`" for s in sorted({(r.get("status") or "?") for r in unfinished}))
+    fact = (f"Hiện có **{len(unfinished)}** run không `completed` ({statuses})." if unfinished
+            else f"Hiện không có run failed/timed_out nào trong {len(runs)} run đã commit.")
+    listed = (f"gồm {len(unfinished)} run không `completed` ({statuses})" if unfinished
+              else f"không có run failed/timed_out nào trong {len(runs)} run đã commit")
     parts = ["# Portfolio reproducibility report (L06)",
-             "\nTổng hợp **chỉ từ artifact thật** (`evidence/run-index.json`, `data/public-corpus/`). Hiện cả run "
-             "failed/timed_out. Không chứa private key — chỉ trạng thái/fingerprint."]
+             "\nTổng hợp **chỉ từ artifact thật** (`evidence/run-index.json`, `data/public-corpus/`). "
+             f"{fact} Không chứa private key — chỉ trạng thái/fingerprint."]
     # Runs by track (includes non-completed)
     parts.append("\n## Runs theo track\n")
     rows = [[t, sum(st.values()), json.dumps(st, ensure_ascii=False)] for t, st in sorted(tsum.items())]
     parts.append(_table(["track", "tổng run", "theo status"], rows) or "_(không có run)_\n")
-    parts.append(f"\nTổng số run: **{len(runs)}**. Mọi status được liệt kê (gồm failed/timed_out).\n")
+    parts.append(f"\nTổng số run: **{len(runs)}**. Mọi status được liệt kê ({listed}).\n")
     # CVE dossiers
     parts.append("\n## CVE historical (D7)\n")
     parts.append(_table(["status", "số CVE"], [[k, v] for k, v in sorted(csum.items())]))
