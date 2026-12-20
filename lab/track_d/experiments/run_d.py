@@ -7,7 +7,7 @@ import json
 from pathlib import Path
 
 from lab.common.oracle_runner import run_oracle_experiment
-from lab.common.run_support import read_candidate, solver_detail
+from lab.common.run_support import candidate_metrics, read_candidate, solver_detail
 from lab.common.runner import RunConfig
 from lab.evaluator.key_recovery import evaluate_key_recovery
 from lab.track_d.oracle import EcdhOracle
@@ -33,6 +33,7 @@ def _run(profile: str, runs_root: Path, truth_root: Path, *, seed, budget, max_q
     res = run_oracle_experiment(cfg, DTarget(), lambda td: EcdhOracle(_read_d(td), validate=validate),
                                 evaluate_key_recovery, runs_root=runs_root, truth_root=truth_root, max_queries=max_queries)
     cand = read_candidate(res.run_dir)
+    cand_metrics = candidate_metrics(cand)
     detail = solver_detail(res.run_dir)
     metrics = json.loads((res.run_dir / "metrics.json").read_text())
     ev = json.loads((res.run_dir / "evaluation.json").read_text())
@@ -42,7 +43,8 @@ def _run(profile: str, runs_root: Path, truth_root: Path, *, seed, budget, max_q
         "status": res.status,
         "outcome": ev["outcome"],
         "oracle_queries": metrics["oracle_queries"],
-        "residues_recovered": cand["metrics"]["candidates"],
+        # A solver that wrote no candidate recovered nothing: 0, never a KeyError.
+        "residues_recovered": cand_metrics.get("candidates", 0),
         "ambiguous": detail.get("ambiguous", []),
         "rejected": detail.get("rejected", []),
     }

@@ -49,6 +49,12 @@ def profile_evm(f, *, enforce_low_s: bool) -> Verdict:
 
 
 def ed25519_na(f) -> Verdict:
+    """The EVM verifier's answer for an Ed25519 input: it cannot verify it, so `reject`; for any other
+    scheme this adapter does not apply (`n_a`).
+
+    `build_d5` only calls it on secp256k1 fixtures (the `else` branch), so the `reject` arm is reached
+    only by a direct call — `test_ed25519_na_rejects_an_ed25519_fixture` pins it.
+    """
     return "n_a" if f.get("scheme") != "ed25519" else "reject"
 
 

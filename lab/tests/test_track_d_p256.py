@@ -127,17 +127,29 @@ def test_shared_point_is_computed_once_per_point():
     """d·P chỉ phụ thuộc (d, P): hỏi lại cùng một điểm không nhân vô hướng lại.
 
     `scalar_ops` đếm phép nhân thật, nên lần thứ hai trên cùng một điểm chỉ tốn phép nhân của giá
-    trị đoán — và đáp án phải y hệt lần đầu (bộ nhớ không được đổi kết quả).
+    trị đoán — và đáp án phải y hệt lần đầu (bộ nhớ không được đổi kết quả). Giá trị đoán 0 không
+    được đếm (`mul(c, 0, P)` trả về điểm vô cực mà không chạy phép toán điểm nào).
     """
     orc = P256EcdhOracle(D_TEST, validate=False)
     P, r = points_as_tuples()[1]
     first = [orc.query(P, g) for g in range(r)]
-    assert orc.scalar_ops == r + 1  # 1 lần d·P + r phép nhân của giá trị đoán
+    assert orc.scalar_ops == r  # 1 lần d·P + (r-1) phép nhân của các giá trị đoán khác 0
     assert [orc.query(P, g) for g in range(r)] == first
-    assert orc.scalar_ops == 2 * r + 1  # không nhân lại d·P
+    assert orc.scalar_ops == 2 * r - 1  # không nhân lại d·P
     Q, _ = points_as_tuples()[2]
     orc.query(Q, 0)
-    assert orc.scalar_ops == 2 * r + 3  # điểm mới: thêm d·Q + 1 phép nhân đoán
+    assert orc.scalar_ops == 2 * r  # điểm mới: thêm d·Q, còn giá trị đoán 0 thì không tốn gì
+
+
+def test_a_zero_guess_costs_no_scalar_multiplication():
+    """Số phép nhân báo cáo phải khớp công việc thật: `mul(c, 0, P)` không chạy phép nhân nào."""
+    orc = P256EcdhOracle(D_TEST, validate=False)
+    P, _ = points_as_tuples()[1]
+    orc.query(P, 0)
+    assert orc.scalar_ops == 1  # chỉ d·P
+    orc.query(P, 1)
+    assert orc.scalar_ops == 2  # thêm phép nhân của giá trị đoán 1
+    assert orc.queries == 2
 
 
 def test_fixed_oracle_rejects_every_small_order_point_before_any_scalar_op():
@@ -174,7 +186,7 @@ def test_oracle_never_reveals_the_scalar():
     assert str(D_TEST) not in json.dumps(orc.metrics())
     assert orc.metrics()["scalar_ops"] == 0
     orc.query(points_as_tuples()[0][0], 0)
-    assert orc.metrics()["scalar_ops"] == 2
+    assert orc.metrics()["scalar_ops"] == 1  # chỉ d·P; giá trị đoán 0 không nhân gì
     assert set(orc.metrics()) == {"curve", "validate", "x_only", "queries", "scalar_ops"}
 
 
@@ -309,3 +321,24 @@ def test_main_cli_writes_into_the_given_roots(tmp_path: Path, capsys):
     for side in data["receivers"].values():
         assert side["oracle_queries"] == 1
         assert side["d"] is None
+
+
+def test_a_run_without_a_candidate_reports_nothing_recovered(tmp_path: Path, monkeypatch):
+    """A solver that writes no candidate.json is legitimate (`read_candidate` -> {}): the run must record
+    "nothing recovered" instead of raising KeyError on `metrics.candidates` / `d`."""
+    import lab.track_d.experiments.run_d_p256 as run_d_p256
+    from lab.common.runner import RunResult
+
+    run_dir = tmp_path / "runs" / "D-nocand"
+    run_dir.mkdir(parents=True)
+    (run_dir / "metrics.json").write_text(json.dumps({"oracle_queries": 7}))
+    (run_dir / "evaluation.json").write_text(json.dumps({"outcome": "not_recovered", "ok": False, "detail": {}}))
+
+    def fake_run(cfg, adapter, oracle_factory, evaluator, *, runs_root, truth_root, max_queries):
+        return RunResult("D-nocand", "completed", "not_recovered", run_dir)
+
+    monkeypatch.setattr(run_d_p256, "run_oracle_experiment", fake_run)
+    side = run_d_p256._run("fixed", "fixed", True, False, tmp_path / "runs", tmp_path / "truth",
+                           seed=1, budget=1.0, max_queries=1)
+    assert side["residues_recovered"] == 0 and side["d"] is None
+    assert side["outcome"] == "not_recovered" and side["oracle_queries"] == 7

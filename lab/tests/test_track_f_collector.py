@@ -80,16 +80,47 @@ def test_live_host_label_when_arm():
 
 
 def test_openssl_record_writer_keeps_the_labels(tmp_path, monkeypatch):
-    """The committed record (make track-f-openssl) is the collector's labelled record, never upgraded."""
+    """An injected `stats` block is not a measurement, so the record must not be stamped
+    `real-measurement-detection-level` (the committed D6 record was measured live and keeps that label)."""
     from lab.track_f.openssl_record import write_record
 
     out = tmp_path / "rec.json"
     doc = write_record(300, out, stats=_sample_stats(), host=ARM_HOST)
     saved = json.loads(out.read_text())
-    assert saved == json.loads(json.dumps(doc)) and saved["label"] == "real-measurement-detection-level"
+    assert saved == json.loads(json.dumps(doc))
+    assert saved["label"] == "injected-stats-not-a-measurement" and saved["stats_injected"] is True
     assert saved["iters"] == 300 and saved["record"]["cve"] == "CVE-2024-13176"
     assert saved["record"]["not_rdtsc"] is True and saved["record"]["key_recovered"] is False
     assert saved["record"]["difference"]["detectable"] is True  # what the stats say, nothing else
     monkeypatch.setattr(openssl_adapter, "builds_available", lambda root=None: False)
     with pytest.raises(SystemExit):  # no builds, no injected stats: loud, never faked
         write_record(10, tmp_path / "x.json")
+
+
+def test_live_record_keeps_the_real_measurement_label(tmp_path, monkeypatch):
+    """Measured live (no injected stats) => the committed shape: real-measurement label, no injected flag."""
+    import lab.track_f.openssl_record as rec_mod
+
+    measured = collect_openssl_record(stats=_sample_stats(), host=ARM_HOST)
+    monkeypatch.setattr(rec_mod, "collect_openssl_record", lambda **kw: measured)
+    monkeypatch.setattr(openssl_adapter, "builds_available", lambda root=None: True)
+    doc = rec_mod.write_record(300, tmp_path / "live.json", host=ARM_HOST)
+    assert doc["label"] == "real-measurement-detection-level" and "stats_injected" not in doc
+
+
+def test_summarize_rejects_a_failed_measurement_instead_of_reporting_zero():
+    """A zero/negative tick means the bench timed nothing: a FAILED measurement, never a zero median."""
+    for bad in ([], [0, 0, 0], [10, 0, 30], [-5, 10]):
+        with pytest.raises(ValueError):
+            openssl_adapter.summarize(bad, 25_000_000)
+    with pytest.raises(ValueError):
+        openssl_adapter.summarize([10, 20], 0)
+
+
+def test_detect_difference_never_calls_a_zero_median_a_detection():
+    """Cached/injected stats can still carry a zero median: `detectable` must stay false for them."""
+    st = _sample_stats()
+    st["patched"] = {**st["patched"], "median_ticks": 0, "p10_ticks": 0, "p90_ticks": 0, "median_ns": 0.0}
+    d = openssl_adapter.detect_difference(st)
+    assert d["relative_diff"] is None and d["detectable"] is False
+    assert d["exceeds_tick"] is True  # the gap is real, the measurement is not

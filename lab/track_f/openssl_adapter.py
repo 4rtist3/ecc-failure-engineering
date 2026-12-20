@@ -42,13 +42,19 @@ def compile_bench(prefix: Path, out: Path) -> Path:
 def summarize(ticks: list[int], counter_hz: int) -> dict:
     """Median / p10 / p90 of the tick samples.
 
-    An empty sample or a non-positive counter frequency is a FAILED measurement, not a zero: it raises
-    instead of inventing a number that `detect_difference` would then compare.
+    An empty sample, a non-positive counter frequency or a non-positive tick is a FAILED measurement,
+    not a zero: it raises instead of inventing a number that `detect_difference` would then compare.
+    A build whose ticks are all 0 means the bench timed nothing (broken counter, or a build that failed
+    to link); it used to come out as `median_ns == 0`, which leaves `relative_diff` undefined while
+    `exceeds_tick` / `detectable` can still be true.
     """
     if not ticks:
         raise ValueError("summarize needs at least one tick sample")
     if counter_hz <= 0:
         raise ValueError(f"counter_hz must be positive, got {counter_hz}")
+    if any(t <= 0 for t in ticks):
+        raise ValueError(f"every tick sample must be positive (a non-positive tick is a failed measurement): "
+                         f"min={min(ticks)} over {len(ticks)} samples")
     s = sorted(ticks)
     n = len(s)
     ns = 1e9 / counter_hz
@@ -88,6 +94,9 @@ def detect_difference(stats: dict) -> dict:
     tick = max(v["tick_resolution_ns"], p["tick_resolution_ns"])
     disjoint = v["p10_ticks"] * 1.0 > p["p90_ticks"] * v["counter_hz"] / p["counter_hz"] or \
         p["p10_ticks"] * 1.0 > v["p90_ticks"] * p["counter_hz"] / v["counter_hz"]
+    # A zero median is a failed measurement (see `summarize`), never a detection: injected/cached stats
+    # can still reach this function, so the verdict does not depend on that guard alone.
+    measured = v["median_ns"] > 0 and p["median_ns"] > 0
     return {"median_diff_ns": diff_ns, "relative_diff": diff_ns / p["median_ns"] if p["median_ns"] else None,
             "exceeds_tick": abs(diff_ns) > tick, "p10_p90_disjoint": disjoint,
-            "detectable": abs(diff_ns) > tick and disjoint}
+            "detectable": measured and abs(diff_ns) > tick and disjoint}

@@ -38,13 +38,25 @@ def _sha(path: Path) -> str:
 def quantization(traces: list[dict], tick_ns: int) -> dict:
     """How quantised are the traces really? A coarse counter shows in the data — but the ns
     conversion is fixed-point, so an occasional reading is NOT an exact multiple of the tick; we
-    report the measured fraction instead of assuming 1.0."""
+    report the measured fraction instead of assuming 1.0.
+
+    A tick of 0 ns (no calibrated timer, or a clock finer than 0.5 ns) cannot be divided by: the
+    report then carries a `reason` and null fractions instead of raising ZeroDivisionError, so a
+    reader can tell "not computed" from "computed, none are multiples".
+    """
     vals = [int(t["ns"]) for t in traces if not t.get("error")]
-    mult = sum(1 for v in vals if v % tick_ns == 0)
-    return {
+    base = {
         "tick_ns": tick_ns, "n_traces_checked": len(vals),
         "min_ns": min(vals) if vals else None, "max_ns": max(vals) if vals else None,
         "gcd_ns": math.gcd(*vals) if vals else None,
+    }
+    if tick_ns <= 0:
+        return {**base, "reason": f"timer tick is {tick_ns} ns (uncalibrated timer, or a clock finer than "
+                                  "0.5 ns): the fraction of readings that are multiples of the tick cannot be computed",
+                "n_multiples_of_tick": None, "fraction_multiples_of_tick": None, "all_multiples_of_tick": None}
+    mult = sum(1 for v in vals if v % tick_ns == 0)
+    return {
+        **base,
         "n_multiples_of_tick": mult,
         "fraction_multiples_of_tick": mult / len(vals) if vals else None,
         "all_multiples_of_tick": (mult == len(vals)) if vals else None,
@@ -68,8 +80,13 @@ def probe_report(traces: list[dict], extra: dict | None = None) -> dict:
         "host_suitable_for_cve_timing": host["host_suitable_for_cve_timing"],
         "reason": host["reason"],
         "timer_backend_is_rdtsc": False,
-        "quantization": quantization(traces, tick) if tick else None,
+        # A calibrated timer always gets a quantization block (with a `reason` when its tick rounds to
+        # 0 ns); only a FAILED calibration leaves the block out, and says why.
+        "quantization": quantization(traces, tick) if timer else None,
     }
+    if timer is None:
+        rep["quantization_reason"] = ("the probe's timer self-calibration failed: no calibrated tick to "
+                                     "quantise the traces against")
     if extra:
         rep["host_native_probe"] = extra
     return rep
@@ -96,7 +113,7 @@ def run_evidence(runs_root: Path, truth_root: Path, *, n_per_class: int = 200, s
     ds_ct = collect_dataset("ct", n_per_class=n_per_class, scale=scale, seed=seed,
                             truth_dir=truth_dir, trials=trials)
     analysis_ct = analyze(ds_ct["traces"])
-    fixed = retest(trials=trials, scale=scale, n_per_class=n_per_class)
+    fixed = retest(trials=trials, scale=scale, n_per_class=n_per_class, seed=seed)
 
     probe = probe_report(ds["traces"], extra_probe)          # before the P-256 bench resets the clock
     environment = describe_timing_host()
