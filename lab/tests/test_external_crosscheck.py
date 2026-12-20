@@ -92,7 +92,7 @@ def _assert_rows_are_the_instance(module, c, sigs, high_vals, high_bits, low_val
 
 
 def test_the_encoded_csv_rows_are_the_instance_the_lab_solves(tmp_path):
-    pytest.importorskip("fpylll")  # lab.track_e.leak_models imports the lattice solver at module level
+    pytest.importorskip("fpylll", reason="lab.track_e.leak_models imports the lattice solver at module level")
     module = _script()
     from lab.common.curves import TOY17
     from lab.track_e.leak_models import sign_msb_known
@@ -117,7 +117,7 @@ def test_the_encoded_csv_rows_are_the_instance_the_lab_solves(tmp_path):
 
 
 def test_the_lsb_window_is_encoded_the_same_way():
-    pytest.importorskip("fpylll")
+    pytest.importorskip("fpylll", reason="lab.track_e.leak_models imports the lattice solver at module level")
     module = _script()
     from lab.common.curves import TOY17
     from lab.track_e.leak_models import sign_lsb_known

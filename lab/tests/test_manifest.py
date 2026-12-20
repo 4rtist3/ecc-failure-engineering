@@ -1,10 +1,19 @@
 import json
 import os
+import re
 from pathlib import Path
 
 from lab.common.hashing import sha256_file
 from lab.common.manifest import MANIFEST_NAME, RunMeta, verify_manifest, write_manifest
 from lab.common.schemas import validate
+
+#: Absolute paths whose first component is a place a checkout lives on a host (`/home/…`, `/root/…`,
+#: `/Users/…`, `/mnt/…`, `/srv/…`, `/private/…`, `/workspace/…`) or the mount the lab container uses (`/w/…`).
+#: `evidence/extract_evidence.py` rewrites the prefixes it knows (`REPO_PREFIXES`) and refuses a string that
+#: STARTS with an absolute path; this is the second line of defence and matches ANYWHERE in the text, so a
+#: host path written inside a sentence is caught as well (14B-143). JSON pointers (`/receivers/…`) and
+#: container-internal paths (`/usr/…`) are not host roots and stay allowed.
+HOST_PATH = re.compile(r"(?<![\w./-])/(?:home|root|Users|w|mnt|srv|private|workspace)/[\w.-]")
 
 
 def _meta(run_id="A-20261201T000000Z-a1b2c3"):
@@ -70,7 +79,10 @@ def test_rejects_absolute_path(tmp_path):
     m = json.loads((run_dir / MANIFEST_NAME).read_text())
     m["artifacts"][0]["relative_path"] = str(tmp_path / "outside")
     (run_dir / MANIFEST_NAME).write_text(json.dumps(m))
-    assert verify_manifest(run_dir) != []
+    # the error has to be the one that names the reason: a plain schema error would also make the list
+    # non-empty, so `!= []` proved nothing about the path check (14B-142)
+    errors = verify_manifest(run_dir)
+    assert any("outside run dir" in e for e in errors), errors
 
 
 def test_rejects_nul_byte_path(tmp_path):
@@ -200,7 +212,7 @@ def test_committed_evidence_bundle_is_self_consistent():
             assert (cyc.parent / rel).is_file(), f"{cyc}: {side}.manifest không trỏ tới bản sao trong evidence/"
     for path in sorted(EVIDENCE.rglob("*.json")):
         assert not _secret_keys(json.loads(path.read_text())), f"{path}: có khoá bí mật"
-        assert "/home/" not in path.read_text(), f"{path}: còn đường dẫn tuyệt đối của host"
+        assert not HOST_PATH.search(path.read_text()), f"{path}: còn đường dẫn tuyệt đối của host"
 
 
 def _extractor():
