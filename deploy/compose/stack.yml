@@ -34,7 +34,9 @@ services:
     cap_drop: [ALL]
     tmpfs:
       - /tmp
-      - /home/forge:mode=1777
+      # Owned by the uid the container runs as (${UIDGID}), NOT world-writable: anvil's $HOME must not be
+      # writable by any other uid that happens to end up in this container.
+      - /home/forge:mode=1770,uid=${UID:-1000},gid=${GID:-1000}
     # Binds the container address on the rpc bridge network; NO ports: => unreachable from the host.
     command: ["anvil", "--chain-id", "31337", "--host", "0.0.0.0", "--port", "8545", "--silent"]
     networks: [rpc]
@@ -56,7 +58,8 @@ services:
     cap_drop: [ALL]
     tmpfs:
       - /tmp
-      - /home/forge/.foundry:mode=1777
+      # forge's cache dir, owned by the uid the deployer runs as — not world-writable.
+      - /home/forge/.foundry:mode=1770,uid=${UID:-1000},gid=${GID:-1000}
     environment:
       HOME: /home/forge
       RPC_URL: http://chain:8545
@@ -102,6 +105,11 @@ services:
     cap_drop: [ALL]
     tmpfs:
       - /tmp
+    # Same invocation as relayer/indexer: all three services of this image run `pnpm <script>` from
+    # /app/services/backend. Letting api fall back to the image CMD (`corepack pnpm api`) made it the only
+    # one of the three that resolved pnpm differently, so a COREPACK_HOME / packageManager change could
+    # break api alone while the other two kept working.
+    command: ["pnpm", "api"]
     environment:
       SWAP_PROFILE: ${SWAP_PROFILE:-standard}
       PORT: "8080"
@@ -192,7 +200,8 @@ services:
     command: ["sleep", "infinity"]
     tmpfs:
       - /tmp
-      - /w/runtime:mode=1777
+      # Truth + build scratch, owned by the uid lab-runner runs as — not world-writable.
+      - /w/runtime:mode=1770,uid=${UID:-1000},gid=${GID:-1000}
     environment:
       SWAP_PROFILE: ${SWAP_PROFILE:-standard}
       RPC_URL: http://chain:8545
@@ -231,8 +240,8 @@ services:
       - ../profiles:/w/deploy/profiles:ro
     tmpfs:
       - /tmp
-      - /w/runtime/dashboard:uid=${UID:-1000},gid=${GID:-1000}
-      - /w/docs/report/figures:uid=${UID:-1000},gid=${GID:-1000}   # chart renderer scratch; nothing persists
+      - /w/runtime/dashboard:mode=1770,uid=${UID:-1000},gid=${GID:-1000}
+      - /w/docs/report/figures:mode=1770,uid=${UID:-1000},gid=${GID:-1000}   # chart renderer scratch; nothing persists
     networks: [lab]
 
 volumes:

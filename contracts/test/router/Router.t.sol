@@ -38,6 +38,10 @@ contract RouterTest is RouterFixture {
 
     function test_SC01_happy_path() public {
         SwapOrderLib.SwapOrder memory o = _order(1e18);
+        // A real floor taken from the live quote (99% of it) instead of the fixture's `minAmountOut: 1`:
+        // PoolMath reverts when out == 0, so with a floor of 1 the assertGe below could never fail and the
+        // slippage check would be a tautology.
+        o.minAmountOut = pool.quoteExactInput(address(a), 1e18) * 99 / 100;
         bytes memory sig = _sign(o);
         (uint112 r0, uint112 r1) = pool.getReserves();
         uint256 expected = PoolMath.getAmountOut(1e18, r0, r1);
@@ -75,6 +79,16 @@ contract RouterTest is RouterFixture {
         ConstantProductPool mine = new ConstantProductPool(address(a), address(b), address(fresh));
         fresh.initialize(address(mine));
         assertEq(fresh.pool(), address(mine));
+    }
+
+    function test_initialize_rejects_the_zero_pool() public {
+        deployCodeTo("SwapRouter.sol:SwapRouter", address(0xCAFE));
+        SwapRouter fresh = SwapRouter(address(0xCAFE));
+        // The other three initialize guards (NotDeployer, AlreadyInitialized, PoolRouterMismatch) are covered
+        // above; a zero pool would otherwise be wired and only fail at the first swap.
+        vm.expectRevert(SwapRouter.InvalidPair.selector);
+        fresh.initialize(address(0));
+        assertEq(fresh.pool(), address(0));
     }
 
     function test_execute_before_initialize_reverts() public {

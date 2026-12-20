@@ -20,7 +20,7 @@ Tooling (document export only — deliberately NOT a lab dependency):
     uv pip install --python /tmp/ecclab-venv/bin/python python-docx reportlab pypdf
 Run (DejaVu fonts come from matplotlib when it is installed, otherwise pass --font-dir):
     /tmp/ecclab-venv/bin/python scripts/docs/export_report.py
-    → /tmp/opencode/w13-e/report.docx và report.pdf (sinh khi cần; không commit)
+    → <thư mục tạm của hệ thống>/ecclab-report-export/report.docx và report.pdf (sinh khi cần; không commit)
 """
 from __future__ import annotations
 
@@ -29,6 +29,7 @@ import html
 import re
 import shutil
 import sys
+import tempfile
 from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
@@ -40,7 +41,9 @@ from export_security_doc import WIDE_TABLE_COLUMNS, Block, Run, find_fonts  # no
 
 ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_INPUT = Path("docs/report/report.md")
-DEFAULT_OUTDIR = Path("/tmp/opencode/w13-e")
+# Machine-independent: the system temp dir, not a path that only exists on the machine of the wave that
+# wrote this script (a hardcoded review-session path is not reproducible on a fresh clone).
+DEFAULT_OUTDIR = Path(tempfile.gettempdir()) / "ecclab-report-export"
 
 HEADING = re.compile(r"^(#{1,6})[ \t]+(.*)$")
 IMAGE = re.compile(r"^!\[(.*?)\]\((.*?)\)[ \t]*$")
@@ -788,7 +791,8 @@ def tool_versions() -> list[str]:
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--input", type=Path, default=DEFAULT_INPUT, help="tệp Markdown nguồn (mặc định docs/report/report.md)")
-    ap.add_argument("--outdir", type=Path, default=DEFAULT_OUTDIR, help="thư mục ghi .docx/.pdf (mặc định /tmp/opencode/w13-e)")
+    ap.add_argument("--outdir", type=Path, default=DEFAULT_OUTDIR,
+                    help=f"thư mục ghi .docx/.pdf (mặc định {DEFAULT_OUTDIR})")
     ap.add_argument("--font-dir", help="thư mục chứa DejaVuSans*.ttf (mặc định: font của matplotlib, rồi /usr/share/fonts/truetype/dejavu)")
     ap.add_argument("--body-pt", type=float, default=9.8, help="cỡ chữ thân bài của PDF (mặc định 9.8, theo bộ xuất đã có)")
     ap.add_argument("--margin-cm", type=float, default=1.8, help="lề PDF (mặc định 1.8 cm)")

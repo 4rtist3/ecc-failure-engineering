@@ -20,3 +20,24 @@ anvil_bind() {
   fi
   echo "$h"
 }
+
+# Is pid $1 the anvil THIS repo started? Two layers, the second only when up.sh recorded something:
+#   1. comm must be exactly "anvil" (basename: macOS `ps -o comm=` prints a full path) — a wrapper or another
+#      binary whose name merely CONTAINS "anvil" is not ours, so a `*anvil*` glob is too loose;
+#   2. when up.sh recorded the argv it launched (runtime/anvil.argv), the live command line must still
+#      contain it — an anvil of ANOTHER checkout (other --host/--port) is not ours to signal.
+# Without a record (a pid file written by hand, or by an older up.sh) only layer 1 applies.
+anvil_is_ours() {
+  local pid="$1" comm args want
+  [ -n "$pid" ] || return 1
+  comm="$(ps -p "$pid" -o comm= 2>/dev/null || true)"
+  comm="${comm##*/}"
+  comm="$(printf '%s' "$comm" | tr -d '[:space:]')"
+  [ "$comm" = "anvil" ] || return 1
+  [ -f runtime/anvil.argv ] || return 0
+  want="$(cat runtime/anvil.argv 2>/dev/null || true)"
+  [ -n "$want" ] || return 0
+  args="$(ps -p "$pid" -o args= 2>/dev/null || true)"
+  case "$args" in *"$want"*) return 0 ;; esac
+  return 1
+}

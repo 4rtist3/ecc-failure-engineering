@@ -29,6 +29,8 @@ elif sudo -n docker info >/dev/null 2>&1; then
 else
   printf 'FAIL %-8s %s\n' socket "docker daemon not reachable (is it running? group docker / sudo rights?)"; fail=1
 fi
-PSQL=$(command -v psql || ls "$(brew --prefix libpq 2>/dev/null)/bin/psql" 2>/dev/null)
+# Shared resolver (scripts/lib/psql.sh); its "not found" message is suppressed because `check` reports MISS.
+. "$(dirname "$0")/../lib/psql.sh"
+PSQL="$(lab_psql 2>/dev/null)" || PSQL=""
 check psql "${PSQL:-psql}" --version
 exit $fail

@@ -10,6 +10,14 @@ contract PoolMathHarness {
     function getAmountOut(uint256 a, uint256 ri, uint256 ro) external pure returns (uint256) {
         return PoolMath.getAmountOut(a, ri, ro);
     }
+
+    function feeNum() external pure returns (uint256) {
+        return PoolMath.FEE_NUM;
+    }
+
+    function feeDen() external pure returns (uint256) {
+        return PoolMath.FEE_DEN;
+    }
 }
 
 contract PoolQuoteVectorsTest is Test {
@@ -46,6 +54,14 @@ contract PoolQuoteVectorsTest is Test {
                 h.getAmountOut(a, ri, ro);
             }
         }
+    }
+
+    /// @notice The fee the vector file declares is the fee PoolMath charges: FEE_NUM/FEE_DEN are internal
+    /// constants, so without this the `.fee` block could drift away from the implementation and only be caught
+    /// indirectly through the amountOut values.
+    function test_fee_block_matches_pool_math() public view {
+        assertEq(h.feeNum(), vm.parseJsonUint(json, ".fee.num"), "fee numerator drifted from pool-quotes.json");
+        assertEq(h.feeDen(), vm.parseJsonUint(json, ".fee.den"), "fee denominator drifted from pool-quotes.json");
     }
 
     function test_vector_end_to_end_on_pool() public {
