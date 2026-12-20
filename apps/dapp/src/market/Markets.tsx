@@ -12,7 +12,7 @@ import { PoolCurve } from "./PoolCurve.js";
 import { usePoolFeed } from "./usePoolFeed.js";
 import { usePair, fmtPrice, fmtReserve } from "./pair.js";
 
-export interface MarketsProps { config: AppConfig; /** test seam: supply the feed instead of eth_getLogs */ loadFeed?: (pool: Hex) => Promise<PoolEvent[]>; onSwap?: () => void }
+export interface MarketsProps { config: AppConfig; /** test seam: supply the feed instead of eth_getLogs */ loadFeed?: (pool: Hex, fromBlock: bigint) => Promise<PoolEvent[]>; onSwap?: () => void }
 
 const KIND: Record<PoolEvent["kind"], { label: string; tone: "accent" | "ok" | "bad" }> = {
   swap: { label: "Swap", tone: "accent" },

@@ -36,6 +36,25 @@ export interface SwapFlowProps {
   onReplayed?: () => void;
 }
 
+/** A hung request must not park the panel in "encrypting"/"submitting" for ever: the retry button only exists in
+ *  the error phase, so a silent hang would leave the user with no way out (14B-59). */
+const SUBMIT_TIMEOUT_MS = 30_000;
+
+function deadlineSignal(ms: number): { signal: AbortSignal; done: () => void } {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), ms);
+  return { signal: ctrl.signal, done: () => clearTimeout(timer) };
+}
+
+/** DOMException is not an Error in every runtime — read the name instead of using instanceof. */
+const isAbort = (e: unknown): boolean =>
+  typeof e === "object" && e !== null && ["AbortError", "TimeoutError"].includes(String((e as { name?: unknown }).name));
+
+const failure = (e: unknown): string =>
+  isAbort(e)
+    ? `quá ${SUBMIT_TIMEOUT_MS / 1000} giây không có phản hồi — không rõ backend đã nhận lệnh hay chưa; gửi lại cùng chữ ký là idempotent.`
+    : shortError(e);
+
 /** Wires the swap panels (form → review → submit → history) to lib/* and wagmi.
  *
  * Every async operation is bound to `{sessionKey, generation}` and re-checked before it stores a signature, POSTs
@@ -121,15 +140,16 @@ export function SwapFlow({ owner, config, sessionKey: key, poll, onAccepted, onQ
     const { signed: sg, generation, phase } = readSession(key);
     if (!sg || phase === "encrypting" || phase === "submitting") return;
     patch({ submitError: null, retryable: true, phase: "encrypting" });
+    const t = deadlineSignal(SUBMIT_TIMEOUT_MS);
     try {
-      const rk = await fetchReceiverKey(BACKEND_URL);
+      const rk = await fetchReceiverKey(BACKEND_URL, t.signal);
       const jwe = await encryptOrder(toPayload(sg.order, sg.signature), rk.jwk, rk.kid);
       if (!isCurrent(key, generation)) return;
       const problem = walletProblem();
       if (problem) { patch({ phase: "error", submitError: problem, retryable: true }); return; }
       patch({ phase: "submitting" });
       // N01: the backend must answer with the digest of the order we signed, not with some other hash.
-      const out = submissionOutcome(await submitOrder(BACKEND_URL, jwe), sg.digest);
+      const out = submissionOutcome(await submitOrder(BACKEND_URL, jwe, t.signal), sg.digest);
       if (!isCurrent(key, generation)) return;
       if (out.accepted) {
         patch({ orderHash: out.orderHash, backendStatus: out.status, phase: "submitted" });
@@ -139,7 +159,9 @@ export function SwapFlow({ owner, config, sessionKey: key, poll, onAccepted, onQ
       }
     } catch (e) {
       if (!isCurrent(key, generation)) return;
-      patch({ submitError: `Không gửi được lệnh: ${shortError(e)}`, retryable: true, phase: "error" });
+      patch({ submitError: `Không gửi được lệnh: ${failure(e)}`, retryable: true, phase: "error" });
+    } finally {
+      t.done();
     }
   }
 
@@ -150,19 +172,22 @@ export function SwapFlow({ owner, config, sessionKey: key, poll, onAccepted, onQ
     const { signed: sg, generation, orderHash: hash } = readSession(key);
     if (!sg || !hash) return;
     patch({ replay: { state: "pending", note: null } });
+    const t = deadlineSignal(SUBMIT_TIMEOUT_MS);
     try {
-      const rk = await fetchReceiverKey(BACKEND_URL);
+      const rk = await fetchReceiverKey(BACKEND_URL, t.signal);
       const jwe = await encryptOrder(toPayload(sg.order, sg.signature), rk.jwk, rk.kid);
       if (!isCurrent(key, generation)) return;
       const problem = walletProblem(); // M06/M07: the replay belongs to this wallet's session, like every other POST
       if (problem) { patch({ replay: { state: "error", note: problem } }); return; }
-      const v = replayVerdict(await submitOrder(BACKEND_URL, jwe), sg.digest);
+      const v = replayVerdict(await submitOrder(BACKEND_URL, jwe, t.signal), sg.digest);
       if (!isCurrent(key, generation)) return;
       patch({ replay: v });
       if (v.state === "same") onReplayed?.();
     } catch (e) {
       if (!isCurrent(key, generation)) return;
-      patch({ replay: { state: "error", note: `Không gửi lại được lệnh: ${shortError(e)}` } });
+      patch({ replay: { state: "error", note: `Không gửi lại được lệnh: ${failure(e)}` } });
+    } finally {
+      t.done();
     }
   }
 

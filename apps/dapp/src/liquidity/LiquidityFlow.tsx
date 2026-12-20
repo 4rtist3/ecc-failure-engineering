@@ -4,7 +4,7 @@ import { POLL } from "../lib/wagmiQuery.js";
 import type { Hex } from "viem";
 import { erc20Abi, poolAbi } from "../abis.js";
 import type { AppConfig, TokenInfo } from "../lib/config.js";
-import { addArgs, poolOrder, removeArgs } from "../lib/liquidity.js";
+import { addArgs, poolOrderStrict, removeArgs } from "../lib/liquidity.js";
 import { useTx } from "../lib/useTx.js";
 import { shortError, type TxResult } from "../lib/tx.js";
 import { LiquidityPanel, type LiquidityPhase } from "./LiquidityPanel.js";
@@ -16,6 +16,8 @@ export interface LiquidityFlowProps {
 }
 
 const big = (v: unknown): bigint | undefined => (typeof v === "bigint" ? v : undefined);
+
+const ORDER_UNKNOWN = "Chưa đọc được thứ tự token của pool (token0) — không gửi lệnh để không approve nhầm token.";
 
 /** Wires LiquidityPanel to on-chain reserves/LP balance and the real pool writes:
  * approve BOTH tokens for the exact amounts (two txs), then addLiquidity/removeLiquidity with
@@ -37,10 +39,14 @@ export function LiquidityFlow({ owner, config, onDone }: LiquidityFlowProps) {
   const alwB = useReadContract({ address: tokenB.address, abi: erc20Abi, functionName: "allowance", args: [owner, pool], query: POLL });
 
   // Read A/B directly (the address never changes), then present them in the pool's token0/token1 order.
-  const aFirst = poolOrder(typeof token0.data === "string" ? token0.data : undefined, [tokenA, tokenB] as [TokenInfo, TokenInfo])[0].address === tokenA.address;
+  // 14B-54: the order is NOT guessed — while token0 is unknown nothing may be approved, added or removed, because
+  // the amounts would belong to the wrong token.
+  const strict = poolOrderStrict(typeof token0.data === "string" ? token0.data : undefined, [tokenA, tokenB] as [TokenInfo, TokenInfo]);
+  const orderKnown = strict !== null;
+  const ordered: [TokenInfo, TokenInfo] = strict ?? [tokenA, tokenB];
+  const aFirst = ordered[0].address === tokenA.address;
   const bal = aFirst ? [big(balA.data), big(balB.data)] : [big(balB.data), big(balA.data)];
   const alw = aFirst ? [big(alwA.data), big(alwB.data)] : [big(alwB.data), big(alwA.data)];
-  const ordered: [TokenInfo, TokenInfo] = aFirst ? [tokenA, tokenB] : [tokenB, tokenA];
   const [t0, t1] = ordered;
   // M09: undefined means "not read yet"; only a real read may become the input of a remove.
   const r = reserves.data as [bigint, bigint] | undefined;
@@ -62,6 +68,7 @@ export function LiquidityFlow({ owner, config, onDone }: LiquidityFlowProps) {
   };
 
   async function onApprove(amount0: bigint, amount1: bigint) {
+    if (!orderKnown) { setPhase("error"); setError(ORDER_UNKNOWN); return; }
     setError(null);
     setTxHashes([]);
     const steps: [TokenInfo, bigint][] = [[t0, amount0], [t1, amount1]];
@@ -74,6 +81,7 @@ export function LiquidityFlow({ owner, config, onDone }: LiquidityFlowProps) {
   }
 
   async function onAdd(amount0: bigint, amount1: bigint) {
+    if (!orderKnown) { setPhase("error"); setError(ORDER_UNKNOWN); return; }
     setError(null);
     setTxHashes([]);
     setPhase("adding");
@@ -88,9 +96,9 @@ export function LiquidityFlow({ owner, config, onDone }: LiquidityFlowProps) {
   }
 
   async function onRemove(lpToBurn: bigint) {
-    if (!r || total === undefined || lpBalance === undefined) {
+    if (!r || total === undefined || lpBalance === undefined || !orderKnown) {
       setPhase("error");
-      setError("Chưa đọc đủ dữ liệu pool (reserve / tổng cung LP) — không gửi lệnh rút để không mất mức bảo vệ trượt giá.");
+      setError("Chưa đọc đủ dữ liệu pool (reserve / tổng cung LP / thứ tự token) — không gửi lệnh rút để không mất mức bảo vệ trượt giá.");
       return;
     }
     setError(null);
@@ -115,6 +123,7 @@ export function LiquidityFlow({ owner, config, onDone }: LiquidityFlowProps) {
         totalLp={total} lpBalance={lpBalance}
         decimalsA={t0.decimals} decimalsB={t1.decimals}
         balanceA={bal[0]} balanceB={bal[1]} allowanceA={alw[0]} allowanceB={alw[1]}
+        orderReady={orderKnown}
         phase={phase} error={error ?? undefined} txHashes={txHashes}
         onApprove={(a, b) => void onApprove(a, b)} onAdd={(a, b) => void onAdd(a, b)} onRemove={(l) => void onRemove(l)}
       />

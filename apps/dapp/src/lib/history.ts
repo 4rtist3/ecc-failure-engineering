@@ -35,9 +35,12 @@ export async function fetchOrders(baseUrl: string, owner: string, limit = 20, si
   return body.items.map(parseOrder).filter((o): o is OrderSummary => o !== null);
 }
 
-export async function fetchOrder(baseUrl: string, hash: string): Promise<OrderSummary> {
+/** One order by hash. `signal` lets a caller that no longer wants the answer (the poll moved to another hash, the
+ *  component unmounted) cancel the request instead of paying for a GET nobody reads (14B-50). */
+export async function fetchOrder(baseUrl: string, hash: string, signal?: AbortSignal): Promise<OrderSummary> {
   if (!isHash(hash)) throw new Error("order hash is invalid");
-  const res = await fetch(`${baseUrl}/orders/${hash}`);
+  const url = `${baseUrl}/orders/${hash}`;
+  const res = await (signal ? fetch(url, { signal }) : fetch(url));
   if (!res.ok) throw new Error(`/orders/:hash trả HTTP ${res.status}`);
   const o = parseOrder(await res.json());
   if (!o) throw new Error("định dạng lệnh không hợp lệ");

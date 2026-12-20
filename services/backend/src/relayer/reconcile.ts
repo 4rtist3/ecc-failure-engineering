@@ -62,9 +62,10 @@ export async function reconcile(deps: { db: Db; rpc: RelayRpc; cfg: AppConfig; c
   const { db, rpc, cfg } = deps;
   if (!(await onExpectedChain(rpc, cfg))) return 0;
   const genesis = cfg.genesisHash.toLowerCase();
+  // bigint ids come back as text (no type parser is installed): convert at the row boundary, once.
   const rows: PendingRow[] = (
     await db.query(
-      `SELECT o.id::int AS id, o.payload, a.id::int AS "attemptId", a.tx_hash AS "txHash", a.raw_tx AS raw,
+      `SELECT o.id::bigint AS id, o.payload, a.id::bigint AS "attemptId", a.tx_hash AS "txHash", a.raw_tx AS raw,
               a.gas_nonce::int AS "gasNonce", a.genesis_hash AS genesis, a.rebroadcasts::int AS rebroadcasts,
               a.gas_price::text AS "gasPrice",
               COALESCE(older.hashes, ARRAY[]::text[]) AS "olderHashes"
@@ -80,7 +81,7 @@ export async function reconcile(deps: { db: Db; rpc: RelayRpc; cfg: AppConfig; c
        WHERE o.status IN ('submitted', 'pending_unknown')
        ORDER BY a.gas_nonce`,
     )
-  ).rows;
+  ).rows.map((r) => ({ ...r, id: Number(r.id), attemptId: Number(r.attemptId) }));
   let changed = 0;
   if (deps.client) changed += await revisitStuckReceived({ db, cfg, client: deps.client, telemetry: deps.telemetry }, deps.stuckReceivedSecs ?? STUCK_RECEIVED_SECS);
   const settle = (id: number, to: "confirmed" | "reverted", txHash: string, amountOut?: bigint) => settleAttempt(deps, id, to, txHash, amountOut);
@@ -201,12 +202,12 @@ async function replaceLostAttempt(
   const attemptId = await withTransaction(db, async (tx) => {
     const ins = await tx.query(
       `INSERT INTO transaction_attempts (order_id, chain_id, genesis_hash, tx_hash, gas_nonce, sender, raw_tx, status, replaces_id, rebroadcasts, gas_price)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, 'signed', $8, $9, $10) RETURNING id::int AS id`,
+       VALUES ($1, $2, $3, $4, $5, $6, $7, 'signed', $8, $9, $10) RETURNING id::bigint AS id`,
       [r.id, cfg.chainId, cfg.genesisHash.toLowerCase(), hash, r.gasNonce, rpc.sender.toLowerCase(), raw, r.attemptId, r.rebroadcasts + 1, gasPrice.toString()],
     );
     await tx.query("UPDATE transaction_attempts SET status = 'dropped' WHERE id = $1", [r.attemptId]);
     await tx.query("UPDATE orders SET tx_hash = $2, updated_at = now() WHERE id = $1 AND status IN ('submitted', 'pending_unknown')", [r.id, hash]);
-    return ins.rows[0].id as number;
+    return Number(ins.rows[0].id);
   });
   await rpc.sendRawTransaction(raw);
   await db.query("UPDATE transaction_attempts SET status = 'broadcast' WHERE id = $1", [attemptId]);
@@ -219,12 +220,12 @@ async function replaceLostAttempt(
 async function revisitStuckReceived(deps: { db: Db; cfg: AppConfig; client: PublicClient; telemetry?: Telemetry }, olderThanSecs: number): Promise<number> {
   const stuck = (
     await deps.db.query(
-      `SELECT id::int AS id, payload FROM orders
+      `SELECT id::bigint AS id, payload FROM orders
        WHERE status = 'received' AND updated_at < now() - ($1::int * interval '1 second')
        ORDER BY id`,
       [olderThanSecs],
     )
-  ).rows;
+  ).rows.map((r) => ({ ...r, id: Number(r.id) }));
   let changed = 0;
   for (const r of stuck) {
     try {

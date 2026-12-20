@@ -68,6 +68,7 @@ let signCalls: TypedData[] = [];
 let orderPosts = 0;
 let orderGets = 0;
 let orderStatus = "received";
+let quoteUrls: string[] = [];
 let openGate = () => {};
 
 const SELECTORS = {
@@ -114,7 +115,13 @@ async function respond(url: string, init?: { method?: string; body?: unknown }):
   if (url.includes("/receiver-key")) {
     return json({ kid: "kid-test", jwk: { kty: "EC", crv: "P-256", x: "AA", y: "BB" }, validUntil: "2030-01-01T00:00:00Z" });
   }
-  if (url.includes("/quote")) return json({ amountOut: QUOTE_OUT.toString(), blockNumber: "42" });
+  if (url.includes("/quote")) {
+    quoteUrls.push(url);
+    // 14B-64: the answer is a FUNCTION of what was asked, so a wrong-unit amountIn (or a wrong tokenIn) changes
+    // amountOut → minAmountOut → the digest every test pins, instead of hiding behind a constant.
+    const amountIn = BigInt(new URL(url, "http://backend").searchParams.get("amountIn") ?? "0");
+    return json({ amountOut: ((QUOTE_OUT * amountIn) / AMOUNT_IN).toString(), blockNumber: "42" });
+  }
   if (url.includes("/orders/0x")) {
     orderGets += 1;
     return json({
@@ -171,6 +178,7 @@ beforeEach(() => {
   orderPosts = 0;
   orderGets = 0;
   orderStatus = "received";
+  quoteUrls = [];
   openGate = () => {};
   h.envelopePayloads.length = 0;
   h.signGate = null;
@@ -270,6 +278,19 @@ describe("App swap session (M05/M06: one signed order per session, whatever the 
     expect(screen.queryAllByTestId("order-hash")).toHaveLength(0);
     expect(screen.queryByLabelText("submit")).toBeNull();
     expect(screen.queryByLabelText("review")).toBeNull();
+  });
+
+  it("14B-64: /quote is asked for in BASE units of the token actually being spent", async () => {
+    renderApp();
+    await openReview(); // types "1" (LBA) and waits for the quote block
+    expect(quoteUrls.length).toBeGreaterThan(0);
+    const asked = new URL(quoteUrls[quoteUrls.length - 1], "http://backend");
+    expect(asked.pathname).toBe("/quote");
+    expect(asked.searchParams.get("tokenIn")?.toLowerCase()).toBe(CONFIG.tokenA.address.toLowerCase());
+    expect(asked.searchParams.get("amountIn")).toBe(AMOUNT_IN.toString()); // 1 LBA = 1e18 wei, never "1"
+    // The stub answers as a FUNCTION of amountIn, so the quote block can only show 2 LBB when the backend was
+    // asked for exactly AMOUNT_IN — a human-unit amount would have changed minAmountOut and the pinned digest too.
+    expect(screen.getByTestId("quote-out")).toHaveTextContent("2");
   });
 });
 

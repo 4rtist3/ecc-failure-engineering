@@ -1,4 +1,4 @@
-export interface ReviewOrder { recipient: string; minOut: string; deadline: string; amountIn: bigint; deadlineUnix?: bigint }
+export interface ReviewOrder { recipient: string; minOut: string; deadline: string; amountIn: bigint }
 export type ApproveState = "idle" | "pending" | "done";
 export type SignState = "idle" | "pending" | "rejected" | "signed";
 

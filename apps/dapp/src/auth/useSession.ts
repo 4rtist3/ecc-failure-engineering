@@ -38,8 +38,21 @@ export interface LoginArgs {
 
 async function post<T>(f: typeof fetch, url: string, body: unknown): Promise<T> {
   const res = await f(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
-  if (!res.ok) throw new Error(`${new URL(url).pathname} trả HTTP ${res.status}`);
+  if (!res.ok) throw new Error(`${pathOf(url)} trả HTTP ${res.status}`);
   return (await res.json()) as T;
+}
+
+/**
+ * Path of `url`, for the error message. `baseUrl` may be a RELATIVE path (the edge build serves the backend
+ * under "/api", see chain.ts), and `new URL(url)` alone throws "Invalid URL" for those — which used to REPLACE
+ * the real HTTP status in every login error (14B-51).
+ */
+function pathOf(url: string): string {
+  try {
+    return new URL(url, typeof location === "undefined" ? "http://localhost" : location.origin).pathname;
+  } catch {
+    return url;
+  }
 }
 
 /** challenge -> wallet signature -> token. The store is only written on full success. */

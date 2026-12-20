@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { PROTOCOL_ERROR, replayVerdict, submissionOutcome, submitOrder } from "./submit.js";
+import { PROTOCOL_ERROR, parseReceiverKey, replayVerdict, submissionOutcome, submitOrder } from "./submit.js";
 
 const HASH = `0x${"ab".repeat(32)}`;
 const OTHER = `0x${"cd".repeat(32)}`;
@@ -31,6 +31,22 @@ describe("submitOrder", () => {
     expect(await submitOrder("http://x", "jwe")).toEqual({
       ok: false, code: "ORDER_ALREADY_REJECTED", status: 409, message: "order already rejected; sign a new order",
     });
+  });
+});
+
+describe("parseReceiverKey (14B-60: never seal an order to a key the backend will refuse)", () => {
+  const key = { kid: "k1", jwk: { kty: "EC", crv: "P-256", x: "AA", y: "BB" }, validUntil: null };
+  it("accepts a P-256 key with base64url coordinates and no known end", () => {
+    expect(parseReceiverKey(key)).toEqual(key);
+    expect(parseReceiverKey({ ...key, validUntil: "2999-01-01T00:00:00Z" }).validUntil).toBe("2999-01-01T00:00:00Z");
+  });
+  it("refuses another curve, a non-base64url coordinate, an expired key and a malformed validity", () => {
+    expect(() => parseReceiverKey({ ...key, jwk: { ...key.jwk, crv: "P-384" } })).toThrow(/P-256/);
+    expect(() => parseReceiverKey({ ...key, jwk: { ...key.jwk, x: "AA==" } })).toThrow(/base64url/);
+    expect(() => parseReceiverKey({ ...key, jwk: { ...key.jwk, y: 7 } })).toThrow(/base64url/);
+    expect(() => parseReceiverKey({ ...key, validUntil: "2000-01-01T00:00:00Z" })).toThrow(/hết hạn/);
+    expect(() => parseReceiverKey({ ...key, validUntil: "not-a-date" })).toThrow(/validUntil/);
+    expect(() => parseReceiverKey(null)).toThrow(/receiver-key/);
   });
 });
 

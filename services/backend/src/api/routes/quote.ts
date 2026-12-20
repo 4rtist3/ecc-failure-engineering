@@ -23,7 +23,9 @@ export function quoteRoutes(app: FastifyInstance, cfg: AppConfig, client: Public
         args: [tokenIn, amountIn],
         blockNumber,
       });
-      return { amountOut: amountOut.toString(), fee: "3/1000", blockNumber: blockNumber.toString() };
+      // No `fee` field: the pool exposes no fee getter, and a copy of PoolMath's 3/1000 in the API could drift from
+      // the contract without anything noticing. Clients that need the fee read the pool maths, not this route.
+      return { amountOut: amountOut.toString(), blockNumber: blockNumber.toString() };
     } catch {
       return sendError(req, reply, 400, "INVALID_REQUEST", "pool cannot quote this amount");
     }

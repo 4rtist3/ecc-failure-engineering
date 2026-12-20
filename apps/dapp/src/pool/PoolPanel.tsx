@@ -32,8 +32,10 @@ export function PoolPanel({ pool, tokens, chainId, profile }: PoolPanelProps) {
   const reserves = useReadContract({ address: pool, abi: poolAbi, functionName: "getReserves", query: POLL });
   const token0 = useReadContract({ address: pool, abi: poolAbi, functionName: "token0" });
   const supply = useReadContract({ address: pool, abi: poolAbi, functionName: "totalSupply", query: POLL });
-  const [a, b] = poolOrder(typeof token0.data === "string" ? token0.data : undefined, tokens);
-  const r = reserves.data as [bigint, bigint] | undefined;
+  // 14B-54: the reserve labels follow token0/token1 — until token0 is read they would be a guess.
+  const orderKnown = typeof token0.data === "string";
+  const [a, b] = poolOrder(orderKnown ? (token0.data as string) : undefined, tokens);
+  const r = orderKnown ? (reserves.data as [bigint, bigint] | undefined) : undefined;
   const total = typeof supply.data === "bigint" ? supply.data : null;
   return (
     <Card

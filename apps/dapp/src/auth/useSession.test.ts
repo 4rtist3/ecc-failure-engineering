@@ -52,4 +52,10 @@ describe("session login", () => {
     await expect(login({ baseUrl: "http://b", address: ADDR, signMessage: async () => `0x${"22".repeat(65)}`, fetchImpl: fetchImpl as any })).rejects.toThrow();
     expect(sessionStore.getSnapshot().token).toBeNull();
   });
+
+  it("14B-51: a relative baseUrl (the edge build serves /api) reports the real HTTP status, never 'Invalid URL'", async () => {
+    const fetchImpl = vi.fn(async () => json({}, 401));
+    await expect(login({ baseUrl: "/api", address: ADDR, signMessage: async () => `0x${"22".repeat(65)}`, fetchImpl: fetchImpl as any }))
+      .rejects.toThrow(/auth\/challenge trả HTTP 401/);
+  });
 });

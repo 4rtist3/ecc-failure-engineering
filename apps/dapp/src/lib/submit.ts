@@ -2,7 +2,7 @@
 import type { JWK } from "jose";
 import { ORDER_STATUSES } from "./lifecycle.js";
 
-export interface ReceiverKey { kid: string; jwk: JWK; validUntil: string; }
+export interface ReceiverKey { kid: string; jwk: JWK; /** null = the backend knows no end (the key row has no retire_after). */ validUntil: string | null; }
 
 export type SubmitResult =
   | { ok: true; orderHash: string; status: string }
@@ -11,21 +11,50 @@ export type SubmitResult =
 /** An order hash is a 32-byte hex string; anything else cannot be compared with anything. */
 const ORDER_HASH = /^0x[0-9a-fA-F]{64}$/;
 
+/** base64url alphabet: `Buffer.from(str, "base64url")` silently drops anything else, so a malformed coordinate
+ *  would be accepted as a "valid" key and only fail deep inside jose. */
+const B64URL = /^[A-Za-z0-9_-]+$/;
+
 /** The backend answers 202 with `{orderHash, status}` and nothing else; a body that does not fit is a protocol error. */
 export const PROTOCOL_ERROR = "PROTOCOL_ERROR";
 
-export async function fetchReceiverKey(baseUrl: string): Promise<ReceiverKey> {
-  const res = await fetch(`${baseUrl}/receiver-key`);
-  if (!res.ok) throw new Error(`receiver-key ${res.status}`);
-  return (await res.json()) as ReceiverKey;
+/**
+ * What the DApp is willing to encrypt to (14B-60): a P-256 public key with canonical base64url coordinates and,
+ * when the backend states one, a validity that has not passed. Sealing an order to a retired key only earns a
+ * rejection after the user has already signed, so it is refused here instead.
+ */
+export function parseReceiverKey(body: unknown): ReceiverKey {
+  const x = body as { kid?: unknown; jwk?: { kty?: unknown; crv?: unknown; x?: unknown; y?: unknown } | null; validUntil?: unknown } | null;
+  const jwk = x?.jwk;
+  if (!x || typeof x.kid !== "string" || !jwk || jwk.kty !== "EC" || jwk.crv !== "P-256" ||
+      typeof jwk.x !== "string" || typeof jwk.y !== "string" || !B64URL.test(jwk.x) || !B64URL.test(jwk.y)) {
+    throw new Error("receiver-key không hợp lệ (cần kty EC, crv P-256, toạ độ x/y base64url)");
+  }
+  const raw = x.validUntil ?? null;
+  if (raw !== null && typeof raw !== "string") throw new Error("receiver-key: validUntil không hợp lệ");
+  const validUntil: string | null = raw;
+  if (validUntil !== null) {
+    const until = Date.parse(validUntil);
+    if (Number.isNaN(until)) throw new Error("receiver-key: validUntil không hợp lệ");
+    if (until <= Date.now()) throw new Error("receiver-key đã hết hạn — tải lại trang để lấy khoá mới");
+  }
+  return { kid: x.kid, jwk: { kty: "EC", crv: "P-256", x: jwk.x, y: jwk.y }, validUntil };
 }
 
-export async function submitOrder(baseUrl: string, jwe: string): Promise<SubmitResult> {
-  const res = await fetch(`${baseUrl}/orders`, {
+export async function fetchReceiverKey(baseUrl: string, signal?: AbortSignal): Promise<ReceiverKey> {
+  const url = `${baseUrl}/receiver-key`;
+  const res = await (signal ? fetch(url, { signal }) : fetch(url));
+  if (!res.ok) throw new Error(`receiver-key ${res.status}`);
+  return parseReceiverKey(await res.json());
+}
+
+export async function submitOrder(baseUrl: string, jwe: string, signal?: AbortSignal): Promise<SubmitResult> {
+  const init: RequestInit = {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ jwe }),
-  });
+  };
+  const res = await fetch(`${baseUrl}/orders`, signal ? { ...init, signal } : init);
   const body = (await res.json().catch(() => null)) as Record<string, unknown> | null;
   if (res.status === 202) {
     const orderHash = typeof body?.orderHash === "string" ? body.orderHash : "";

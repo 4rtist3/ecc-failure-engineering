@@ -20,13 +20,14 @@ const view = (o: OrderRow) => ({
 
 const encodeCursor = (o: OrderRow) => Buffer.from(`${o.createdAtUs}|${o.id}`).toString("base64url");
 
-/** Cursor = base64url("<created_at microseconds>|<id>"). */
-function decodeCursor(c: unknown): { createdAtUs: string; id: number } | null | "bad" {
+/** Cursor = base64url("<created_at microseconds>|<id>"). The id stays the validated text: Number() would round an
+ * id above 2^53 and move the keyset boundary (14B-112). */
+function decodeCursor(c: unknown): { createdAtUs: string; id: string } | null | "bad" {
   if (c === undefined || c === "") return null;
   if (typeof c !== "string" || !/^[A-Za-z0-9_-]{1,200}$/.test(c)) return "bad";
   const [us, id, ...rest] = Buffer.from(c, "base64url").toString("utf8").split("|");
   if (rest.length || !us || !id || !/^\d{1,18}$/.test(us) || !/^\d{1,18}$/.test(id)) return "bad";
-  return { createdAtUs: us, id: Number(id) };
+  return { createdAtUs: us, id };
 }
 
 export function historyRoutes(app: FastifyInstance, cfg: AppConfig, db: Db, auth?: AuthDeps) {
@@ -49,7 +50,9 @@ export function historyRoutes(app: FastifyInstance, cfg: AppConfig, db: Db, auth
     if (!(limit >= 1 && limit <= 100)) return sendError(req, reply, 400, "INVALID_REQUEST", "limit must be 1..100");
     const cursor = decodeCursor(q.cursor);
     if (cursor === "bad") return sendError(req, reply, 400, "INVALID_REQUEST", "malformed cursor");
-    const rows = await listByOwner(db, address, cursor, limit);
-    return { items: rows.map(view), nextCursor: rows.length === limit ? encodeCursor(rows[rows.length - 1]) : null };
+    const { rows, hasMore } = await listByOwner(db, address, cursor, limit);
+    // A cursor is only handed out when a next page really exists: otherwise every client would fetch one empty
+    // page after the last one (14B-46).
+    return { items: rows.map(view), nextCursor: hasMore ? encodeCursor(rows[rows.length - 1]) : null };
   });
 }

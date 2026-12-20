@@ -25,14 +25,27 @@ const POST_PARSE_REFUSAL = (reason: string): SubmitResult => ({ status: 422, cod
 
 export type AdvanceOutcome = { orderStatus: OrderStatus };
 
+/** Advisory-lock namespace for "one live order per (chain, router, owner, order nonce)". 42001 is the relayer singleton. */
+const NONCE_LOCK_ID = 42002;
+/** An order in one of these states holds its order nonce: queued for relay, in flight, or already mined. */
+const NONCE_HOLDING: OrderStatus[] = ["validated", "submitted", "pending_unknown", "confirmed"];
+const NONCE_IN_USE = "nonce_in_use: another live order already carries this order nonce; sign a new order";
+
 /**
  * Early chain checks for a `received` order (deadline, on-chain nonce), then validated + job in one transaction
  * (a crash cannot leave a validated order with no job) or rejected. RPC trouble keeps it `received`.
  * Shared by the POST path and by reconcile's re-visit of stuck `received` orders.
+ *
+ * The Router's nonce only moves when a swap is mined, so two different orders signed at the same nonce both pass
+ * the on-chain check above and would both be queued — the second can only revert on chain (burning the relayer's
+ * gas) or fail simulation, and its client holds a 202 that can never settle. Inside the transaction a per-owner
+ * advisory lock therefore serialises "check, then mark validated", and a second order at a nonce another live
+ * order already holds is rejected on the spot. A `rejected`/`reverted` order does not hold its nonce, so the
+ * owner may sign at that nonce again.
  */
 export async function advanceReceived(
   deps: { db: Db; cfg: AppConfig; client: PublicClient },
-  id: number,
+  id: number | string,
   o: { owner: `0x${string}`; nonce: bigint; deadline: bigint },
 ): Promise<AdvanceOutcome> {
   let reason: string | null = null;
@@ -52,12 +65,23 @@ export async function advanceReceived(
     if (await transition(deps.db, id, ["received"], "rejected", reason)) return { orderStatus: "rejected" };
     return current();
   }
-  const won = await withTransaction(deps.db, async (tx) => {
-    if (!(await transition(tx, id, ["received"], "validated"))) return false;
+  const outcome = await withTransaction(deps.db, async (tx) => {
+    await tx.query("SELECT pg_advisory_xact_lock($1, hashtext($2))", [NONCE_LOCK_ID, o.owner.toLowerCase()]);
+    // The order itself is excluded: a concurrent resubmission of the SAME hash must still see the row it is
+    // advancing, not mistake it for a rival.
+    const held = await tx.query(
+      `SELECT 1 FROM orders
+        WHERE chain_id = $1 AND router = $2 AND lower(owner) = $3 AND order_nonce = $4::numeric
+          AND status = ANY($5::text[]) AND id <> $6
+        LIMIT 1`,
+      [deps.cfg.chainId, deps.cfg.router.toLowerCase(), o.owner.toLowerCase(), o.nonce.toString(), NONCE_HOLDING, id],
+    );
+    if (held.rows.length) return (await transition(tx, id, ["received"], "rejected", NONCE_IN_USE)) ? "rejected" : null;
+    if (!(await transition(tx, id, ["received"], "validated"))) return null;
     await enqueue(tx, id);
-    return true;
+    return "validated";
   });
-  return won ? { orderStatus: "validated" } : current();
+  return outcome ? { orderStatus: outcome } : current();
 }
 
 /**

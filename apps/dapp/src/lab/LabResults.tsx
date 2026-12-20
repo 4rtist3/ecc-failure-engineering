@@ -98,9 +98,13 @@ export function LabResults({ url = LAB_RUNS_URL }: LabResultsProps) {
   const rows = useMemo(() => {
     if (!ready) return [];
     const q = query.trim().toLowerCase();
+    // 14B-57: the bundle only guarantees run_id/track/status (see lib/labRuns.ts). A run whose outcome or profile
+    // is missing must neither crash the search box (it used to blank the whole Lab view) nor be dropped from the
+    // table — it simply does not match a query.
+    const lower = (v: unknown) => (typeof v === "string" ? v.toLowerCase() : "");
     return newestFirst(ready.runs).filter((r) =>
       (track === "all" || r.track === track) && (chosenProfile === "all" || r.profile === chosenProfile) &&
-      (!q || r.run_id.toLowerCase().includes(q) || (disabledControls(r) ?? "").toLowerCase().includes(q) || r.outcome.toLowerCase().includes(q)));
+      (!q || lower(r.run_id).includes(q) || lower(disabledControls(r)).includes(q) || lower(r.outcome).includes(q)));
   }, [ready, track, chosenProfile, query]);
 
   const summary = useMemo(() => {
