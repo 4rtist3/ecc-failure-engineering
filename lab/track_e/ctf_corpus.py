@@ -41,19 +41,24 @@ def build(out_dir: Path) -> list[Path]:
     c = load_d1()["secp256k1"]
     paths = []
 
-    d1, Q1, sigs1, m1 = sign_msb_known(c, 48, known_bits=8, seed=101)
+    _d1, Q1, sigs1, m1 = sign_msb_known(c, 48, known_bits=8, seed=101)
     paths.append(_write(out_dir / "msb_known.json", {
         "model": "msb_known", "curve": "secp256k1", "public_key": _pub(Q1),
         "known_bits": m1["known_bits"], "known_vals": [str(v) for v in m1["known_vals"]],
         "signatures": _sig_list(sigs1), **_prov("msb_known", 101)}))
 
-    d2, Q2, sigs2, m2 = sign_lsb_known(c, 48, known_bits=8, seed=202)
+    _d2, Q2, sigs2, m2 = sign_lsb_known(c, 48, known_bits=8, seed=202)
     paths.append(_write(out_dir / "lsb_known.json", {
         "model": "lsb_known", "curve": "secp256k1", "public_key": _pub(Q2),
         "known_bits": m2["known_bits"], "known_vals": [str(v) for v in m2["known_vals"]],
         "signatures": _sig_list(sigs2), **_prov("lsb_known", 202)}))
 
-    d3, Q3, sigs3, m3 = sign_window(c, 14, high_bits=122, low_bits=122, seed=303)
+    # 112 + 112 = 224 of 256 bits known (32 unknown). It was 122 + 122 = 244 (12 unknown) until 20/12/2026: with
+    # only 12 unknown bits per nonce the instance hands the nonce over, which is the case the sweep grid forbids
+    # (`known_bits < bitlen - 16`) and which the corpus guard could not see because it grepped the source for
+    # `known_bits=` only. 14 signatures still recover the key at 224 bits (measured; see the review log).
+    # `_d*`: the private keys are never written, and an unused binding must not look like one that could be.
+    _d3, Q3, sigs3, m3 = sign_window(c, 14, high_bits=112, low_bits=112, seed=303)
     paths.append(_write(out_dir / "window.json", {
         "model": "window", "curve": "secp256k1", "public_key": _pub(Q3),
         "high_bits": m3["high_bits"], "low_bits": m3["low_bits"],
@@ -61,7 +66,7 @@ def build(out_dir: Path) -> list[Path]:
         "signatures": _sig_list(sigs3), **_prov("window", 303)}))
 
     A, C = 6364136223846793005, 1442695040888963407
-    d4, Q4, sigs4, m4 = sign_linear(c, A, C, seed=404)
+    _d4, Q4, sigs4, m4 = sign_linear(c, A, C, seed=404)
     paths.append(_write(out_dir / "linear.json", {
         "model": "linear", "curve": "secp256k1", "public_key": _pub(Q4),
         "A": str(A), "C": str(C), "signatures": _sig_list(sigs4), **_prov("linear", 404)}))

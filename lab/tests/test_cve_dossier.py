@@ -1,7 +1,13 @@
+import json
+from pathlib import Path
+
 import pytest
 
 from lab.cve.catalog import CATALOG, CveMeta
-from lab.cve.dossier import SPEC_FIELD_MAPPING, STATUS, make_dossier, missing_spec_fields, validate_dossier
+from lab.cve.dossier import (SPEC_FIELD_MAPPING, STATUS, _derive_status, make_dossier, missing_spec_fields,
+                             validate_dossier)
+
+D7 = Path(__file__).resolve().parents[2] / "data" / "public-corpus" / "D7"
 
 
 def _meta():
@@ -492,4 +498,37 @@ def test_a_dossier_missing_a_spec_field_is_refused():
     d.pop("fixed")
     assert missing_spec_fields(d) == ["fixed_version"]
     with pytest.raises(ValueError, match="minimum fields"):
+        validate_dossier(d)
+
+
+def test_committed_d7_dossiers_carry_the_status_their_own_evidence_derives():
+    """The chain report <- summary.json <- dossiers had no link: nothing re-derived the status of the SEVEN
+    committed dossiers from their own attempt/evidence. Every one of them must, and must still validate."""
+    files = sorted(D7.glob("CVE-*.json"))
+    assert len(files) == 7
+    for p in files:
+        d = json.loads(p.read_text())
+        assert d["status"] == _derive_status(d["attempt"], d["evidence"]), p.name
+        validate_dossier(d)
+
+
+def test_d7_summary_counts_are_recomputed_from_the_dossiers():
+    """`summary.json` is what the report quotes; its counts must equal the counts of the dossier files."""
+    counts: dict[str, int] = {}
+    cves = []
+    for p in sorted(D7.glob("CVE-*.json")):
+        d = json.loads(p.read_text())
+        cves.append(d["cve"])
+        counts[d["status"]] = counts.get(d["status"], 0) + 1
+    summary = json.loads((D7 / "summary.json").read_text())
+    assert summary["counts"] == counts
+    assert sorted(summary["cves"]) == sorted(cves)
+    assert set(counts) <= set(STATUS)
+
+
+def test_a_dossier_whose_status_was_asserted_instead_of_derived_is_refused():
+    d = make_dossier(_meta(), attempt={"tier": "class_synthetic", "ok": True},
+                     evidence={"kind": "class_synthetic", "notes": "x"})
+    d["status"] = "reproduced"  # hand-edited claim, not the derived status
+    with pytest.raises(ValueError, match="not the status derived"):
         validate_dossier(d)

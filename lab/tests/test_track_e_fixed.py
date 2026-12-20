@@ -16,13 +16,17 @@ def test_deterministic_signatures_verify():
 
 
 def test_fixed_signer_not_recovered_under_assumed_bias():
-    out = retest(count=30, zero_msb_bits=8, budget=10.0)
+    out = retest(count=30, zero_msb_bits=8)
     assert out["outcome"] in {"not_recovered", "inconclusive"}
-    assert out["note"] == "no_recovery_in_budget"
+    assert out["note"] == "no_recovery_with_false_bound"
 
 
 def test_fix_does_not_rescue_already_leaked_key():
-    out = retest(count=30, zero_msb_bits=8, budget=10.0)
+    """MEASURED, not asserted: the SAME key, re-signed with the old biased generator, is still recovered.
+
+    `retest` replays the attack on those old signatures and reports the outcome; it does not return a constant.
+    """
+    out = retest(count=30, zero_msb_bits=8)
     assert out["old_key_still_exposed"] is True  # vá nonce chỉ chặn rò tương lai
 
 

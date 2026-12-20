@@ -118,3 +118,13 @@ def validate_dossier(d: dict) -> None:
     errors = validate("cve-dossier", d)
     if errors:
         raise ValueError("dossier violates packages/schemas/cve/cve-dossier.schema.json: " + "; ".join(errors))
+    # The module docstring promises the status is DERIVED, never asserted by the caller: `make_dossier` derives it
+    # on the WRITE path, and this is the same derivation on the CHECK path. Without it a hand-edited dossier could
+    # claim "reproduced" on class-level or absent evidence and still validate.
+    attempt = d.get("attempt")
+    if isinstance(attempt, dict):
+        derived = _derive_status(attempt, d["evidence"])
+        if d.get("status") != derived:
+            raise ValueError(
+                f"status {d.get('status')!r} is not the status derived from attempt/evidence ({derived!r})"
+            )

@@ -11,9 +11,10 @@ cache/
 __pycache__/
 .pytest_cache/
 # `runs/*` (not `runs/`): git never descends into an ignored DIRECTORY, so `runs/` + `!runs/.gitkeep` could not
-# re-include the placeholder. The negation only UN-IGNORES the path: no file under runs/ is tracked, so a fresh
-# clone has no runs/ at all — `make lab-up` creates it (`mkdir -p runs && $(OWN) runs`) before compose mounts it
-# into lab-runner (stack.yml). Every real run artifact stays ignored.
+# re-include the placeholder. The negation only UN-IGNORES the path: the placeholder `runs/.gitkeep` IS tracked,
+# every real run artifact stays ignored, and a clone that never ran anything still has an EMPTY runs/ — `make
+# lab-up` (`mkdir -p runs && $(OWN) runs`) creates it when it is missing and repairs ownership before compose
+# mounts it into lab-runner (stack.yml).
 runs/*
 !runs/.gitkeep
 # REQ-31: bộ bằng chứng ĐÃ BIÊN TẬP để commit (manifest + artifact công khai, đường dẫn tương đối so với

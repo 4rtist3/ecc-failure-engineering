@@ -53,10 +53,31 @@ def test_e_sweep_covers_N_around_60_p521(tmp_path):
 
 
 def test_ctf_corpus_leak_is_meaningful():
-    import inspect
-    import re
+    """Every ctf-style instance the corpus SHIPS must leak a meaningful amount — measured on the committed
+    files, not grepped out of the generator's source.
 
-    from lab.track_e import ctf_corpus
+    The old version regexed `known_bits=(\\d+)` from `inspect.getsource(ctf_corpus.build)`: it saw the two
+    8-bit instances and never saw the window instance at all, so the corpus shipped an instance leaking 244 of
+    256 nonce bits while this test stayed green. The window rule is the one the sweep grid already enforces
+    (`known_bits < bitlen - 16`, "not almost the whole nonce is known"); the two single-sided instances keep
+    the stricter `<= 12` they always had — 48 signatures, so a small leak is enough to stay solvable. `linear`
+    is algebraic and must carry no bit-leak field at all. (The five `synthetic` instances of
+    `lab/corpus/d8_low_entropy.py` are NOT covered by this rule: there a narrow nonce is the point of the
+    instance, and they are guarded by their solver outcome in `lab/tests/test_corpus_d8.py`.)
+    """
+    import json
+    from pathlib import Path
 
-    for bits in re.findall(r"known_bits=(\d+)", inspect.getsource(ctf_corpus.build)):
-        assert int(bits) <= 12
+    from lab.common.curves import load_d1
+
+    d8 = Path(__file__).resolve().parents[2] / "data" / "public-corpus" / "D8"
+    bitlen = load_d1()["secp256k1"].n.bit_length()
+    docs = {stem: json.loads((d8 / f"{stem}.json").read_text())
+            for stem in ("msb_known", "lsb_known", "window", "linear")}
+
+    for stem in ("msb_known", "lsb_known"):
+        assert docs[stem]["known_bits"] <= 12, stem
+    leaked = docs["window"]["high_bits"] + docs["window"]["low_bits"]
+    assert leaked < bitlen - 16, (leaked, bitlen)
+    assert not {"known_bits", "high_bits", "low_bits"} & set(docs["linear"])
+    assert len(docs["linear"]["signatures"]) == 2

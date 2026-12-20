@@ -36,7 +36,33 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 P10 = ROOT / "docs/report/prose/10-phu-luc.md"
 P02 = ROOT / "docs/report/prose/02-co-so-ly-thuyet.md"
 TEST = "lab/tests/test_thesis.py::test_reference_table_usage_claims_match_the_report"
-DOCKER = os.environ.get("DOCKER", "sudo -n docker").split()
+
+
+def _docker_argv() -> list[str]:
+    """`docker` when this user can talk to the daemon, else `sudo -n docker`, else `sudo docker`.
+
+    The Makefile exports DOCKER, so `make reference-probes` never reaches the probe. It exists for a direct
+    `python3 scripts/tests/reference_table_probes.py` call: the old fixed `sudo -n docker` default reported every
+    probe as "NOT RED" on a host whose operator is in the docker group but whose sudo asks for a password.
+    An exported `sudo docker` gains `-n`: this tool runs unattended and must fail fast, never hang on a prompt.
+    """
+    env = os.environ.get("DOCKER")
+    if env:
+        argv = env.split()
+        if argv and argv[0] == "sudo" and "-n" not in argv[1:]:
+            argv.insert(1, "-n")
+        return argv
+    for cand in ("docker", "sudo -n docker", "sudo docker"):
+        try:
+            subprocess.run([*cand.split(), "info"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                           check=True, timeout=60)
+            return cand.split()
+        except (OSError, subprocess.SubprocessError):
+            continue
+    return ["docker"]
+
+
+DOCKER = _docker_argv()
 IMAGE = os.environ.get("LAB_IMAGE", "ecclab/lab")
 OWNER = f"{os.getuid()}:{os.getgid()}"
 

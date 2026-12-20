@@ -67,7 +67,33 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 GUARD = ROOT / "lab/tests/test_no_dangling_refs.py"
 PATHS = ["lab/tests/test_thesis.py", "lab/tests/test_no_dangling_refs.py",
          "lab/tests/test_manifest.py", "lab/tests/test_portfolio.py", "lab/tests/test_ecdlp.py"]
-DOCKER = os.environ.get("DOCKER", "sudo -n docker").split()
+
+
+def _docker_argv() -> list[str]:
+    """`docker` when this user can talk to the daemon, else `sudo -n docker`, else `sudo docker`.
+
+    The Makefile exports DOCKER, so `make guard-mutation` never reaches the probe. It exists for a direct
+    `python3 scripts/tests/guard_mutation_harness.py` call: the old fixed `sudo -n docker` default reported every
+    run as "broken" on a host whose operator is in the docker group but whose sudo asks for a password.
+    An exported `sudo docker` gains `-n`: this tool runs unattended and must fail fast, never hang on a prompt.
+    """
+    env = os.environ.get("DOCKER")
+    if env:
+        argv = env.split()
+        if argv and argv[0] == "sudo" and "-n" not in argv[1:]:
+            argv.insert(1, "-n")
+        return argv
+    for cand in ("docker", "sudo -n docker", "sudo docker"):
+        try:
+            subprocess.run([*cand.split(), "info"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                           check=True, timeout=60)
+            return cand.split()
+        except (OSError, subprocess.SubprocessError):
+            continue
+    return ["docker"]
+
+
+DOCKER = _docker_argv()
 IMAGE = os.environ.get("LAB_IMAGE", "ecclab/lab")
 OWNER = f"{os.getuid()}:{os.getgid()}"
 #: Where the container mounts the repository. The `//` probe below is an absolute path that only resolves

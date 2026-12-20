@@ -238,14 +238,23 @@ def is_e05_sweep(data) -> bool:
             and all(isinstance(r, dict) and isinstance(r.get("config"), dict) and "success_rate" in r for r in rows))
 
 
-def write_charts(root: Path = ROOT, doc_dir: Path | None = None, dash_dir: Path | None = None) -> list[Path]:
+def write_charts(root: Path = ROOT, doc_dir: Path | None = None, dash_dir: Path | None = None,
+                 doc: bool = True) -> list[Path]:
+    """Write every chart to the dashboard copy and — unless `doc=False` — to the committed copy as well.
+
+    `doc=False` is what the dashboard passes: a read-only view must never rewrite the 14 tracked PNGs in
+    docs/report/figures. It used to write both copies, so `make dashboard` silently rewrote committed
+    binaries, left the tree dirty, and guard-mutation / reference-probes then refused to run. The committed
+    figures are regenerated on purpose by `make doc-figures` and by `lab.reporting.portfolio.write_report`.
+    """
     root = Path(root)
     doc_dir = doc_dir or root / "docs" / "report" / "figures"
     dash_dir = dash_dir or root / "runtime" / "dashboard" / "figures"
     written: list[Path] = []
+    bases = (doc_dir, dash_dir) if doc else (dash_dir,)
 
     def emit(name: str, fn, data) -> None:
-        for base in (doc_dir, dash_dir):
+        for base in bases:
             written.append(fn(data, base / name))
 
     d2 = json.loads((root / "data/public-corpus/D2/ecdlp-benchmarks.json").read_text())

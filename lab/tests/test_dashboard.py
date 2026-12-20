@@ -373,3 +373,31 @@ def test_dashboard_chrome_is_vietnamese(tmp_path):
         assert label in html
     for old in ("<th>run_id</th>", "<th>status</th>", "<th>evidence</th>", "Runs (read-only)"):
         assert old not in html, "giao diện không được trộn nhãn tiếng Anh cũ"
+
+
+def test_write_dashboard_never_rewrites_the_committed_report_figures(tmp_path):
+    """`make dashboard` is a read-only view: it writes the dashboard copy of the charts and must not touch
+    docs/report/figures (14 tracked PNGs).
+
+    It used to write both copies, so the target silently rewrote committed binaries, left the tree dirty, and
+    guard-mutation / reference-probes then refused to run. The committed figures are refreshed on purpose by
+    `make doc-figures` and by `lab.reporting.portfolio.write_report`.
+    """
+    import shutil
+
+    from lab.common.environment import REPO_ROOT
+    from lab.reporting.dashboard import write_dashboard
+
+    shutil.copytree(REPO_ROOT / "data" / "public-corpus", tmp_path / "data" / "public-corpus")
+    runs = tmp_path / "runs"
+    _mk_run(runs, "A-1", "completed")
+    doc_figs = tmp_path / "docs" / "report" / "figures"
+    doc_figs.mkdir(parents=True)
+    (doc_figs / "cve-status.png").write_bytes(b"sentinel")
+
+    out = write_dashboard(runs, tmp_path / "runtime" / "dashboard" / "index.html")
+
+    assert out.exists()
+    assert [p.name for p in doc_figs.iterdir()] == ["cve-status.png"]  # nothing added, nothing rewritten
+    assert (doc_figs / "cve-status.png").read_bytes() == b"sentinel"
+    assert list((tmp_path / "runtime" / "dashboard" / "figures").glob("*.png"))  # the dashboard copy IS written

@@ -587,7 +587,7 @@ def write_dashboard(runs_root: Path, out: Path | None = None) -> Path:
     out = out or root / "runtime" / "dashboard" / "index.html"
     out.parent.mkdir(parents=True, exist_ok=True)
     from lab.reporting.charts import write_charts
-    write_charts(root)
+    write_charts(root, doc=False)  # dashboard copy only: never rewrite the committed docs/report/figures PNGs
     # trang khai báo `<meta charset="utf-8">` và giờ chứa tiếng Việt có dấu: ghi đúng UTF-8, không theo locale
     out.write_text(build_dashboard(runs_root, out.parent / "figures"), encoding="utf-8")
     return out

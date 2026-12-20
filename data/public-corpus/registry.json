@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-19T22:46:59Z",
+  "generated_at": "2026-12-20T09:16:37Z",
   "entries": [
     {
       "id": "D1",
@@ -192,8 +192,8 @@
         {
           "artifact_id": "D8-window",
           "relative_path": "data/public-corpus/D8/window.json",
-          "sha256": "e21fd86cab022e08595b585d04a1aeaa1992b4cf228ebe16a11d9c69bb3de75e",
-          "size": 5991,
+          "sha256": "a2f09da9a22b472e75f2a1c7c1cb433e915c3073e3393d8fc17b3f2da7b58b87",
+          "size": 5911,
           "media_type": "application/json"
         },
         {
