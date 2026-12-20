@@ -1,0 +1,119 @@
+Log khoan clean-rebuild trên bản clone sạch của cây S2 — đợt rà soát độc lập thứ mười bốn, 20/12/2026
+====================================================================================================
+
+Mục đích: bảng `docs/requirements/requirements-map.md` (REQ-28) ghi rằng `scripts/ops/clean-rebuild.sh` "có sẵn
+nhưng chưa chạy trọn vẹn trên host này". Lần khoan đầu trong ngày (12:06Z, trên commit e938690) dừng ở `uv sync`;
+log của nó được commit nguyên văn làm âm tính đối chứng ở
+docs/report/verification/clean-rebuild-drill-failed-2026-12-20.txt. Lần này chạy lại ĐÚNG script ấy trên bản clone
+sạch của commit S2 của đợt mười bốn, sau khi bổ sung tiền đề đo ở
+docs/report/verification/uv-sync-python-baseline-2026-12-20.txt (host phải có CPython 3.12 do uv quản lý).
+
+Máy: fatu, aarch64, 4 nhân, 23 GB RAM; uid:gid 1001:1001; docker 29.1.3 chỉ chạy được qua `sudo -n docker`;
+node v22.23.5; pnpm 11.10.0 (bản `pnpm --version` trên host in 11.10.0); uv 0.13.13. Mọi mốc thời gian là UTC.
+Vùng ghi của lần khoan: /tmp/opencode/w14/a2c/ (clone/, logs/, run-drill.sh). Lần khoan không sửa tệp nào trong
+/home/ubuntu/learning/ecc-ra-w14.
+
+Cây đo — bản ghi thô ở /tmp/opencode/w14/a2c/logs/00-clone.meta:
+  CLONE_START 2026-12-20T14:44:37Z · CLONE_EXIT=0 · CHECKOUT_EXIT=0
+  HEAD=72cf1ed2811fda771a442108a88b08fbea08eee3 (HEAD_IS_S2=yes — chính commit S2 của đợt mười bốn)
+  BRANCH=wave14-2026-12-20 · STATUS_LINES=0 (cây làm việc sạch) · TRACKED_FILES=781
+  TOOLS: uv 0.13.13 (aarch64-unknown-linux-gnu) · pnpm 11.10.0 · node v22.23.5
+  Submodule trước khi chạy — cả hai CHƯA khởi tạo:
+    -f3dae6e6ee381f25eb6a246f7da9b85c91a68219 contracts/lib/forge-std
+    -69c8def5f222ff96f2b5beff05dfba996368aa79 contracts/lib/openzeppelin-contracts
+  UV_PYTHON_PREFERENCE=only-managed
+  DOCKER_PLAIN=sudo-docker
+  Nguồn clone: `git clone --no-local /home/ubuntu/learning/ecc-failure-engineering /tmp/opencode/w14/a2c/clone`
+  — clone từ kho chính chứ không phải từ worktree, nên bản clone chỉ có những gì đã commit.
+
+Lệnh đã chạy (nguyên văn từ /tmp/opencode/w14/a2c/run-drill.sh):
+  $ git clone --no-local /home/ubuntu/learning/ecc-failure-engineering /tmp/opencode/w14/a2c/clone
+  $ git -C /tmp/opencode/w14/a2c/clone checkout wave14-2026-12-20
+  $ export UV_PYTHON_PREFERENCE=only-managed
+  $ cd /tmp/opencode/w14/a2c/clone && bash scripts/ops/clean-rebuild.sh
+
+Kết quả — bản ghi thô ở /tmp/opencode/w14/a2c/logs/01-drill.meta:
+  DRILL_START 2026-12-20T14:44:41Z · DRILL_EXIT=0 · DRILL_END 2026-12-20T14:55:55Z
+  STATUS_AFTER=0 — clone vẫn sạch sau khi chạy.
+  Submodule sau khi chạy: forge-std f3dae6e… (v1.17.0) và openzeppelin-contracts 69c8def… (v4.8.0-743-g69c8def5);
+  cả hai được `make test` khởi tạo qua target `sol-libs` (`git submodule update --init --recursive`), kèm các
+  submodule lồng nhau của chúng (erc4626-tests 8b1d7c2…, forge-std ae570fe…, ds-test e282159…, halmos-cheatcodes
+  c0d8655…).
+
+Những gì `scripts/ops/clean-rebuild.sh` đã làm (đầu ra thô: /tmp/opencode/w14/a2c/logs/01-clean-rebuild.out):
+
+1. Xoá artifact sinh ra (chỉ những thứ bị .gitignore): `rm -rf node_modules runtime .venv` và
+   `find . -maxdepth 3 -name node_modules -type d -prune -exec rm -rf {} +` → in
+   "== removing generated artifacts (ignored only) ==". Script KHÔNG từ chối: lúc ấy không có container nào thuộc
+   compose project khớp `^ecclab-` đang chạy, và `runtime/backup` không tồn tại trong clone sạch. Ghi chú: khoá
+   chỉ so khớp `^ecclab-`, nên compose project `ecclab` của container `ecclab-db-1` có sẵn trên host KHÔNG kích
+   hoạt khoá.
+
+2. `pnpm install --frozen-lockfile`:
+     | Scope: all 5 workspace projects
+     | ✓ Lockfile passes supply-chain policies (verified 2d ago)
+     | Lockfile is up to date, resolution step is skipped
+     | Packages: +621
+     | Done in 3.3s using pnpm v11.10.0
+
+3. `uv sync`:
+     | Using CPython 3.12.16
+     | Creating virtual environment at: .venv
+     | Resolved 52 packages in 1ms
+     |    Building ecclab @ file:///tmp/opencode/w14/a2c/clone
+     |       Built ecclab @ file:///tmp/opencode/w14/a2c/clone
+     | Prepared 1 package in 430ms
+     | Installed 50 packages in 113ms
+     |  + cysignals==1.12.6
+     |  + fpylll==0.6.4
+   Log lần này KHÔNG có dòng `Building cysignals`, khác với lần đo 2 của log tiền đề (nơi uv dựng `cysignals==1.12.6`
+   từ mã nguồn trong 14,52 giây); cache của uv không bị xoá giữa hai lần. Dòng "Using CPython 3.12.16" chỉ cho biết
+   uv đã chọn bản CPython do nó quản lý; nó KHÔNG phân biệt được biến môi trường `UV_PYTHON_PREFERENCE` có được
+   đặt hay không (lần đo 3 của log tiền đề chứng minh điều đó).
+
+4. `make test` (= `test-py-c` + `test-sol-c` + `test-ts-c`); mọi lệnh con đều chạy trong container:
+   a. `sudo docker run --rm --init --user 1001:1001 -v "<clone>:/w" -w /w ecclab/lab pytest -q lab/tests`
+      → 792 passed, 1 skipped, 7 deselected in 223.54s (0:03:43)
+   b. `… ecclab/lab pytest -q -m slow lab/tests tests/integration`
+      → 8 passed, 2 skipped, 793 deselected in 274.88s (0:04:34)
+   c. `git submodule update --init --recursive` (target `sol-libs`) rồi
+      `… -e HOME=/home/forge -v "<clone>:/w" -w /w/contracts ecclab/foundry forge test -q`
+      → "Compiling 60 files with Solc 0.8.28" / "Solc 0.8.28 finished in 2.14s". Vì chạy với `-q`, forge KHÔNG in
+      số test: log này chỉ dám nói lệnh thoát 0 (script đang `set -e`), không dám nói có bao nhiêu test pass.
+      Số test của cùng tập hợp đó được đo ở docs/report/verification/w14-battery-2026-12-20.txt (mục 5 và 6).
+   d. `sudo docker run --rm --init -v "<clone>:/src:ro" ecclab/backend:test`:
+      packages/schemas         Test Files  2 passed (2)  · Tests  25 passed (25)
+      packages/crypto-vectors  Test Files  2 passed (2)  · Tests  14 passed (14)
+      apps/dapp                Test Files 39 passed (39) · Tests 250 passed | 1 skipped (251) · Duration 23.00s
+      `tsc --noEmit` (DApp) và `tsc --noEmit` (backend): không in gì, thoát 0
+      services/backend (test/unit)  Test Files 12 passed (12) · Tests  98 passed (98) · Duration 7.95s
+
+5. Dòng cuối của script: `clean-rebuild OK`.
+
+So với lần đo trên chính cây S2 trong worktree (cùng ngày, cùng các image, cùng commit `72cf1ed`): fast 792/1/7
+(223,89 s), slow 8/2/793 (270,47 s), schemas 25, crypto-vectors 14, DApp 39 tệp / 250 passed + 1 skipped (22,86 s),
+backend unit 12 tệp / 98 (8,09 s) — mọi con số trùng khớp, chỉ thời gian chạy khác. Số liệu của lần đo trong
+worktree nằm ở docs/report/verification/w14-battery-2026-12-20.txt.
+
+Những gì lần khoan này KHÔNG đo:
+- Hai test on-chain `tests/integration/lab-signer-swap/test_onchain_impact.py` vẫn skip trong bộ slow (image
+  `ecclab/lab` không có anvil/forge/cast). Chúng được chạy riêng trên cây S2 với toolchain Foundry của host
+  (2 passed, 5,14 s); số liệu ấy nằm ở docs/report/verification/w14-battery-2026-12-20.txt (mục 4).
+- `make test-backend` (anvil + Postgres thật), `make smoke`, `make cycle`, `make verify-images` và
+  `make test-stack-e2e` không nằm trong `make test`, nên lần khoan này không đo chúng; chúng được đo riêng trên
+  cây S2 và ghi ở cùng tệp log pin nêu trên (mục 11 và 12).
+- Lần khoan không dựng stack (`make lab-up`) và không kiểm tra stack đang chạy.
+- Không đo một máy KHÔNG có CPython do uv quản lý: lần khoan đầu và lần đo 1 của log tiền đề là âm tính đối chứng
+  cho trường hợp ấy.
+- Giữa lần khoan đầu và lần này còn một lần khoan trung gian trên commit S1 của đợt (thư mục
+  /tmp/opencode/w14/a2b). Log của nó KHÔNG được commit: cây mã cuối của đợt là S2, nên lần khoan có log đã commit
+  là lần chạy trên S2; không con số nào của lần khoan trung gian được trích vào tệp này hay vào bảng số của báo
+  cáo.
+
+Kết luận:
+- `scripts/ops/clean-rebuild.sh` chạy trọn vẹn trên bản clone sạch của commit S2: thoát 0, in "clean-rebuild OK",
+  và mọi bộ kiểm thử mà `make test` gọi đều xanh trên bản clone ấy.
+- Tiền đề của lần khoan: host phải có CPython 3.12 do uv quản lý (`uv python install 3.12`). Biến
+  `UV_PYTHON_PREFERENCE=only-managed` được script bọc đặt, nhưng log tiền đề cho thấy nó không cần thiết.
+- Lần khoan này là bằng chứng để phần "clean rebuild" của REQ-28 trong `docs/requirements/requirements-map.md`
+  chuyển sang `done`; nó KHÔNG đổi phần còn lại của REQ-28 (job `compose-smoke` trên runner GitHub vẫn chưa chạy).

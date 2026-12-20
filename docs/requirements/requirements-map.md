@@ -134,7 +134,7 @@ Bảng phủ đủ **REQ-01 … REQ-31** (31 mục, không còn ID bỏ trống)
 > và không có script SageMath nào (P§5.2.2 đòi "scripts SageMath/Python"; lộ trình tuần 4–5 ghi Track E trên
 > SageMath; repo dùng `fpylll` trong image `ecclab/lab`, xem `docs/experiments/A07-feasibility.md`).
 
-> **Sai lệch có chủ ý của đợt 14 (ghi theo quy tắc 3 của `docs/spec/README.md`) — ba điểm:**
+> **Sai lệch có chủ ý của đợt 14 (ghi theo quy tắc 3 của `docs/spec/README.md`) — bốn điểm:**
 > (a) *Residue trong log thô CVE-2019-9155.* `evidence/cve/CVE-2019-9155/openpgp-4.2.0.stdout.json` và
 > `evidence/cve/CVE-2019-9155/openpgp-4.3.0.stdout.json` công bố `oracle_answer` và `true_residue` của khoá dùng thử,
 > trong khi bằng chứng `p256_crt` của Track D lược bỏ `d_mod_modulus`. Lý do: ở đây residue chính là kết quả đo của
@@ -158,6 +158,13 @@ Bảng phủ đủ **REQ-01 … REQ-31** (31 mục, không còn ID bỏ trống)
 > `docs/report/verification/report-export-w14-2026-12-20.txt`. Nội dung đối chiếu không đổi: tập hợp 18 băm (bảy
 > `sha256 phản hồi`, bảy `sha256 chuẩn hoá`, bốn băm OSV/npm/CERT/GHSA) và 7 ranh giới phiên bản đọc ra từ tệp trước
 > và sau khi sinh lại là như nhau.
+> (d) *Viết lại tại chỗ log đo xuất bản.* `docs/report/verification/report-export-w14-2026-12-20.txt` được commit S3
+> viết lại **tại chỗ** thay vì tạo tệp mới: commit ấy sửa văn xuôi §8.5 rồi sinh lại `docs/report/report.md`, nên phép
+> đo của commit S1 (`d30ca21`: sha256 `c320094a…`, 44 566 từ, 574 khối, số trang gộp 89/73/106/56) không còn mô tả tệp
+> nguồn hiện hành, trong khi tên tệp log được `lab/reporting/thesis.py` ghi cứng vào đầu `report.md`. Tệp giữ nguyên
+> văn phần A (bản đo của S1) và thêm phần B (đo lại trên `report.md` sha256 `68a8c3ab…`, 45 139 từ, 576 khối, số trang
+> gộp 90/74/107/57) cùng mục đính chính ở đầu tệp; các bản ghi đo tay khác trong `docs/report/verification/` vẫn không
+> bị sửa.
 
 ### Mục tiêu gốc (REQ-31) — cách vận hành
 

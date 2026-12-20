@@ -1,0 +1,370 @@
+Log đo lại toàn bộ các bộ kiểm thử trên cây mã cuối của đợt mười bốn — 20/12/2026
+====================================================================================
+
+Mục đích: đợt rà soát độc lập thứ mười bốn sửa mã (27 commit sau `221b146`), văn xuôi và bộ canh, nên các con số
+của phiên 19/12/2026 không còn mô tả cây mã hiện hành. Log này ghi một lần chạy lại ĐẦY ĐỦ các bộ kiểm thử trên
+cây `72cf1ed` (commit S2 của đợt): bộ canh báo cáo, bộ fast, bộ slow, hai test on-chain, `forge test` trong image
+và native, `make test-ts-c`, bộ test corpus chạy riêng, lý do skip, test bị skip của DApp chạy thật trên bản build,
+stack sống `ecclab-standard` (kèm âm tính đối chứng của gate mới), `make smoke` và `make test-backend`. Bảng §8.5
+của báo cáo trích đúng các dòng số trong tệp này; chỉ hai hàng không chạy lại được là vòng lặp đề bài và bộ bằng
+chứng `evidence/` (xem mục "Những gì log này KHÔNG nói" ở cuối).
+
+Máy: fatu, aarch64, 4 nhân, 23 GB RAM; uid:gid 1001:1001; docker 29.1.3 chỉ chạy được qua `sudo -n docker`;
+node v22.23.5; pnpm 11.10.0; uv 0.13.13; Foundry 1.11.0 (forge/anvil/cast) ở `/home/ubuntu/.foundry/bin`, solc 0.8.28
+ở `/home/ubuntu/.local/share/svm`. Mọi mốc thời gian là UTC.
+
+Cây đo: `/home/ubuntu/learning/ecc-ra-w14`, nhánh `wave14-2026-12-20`,
+HEAD `72cf1ed2811fda771a442108a88b08fbea08eee3`; `git status --porcelain` rỗng trước VÀ sau toàn bộ lần chạy
+(`TREE_STATUS_LINES=0`, `TREE_STATUS_AFTER=0`). Container có sẵn trên host, không thuộc đợt này và để nguyên:
+`ecclab-db-1` (compose project `ecclab`, Postgres ở 127.0.0.1:55432) và ba container `sharing-tool-v2-*`; cả bốn
+container ấy còn nguyên sau khi đo xong.
+
+QUY ƯỚC TRÌNH BÀY: lệnh dài và dòng đầu ra dài được xuống dòng cho vừa 118 cột. Dòng nối tiếp bắt đầu bằng `+ `
+và được thụt thêm 4 cột so với dòng bắt đầu của khối; nối lại = bỏ phần thụt lề cùng dấu `+ `, rồi nối với dòng
+trước bằng MỘT khoảng trắng (trừ dòng JSON của order ở mục 11, nơi các dòng nối tiếp được nối KHÔNG thêm khoảng
+trắng — có ghi chú tại chỗ). Phần thụt lề đầu dòng của một khối là của bản ghi này, không phải của đầu ra thô; nội
+dung dòng (kể cả khoảng trắng bên trong và dấu tab) giữ nguyên. Đầu ra bị cắt được đánh dấu bằng "…". Đầu ra thô đầy
+đủ nằm ở `/tmp/opencode/w14/final2/` và `/tmp/opencode/w14/z4/` (thư mục tạm của máy đo, không commit); tệp này chép
+lại nguyên văn mọi dòng số mà báo cáo trích dẫn; riêng đầu ra `forge test --list` được chép đầy đủ ở mục 6.
+
+1. Bộ canh báo cáo (5 tệp test) — 14:32:20Z → 14:32:27Z, EXIT=0
+   $ sudo -n docker run --rm --init --user 1001:1001 -v "$PWD":/w -w /w ecclab/lab pytest -q -p no:cacheprovider
+       + lab/tests/test_thesis.py lab/tests/test_no_dangling_refs.py lab/tests/test_manifest.py
+       + lab/tests/test_portfolio.py lab/tests/test_ecdlp.py
+   ...................................................                      [100%]
+   51 passed in 5.57s
+
+2. Bộ fast — 14:32:27Z → 14:36:13Z, EXIT=0
+   $ sudo -n docker run --rm --init --user 1001:1001 -v "$PWD":/w -w /w ecclab/lab pytest -q -p no:cacheprovider
+       + lab/tests
+   792 passed, 1 skipped, 7 deselected in 223.89s (0:03:43)
+
+3. Bộ slow — 14:36:13Z → 14:40:45Z, EXIT=0
+   $ sudo -n docker run --rm --init --user 1001:1001 -v "$PWD":/w -w /w ecclab/lab pytest -q -p no:cacheprovider
+       + -m slow lab/tests tests/integration
+   .......ss.                                                               [100%]
+   8 passed, 2 skipped, 793 deselected in 270.47s (0:04:30)
+
+4. Hai test on-chain (chạy riêng, toolchain Foundry của host mount vào image) — 14:43:42Z → 14:43:50Z, EXIT=0
+   $ sudo -n docker run --rm --init --user 1001:1001 -v "$PWD":/w -w /w -v "$HOME/.foundry":/home/ubuntu/.foundry
+       + -v "$HOME/.local/share/svm":/home/ubuntu/.local/share/svm -e HOME=/home/ubuntu ecclab/lab bash -c
+       + 'export PATH=/home/ubuntu/.foundry/bin:$PATH; python3 -m pytest -p no:cacheprovider -m slow
+       + tests/integration/lab-signer-swap/test_onchain_impact.py -v -rs'
+   platform linux -- Python 3.12.16, pytest-9.2.0, pluggy-1.7.0 -- /opt/venv/bin/python3
+   tests/integration/lab-signer-swap/test_onchain_impact.py::test_recovered_key_signs_order_balance_changes
+       + PASSED [ 50%]
+   tests/integration/lab-signer-swap/test_onchain_impact.py::test_rotated_key_revokes_old_allowance PASSED [100%]
+   ============================== 2 passed in 5.14s ===============================
+   Ghi chú: bọc `bash -c` là bắt buộc. Không có nó, `anvil` không có trên PATH, fixture `lab_chain` skip cả hai test
+   và pytest vẫn thoát 0 — tức một lần "xanh" không chứng minh hai test ấy đã chạy.
+
+5. forge trong image `ecclab/foundry` (forge 1.5.1) — 14:40:45Z → 14:42:43Z, EXIT=0
+   $ sudo -n docker run --rm --init --user 1001:1001 -e HOME=/home/forge -v "$PWD":/w -w /w/contracts
+       + ecclab/foundry forge test
+   Ran 7 tests for test/token/LabToken.t.sol:LabTokenTest
+   Ran 15 tests for test/pool/Pool.t.sol:PoolTest
+   Ran 3 tests for test/pool/PoolQuoteVectors.t.sol:PoolQuoteVectorsTest
+   Ran 3 tests for test/security/Reentrancy.t.sol:ReentrancyTest
+   Ran 4 tests for test/trackg/Replay.t.sol:ReplayTest
+   Ran 6 tests for test/router/Router.t.sol:RouterTest
+   Ran 14 tests for test/router/RouterSecurity.t.sol:RouterSecurityTest
+   Ran 2 tests for test/SwapOrderVectors.t.sol:SwapOrderVectorsTest
+   Ran 6 tests for test/invariants/PoolInvariant.t.sol:PoolInvariantTest
+   Suite result: ok. 6 passed; 0 failed; 0 skipped; finished in 115.40s (402.35s CPU time)
+   Ran 9 test suites in 115.41s (115.48s CPU time): 60 tests passed, 0 failed, 0 skipped (60 total tests)
+   → Dòng `Suite result: ok. 6 passed; …` ở trên là của suite CUỐI `PoolInvariantTest` (6 invariant); tám suite
+   trước đó cũng in dòng `Suite result` của riêng chúng và log này không chép lại.
+
+6. forge native trên host (Foundry 1.11.0) — 15:03:54Z → 15:04:35Z, EXIT=0
+   $ (cd contracts && forge test)          # PATH=/home/ubuntu/.foundry/bin:$PATH
+   Ran 7 tests for test/token/LabToken.t.sol:LabTokenTest
+   Ran 3 tests for test/security/Reentrancy.t.sol:ReentrancyTest
+   Ran 4 tests for test/trackg/Replay.t.sol:ReplayTest
+   Ran 15 tests for test/pool/Pool.t.sol:PoolTest
+   Ran 3 tests for test/pool/PoolQuoteVectors.t.sol:PoolQuoteVectorsTest
+   Ran 6 tests for test/router/Router.t.sol:RouterTest
+   Ran 2 tests for test/SwapOrderVectors.t.sol:SwapOrderVectorsTest
+   Ran 14 tests for test/router/RouterSecurity.t.sol:RouterSecurityTest
+   Ran 1 test for test/invariants/PoolInvariant.t.sol:PoolInvariantTest
+   Suite result: ok. 1 passed; 0 failed; 0 skipped; finished in 40.26s (40.26s CPU time)
+   Ran 9 test suites in 40.27s (40.32s CPU time): 55 tests passed, 0 failed, 0 skipped (55 total tests)
+   $ (cd contracts && forge test --list)
+   Compiling 2 files with Solc 0.8.28
+   Solc 0.8.28 finished in 700.97ms
+   Compiler run successful!
+   test/SwapOrderVectors.t.sol
+     SwapOrderVectorsTest
+       test_typehash_matches_vector_types
+       test_vectors
+
+   test/invariants/PoolInvariant.t.sol
+     PoolInvariantTest
+       invariant_SC21_campaign_is_not_vacuous
+       invariant_SC21_fuzzed_swaps_reach_the_pool
+       invariant_SC21_k_never_decreases_on_swap
+       invariant_SC21_lp_supply_accounted
+       invariant_SC21_reserves_track_balances
+       invariant_SC21_swap_outcomes_are_accounted
+
+   test/pool/Pool.t.sol
+     PoolTest
+       test_SC13_swap_only_router
+       test_SC17_first_and_second_add
+       test_SC18_remove_partial_and_full
+       test_SC19_remove_min_too_high_reverts
+       test_SC19_remove_more_than_balance_reverts
+       test_add_min_amount_enforced
+       test_add_uses_optimal_amounts
+       test_constructor_rejects_zero_or_identical_tokens
+       test_expired_deadline_reverts
+       test_overflow_uint112_reverts
+       test_quote_matches_math
+       test_swap_invalid_token_reverts
+       test_swap_k_not_decreasing
+       test_swap_min_out_enforced
+       test_swap_without_transfer_reverts
+
+   test/pool/PoolQuoteVectors.t.sol
+     PoolQuoteVectorsTest
+       test_SC15_SC16_vectors_match_pool_math
+       test_fee_block_matches_pool_math
+       test_vector_end_to_end_on_pool
+
+   test/router/Router.t.sol
+     RouterTest
+       test_SC01_happy_path
+       test_domain_separator_matches_golden_vector
+       test_execute_before_initialize_reverts
+       test_initialize_only_once_by_deployer
+       test_initialize_rejects_a_pool_wired_to_another_router
+       test_initialize_rejects_the_zero_pool
+
+   test/router/RouterSecurity.t.sol
+     RouterSecurityTest
+       test_SC02_replay_same_order
+       test_SC03_two_orders_same_nonce
+       test_SC04_field_tamper
+       test_SC05_chainid_change_invalidates_domain
+       test_SC05_wrong_chainid
+       test_SC06_wrong_verifying_contract
+       test_SC07_wrong_name_or_version
+       test_SC08_deadline_boundaries
+       test_SC09_zero_recipient_zero_amount_bad_pair
+       test_SC10_insufficient_allowance_or_balance
+       test_SC11_min_out_too_high
+       test_SC12_high_s_bad_length_bad_v
+       test_SC14_stale_quote_protected_by_min_out
+       test_replay_with_mutated_signature_bytes
+
+   test/security/Reentrancy.t.sol
+     ReentrancyTest
+       test_SC20_reentrant_token_cannot_reenter_pool
+       test_SC20_reentrant_token_cannot_reenter_pool_during_swap_payout
+       test_SC20_reentrant_token_cannot_reenter_router
+
+   test/token/LabToken.t.sol
+     LabTokenTest
+       test_SC22_non_minter_cannot_mint
+       test_decimals
+       test_faucet_drip
+       test_faucet_drip_emits_dripped
+       test_faucet_drip_to_zero_address_reverts
+       test_minter_can_mint
+       test_non_minter_cannot_mint_token_b
+
+   test/trackg/Replay.t.sol
+     ReplayTest
+       test_HighSMalleableTwin_NoSecondSwap
+       test_MutatedDomainChainId_Rejected
+       test_MutatedRecipient_InvalidSignature
+       test_ReplayUsedOrderReverts_ReservesUnchanged
+   → Khối ngay trên là đầu ra thô ĐẦY ĐỦ của `--list` (chép nguyên văn; chỉ bỏ dòng trống cuối tệp). Đếm
+   bằng máy trên chính đầu ra ấy: 9 suite, 54 hàm `test_*` + 6 hàm `invariant_*` = 60 test.
+   → Đối chiếu bằng máy tên test trên các dòng `[PASS]`: lần chạy trong image in 60 dòng `[PASS] <tên>` (không
+   tên nào trùng nhau); lần chạy native in 60 dòng `[PASS] <tên>` (thêm MỘT dòng `[PASS]` trần cho chính
+   chiến dịch invariant); tập 60 tên ấy trùng khít tập tên trong `--list` — cả ba nguồn cùng một tập 60 test.
+   Vì sao 60 và 55: bản forge 1.5.1 trong image đếm từng invariant của chiến dịch fuzz (6), bản 1.11.0 gộp cả
+   chiến dịch thành một test (1). Cùng một tập 60 test, chỉ khác cách đếm — không có test nào bị bỏ.
+
+7. TS trong image `ecclab/backend:test` (repo mount chỉ đọc) — 14:42:43Z → 14:43:42Z, EXIT=0
+   $ sudo -n docker run --rm --init -v "$PWD":/src:ro ecclab/backend:test
+   packages/schemas test:  Test Files  2 passed (2)
+   packages/schemas test:       Tests  25 passed (25)
+   packages/crypto-vectors test:  Test Files  2 passed (2)
+   packages/crypto-vectors test:       Tests  14 passed (14)
+    Test Files  39 passed (39)
+         Tests  250 passed | 1 skipped (251)
+      Duration  22.86s (transform 1.59s, setup 8.59s, collect 20.01s, tests 12.64s, environment 13.99s, prepare 4.80s)
+   == DApp typecheck ==   → $ tsc --noEmit (thoát 0, không in gì)
+   == backend typecheck == → $ tsc --noEmit (thoát 0, không in gì)
+    Test Files  12 passed (12)
+         Tests  98 passed (98)
+      Duration  8.09s (transform 420ms, setup 0ms, collect 4.20s, tests 898ms, environment 3ms, prepare 1.08s)
+   Cộng lại: 55 tệp test và 387 test pass (+ 1 skip của DApp).
+
+8. Bộ test corpus chạy riêng, đúng lệnh ghi trong `docs/experiments/corpus.md` — 15:10:01Z → 15:10:29Z, EXIT=0
+   $ sudo -n docker run --rm --init --user 1001:1001 -v "$PWD":/w -w /w ecclab/lab pytest -q -p no:cacheprovider
+       + lab/tests/test_corpus_registry.py lab/tests/test_corpus_d1_d6.py lab/tests/test_track_e_experiments.py
+       + lab/tests/test_corpus_d8.py
+   ......................................................                   [100%]
+   54 passed, 1 deselected in 26.14s
+
+9. Lý do skip, đọc bằng `-rs` — 15:07:36Z → 15:09:01Z, EXIT=0
+   a. Chạy lại riêng 11 tệp test có chứa điều kiện skip (KHÔNG phải cả bộ fast) để đọc lý do:
+      $ sudo -n docker run --rm --init --user 1001:1001 -v "$PWD":/w -w /w ecclab/lab pytest -q -rs
+          + -p no:cacheprovider lab/tests/test_track_f_collector.py lab/tests/test_track_g_adapters.py
+          + lab/tests/test_corpus_d1_d6.py lab/tests/test_run_track.py lab/tests/test_ops_config.py
+          + lab/tests/test_external_crosscheck.py lab/tests/test_repo_roots.py lab/tests/test_oracle_runner.py
+          + lab/tests/test_oracle_runner_reap.py lab/tests/test_process_helpers.py
+          + lab/tests/test_track_f_probe_native.py
+      SKIPPED [1] lab/tests/test_track_f_collector.py:46: needs ecclab/openssl image
+          + (deploy/docker/openssl.Dockerfile); shape covered below
+      183 passed, 1 skipped in 79.29s (0:01:19)
+      → skip duy nhất của bộ fast là `test_track_f_collector.py:46` (cần image `ecclab/openssl`).
+   b. Phần `tests/integration` của bộ slow, không có Foundry trên PATH:
+      $ sudo -n docker run --rm --init --user 1001:1001 -v "$PWD":/w -w /w ecclab/lab pytest -q -rs
+          + -p no:cacheprovider -m slow tests/integration
+      SKIPPED [1] tests/integration/lab-signer-swap/test_onchain_impact.py:43: live lab chain unavailable:
+          + scripts/chain/reset.sh failed (rc=1); stderr='anvil not found on PATH: install foundry (curl -L
+          + https://foundry.paradigm.xyz | bash && foundryup)\n'. Likely no anvil/forge/cast toolchain on PATH in
+          + this environment.
+      SKIPPED [1] tests/integration/lab-signer-swap/test_onchain_impact.py:82: live lab chain unavailable: …
+      1 passed, 2 skipped in 3.03s
+      → hai skip của bộ slow là đúng hai test on-chain; chúng đã chạy thật ở mục 4.
+
+10. Test bị skip của DApp chạy thật trên bản build — 15:09:01Z → 15:09:37Z, EXIT=0
+    Chạy trong bản clone sạch của chính commit `72cf1ed` (`/tmp/opencode/w14/a2c/clone`), không phải trong worktree,
+    để cây đo không bị bẩn bởi `apps/dapp/dist`.
+    $ pnpm --filter @ecclab/dapp build
+    dist/index.html                        1.03 kB │ gzip:   0.64 kB
+    dist/assets/index-D8pR6tYH.css        34.28 kB │ gzip:   7.49 kB
+    dist/assets/anvilDevKey-Fi4tjpqX.js    0.11 kB │ gzip:   0.13 kB
+    dist/assets/ccip-UIKVBu1K.js           4.70 kB │ gzip:   2.08 kB
+    dist/assets/index-CcH2ZL8a.js        726.14 kB │ gzip: 227.95 kB
+    ✓ built in 10.83s
+    $ pnpm --filter @ecclab/dapp test
+     ✓ src/bundle.test.ts (3 tests) 25ms
+     Test Files  39 passed (39)
+          Tests  251 passed (251)
+       Duration  21.37s (transform 1.57s, setup 7.98s, collect 18.49s, tests 12.47s, environment 12.38s,
+           + prepare 4.67s)
+    → `src/bundle.test.ts` chỉ skip khi chưa có `dist/` (bản đo ở mục 7 mount repo chỉ đọc). Trên bản build nó chạy
+    và pass: 251/251, và khoá dev của anvil nằm ở chunk riêng `anvilDevKey-*.js` (0,11 kB), không nằm trong entry.
+
+11. Stack sống `ecclab-standard` — 14:43:50Z → 14:44:37Z, mọi lệnh thoát 0
+    (LABUP_EXIT=0 · E2E_EXIT=0 · VERIFY_EXIT=0 · LABDOWN_EXIT=0; TREE_STATUS_AFTER=0)
+    $ make lab-up PROFILE=standard                                   (LABUP_START 14:43:50Z)
+    → Đầu ra của lệnh dài 352 dòng (build + `up -d --wait`); log này chép nguyên văn 11 dòng KẾT QUẢ của nó, bỏ
+    qua 4 dòng chú thích `#` do make in ra (3 dòng trước `stack state OK`, 1 dòng giữa `stack state OK` và các
+    dòng digest), nên 11 dòng ấy không phải đúng 11 dòng cuối của đầu ra thô.
+    stack state OK (project=ecclab-standard, 9 services, edge probe=1)
+    api: OK sha256:ee9e7cd75d2f24b24c96037863059a44fb02f563a231b00eee5d5f0820cd45c2
+    relayer: OK sha256:ee9e7cd75d2f24b24c96037863059a44fb02f563a231b00eee5d5f0820cd45c2
+    indexer: OK sha256:ee9e7cd75d2f24b24c96037863059a44fb02f563a231b00eee5d5f0820cd45c2
+    lab-runner: OK sha256:7ac3a9f50028345eff2724d3b7f8684a24304e4739804412af13cd184c5db107
+    edge: OK sha256:393da9fc963b88838b45b7a09117e7cb7f508c93b0eea810d4bbbbabb4b7adad
+    chain: OK sha256:12a0b071192a12b99148f354eec6ba7231256765f3cfac449dc2c2944bf1add8
+    deployer: OK sha256:12a0b071192a12b99148f354eec6ba7231256765f3cfac449dc2c2944bf1add8
+    dashboard: OK sha256:7ac3a9f50028345eff2724d3b7f8684a24304e4739804412af13cd184c5db107
+    image provenance OK
+    profile=standard up. DApp+API: https://127.0.0.1:8443  (build the DApp with VITE_BACKEND_URL=/api)
+    → `make lab-up` tự chạy gate `scripts/ops/assert-stack-up.sh` rồi `make verify-images`: 8/8 image khớp digest
+    đã ghim (chính các dòng `OK sha256:…` ở trên).
+    Trạng thái container ngay sau khi dựng (`docker ps -a --filter label=com.docker.compose.project=…`):
+      ecclab-standard-relayer-1	Up 6 seconds
+      ecclab-standard-indexer-1	Up 6 seconds
+      ecclab-standard-edge-1	Up 6 seconds
+      ecclab-standard-api-1	Up 11 seconds (healthy)
+      ecclab-standard-deployer-1	Exited (0) 12 seconds ago
+      ecclab-standard-db-1	Up 16 seconds (healthy)
+      ecclab-standard-chain-1	Up 16 seconds (healthy)
+      ecclab-standard-lab-runner-1	Up 16 seconds
+      ecclab-standard-dashboard-1	Up 16 seconds
+    → `deployer` là one-shot `Exited (0)`; 8 container còn lại đang chạy (9 service mà gate đếm).
+    tmpfs mà container edge nhìn thấy (`docker exec … sh -c 'id; ls -ld /var/cache/nginx /run /tmp;
+    ls -l /run/nginx.pid'`):
+      uid=1001 gid=1001 groups=1001
+      drwxrwx--T    2 1001     1001            60 Dec 20 14:44 /run
+      drwxrwxrwt    2 root     root            40 Dec 20 14:44 /tmp
+      drwxrwx--T    7 1001     1001           140 Dec 20 14:44 /var/cache/nginx
+      -rw-r--r--    1 1001     1001             2 Dec 20 14:44 /run/nginx.pid
+    → `/run` và `/var/cache/nginx` là tmpfs mode 1770 thuộc uid:gid 1001 (đúng phần sửa của đợt này); `/tmp` giữ
+    nguyên 1777 của image.
+    $ make test-stack-e2e PROFILE=standard                           (E2E_START 14:44:11Z)
+    == DApp flow inside the stack (client -> edge :8443 -> api -> relayer -> chain -> indexer) ==
+       profile=standard project=ecclab-standard edge=172.25.0.2:8443 (as ecclab.local) rpc=http://chain:8545
+    DAPP E2E OK — status=confirmed, amountOut=3987920, recipient delta matches
+    DAPP E2E order=0x49e0eb0c98bf452c031b99958a7eb95044c09f7750a8e35516c3ddfb4207d63b
+        + tx=0x80138853d906b30d127126b523a49a0330dfb1fce21e2533a7a18d0d2b33f4b4
+    == order re-read through the published edge ==
+    {"orderHash":"0x49e0eb0c98bf452c031b99958a7eb95044c09f7750a8e35516c3ddfb4207d63b","status":"confirmed",
+        + "owner":"0x70997970c51812dc3a010c7d01b50e0d17dc79c8","amountIn":"2000000000000000000",
+        + "amountOut":"3987920","txHash":"0x80138853d906b30d127126b523a49a0330dfb1fce21e2533a7a18d0d2b33f4b4",
+        + "reason":null,"createdAt":"2026-12-20T14:44:14.269Z","updatedAt":"2026-12-20T14:44:14.480Z"}
+    (dòng JSON trên là MỘT dòng của đầu ra thô, được xuống dòng ở dấu phẩy; nối lại KHÔNG thêm khoảng trắng.)
+    == receipt re-read on the chain (1 order -> 1 receipt) ==
+       tx=0x80138853d906b30d127126b523a49a0330dfb1fce21e2533a7a18d0d2b33f4b4 status=0x1 SwapExecuted logs=1
+    STACK E2E OK profile=standard order=0x49e0eb0c98bf452c031b99958a7eb95044c09f7750a8e35516c3ddfb4207d63b
+        + tx=0x80138853d906b30d127126b523a49a0330dfb1fce21e2533a7a18d0d2b33f4b4
+    $ make verify-images PROFILE=standard                            (VERIFY_START 14:44:15Z)
+    api: OK sha256:ee9e7cd75d2f24b24c96037863059a44fb02f563a231b00eee5d5f0820cd45c2
+    relayer: OK sha256:ee9e7cd75d2f24b24c96037863059a44fb02f563a231b00eee5d5f0820cd45c2
+    indexer: OK sha256:ee9e7cd75d2f24b24c96037863059a44fb02f563a231b00eee5d5f0820cd45c2
+    lab-runner: OK sha256:7ac3a9f50028345eff2724d3b7f8684a24304e4739804412af13cd184c5db107
+    edge: OK sha256:393da9fc963b88838b45b7a09117e7cb7f508c93b0eea810d4bbbbabb4b7adad
+    chain: OK sha256:12a0b071192a12b99148f354eec6ba7231256765f3cfac449dc2c2944bf1add8
+    deployer: OK sha256:12a0b071192a12b99148f354eec6ba7231256765f3cfac449dc2c2944bf1add8
+    dashboard: OK sha256:7ac3a9f50028345eff2724d3b7f8684a24304e4739804412af13cd184c5db107
+    image provenance OK
+    → Lần chạy riêng này in đúng 8 dòng digest của lần `make lab-up` (đối chiếu từng dòng, giống hệt).
+    Âm tính đối chứng của gate `scripts/ops/assert-stack-up.sh` — lệnh gate đã chạy là (lệnh thật nối hai dòng
+    bằng `\`; ở đây viết theo quy ước `+ ` của tệp này):
+      $ DOCKER='sudo -n docker' EDGE_PORT='' EDGE_BIND='' bash scripts/ops/assert-stack-up.sh ecclab-standard
+          + api chain dashboard db deployer edge indexer lab-runner relayer
+    Đầu ra thô (8 dòng, nguyên văn):
+    === negative control: stop edge, run the gate ===
+    ecclab-standard-edge-1
+    STACK NOT UP: ecclab-standard-edge-1 is exited (exit code 0) — expected running
+    GATE_AFTER_STOP_EXIT=1
+    === restore: start edge, run the gate again ===
+    ecclab-standard-edge-1
+    stack state OK (project=ecclab-standard, 9 services, edge probe=1)
+    GATE_AFTER_START_EXIT=0
+    $ make lab-down PROFILE=standard                                  (LABDOWN_START 14:44:26Z, LABDOWN_EXIT=0)
+    → Sau khi dựng lại: `CONTAINERS_AFTER` chỉ còn `ecclab-db-1` (project `ecclab`) và ba container
+    `sharing-tool-v2-*` có sẵn trên host — không còn container nào của project `ecclab-standard`.
+
+12. Hai bộ live trên host — 14:59:47Z → 15:00:42Z
+    Môi trường: forge/anvil/cast 1.11.0, node v22.23.5, pnpm 11.10.0, Postgres `ecclab-db-1`
+    (`Up 2 days (healthy)`, 127.0.0.1:55432->5432/tcp).
+    $ pnpm install --frozen-lockfile
+      Packages: +621
+      Done in 3.2s using pnpm v11.10.0
+      INSTALL_EXIT=0
+    $ make smoke
+      SMOKE OK router=0x5FbDB2315678afecb367f032d93F642f64180aa3 pool=0xDc64a140Aa3E981100a9becA4E685f962f0cF6C9
+      SMOKE_EXIT=0
+    $ make test-backend
+       Test Files  26 passed (26)
+            Tests  196 passed (196)
+         Duration  45.62s (transform 599ms, setup 0ms, collect 12.03s, tests 26.26s, environment 6ms, prepare 2.22s)
+      BACKEND_EXIT=0
+    → 26 tệp = 12 tệp unit (`test/unit/*`, 98 test) + 14 tệp live (98 test) trên anvil + Postgres thật.
+    Sau khi chạy: `STATUS_AFTER=0`, `ANVIL_LEFT=` (rỗng), `ANVIL_PIDFILE=absent` — không sót tiến trình anvil.
+
+13. Khoan clean-rebuild trên bản clone sạch của `72cf1ed` — 14:44:37Z → 14:55:55Z, EXIT=0
+    Log riêng: docs/report/verification/clean-rebuild-drill-w14-2026-12-20.txt (cùng đợt, cùng commit).
+
+Những gì log này KHÔNG nói:
+- `make cycle TRACK=D|E|F|G` KHÔNG chạy lại: worktree này không có `runs/` (bị `.gitignore`), nên bốn run `make cycle`
+  lúc 03:31 ngày 19/12 trên commit `2b6c806` vẫn là nguồn của hàng "Vòng lặp đề bài"; bản biên tập của chúng nằm
+  trong `evidence/cycles/`.
+- `evidence/extract_evidence.py` KHÔNG chạy lại toàn bộ: `main()` của nó xoá các thư mục bằng chứng được quản lý rồi
+  trích xuất lại từ `runs/`, mà `runs/` không có ở đây. `evidence/index.json` vì vậy giữ `git_commit = 45eb7f4`,
+  `source_runs_git_commit = 2b6c806` và khoá `incremental_reindex` (hai stdout thô OpenPGP.js được lập chỉ mục tăng
+  dần tại chỗ bằng chính hàm `index_cve_raw_logs()` của extractor).
+- Job `compose-smoke` của CI không chạy: không có runner GitHub cho nhánh này.
+- Không đo gì trên host x86_64; phép đo timing chuẩn của Track F vẫn là `PENDING:track-f-x86-64-pinned`.
+- Số trang PDF của báo cáo không đo ở đây (log riêng: docs/report/verification/report-export-w14-2026-12-20.txt).
+- Hai test on-chain chỉ chạy được với toolchain Foundry của host (mục 4); trong `make test-py-c` chúng vẫn skip.
+- Thời gian trong các mục trên là wall-clock của MỘT lần chạy; log này không đo độ lặp lại giữa nhiều lần chạy.

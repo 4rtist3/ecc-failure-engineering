@@ -1,0 +1,248 @@
+====================================================================================
+NHẬT KÝ DRILL A2 — "CLEAN-REBUILD" TRÊN BẢN CLONE SẠCH (repo ecc-ra)
+====================================================================================
+Ngày: 2026-12-20, mọi mốc thời gian là UTC. Người chạy: agent drill A2.
+Máy: fatu, aarch64, 4 nhân, 23 GB RAM; uid:gid = 1001:1001; docker chỉ chạy được qua `sudo -n docker`.
+Vùng tôi tạo ra: /tmp/opencode/w14/a2/ (clone/, logs/, run-step.sh). Không gì khác được ghi.
+Tôi chỉ ĐỌC từ /home/ubuntu/learning/ecc-ra-w14 (và ecc-ra, ecc-failure-engineering):
+không checkout/stash/clean/reset/apply, không sửa tệp nào trong đó.
+
+QUY ƯỚC TRÌNH BÀY: lệnh dài được xuống dòng cho vừng 118 cột; dòng nối tiếp bắt đầu bằng "    + "
+và là phần tiếp theo của lệnh ở dòng trên. Nối các dòng của một lệnh bằng MỘT khoảng trắng sẽ ra
+đúng lệnh đã chạy (đã kiểm bằng máy cho cả 12 lệnh trong tệp này). Đầu ra dài bị cắt được đánh dấu
+bằng "…". Toàn bộ đầu ra thô nằm ở /tmp/opencode/w14/a2/logs/<buoc>.out, siêu dữ liệu ở <buoc>.meta.
+
+====================================================================================
+KẾT LUẬN NGẮN
+====================================================================================
+KHÔNG ĐẠT. Drill dừng ở bước 3/8: `bash scripts/ops/clean-rebuild.sh` thoát với mã 1.
+Lỗi nằm ở `uv sync` (bản cài Python phía host), trước khi kịp chạy `make test`.
+Theo quy tắc của drill, tôi ghi nguyên trạng lỗi và DỪNG TẠI ĐÓ: các bước 4–8 không được chạy.
+Không container nào do tôi khởi động; không container sẵn có nào bị dừng, xoá hay đổi tên.
+
+====================================================================================
+1. COMMIT ĐÃ CLONE
+====================================================================================
+HEAD (git rev-parse HEAD):            e93869001c2114191c26f46319b38a29f2c58f1c
+Nhánh (git rev-parse --abbrev-ref):  wave14-2026-12-20
+Ngày commit (git log -1 --format=%ci):  2026-12-20 12:02:54 +0000
+Thông điệp commit:  Đợt 14 (mã): sửa hai hồi quy sau merge — bouncy_castle dùng sha256_file,
+                     submit.ts nhúng options vào fetch
+Cây làm việc trong clone: SẠCH (git status --porcelain=v1 in ra rỗng).
+Số tệp được theo dõi trong clone: 774.  Số tệp docs bị sửa trong clone: 0.
+=> 16 tệp docs chưa commit của worktree gốc KHÔNG có trong clone — đúng như thiết kế của drill
+   (worktree gốc có đúng 16 tệp docs ở trạng thái " M", đọc bằng git status --porcelain, chỉ đọc).
+git submodule status (trong clone) — cả hai submodule CHƯA khởi tạo (dấu "-" ở đầu dòng):
+  -f3dae6e6ee381f25eb6a246f7da9b85c91a68219 contracts/lib/forge-std
+  -69c8def5f222ff96f2b5beff05dfba996368aa79 contracts/lib/openzeppelin-contracts
+  (Makefile tự gọi `git submodule update --init --recursive` qua target `sol-libs` khi cần;
+   bước 3 hỏng trước khi target đó được gọi.)
+
+====================================================================================
+2. PHIÊN BẢN CÔNG CỤ (đo lúc 2026-12-20T12:08:30Z, bước 04-diag-versions)
+====================================================================================
+Docker version 29.1.3, build 29.1.3-0ubuntu3~24.04.2
+Docker Compose version 2.40.3+ds1-0ubuntu1~24.04.1
+node -v:  v22.23.5
+pnpm -v (chạy trong clone):  11.10.0      [package.json khai báo packageManager pnpm@11.10.0]
+uv --version:  uv 0.13.13 (aarch64-unknown-linux-gnu)
+uname -m:  aarch64          nproc:  4
+Ghi chú: `pnpm -v` chạy NGOÀI thư mục clone in 12.21.0 (đo bằng lệnh chỉ đọc không ghi log);
+bản pnpm thực sự dùng để cài trong clone là 11.10.0 (xem dòng "Done in 10.2s using pnpm v11.10.0").
+
+====================================================================================
+3. CÁC LỆNH ĐÃ CHẠY (nguyên văn) + THỜI ĐIỂM UTC + MÃ THOÁT
+====================================================================================
+--- BƯỚC 1 (clone) — ĐẠT ---
+cwd: /tmp/opencode/w14/a2
+$ mkdir -p /tmp/opencode/w14/a2 && git clone /home/ubuntu/learning/ecc-ra-w14 /tmp/opencode/w14/a2/clone
+START_UTC 2026-12-20T12:06:32Z   END_UTC 2026-12-20T12:06:33Z   EXIT 0
+Đầu ra: "Cloning into '/tmp/opencode/w14/a2/clone'..." rồi "done."
+
+--- BƯỚC 1b (kiểm tra commit/nhánh/cây) — ĐẠT ---
+cwd: /tmp/opencode/w14/a2/clone
+$ git rev-parse HEAD && git rev-parse --abbrev-ref HEAD && git log -1 --format=%H%n%ci%n%s && echo "--- status ---"
+    + && git status --porcelain=v1 && echo "--- (end status) ---" && echo "tracked files: $(git ls-files | wc -l)"
+    + && echo "docs dirty in clone: $(git status --porcelain=v1 -- docs | wc -l)" && echo "--- submodule status ---"
+    + && git submodule status
+START_UTC 2026-12-20T12:06:37Z   END_UTC 2026-12-20T12:06:38Z   EXIT 0
+Đầu ra then chốt: HEAD = e93869001c2114191c26f46319b38a29f2c58f1c; nhánh = wave14-2026-12-20;
+  "tracked files: 774"; "docs dirty in clone: 0"; hai dòng submodule có dấu "-" (chưa khởi tạo).
+
+--- BƯỚC 2 (gen-certs) — ĐẠT ---
+cwd: /tmp/opencode/w14/a2/clone
+$ bash scripts/ops/gen-certs.sh
+START_UTC 2026-12-20T12:06:42Z   END_UTC 2026-12-20T12:06:43Z   EXIT 0
+Đầu ra then chốt: "wrote deploy/certs/edge.crt and deploy/certs/edge.key"
+Kết quả trên đĩa: deploy/certs/edge.crt (1180 byte), deploy/certs/edge.key (1704 byte, mode 600).
+
+--- BƯỚC 3 (clean-rebuild) — HỎNG, mã thoát 1 ---
+cwd: /tmp/opencode/w14/a2/clone
+$ bash scripts/ops/clean-rebuild.sh
+START_UTC 2026-12-20T12:06:56Z   END_UTC 2026-12-20T12:07:12Z   EXIT 1
+Chạy được tới: khoá bảo vệ "stack đang chạy" và "runtime/backup" (script in "== removing generated
+artifacts ==" rồi "== reinstall =="), `pnpm install --frozen-lockfile` thành công, `uv sync` HỎNG.
+Script dừng TRƯỚC dòng "== full test suite ==", tức `make test` CHƯA BAO GIỜ được gọi.
+
+--- BƯỚC 4 (lab-up) — KHÔNG CHẠY ---   `make lab-up PROFILE=standard`            (dừng ở bước 3)
+--- BƯỚC 5 (healthcheck edge) — KHÔNG CHẠY ---                                    (dừng ở bước 3)
+--- BƯỚC 6 (test-stack-e2e) — KHÔNG CHẠY --- `make test-stack-e2e PROFILE=standard` (dừng ở bước 3)
+--- BƯỚC 7 (lab-down) — KHÔNG CHẠY ---    `make lab-down PROFILE=standard`        (dừng ở bước 3)
+
+--- LỆNH CHẨN ĐOÁN (chỉ đọc, chạy SAU khi bước 3 hỏng) ---
+04-diag-versions   12:08:30Z → 12:08:31Z  EXIT 0
+  $ sudo -n docker --version; sudo -n docker compose version; node -v; pnpm -v; uv --version; uname -m; nproc
+05-diag-python-headers   12:08:31Z → 12:08:31Z  EXIT 1
+  $ ls -l /usr/include/python3.12/Python.h;
+    + python3 -c "import sysconfig;print(sysconfig.get_paths()[chr(39)+chr(39)])" 2>/dev/null
+    + || python3 -c "import sysconfig;print(sysconfig.get_paths()[\"include\"])";
+    + dpkg -l | grep -c python3-dev
+  Đầu ra: "ls: cannot access '/usr/include/python3.12/Python.h': No such file or directory"
+          "/usr/include/python3.12"
+          "0"
+06-diag-lock-wheels   12:08:30Z → 12:08:30Z  EXIT 0
+  $ grep -n "cysignals" pyproject.toml; echo "--- wheels 1.12.6 trong uv.lock ---";
+    + sed -n "421,449p" uv.lock | grep -o "cysignals-1.12.6-[^\"]*\.whl" | sort;
+    + echo "--- so wheel aarch64 cho 1.12.6 ---"; sed -n "421,449p" uv.lock | grep -c "1.12.6.*aarch64" || true
+  Đầu ra: pyproject.toml dòng 8: "cysignals>=1.12.6,"; 20 tên wheel 1.12.6; "0" (không wheel aarch64 nào).
+07-diag-pypi   12:08:30Z → 12:08:30Z  EXIT 0
+  $ curl -sS --max-time 30 https://pypi.org/pypi/cysignals/1.12.6/json | python3 -c "import json,sys;
+    + d=json.load(sys.stdin); fs=d[\"urls\"]; print(\"files:\", len(fs)); [print(\" \", f[\"filename\"])
+    + for f in fs if f[\"packagetype\"]==\"bdist_wheel\"]; print(\"aarch64 wheels:\",
+    + sum(1 for f in fs if \"aarch64\" in f[\"filename\"]))"
+  Đầu ra: "files: 21"; "aarch64 wheels: 0" (20 wheel đều là macOS arm64 / x86_64 / Windows).
+08-diag-containers   12:08:34Z → 12:08:34Z  EXIT 0
+  $ sudo -n docker ps -a --format "{{.Names}}|{{.Status}}|{{.Label \"com.docker.compose.project\"}}";
+    + echo "--- running ---"; sudo -n docker ps --format "{{.Names}}|{{.Label \"com.docker.compose.project\"}}"
+  Đầu ra (đang chạy): ecclab-db-1|ecclab; sharing-tool-v2-sharing-web-1|sharing-tool-v2;
+  sharing-tool-v2-db-backup-1|sharing-tool-v2; sharing-tool-v2-db-1|sharing-tool-v2.
+09-diag-uvcache   12:09:00Z → 12:09:00Z  EXIT 0
+  $ ls /home/ubuntu/.cache/uv/wheels-v8/pypi/cysignals 2>&1; echo "--- archive ---";
+    + ls -d /home/ubuntu/.cache/uv/archive-v0/*/cysignals-*.dist-info 2>&1
+  Đầu ra: "1.12.5-fb72352ea2004da4" (kèm .http/.lock/.msgpack), "1.12.6-cp312-cp312-macosx_11_0_arm64.msgpack",
+  "1.13.1-cp313-cp313-macosx_10_13_x86_64.msgpack", và "/home/ubuntu/.cache/uv/archive-v0/uBZdkrfzNGmsXuAY/
+  cysignals-1.12.5.dist-info".
+10-diag-pypi-1125   12:09:00Z → 12:09:00Z  EXIT 0
+  $ curl -sS --max-time 30 https://pypi.org/pypi/cysignals/1.12.5/json | python3 -c "import json,sys;
+    + d=json.load(sys.stdin); fs=d[\"urls\"]; print(\"files:\", len(fs)); print(\"aarch64 wheels:\",
+    + sum(1 for f in fs if \"aarch64\" in f[\"filename\"])); [print(\" \", f[\"filename\"])
+    + for f in fs if \"aarch64\" in f[\"filename\"]]"
+  Đầu ra: "files: 41"; "aarch64 wheels: 10" (có cysignals-1.12.5-cp312-cp312-manylinux2014_aarch64…whl).
+11-diag-host-state   12:09:22Z → 12:09:22Z  EXIT 0
+  $ echo "so ket noi dang lang nghe tren cong 8443:"; ss -ltnp 2>/dev/null | grep -c ":8443" || true;
+    + echo "--- volume ecclab tren host ---"; sudo -n docker volume ls --format "{{.Name}}" | grep -i ecclab || true;
+    + echo "--- network ecclab tren host ---"; sudo -n docker network ls --format "{{.Name}}" | grep -i ecclab || true
+  Đầu ra: "0" (cổng 8443 đang trống); volume: ecclab-standard_deployments, ecclab-standard_ecclab-db,
+  ecclab_ecclab-db; network: ecclab_app.
+
+====================================================================================
+4. TRÍCH ĐOẠN ĐẦU RA THEN CHỐT
+====================================================================================
+4.1. Đuôi bước 3 (trích từ logs/03-clean-rebuild.out; mỗi dòng có tiền tố "    | "; thụt đầu dòng
+     gốc của đầu ra đã bị bỏ, và dòng lỗi meson dài hơn 118 cột được xuống dòng):
+    | == removing generated artifacts (ignored only) ==
+    | == reinstall ==
+    | Scope: all 5 workspace projects
+    | ✓ Lockfile passes supply-chain policies (verified 2d ago)
+    | Lockfile is up to date, resolution step is skipped
+    | Packages: +621
+    | Progress: resolved 621, reused 614, downloaded 0, added 621, done
+    | devDependencies:
+    | + typescript 5.9.3
+    | + vitest 3.2.7
+    | Done in 10.2s using pnpm v11.10.0
+    | Using CPython 3.12.3 interpreter at: /usr/bin/python3.12
+    | Creating virtual environment at: .venv
+    | Resolved 52 packages in 3ms
+    | Building ecclab @ file:///tmp/opencode/w14/a2/clone
+    | Building cysignals==1.12.6
+    | Built ecclab @ file:///tmp/opencode/w14/a2/clone
+    | error: Failed to build `cysignals==1.12.6`
+    | cause: The build backend returned an error
+    | cause: Call to `mesonpy.build_wheel` failed (exit status: 1)
+    | ../meson.build:1:0: ERROR: Cython requires python3 dependency for link testing,
+    | but it could not be found
+    | hint: `cysignals` (v1.12.6) was included because `ecclab` (v0.1.0) depends on `cysignals`
+    | hint: Build failures usually indicate a problem with the package or the build environment
+
+4.2. Đuôi `make test` — KHÔNG CÓ. Script dừng ở `uv sync`, không bao giờ in "== full test suite ==",
+    nên không có số liệu pytest / forge / vitest nào để ghi. Không suy diễn.
+
+4.3. Dòng `STACK E2E OK` — KHÔNG CÓ. Bước 6 không được chạy.
+
+4.4. Mã trạng thái healthcheck — KHÔNG ĐO ĐƯỢC (stack chưa dựng).
+    Endpoint thật đã tìm được trong mã nguồn: `https://127.0.0.1:8443/api/health/live`
+    (scripts/ops/lab-switch.sh, dòng: curl -fsk "https://127.0.0.1:${EDGE_PORT:-8443}/api/health/live"),
+    khác với gợi ý "/healthz" trong đề bài; trong stack.yml, healthcheck của api là
+    node fetch('http://127.0.0.1:8080/health/live'). Cổng host 8443 hiện trống (đếm được 0 kết nối).
+
+4.5. Số dịch vụ compose đang chạy — KHÔNG ĐO ĐƯỢC cho stack của drill (ecclab-standard chưa dựng).
+    Số container ĐANG CHẠY trên host lúc kết thúc: 4, tất cả đều có sẵn từ trước và không bị tôi đụng tới:
+    ecclab-db-1 (compose project "ecclab"), sharing-tool-v2-sharing-web-1, sharing-tool-v2-db-backup-1,
+    sharing-tool-v2-db-1 (compose project "sharing-tool-v2").
+
+====================================================================================
+5. NGUYÊN NHÂN GỐC (có bằng chứng đo được)
+====================================================================================
+`uv sync` phải dựng cysignals 1.12.6 TỪ MÃ NGUỒN trên máy này, và việc dựng đó thất bại vì host
+thiếu header phát triển của Python:
+  a) pyproject.toml (dòng 8) yêu cầu "cysignals>=1.12.6"; uv.lock khoá cysignals 1.12.6 cho
+     python_full_version < '3.13' (trình thông dịch đang dùng là CPython 3.12.3).
+  b) PyPI có 21 tệp cho 1.12.6, trong đó 20 wheel — và KHÔNG có wheel aarch64 nào
+     (đếm thật: "aarch64 wheels: 0"); uv.lock cũng chứa 0 wheel aarch64 cho 1.12.6.
+     => trên linux/aarch64 + cp312, uv buộc phải dựng từ sdist (đúng như dòng "Building cysignals==1.12.6").
+  c) Bản dựng meson/Cython cần python3 dependency cho link testing; host KHÔNG có
+     /usr/include/python3.12/Python.h (ls báo "No such file or directory") và
+     `dpkg -l | grep -c python3-dev` in "0". Đó chính là thông báo
+     "ERROR: Cython requires python3 dependency for link testing, but it could not be found".
+  d) Đối chiếu: bản 1.12.5 có 10 wheel aarch64 trên PyPI, và cache của uv trên máy này đang giữ
+     cysignals-1.12.5.dist-info cùng một bản ghi wheel 1.12.5 — suy luận: trước đây máy này từng
+     cài được cysignals 1.12.5 mà không cần dựng mã nguồn.
+     Suy luận (KHÔNG đo được): việc nâng ràng buộc lên >=1.12.6 đã biến một bước cài đặt từng chạy
+     được trên aarch64 thành bước bắt buộc dựng mã nguồn, nên phụ thuộc vào toolchain của host.
+  e) Trên x86_64, 1.12.6 có wheel manylinux x86_64 — nên lỗi này mang tính đặc thù của
+     (linux/aarch64 + CPython 3.12 + host không có python3-dev), không phải lỗi ở mọi máy.
+Lưu ý: `make test` chạy trong container và KHÔNG cần .venv của host; `uv sync` là bước phía host
+của clean-rebuild.sh. Vì vậy lỗi này chặn script clean-rebuild ở đây, nhưng tôi KHÔNG suy ra được
+điều gì về `make test` (nó chưa hề chạy).
+
+====================================================================================
+6. NHỮNG GÌ KHÔNG ĐO ĐƯỢC
+====================================================================================
+- Toàn bộ bước 4–8: `make lab-up PROFILE=standard`, healthcheck edge, `make test-stack-e2e PROFILE=standard`,
+  `make lab-down PROFILE=standard`. Không có số liệu nào về stack, E2E hay số dịch vụ compose.
+- `make test` (test-py-c + test-sol-c + test-ts-c): chưa chạy, không có kết quả.
+- Việc `uv sync` có hỏng y hệt trong worktree gốc hay không: KHÔNG kiểm được, vì tôi không được
+  ghi vào /home/ubuntu/learning/ecc-ra-w14. (Worktree gốc hiện không có thư mục .venv.)
+- Ảnh hưởng của 16 tệp docs chưa commit lên bất kỳ bước nào: không đo được, vì drill dừng trước
+  bước cần tới chúng; bản clone không có chúng (đúng thiết kế).
+- Submodule contracts/lib/* chưa được khởi tạo trong clone: bước `sol-libs` chưa chạy tới.
+- Hai volume có sẵn từ lần chạy trước (ecclab-standard_deployments, ecclab-standard_ecclab-db) sẽ được
+  TÁI SỬ DỤNG nếu sau này chạy `make lab-up PROFILE=standard`; tôi không xoá chúng (không phải của tôi).
+  Nghĩa là một lần chạy tiếp theo sẽ không "sạch" hoàn toàn về mặt dữ liệu Postgres/deployments.
+
+====================================================================================
+7. TRẠNG THÁI DỌN DẸP / AN TOÀN
+====================================================================================
+- Không container nào do tôi khởi động => không cần dọn gì. `docker ps -a` cuối cùng chỉ gồm các
+  container có sẵn (ecclab-db-1, 3 container sharing-tool-v2, 4 container đã thoát từ 4 ngày trước).
+- ecclab-db-1 (compose project "ecclab", 127.0.0.1:55432) và mọi container sharing-tool-v2-* vẫn chạy,
+  không bị dừng/xoá/đổi tên. Lưu ý: khoá bảo vệ của clean-rebuild.sh chỉ so khớp '^ecclab-' (có gạch
+  ngang), nên project "ecclab" của ecclab-db-1 KHÔNG kích hoạt khoá — script đã qua được khoá đó.
+- Trong clone: node_modules/ đã được cài lại (pnpm 11.10.0, 621 gói), .venv/ được tạo nhưng chưa hoàn
+  tất (dừng giữa chừng ở cysignals), deploy/certs/ có edge.crt + edge.key. Không tệp nào được theo dõi
+  trong clone bị sửa (git status vẫn sạch trước bước 3; bước 3 chỉ xoá node_modules/runtime/.venv).
+
+====================================================================================
+8. KẾT LUẬN TRUNG THỰC
+====================================================================================
+KHÔNG ĐẠT — bản clone sạch của commit e938690 KHÔNG tái tạo được trên máy này.
+Bước hỏng: bước 3, `bash scripts/ops/clean-rebuild.sh`, mã thoát 1, tại lệnh con `uv sync`.
+Vì sao: cysignals 1.12.6 không có wheel aarch64 nên phải dựng từ mã nguồn, và host thiếu
+python3-dev (không có /usr/include/python3.12/Python.h) nên meson/Cython báo lỗi link testing.
+Hệ quả đo được: pnpm install --frozen-lockfile ĐẠT (621 gói, 10.2 giây, pnpm v11.10.0);
+`make test` chưa chạy; các bước 4–8 chưa chạy.
+Tôi KHÔNG sửa mã nguồn, KHÔNG cài thêm gói hệ thống, KHÔNG "sửa cho qua" — chỉ ghi lỗi và dừng.
+Đề xuất (chưa thực hiện, cần bạn quyết định): hoặc bổ sung python3-dev cho host aarch64 rồi chạy lại
+từ bước 3, hoặc hạ/nới ràng buộc cysignals trong pyproject.toml + uv.lock về bản có wheel aarch64,
+hoặc tách `uv sync` khỏi clean-rebuild.sh vì `make test` vốn không cần .venv của host.

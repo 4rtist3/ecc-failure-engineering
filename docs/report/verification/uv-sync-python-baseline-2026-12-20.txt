@@ -1,0 +1,92 @@
+Log đo tiền đề `uv sync` trên nhánh `main` — đợt rà soát độc lập thứ mười bốn, 20/12/2026
+========================================================================================
+
+Mục đích: lần khoan clean-rebuild thứ hai trong ngày chỉ chạy được sau khi host có một bản CPython 3.12 do uv
+quản lý (xem docs/report/verification/clean-rebuild-drill-w14-2026-12-20.txt). Log này đo chính tiền đề ấy trên
+nhánh `main` — KHÔNG phải trên nhánh của đợt mười bốn — để tách hai câu hỏi: (1) tiền đề là thuộc tính của host
+hay là hồi quy do đợt mười bốn mang lại, và (2) biến môi trường `UV_PYTHON_PREFERENCE=only-managed` còn cần thiết
+hay không sau khi bản CPython do uv quản lý đã được cài.
+
+Máy: fatu, aarch64, 4 nhân, 23 GB RAM; uid:gid 1001:1001; uv 0.13.13 (aarch64-unknown-linux-gnu). Mọi mốc thời
+gian là UTC.
+Cây đo: bản clone sạch của /home/ubuntu/learning/ecc-failure-engineering tại /tmp/opencode/w14/a2-main/clone,
+nhánh `main`, HEAD 61bb18ae2eb324b88cd77fef04bc2dde47943ad8 — chính là commit `main` mà nhánh
+`polish-2026-12-18` tách ra. `git status --porcelain` trong clone rỗng trước và sau cả ba lần đo; không tệp nào
+được theo dõi bị sửa. Tệp `.python-version` của repo ghi `3.12`; `pyproject.toml` ghi `requires-python = ">=3.12"`.
+
+Ba lần đo, cùng một lệnh `uv sync` (không tham số), trong cùng một clone, khác nhau ở bản CPython có sẵn trên
+host và ở biến môi trường. Lần nào cũng xoá `.venv` trước khi chạy. Đầu ra thô đầy đủ nằm ở
+/tmp/opencode/w14/a2-main/uv-sync-main.log, uv-sync-managed.log và uv-sync-default-after-install.log; dưới đây
+trích NGUYÊN VĂN những dòng quyết định, mỗi dòng trích là một dòng của tệp thô (các dòng lệnh dựng dài của meson
+bị lược bằng một dòng chỉ chứa "…"). Dòng nào dài quá 118 cột — kể cả dòng lệnh — được xuống dòng: phần tiếp
+theo mở đầu bằng "  + ", và nối hai dòng ấy bằng MỘT khoảng trắng sẽ ra đúng dòng nguyên bản.
+
+--- Lần đo 1 — 13:06Z — chưa có bản CPython do uv quản lý, không đặt biến môi trường ---
+$ rm -rf .venv && { uv sync; echo "UV_SYNC_EXIT=$?"; } > uv-sync-main.log 2>&1
+  | Using CPython 3.12.3 interpreter at: /usr/bin/python3.12
+  | Creating virtual environment at: .venv
+  | Resolved 52 packages in 3ms
+  |    Building cysignals==1.12.6
+  |    Building ecclab @ file:///tmp/opencode/w14/a2-main/clone
+  |       Built ecclab @ file:///tmp/opencode/w14/a2-main/clone
+  | error: Failed to build `cysignals==1.12.6`
+  |   cause: The build backend returned an error
+  |   cause: Call to `mesonpy.build_wheel` failed (exit status: 1)
+  | …
+  |          ../meson.build:1:0: ERROR: Cython requires python3 dependency for link testing,
+  + but it could not be found
+  | …
+  | hint: `cysignals` (v1.12.6) was included because `ecclab` (v0.1.0) depends on `cysignals`
+  | hint: Build failures usually indicate a problem with the package or the build environment
+  | UV_SYNC_EXIT=1
+
+--- Lần đo 2 — 13:12Z — đã `uv python install 3.12`, đặt `UV_PYTHON_PREFERENCE=only-managed` ---
+$ rm -rf .venv && { uv sync; echo "UV_SYNC_EXIT=$?"; } > uv-sync-managed.log 2>&1
+  | Using CPython 3.12.16
+  | Creating virtual environment at: .venv
+  | Resolved 52 packages in 1ms
+  |    Building cysignals==1.12.6
+  |       Built cysignals==1.12.6
+  | Prepared 1 package in 14.52s
+  | Installed 50 packages in 79ms
+  |  + cysignals==1.12.6
+  |  + fpylll==0.6.4
+  | …
+  | UV_SYNC_EXIT=0
+
+--- Lần đo 3 — 14:15Z — bản CPython do uv quản lý đã có, GỠ biến môi trường ---
+$ rm -rf .venv && { env -u UV_PYTHON_PREFERENCE uv sync; echo "UV_SYNC_EXIT=$?"; }
+  + > uv-sync-default-after-install.log 2>&1
+  | Using CPython 3.12.16
+  | Creating virtual environment at: .venv
+  | Resolved 52 packages in 2ms
+  | Installed 50 packages in 49ms
+  |  + cysignals==1.12.6
+  |  + fpylll==0.6.4
+  | …
+  | UV_SYNC_EXIT=0
+
+Kết luận đo được:
+
+1. Trên nhánh `main` — tức là không có thay đổi nào của đợt mười bốn — `uv sync` hỏng khi uv chọn bản CPython
+   3.12.3 của hệ thống: `cysignals==1.12.6` không có bánh xe aarch64 nên phải dựng từ mã nguồn, và host thiếu
+   `/usr/include/python3.12/Python.h` (lần khoan đầu trong ngày đo đúng điều này bằng
+   `ls -l /usr/include/python3.12/Python.h` → "No such file or directory", xem
+   docs/report/verification/clean-rebuild-drill-failed-2026-12-20.txt). Tiền đề vì vậy là thuộc tính của host,
+   không phải hồi quy của đợt mười bốn.
+2. Sau `uv python install 3.12` (chạy giữa 13:06Z và 13:12Z), `uv sync` thành công: uv dùng CPython 3.12.16 do
+   nó quản lý và dựng được `cysignals==1.12.6` từ mã nguồn (14,52 giây). Đây là lần dựng từ mã nguồn duy nhất
+   trong log này.
+3. Biến `UV_PYTHON_PREFERENCE=only-managed` KHÔNG còn cần thiết sau khi bản CPython do uv quản lý đã có: với biến
+   ấy bị gỡ (`env -u UV_PYTHON_PREFERENCE`), uv vẫn in "Using CPython 3.12.16" và `uv sync` thoát 0. Lưu ý trung
+   thực: lần đo 3 dùng bánh xe đã dựng ở lần đo 2 (không dựng lại cysignals từ mã nguồn), nên nó chứng minh việc
+   CHỌN trình thông dịch, không phải một lần dựng mới từ đầu.
+
+Những gì log này KHÔNG nói:
+
+- Không đo `uv sync` trên nhánh `wave14-2026-12-20`; việc ấy thuộc log khoan
+  docs/report/verification/clean-rebuild-drill-w14-2026-12-20.txt.
+- Không xoá cache của uv, nên không đo một lần dựng `cysignals` hoàn toàn từ đầu với bản CPython do uv quản lý.
+- Không đo `make test`: `make test` chạy trong các image `ecclab/*` và không dùng `.venv` của host. `uv sync` là
+  bước phía host mà `scripts/ops/clean-rebuild.sh` gọi, nên nó là tiền đề của lần khoan chứ không phải của các
+  bộ kiểm thử.
