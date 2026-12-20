@@ -19,16 +19,11 @@ from lab.corpus.registry import write_registry
 
 _TIER_TO_EVIDENCE = {"real_build": "real_build", "class_synthetic": "class_synthetic", "literature_only": "none"}
 
-#: The one catalog CVE with no reproduction at all: documented from public advisories, never built here.
-#: Module level so the live path and a regeneration of the committed dossier cannot spell it two ways.
-_LITERATURE_ONLY: dict[str, dict] = {
-    "CVE-2019-9155": {"tier": "literature_only",
-                      "reason": "documented from the Revised spec table and public advisories; NVD names no "
-                                "fixed version (affected <=4.2.0) while OSV GHSA-77jf-fjjf-xcww records the "
-                                "fix as 4.3.0, so `fixed` is OSV's value and the two npm releases in between "
-                                "(4.2.1, 4.2.2) stay in the gap (provenance.note); no OpenPGP.js build or "
-                                "oracle was run in this lab"},
-}
+#: Catalog CVEs documented from public advisories with no reproduction at all. Empty since wave 14:
+#: CVE-2019-9155 now has a real OpenPGP.js build and a measured residue oracle
+#: (`lab/cve/reproductions/openpgp_js.py`). Module level, and still merged over a captured file, so a
+#: future documented-only CVE cannot be rewritten by a stale capture.
+_LITERATURE_ONLY: dict[str, dict] = {}
 
 
 _NOTE_SKIP = {"tier", "ok", "partial", "error", "component", "version", "raw_logs", "evidence_path"}
@@ -144,7 +139,7 @@ def _with_logs(attempt: dict, root: Path) -> dict:
 
 def _live_attempts(root: Path) -> dict[str, dict]:
     from lab.cve.reproductions import (
-        bouncy_castle, go_jose, node_forge, openssl_timing, pyca_cryptography, putty_p521,
+        bouncy_castle, go_jose, node_forge, openpgp_js, openssl_timing, pyca_cryptography, putty_p521,
     )
     rt = root / "runtime" / "cve"
     ev = root / "evidence" / "cve"
@@ -157,6 +152,7 @@ def _live_attempts(root: Path) -> dict[str, dict]:
         "CVE-2016-9121": _with_logs(go_jose.attempt(rt / "go_jose", raw_log_dir=raw("CVE-2016-9121")), root),
         "CVE-2015-7940": _with_logs(bouncy_castle.attempt(rt / "bouncy_castle", raw_log_dir=raw("CVE-2015-7940")), root),
         "CVE-2026-26007": _with_logs(pyca_cryptography.attempt(rt / "pyca", raw_log_dir=raw("CVE-2026-26007")), root),
+        "CVE-2019-9155": _with_logs(openpgp_js.attempt(rt / "openpgp_js", raw_log_dir=raw("CVE-2019-9155")), root),
         "CVE-2024-31497": putty_p521.attempt(),
         "CVE-2024-13176": openssl_timing.attempt(),
         **_LITERATURE_ONLY,
@@ -188,8 +184,10 @@ def run(live: bool, out: Path, root: Path | None = None, attempts: dict[str, dic
     d7.mkdir(parents=True, exist_ok=True)
     if attempts is not None:
         source = "captured"
-        # The one CVE with no reproduction is documented in THIS module, so a captured file carrying an
-        # older wording of it can never rewrite the committed reason: the module constant wins.
+        # A CVE documented only from advisories would be pinned HERE, so a captured file carrying an older
+        # wording of it could never rewrite the committed reason: the module constant wins. The map has been
+        # empty since wave 14 — CVE-2019-9155 has a real OpenPGP.js build and a measured residue oracle — so
+        # today this merge adds nothing and every catalog CVE must come from the capture.
         attempts = {**{cve: _with_logs(dict(a), root) for cve, a in attempts.items()}, **_LITERATURE_ONLY}
     elif live:
         source = "live"

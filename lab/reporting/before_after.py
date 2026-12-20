@@ -80,6 +80,20 @@ def _measured(cve: str, d: dict, att: dict) -> tuple[str, str, str]:
               if cf.get("s_plus_l_accepts") is False else "n/a")
         return vuln, fx, ""
 
+    if cve == "CVE-2019-9155":
+        # the OpenPGP.js residue oracle: the vulnerable build answers "did it decrypt?" with d mod r,
+        # the patched build refuses the forged point itself — so the whole row is read from `summary`
+        s, fs = o.get("summary") or {}, cf.get("summary") or {}
+        orders = ",".join(str(x) for x in (s.get("orders") or [])) or "?"
+        vuln = (f"{built}: nhận điểm off-curve bậc {orders}, lộ `d mod r` cho từng bậc"
+                if s.get("all_matched") else "n/a")
+        refusal = (((cf.get("oracles") or [{}])[0].get("keyFromPublic") or {}).get("error")) or "?"
+        fx = (f"{fixed}: từ chối mọi điểm off-curve (`{refusal}`)"
+              if fs.get("off_curve_points_accepted") == 0 else "n/a")
+        note = (f"`{tier}`: đo được oracle residue (tích bậc {s.get('modulus_product', '?')}), "
+                f"KHÔNG khôi phục trọn khóa")
+        return vuln, fx, note
+
     # Unknown CVE: show the artifact verbatim instead of guessing a wording.
     vuln = f"{built}: {json.dumps(o, ensure_ascii=False, sort_keys=True)}" if o else "n/a"
     fx = f"{fixed}: {json.dumps(cf, ensure_ascii=False, sort_keys=True)}" if cf else "n/a"

@@ -35,18 +35,19 @@ các marker `PENDING` còn lại chỉ đánh dấu những con số **chưa đo
 > `lab-runner`; `make verify-images` đối chiếu digest đó với container **đang chạy** (ảnh build lại sau lần `lab-up`
 > gần nhất sẽ báo `DRIFT` thay vì âm thầm ghi manifest cho một image khác).
 
-**Độ dài báo cáo (đo 20/12/2026):** `report.md` có **42 869 từ** (phần đầu đề 129 từ; thân chính chương 1–9: 36 851
-từ; phụ lục chương 10: 5 889 từ), 363 dòng bảng và 10 hình. Số trang **phụ thuộc định dạng nộp**, nên báo cáo không tự
-nhận một con số trang; số trang PDF **đo được** bằng `scripts/docs/export_report.py` là 87 trang ở định dạng mặc định
-của bộ xuất, 71 trang khi chỉ bảng từ 7 cột trở lên sang trang ngang, 103 trang ở thân bài 11 pt/lề 2 cm, và 54 trang
-ở định dạng dày đặc (thân bài 9 pt, lề 1,5 cm, không bảng nào sang trang ngang, ≈ 794 từ/trang) — tức chỉ định dạng
+**Độ dài báo cáo (đo 20/12/2026):** `report.md` có **44 566 từ** (phần đầu đề 129 từ; thân chính chương 1–9: 38 258
+từ; phụ lục chương 10: 6 179 từ), 364 dòng bảng và 10 hình. Số trang **phụ thuộc định dạng nộp**, nên báo cáo không tự
+nhận một con số trang; số trang PDF **đo được** bằng `scripts/docs/export_report.py` là 89 trang ở định dạng mặc định
+của bộ xuất, 73 trang khi chỉ bảng từ 7 cột trở lên sang trang ngang, 106 trang ở thân bài 11 pt/lề 2 cm, và 56 trang
+ở định dạng dày đặc (thân bài 9 pt, lề 1,5 cm, không bảng nào sang trang ngang, ≈ 796 từ/trang) — tức chỉ định dạng
 dày đặc nằm trong dải 40–60 trang của đề bài, còn định dạng mặc định, biến thể `--wide-cols 7`, biến thể thân bài 11
 pt/lề 2 cm thì vượt cận trên. Lệnh nguyên văn, số trang riêng của thân bài và của phụ lục, và những gì phép đo không
-cho biết nằm ở `docs/report/verification/report-export-2026-12-20.txt`. Ngưỡng của dải 40–60 trang ứng với đúng số từ
-này: mật độ trang phải nằm trong khoảng **715–1071 từ/trang** (42 869/60 = 714,48 và 42 869/40 = 1071,72); ở định dạng
-luận văn 13pt/giãn dòng 1,5 (≈ 330 từ/trang) báo cáo dài **≈ 130 trang** — khi đó phải cắt bớt hoặc tách bảng bằng
-chứng ra phụ lục riêng. Cách đếm: `len(md.split())` cho tổng số từ, cắt tại tiêu đề `## 10. Phụ lục: bằng chứng` cho
-phần phụ lục, và đếm mọi dòng bắt đầu bằng `|` cho số dòng bảng (kể cả dòng tiêu đề và dòng phân cách).
+cho biết nằm ở `docs/report/verification/report-export-w14-2026-12-20.txt`; hai lần đo trước đó, trên những cây cũ
+hơn, nằm ở `docs/report/verification/report-export-2026-12-20.txt`. Ngưỡng của dải 40–60 trang ứng với đúng số từ này:
+mật độ trang phải nằm trong khoảng **743–1114 từ/trang** (44 566/60 = 742,77 và 44 566/40 = 1114,15); ở định dạng luận
+văn 13pt/giãn dòng 1,5 (≈ 330 từ/trang) báo cáo dài **≈ 135 trang** — khi đó phải cắt bớt hoặc tách bảng bằng chứng ra
+phụ lục riêng. Cách đếm: `len(md.split())` cho tổng số từ, cắt tại tiêu đề `## 10. Phụ lục: bằng chứng` cho phần phụ
+lục, và đếm mọi dòng bắt đầu bằng `|` cho số dòng bảng (kể cả dòng tiêu đề và dòng phân cách).
 
 ## Vòng lặp đề bài (mục tiêu gốc)
 - Xem lỗi đang bật ở đâu: `cat deploy/profiles/D_missing_validation.yaml` (một file parameter cho mỗi profile; sáu profile: standard, fixed, D_missing_validation, E_nonce_bias, F_vulnerable_build, G_weak_policy).
@@ -87,7 +88,8 @@ phần phụ lục, và đếm mọi dòng bắt đầu bằng `|` cho số dòn
   cycle TRACK=D|E|F|G` → 4/4 `fixed_verified` (bốn run lúc 03:31 ngày 19/12 trên commit `2b6c806` — lần đo m7 không chạy
   lại `make cycle`); `make verify-images` trên stack `ecclab-standard` đang chạy (9 container: 8 đang chạy + `deployer`
   one-shot `Exited (0)`) → `image provenance OK`. Bằng chứng `runs/` (manifest, `cycle.json`, log phiên) chỉ nằm trên
-  host đo và bị `.gitignore`; bản biên tập đã commit là `evidence/` (**46 mục** trong `evidence/index.json`), còn repo
+  host đo và bị `.gitignore`; bản biên tập đã commit là `evidence/` (**48 mục** trong `evidence/index.json`: 46 của
+  lần trích xuất + 2 stdout thô OpenPGP.js lập chỉ mục tăng dần), còn repo
   chứa artifact công khai (corpus, dossier, figure, báo cáo sinh lại được). Ảnh chụp cũ `434/15 fail`, `86/86`,
   `139/139`, `357/48/97/96` và khối 18/12/2026 (fast `542/1`, forge `49·47`, DApp `147·29`, backend `89·11` + `180·25`,
   evidence 36 tệp) đã lỗi thời — xem `docs/experiments/acceptance.md` để biết gate nào chỉ code-complete.
@@ -110,9 +112,10 @@ phần phụ lục, và đếm mọi dòng bắt đầu bằng `|` cho số dòn
   (`secret-scan-coincidence-2026-12-19.txt`), đo lại chi phí dò cache P-256 (`p256-cache-search-2026-12-19.txt`), đối
   chiếu lại bảy hồ sơ CVE với NVD/OSV (`cve-reference-check-2026-12-19.txt`) và chu kỳ CPU của corpus D2
   (`d2-cpu-cycles-2026-12-18.txt`); đối chiếu tên tài liệu tham khảo với DBLP/IACR
-  (`dblp-iacr-reference-check-2026-12-20.txt`), đo số trang PDF của `report.md`
-  (`report-export-2026-12-20.txt`) và đối chiếu solver Track E bằng công cụ ngoài
-  (`external-crosscheck-2026-12-20.txt`).
+  (`dblp-iacr-reference-check-2026-12-20.txt`), đối chiếu mốc ~60 chữ ký của PuTTY và mệnh đề "dưới 1 bit"
+  của LadderLeak (`putty-ladderleak-reference-check-2026-12-20.txt`), đo số trang PDF của `report.md`
+  (`report-export-2026-12-20.txt`, và lần đo lại của đợt mười bốn `report-export-w14-2026-12-20.txt`) và đối chiếu
+  solver Track E bằng công cụ ngoài (`external-crosscheck-2026-12-20.txt`).
 - Kịch bản demo theo profile (6 profile, control tắt, bằng chứng, giới hạn) ở `docs/demo/demo-15-20.md`.
 
 ## Hạ tầng bàn giao

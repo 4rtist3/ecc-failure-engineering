@@ -152,6 +152,17 @@ CORRECTIONS = """Đính chính (đợt rà soát độc lập thứ chín, 19/12
      d. `provenance.note` của cả bảy hồ sơ giờ nêu đủ mọi mã CWE mà bản ghi NVD liệt kê, loại của từng nhóm
         điểm yếu và nguồn gán; ba hồ sơ trước đó không có note (CVE-2024-31497, CVE-2024-13176,
         CVE-2026-33895) đã có.
+
+Đính chính (đợt rà soát độc lập thứ mười bốn, 20/12/2026) — tệp này được sinh lại từ chính các phản hồi thô đã
+commit, vì hồ sơ CVE-2019-9155 đổi trạng thái:
+  6. a. Hồ sơ `CVE-2019-9155` chuyển từ `literature_only` sang `partially_reproduced` sau khi đợt mười bốn dựng
+        thật OpenPGP.js 4.2.0 và 4.3.0 và đo được oracle residue (`lab/cve/reproductions/openpgp_js.py`); dòng
+        `dossier: status` của khối CVE ấy vì thế đổi theo hồ sơ. Bảy `sha256 phản hồi`, bảy `sha256 chuẩn hoá`,
+        bốn băm của OSV/npm/CERT/GHSA và mọi ranh giới phiên bản đọc từ phản hồi thô không đổi.
+     b. Câu "hồ sơ ở trạng thái `literature_only` nên không phép đo nào phụ thuộc vào giá trị `fixed` này" ở khối
+        OSV chỉ đúng khi hồ sơ còn là `literature_only`. Nay nó được thay bằng câu đọc phiên bản hai bản dựng từ
+        chính hồ sơ và nói rõ những gì lần đối chiếu này vẫn không kiểm; nếu hồ sơ không còn `attempt`, câu cũ
+        vẫn được in, nên tệp này không thể mô tả sai một phép đo không tồn tại.
 """
 
 NOT_CHECKED = """Những gì lần đối chiếu này **không** kiểm:
@@ -300,6 +311,34 @@ def _numeric_4x(v: str) -> bool:
     return len(parts) == 3 and parts[0] == "4" and all(p.isdigit() for p in parts)
 
 
+def _fixed_dependence(dossier: dict, between: list[str]) -> str:
+    """What still rests on `fixed` — read from the dossier, so the sentence cannot outlive its measurement.
+
+    While the dossier carried no attempt (it was `literature_only`) nothing in the lab consumed `fixed`. Since
+    wave 14 the dossier carries the two OpenPGP.js builds it measured and the fixed leg IS this value, so the
+    sentence names those builds and says what this pass still does not check. The generator refuses to print
+    the measured shape unless the two builds are still the NVD bound and the OSV `fixed` value: a corpus that
+    moved on would stop the build instead of being described wrongly.
+    """
+    attempt = dossier.get("attempt") or {}
+    built_vuln = attempt.get("version")
+    built_fixed = (attempt.get("control_fixed") or {}).get("openpgp_version")
+    if not (built_vuln and built_fixed):
+        return (f"Hồ sơ ở trạng thái `{dossier['status']}` nên không phép đo nào phụ thuộc vào giá trị "
+                f"`fixed` này.")
+    _, cve, _, _ = load("CVE-2019-9155")
+    bound = next((m["versionEndIncluding"] for m in vulnerable_matches(cve)
+                  if any(k in m["criteria"] for k in COMPONENT_KEYS["CVE-2019-9155"])
+                  and "versionEndIncluding" in m), None)
+    if bound != built_vuln or built_fixed != dossier["fixed"]:
+        raise ValueError("the dossier's two builds are no longer the NVD bound and the OSV `fixed` value")
+    return (f"Hồ sơ ở trạng thái `{dossier['status']}`: phép đo OpenPGP.js dựng bản {built_vuln} (cận "
+            f"`versionEndIncluding {bound}` của NVD) và bản {built_fixed} — chính giá trị `fixed` này — nên "
+            f"`fixed` không còn chỉ là con số để ghi. Lần đối chiếu này vẫn không dựng bản nào: nó không kiểm "
+            f"lại tuyên bố của OSV bằng cách dựng lại, và các bản {', '.join(between)} trong khoảng trống vẫn "
+            f"chưa được đo.")
+
+
 def osv_block() -> str:
     """The extra pass for the one CVE NVD leaves without a fixed version.
 
@@ -338,9 +377,9 @@ def osv_block() -> str:
         sources,
         wrap(f"URL `https://github.com/advisories/{osv['id']}` trong `provenance.sources` không xuất hiện "
              f"nguyên văn trong phản hồi OSV: nó được dẫn xuất từ trường `id` của chính bản ghi ấy."),
-        wrap(f"Báo cáo (mục 6.1.2 và 6.5) ghi cả hai nguồn và khoảng trống giữa chúng thay vì chọn một cách "
-             f"âm thầm; hồ sơ ở trạng thái `{dossier['status']}` nên không phép đo nào phụ thuộc vào giá trị "
-             f"`fixed` này."),
+        wrap("Báo cáo (mục 6.1.2 và 6.5) ghi cả hai nguồn và khoảng trống giữa chúng thay vì chọn một cách "
+             "âm thầm."),
+        wrap(_fixed_dependence(dossier, between)),
     ])
 
 

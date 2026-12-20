@@ -222,3 +222,56 @@ def test_every_reproduction_module_exposes_the_package_contract():
         mod = importlib.import_module(f"{pkg.__name__}.{name}")
         assert callable(getattr(mod, "interpret", None)), f"{name} has no interpret(observed)"
         assert callable(getattr(mod, "attempt", None)), f"{name} has no attempt(...)"
+
+
+from lab.cve.reproductions import openpgp_js
+
+
+# ---- OpenPGP.js (CVE-2019-9155): ECDH decryption accepts an off-curve ephemeral point ----
+def test_openpgp_interpret_vuln():
+    # every probe leaked the run's own residue, and the control decrypted: the oracle is real
+    assert openpgp_js.interpret({"control_legit_point": {"decrypts": True},
+                                 "oracles": [{"matches": True}, {"matches": True}]}) is True
+
+
+def test_openpgp_interpret_needs_the_control_first():
+    # a forged-packet construction that cannot decrypt a legitimate point proves nothing at all
+    assert openpgp_js.interpret({"control_legit_point": {"decrypts": False},
+                                 "oracles": [{"matches": True}]}) is False
+
+
+def test_openpgp_interpret_patched():
+    assert openpgp_js.interpret({"control_legit_point": {"decrypts": True},
+                                 "oracles": [{"matches": False}, {"matches": False}]}) is False
+    # an empty probe list is not a leak either: no order was tried, so nothing may be claimed
+    assert openpgp_js.interpret({"control_legit_point": {"decrypts": True}, "oracles": []}) is False
+    assert openpgp_js.interpret({}) is False
+
+
+def test_openpgp_attempt_blocked_on_runner_error(tmp_path):
+    out = openpgp_js.attempt(tmp_path, runner=_raising_runner)
+    assert out.get("error")
+    assert out.get("ok") is not True
+
+
+def test_openpgp_attempt_can_never_reach_reproduced(tmp_path):
+    """The oracle is measured; the whole key is never recovered — so `ok` always comes with `partial`.
+
+    That pair is the only thing standing between a successful oracle and a dossier that would claim the
+    private key was recovered, so it is pinned on a fake toolchain instead of being read off the commit.
+    """
+    import json
+
+    class _Res:
+        returncode = 0
+        stderr = ""
+        stdout = json.dumps({"control_legit_point": {"decrypts": True},
+                             "oracles": [{"matches": True}],
+                             "summary": {"orders": [3], "all_matched": True}})
+
+    out = openpgp_js.attempt(tmp_path, runner=lambda *a, **k: _Res())
+    assert out["tier"] == "real_build" and out["ok"] is True and out["partial"] is True
+    assert out["raw_logs"] == [], "no raw log directory was given, so nothing may be claimed as evidence"
+    d = make_dossier(_meta_for("CVE-2019-9155"), attempt=out,
+                     evidence={"kind": "real_build", "notes": out["reason"]})
+    assert d["status"] == "partially_reproduced"

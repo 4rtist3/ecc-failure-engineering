@@ -58,4 +58,4 @@ D2 (`ecdlp-benchmarks.json`, 120 dòng dữ liệu): có thêm solver exhaustive
 vì bất khả thi — xem `docs/experiments/corpus.md` §3.
 D8: 9 artifact (4 challenge ctf-style + 5 low-entropy/PRNG, trong đó **hai đối chứng âm tính**: PRNG yếu nhưng đầu
 ra đủ 256 bit, và nonce RFC 6979) — xem `docs/experiments/corpus.md` §1.
-CVE-2019-9155 (bản Revised) đã có dossier (`D7/CVE-2019-9155.json`, trạng thái `literature_only`).
+CVE-2019-9155 (bản Revised) đã có dossier (`D7/CVE-2019-9155.json`, trạng thái `partially_reproduced`): bản dựng OpenPGP.js 4.2.0/4.3.0 và oracle residue, chưa khôi phục trọn khoá — xem mục 6.5 của báo cáo.

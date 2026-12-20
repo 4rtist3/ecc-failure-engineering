@@ -11,6 +11,8 @@ import json
 from collections import defaultdict
 from pathlib import Path
 
+from lab.cve.dossier import STATUS
+
 _RUN_FIELDS = ("run_id", "track", "profile", "status", "outcome", "sample_count", "controls", "created_at",
                "source_type", "curve", "build", "attack_succeeded")
 
@@ -100,14 +102,22 @@ def track_summary(runs: list[dict]) -> dict:
 
 
 def cve_summary(d7_dir: Path) -> dict:
-    """status -> count over the CVE dossiers."""
-    counts: dict[str, int] = defaultdict(int)
+    """status -> count over the CVE dossiers — every canonical status, including one nobody holds (0).
+
+    `lab.cve.run_h.summarize_status` writes `summary.json` with the same total mapping, and the report's §6
+    table is compared against it row by row. A sparse mapping would silently drop the row of a status that
+    has just become empty (CVE-2019-9155 left `literature_only` in wave 14), which reads as "the status does
+    not exist" instead of "nothing holds it any more". A status the dossiers really carry is still counted,
+    so an unexpected value stays visible in the table instead of being skipped.
+    """
+    counts: dict[str, int] = {s: 0 for s in STATUS}
     for p in sorted(d7_dir.glob("CVE-*.json")):
         try:
-            counts[json.loads(p.read_text(encoding="utf-8"))["status"]] += 1
+            status = json.loads(p.read_text(encoding="utf-8"))["status"]
         except (OSError, json.JSONDecodeError, KeyError):
             continue
-    return dict(counts)
+        counts[status] = counts.get(status, 0) + 1
+    return counts
 
 
 def _table(headers: list[str], rows: list[list[str]]) -> str:

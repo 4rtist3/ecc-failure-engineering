@@ -53,6 +53,10 @@ Ngày: 2026-12-02. Nhánh `m3`. Chạy: `make db-up && make test-backend` (75 te
 | E2E | `e2e.test.ts` + `make test-backend-smoke` | PASS |
 
 Chưa thuộc M3: OPS11–OPS15 (giới hạn evidence, restore, readiness/liveness trong Compose) → V03/V04; UI01–UI12 → M4.
+Các mã `OPS11–OPS15` chỉ xuất hiện ở chính dòng này trong toàn repo — không có tệp nào định nghĩa chúng (chúng là nhãn
+của danh sách ca kiểm thử trong tài liệu nguồn chưa từng được commit), nên không dùng làm bằng chứng; phần tương ứng
+trong repo là `lab/ops/backup.py` cùng `scripts/ops/{backup,restore}.sh` (V04) và `healthcheck` của Docker trong
+`deploy/compose/{db,stack}.yml` (V03) — không có test nào trong repo mang tên `OPS11`…`OPS15`.
 
 **Q2 (phần backend): PASS.** Q2 đầy đủ cần DApp (M4).
 
@@ -75,7 +79,14 @@ Ngày: 2026-12-02. Nhánh `m4`. Chạy: `make test-m4` (39 test unit+component v
 | U04 | `envelope.test.ts` (JWE browser ECDH-ES/A256GCM typ ecclab-order+jwe), `order.test.ts` (digest khớp golden vector), `submit.test.ts` | PASS |
 | U07 | `tests/e2e/dapp-swap.ts` — approve→sign→encrypt→relay→**confirmed**, balance recipient tăng đúng amountOut, idempotent, account-change hủy ký; từ clean deployment | PASS |
 
-Lưu ý: UI10 (lab dashboard failed runs) và UI11 (artifact path traversal) thuộc lab dashboard read-only → M9, ngoài phạm vi M4. Component test dùng @testing-library/react + jsdom; logic test chạy môi trường node.
+Lưu ý: UI10 (lab dashboard failed runs) và UI11 (artifact path traversal) thuộc lab dashboard read-only → M9, ngoài phạm vi M4.
+Hai mã `UI10`/`UI11` là nhãn của danh sách ca kiểm thử trong tài liệu nguồn (repo không định nghĩa chúng, chỉ dùng làm
+nhãn tham chiếu trong `lab/reporting/safe_path.py` và `lab/tests/test_portfolio.py`); phần tương ứng trong repo là
+`lab/tests/test_dashboard.py` — `test_dashboard_lists_timed_out_run` cùng `test_dashboard_applies_the_failure_status_class`
+(UI10) và `test_resolve_rejects_{dotdot,absolute,symlink_escape}` (UI11). Cả hai đều chạy trên **fixture tổng hợp**:
+`evidence/run-index.json` có 90 run và **cả 90 đều `completed`**, nên repo không chứa run `failed` hay `timed_out` thật
+nào (xem REQ-27 trong `docs/requirements/requirements-map.md`). Component test dùng @testing-library/react + jsdom; logic
+test chạy môi trường node.
 
 ## Gate Q3 — Corpus & tái lập (M8)
 
@@ -191,17 +202,19 @@ secp256k1 (100%, CI 95%). Corpus D8 ctf-style. Xem `docs/experiments/track-e-plu
 
 Ngày: 2026-12-03. Nhánh `m7`. Chạy: `make test-m7`. **Phần đo CVE thực chưa hoàn thành** vì host Apple M1 không đạt chuẩn (Linux x86_64); phương pháp + controls + hai mức đạt trên synthetic.
 
-> Cập nhật 19/12/2026 (host Linux **aarch64**, không phải M1): bảng dưới dùng số đo của run
-> `runs/track-f/20261219T034715Z`; bổ sung **held-out FP/FN** (mục 1.b) và **âm tính đối chứng P-256 thật**
-> (hàng 8). Chi tiết đầy đủ: `docs/experiments/track-f.md`. Bản đo 18/12/2026 (`runs/track-f/20261218T091340Z`)
-> còn giữ trong `runs/` như một ảnh chụp lịch sử; mọi số dưới đây là của đợt 19/12.
+> Cập nhật 19/12/2026 (host Linux **aarch64**, không phải M1): bảng dưới dùng số đo của run `20261219T034715Z`, bản
+> biên tập **đã commit** ở `evidence/track-f/20261219T034715Z/` (`analysis.json`, `analysis_ct.json`, `holdout.json`,
+> `p256_control.json`, `probe.json`, `fixed_retest.json`, `collection.json`, `collection_ct.json`); bổ sung **held-out
+> FP/FN** (mục 1.b) và **âm tính đối chứng P-256 thật** (hàng 8). Chi tiết đầy đủ: `docs/experiments/track-f.md`. Bản đo
+> 18/12/2026 (`20261218T091340Z`) **không có bản commit** — nó chỉ nằm trong `runs/` bị `.gitignore` trên host đo nên
+> không kiểm lại được từ repo; mọi số dưới đây là của đợt 19/12 và đọc được từ `evidence/`.
 
 ### Nghiệm thu Track F (03 §7 Track F)
 
 | # | Tiêu chí | Bằng chứng | Trạng thái |
 |---|---|---|---|
 | 1 | Metadata host/build/timer/unit + calibration | `environment.py` + `probe.json` của run 19/12: `timer = clock_gettime(CLOCK_MONOTONIC)`, `resolution_ns = 40,0` (đo bằng C), `host_suitable_for_cve_timing=false` | PASS |
-| 2 | Positive/negative controls có nhãn; delay giả không tính target thực | `controls.py`; số đo 19/12/2026 (`runs/track-f/20261219T034715Z`): vuln median 1960/3960 ns (chênh 2000 ns = 50× độ phân giải 40 ns), ct 3960/3960 (chênh 0); nhãn synthetic | PASS |
+| 2 | Positive/negative controls có nhãn; delay giả không tính target thực | `controls.py`; số đo 19/12/2026 (`evidence/track-f/20261219T034715Z/analysis.json` và `analysis_ct.json`): vuln median 1960/3960 ns (chênh 2000 ns = 50× độ phân giải 40 ns), ct 3960/3960 (chênh 0); nhãn synthetic | PASS |
 | 3 | Trace thật trước/sau, cùng điều kiện, xử lý noise | `collect_run.py` interleaved + raw + exclusions; min-estimate | PASS (synthetic) |
 | 4 | Effect size, CI, phân phối, holdout classification | `analysis.py` + `holdout.py`: effect 2,0, CI [2000, 2000], p 1,19e-82; **held-out** (200 train / 200 holdout, tách theo thứ tự thu thập): vuln FP 0,0 / FN 0,0 / accuracy 1,0 (Wilson CI [0,981; 1,0]); ct FP 0,981 / FN 0,010 / accuracy 0,49 (CI [0,422; 0,559]) → **không** đạt ngưỡng 0,9 | PASS |
 | 5 | Translator chỉ tạo constraint khi kiểm chứng; inverse≠MSB | `translator.py` + `threshold.py` (ngưỡng học từ trace **không nhãn**; cổng HNP: vuln `nonce_msb` validated, ct `unverified`) | PASS |
@@ -230,16 +243,16 @@ Ngày: 2026-12-03. Nhánh `m8`. Chạy: `make test-m8` (logic+dossier) và
 | 1 | Bảy CVE có provenance xác minh từ advisory gốc | `lab/cve/catalog.py` (NVD/CERT, go-jose 1.0.4 đính chính, OpenPGP.js CVE-2019-9155) | PASS |
 | 2 | Trạng thái thực ∈ {reproduced, partially, literature_only, blocked}, suy ra chứ không khẳng định | `lab/cve/dossier.py` status guard + test | PASS |
 | 3 | Không overclaim: class_synthetic ≤ partially; build thật partial ≤ partially | guard + `test_no_fake_reproduced` | PASS |
-| 4 | Build thật ở đâu khả thi, log/bằng chứng giữ lại | node-forge/go-jose/Bouncy Castle real_build; `D7/*.json` | PASS |
-| 5 | Phần không đo/không build ghi rõ lý do | OpenSSL: đo detection-level thật (D6) nhưng null + host aarch64 không đủ chuẩn → `blocked`; OpenPGP.js literature_only; PuTTY/pyca class-level | PASS (đánh nhãn trung thực) |
-| 6 | Before/after bản vá | node-forge 1.3.3/1.4.0; go-jose 1.0.3/1.0.4; BC 1.50/1.51 | PASS |
+| 4 | Build thật ở đâu khả thi, log/bằng chứng giữ lại | node-forge/go-jose/Bouncy Castle/OpenPGP.js real_build; `D7/*.json` | PASS |
+| 5 | Phần không đo/không build ghi rõ lý do | OpenSSL: đo detection-level thật (D6) nhưng null + host aarch64 không đủ chuẩn → `blocked`; OpenPGP.js: bản dựng thật 4.2.0/4.3.0 + oracle residue, không khôi phục trọn khoá → `partially_reproduced`; PuTTY/pyca class-level | PASS (đánh nhãn trung thực) |
+| 6 | Before/after bản vá | node-forge 1.3.3/1.4.0; go-jose 1.0.3/1.0.4; BC 1.50/1.51; OpenPGP.js 4.2.0/4.3.0 | PASS |
 
-### Phân bố trạng thái (từ `data/public-corpus/D7/summary.json`, cập nhật 17/12/2026)
+### Phân bố trạng thái (từ `data/public-corpus/D7/summary.json`, cập nhật 20/12/2026)
 | trạng thái | số CVE | CVE |
 |---|---|---|
 | reproduced | 2 | node-forge, Bouncy Castle |
-| partially_reproduced | 3 | go-jose, PuTTY P-521, pyca |
-| literature_only | 1 | OpenPGP.js (CVE-2019-9155) |
+| partially_reproduced | 4 | go-jose, PuTTY P-521, pyca, OpenPGP.js |
+| literature_only | 0 | — (CVE-2019-9155 đã có bản dựng thật từ đợt 14) |
 | blocked | 1 | OpenSSL timing (CVE-2024-13176) — đã đo detection-level null trong D6 |
 
 
@@ -248,10 +261,11 @@ Ngày: 2026-12-03. Nhánh `m8`. Chạy: `make test-m8` (logic+dossier) và
   hiện tại; D6 đã có record detection-level aarch64 (null), dossier để `blocked`.
 - Witness off-subgroup SECT thật cho pyca cần build OpenSSL có SECT + số học GF(2^m) — để ngỏ;
   lớp lỗi đã minh hoạ ở mức class.
-- OpenPGP.js CVE-2019-9155 chưa dựng build/oracle — `literature_only`.
+- ~~OpenPGP.js CVE-2019-9155 chưa dựng build/oracle~~ — **đã đóng 20/12/2026**: bản dựng 4.2.0/4.3.0 + oracle residue,
+  `partially_reproduced` (mục 6.5 của báo cáo); phần còn lại là ghép CRT tới khi tích các bậc đủ lớn.
 
 ### Q5 tổng
-**CONDITIONAL → đạt mức phương pháp + bằng chứng thật nơi khả thi**; phần đo timing chuẩn x86_64 và build OpenPGP.js để host/nguồn lực sau.
+**CONDITIONAL → đạt mức phương pháp + bằng chứng thật nơi khả thi**; phần đo timing chuẩn x86_64 để host/nguồn lực sau.
 
 ## Gate Q6 — Bàn giao (M9)
 
@@ -274,7 +288,7 @@ và video demo là **khung + dữ liệu thật**, tác giả hoàn thiện.
 | V02 | Hiện cả run failed/timed_out; chặn path traversal (UI10/UI11) | `safe_path.resolve_artifact` (từ chối `..`/tuyệt đối/symlink); dashboard liệt kê mọi status | code-complete |
 | V03 | Compose profiles (nay: một bộ service chọn bằng `SWAP_PROFILE`, sáu profile); CI | `deploy/profiles/*.yaml` (sáu profile) + `deploy/compose/{db,stack,edge}.yml`; `.github/workflows/ci.yml` chạy `make test` | code-complete |
 | V04 | Backup/restore, fault drill, clean rebuild | `lab/ops/backup.py` (round-trip SHA-256, restore an toàn traversal); `scripts/ops/*.sh` | code-complete |
-| V05 | Đo trước/sau vá; raw logs; báo cáo 40–60 trang | `before_after.py` (từ dossier); `thesis.py` + `docs/report/prose/*.md` (viết 18/12/2026, cập nhật 19/12 và 20/12/2026) | **partial** — văn xuôi mười chương đã viết, báo cáo sinh lại từ artifact; độ dài đo được **42 869 từ** và **số trang PDF thật** bằng `scripts/docs/export_report.py`: 87/71/103/54 trang ở bốn định dạng (mặc định, `--wide-cols 7`, thân bài 11 pt/lề 2 cm, dày đặc) — chỉ định dạng dày đặc nằm trong dải 40–60 trang của đề bài, còn định dạng mặc định, biến thể `--wide-cols 7`, biến thể thân bài 11 pt/lề 2 cm thì vượt cận trên, nên hạng mục này vẫn `partial`; lệnh và số đo nguyên văn ở `docs/report/verification/report-export-2026-12-20.txt`, cách đọc ở `docs/report/README.md`. Số trang của DOCX không đo được (máy đo không có bộ dàn trang) |
+| V05 | Đo trước/sau vá; raw logs; báo cáo 40–60 trang | `before_after.py` (từ dossier); `thesis.py` + `docs/report/prose/*.md` (viết 18/12/2026, cập nhật 19/12 và 20/12/2026) | **partial** — văn xuôi mười chương đã viết, báo cáo sinh lại từ artifact; độ dài đo được **44 566 từ** và **số trang PDF thật** bằng `scripts/docs/export_report.py`: 89/73/106/56 trang ở bốn định dạng (mặc định, `--wide-cols 7`, thân bài 11 pt/lề 2 cm, dày đặc) — chỉ định dạng dày đặc nằm trong dải 40–60 trang của đề bài, còn định dạng mặc định, biến thể `--wide-cols 7`, biến thể thân bài 11 pt/lề 2 cm thì vượt cận trên, nên hạng mục này vẫn `partial`; lệnh và số đo nguyên văn ở `docs/report/verification/report-export-w14-2026-12-20.txt` (hai lần đo trước, trên cây cũ hơn, ở `docs/report/verification/report-export-2026-12-20.txt`), cách đọc ở `docs/report/README.md`. Số trang của DOCX không đo được (máy đo không có bộ dàn trang) |
 | V06 | Slide, video demo | `slides-outline.md`, `demo-script.md` (lệnh thật) | khung; **slide/video: tác giả** |
 
 ### Bảo mật & trung thực đã kiểm
@@ -286,12 +300,15 @@ và video demo là **khung + dữ liệu thật**, tác giả hoàn thiện.
 
 ### Phần tác giả hoàn thiện (không phải lỗ hổng kỹ thuật, là deliverable người viết)
 - ~~Văn xuôi diễn giải 40–60 trang~~ — **đã viết 18/12/2026, cập nhật 19/12/2026** (`docs/report/prose/01..10-*.md`,
-  `report.md` sinh lại; xem mục 10.2 của báo cáo cho các marker `PENDING` còn lại). Độ dài đo được **39 410 từ** (thân
-  chính 35 433 + phụ lục 3 853 + đầu đề 124): ở định dạng kỹ thuật dày đặc (≈ 652 từ/trang) là **≈ 60 trang** (60,44),
-  ngay tại cận trên của dải 40–60 và vượt cận ấy 0,44 trang nếu mật độ đúng 652 từ/trang; ở định dạng luận văn 13pt/giãn
-  dòng 1,5 (≈ 330 từ/trang) là **≈ 119 trang**, khi đó tác giả phải cắt bớt hoặc tách phụ lục bằng chứng. Ngưỡng ứng với
-  đúng số từ này: mật độ trang phải nằm trong khoảng **657–985 từ/trang** (39 410/60 = 656,83; 39 410/40 = 985,25) — dưới
-  657 từ/trang thì báo cáo vượt 60 trang.
+  `report.md` sinh lại; xem mục 10.2 của báo cáo cho các marker `PENDING` còn lại). Số từ **hiện hành** nằm ở hàng V05
+  phía trên (đo trên `report.md` của cây đang commit); khối dưới đây là **ảnh chụp lịch sử của commit `c5b2230`** (đợt rà
+  soát thứ mười hai, 19/12/2026 — kiểm lại được bằng `git show c5b2230:docs/report/report.md | wc -w` = 39 410), giữ lại
+  để đọc cách tính ngưỡng: ở độ dài **39 410 từ** (thân chính 35 433 + phụ lục 3 853 + đầu đề 124), định dạng kỹ thuật
+  dày đặc (≈ 652 từ/trang) cho **≈ 60 trang** (60,44), ngay tại cận trên của dải 40–60 và vượt cận ấy 0,44 trang nếu mật
+  độ đúng 652 từ/trang; định dạng luận văn 13pt/giãn dòng 1,5 (≈ 330 từ/trang) cho **≈ 119 trang**, khi đó tác giả phải
+  cắt bớt hoặc tách phụ lục bằng chứng. Ngưỡng ứng với đúng số từ ấy: mật độ trang phải nằm trong khoảng **657–985
+  từ/trang** (39 410/60 = 656,83; 39 410/40 = 985,25) — dưới 657 từ/trang thì báo cáo vượt 60 trang; với số từ hiện hành
+  thì ngưỡng ấy dịch lên (xem `docs/report/README.md`).
 - Slide trình bày (outline đã có) và video demo (kịch bản lệnh thật đã có) — **vẫn là phần của tác giả**.
 
 ### Trạng thái Q6

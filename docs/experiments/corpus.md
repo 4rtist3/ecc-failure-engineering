@@ -1,6 +1,7 @@
 # Corpus công khai D1–D8 — phép đo và trạng thái (18/12/2026)
 
-> Bản ghi của phiên 18/12/2026 (nhánh `polish-2026-12-18`), bổ sung mục 6 ngày 19/12/2026. Tài liệu này nói về
+> Bản ghi của phiên 18/12/2026 (nhánh `polish-2026-12-18`), bổ sung mục 6 ngày 19/12/2026 và mục 1 ngày 20/12/2026
+> (instance `window` của D8 được tái sinh ở đợt 14). Tài liệu này nói về
 > **D8 (low-entropy/PRNG)**, **D6 (timestamp + đo xen kẽ)**, **D2 (`cpu_cycles`/`cpu_seconds`/`memory_bytes`)**
 > và **D1 (tái sinh hai bước)**; các corpus còn lại giữ nguyên như `docs/spec/README.md` mô tả.
 
@@ -13,8 +14,11 @@ Không có số nào được ước lượng hay suy ra từ số khác.
 ## 1. D8 — bộ low-entropy / PRNG (mục 1.b của đánh giá độc lập)
 
 `data/public-corpus/D8/` trước phiên này chỉ có bốn challenge ctf-style do `lab/track_e/ctf_corpus.py`
-sinh (`msb_known`, `lsb_known`, `window`, `linear`). Bốn file đó **không bị sửa** (shape và số chữ ký giữ
-nguyên: lần lượt 48, 48, 14 và 2 chữ ký).
+sinh (`msb_known`, `lsb_known`, `window`, `linear`). Ba file đó **không bị sửa** (shape và số chữ ký giữ
+nguyên: 48, 48 và 2 chữ ký). Riêng `window.json` đã được **tái sinh ngày 20/12/2026** (đợt 14): cửa sổ bit
+đổi từ 122+122 (244/256 bit đã biết) sang **112+112** (224/256 bit, còn 32 bit chưa biết) để phép rò rỉ có
+nghĩa hơn với 14 chữ ký; số chữ ký vẫn là 14 và `data/public-corpus/registry.json` được tái sinh theo
+`generated_at` mới.
 
 Phiên này thêm năm instance do `lab/corpus/d8_low_entropy.py` sinh, cùng đường cong `secp256k1`, cùng
 quy ước `h/r/s` dạng chuỗi thập phân:
@@ -69,12 +73,18 @@ Số liệu của lần tái sinh 18/12/2026 (`data/public-corpus/D6/timing-trac
 | `measure_span_ns` | 2 269 462 531 ns (≈ 2,27 s cho cả 100 000 vết) |
 | Median `wall_time_ns` | `vuln_bit0` 40 · `vuln_bit1` 26 680 · `ct_bit0` 26 681 · `ct_bit1` 26 680 |
 | Median `cpu_cycles` (`cntvct_el0`, 25 MHz) | `vuln_bit0` 1 · `vuln_bit1` 668 · `ct_bit0` 668 · `ct_bit1` 668 |
-| Checksum workload | `vuln` `06c5b05f5289df20`, `ct` `0169ce27b3860a90` — **trùng với corpus trước**, tức workload không đổi, chỉ thứ tự đo và timestamp đổi |
+| Checksum workload | `vuln` `06c5b05f5289df20`, `ct` `0169ce27b3860a90` — **trùng với corpus trước**, tức workload không đổi; thứ tự đo, timestamp, host và toolchain đều đổi (xem lưu ý dưới bảng) |
 
-Lưu ý khi so với bản đã commit trước phiên này: median của các lớp dài ở đó là **33 360 ns**
-(`vuln_bit1` = `ct_bit0` = `ct_bit1`), còn lần tái sinh này là **26 680–26 681 ns**; `vuln_bit0` vẫn là 40 ns.
-Checksum giống hệt nên lượng công việc là như nhau — tài liệu này **không** gán nguyên nhân cho chênh lệch thời
-gian đó (khác lần chạy; và trước đây hai target chạy ở hai tiến trình riêng, giờ chung một tiến trình).
+Lưu ý khi so với bản đã commit trước phiên này (`git show 6c331aa:data/public-corpus/D6/timing-metadata.json`):
+median của các lớp dài ở đó là **33 360 ns** (`vuln_bit1` = `ct_bit0` = `ct_bit1`), còn lần tái sinh này là
+**26 680–26 681 ns**; `vuln_bit0` vẫn là 40 ns. Theo cùng bộ đếm `cntvct_el0` 25 MHz, median `cpu_cycles` của ba lớp
+dài giảm từ **834 tick** xuống **668 tick**. Metadata cũng khác ở ba trường môi trường: `host`
+`…-aarch64-with-glibc2.39` → `…-aarch64-with-glibc2.36`, `python` `3.12.3` → `3.12.16`, `compiler`
+`gcc (conda-forge gcc 15.3.0-7) 15.3.0` → `gcc (Debian 12.2.0-14+deb12u1) 12.2.0`; bản mới có thêm `measure_span_ns`,
+`interleave`, `cpu_cycles_unit`, `cpu_cycles_vs_d2`, `timestamp_source` và `spec_field_mapping` mà bản cũ không có.
+Chỉ `checksum` là trùng, nên lượng công việc là như nhau — tài liệu này **không** gán nguyên nhân cho chênh lệch thời
+gian đó; các khác biệt đo được là: khác lần chạy, khác host và toolchain, và trước đây hai target chạy ở hai tiến
+trình riêng còn giờ chung một tiến trình.
 
 `host_suitable_for_cve_timing` vẫn là `false`: đây là workload stand-in tổng hợp, không phải phép đo CVE.
 Record OpenSSL thật (`data/public-corpus/D6/openssl-cve-2024-13176-timing.json`) **không** bị chạm tới trong

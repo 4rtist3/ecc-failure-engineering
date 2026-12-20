@@ -300,7 +300,7 @@ Container = đúng các lệnh `make test-*` chạy trong image `ecclab/*`; host
 | Backend live | `make test-backend` (anvil + Postgres) | **191 test / 25 tệp** (95 unit + 96 live) |
 | Smoke on-chain | `make smoke` | `SMOKE OK router=0x5FbDB2315678afecb367f032d93F642f64180aa3 pool=0xDc64a140Aa3E981100a9becA4E685f962f0cF6C9` |
 | Vòng lặp đề bài | `make cycle TRACK=D\|E\|F\|G` | **4/4 `fixed_verified`**, `attack_unchanged = true` — số của bốn run lúc 03:31 ngày 19/12 trên commit `2b6c806` (`runs/cycles/*-20261219T03*`, bản biên tập trong `evidence/cycles/*-20261219T03*`); **lần đo m7 không chạy lại `make cycle`** |
-| Bộ bằng chứng | `evidence/extract_evidence.py` | **46 mục** trong `evidence/index.json`; `git_commit = 45eb7f4` (lần trích xuất), `source_runs_git_commit = 2b6c806` (commit mà runner ghi lúc chạy; không run nào chạy lại sau đó), `schema_validated = true` |
+| Bộ bằng chứng | `evidence/extract_evidence.py` | **48 mục** trong `evidence/index.json` (46 của lần trích xuất + 2 stdout thô OpenPGP.js lập chỉ mục tăng dần, khoá `incremental_reindex`); `git_commit = 45eb7f4` (lần trích xuất), `source_runs_git_commit = 2b6c806` (commit mà runner ghi lúc chạy; không run nào chạy lại sau đó), `schema_validated = true` |
 | Stack sống | `make verify-images` trên stack `ecclab-standard` (không dựng lại) | 9 container (8 đang chạy + `deployer` one-shot `Exited (0)`), chỉ `edge` publish `127.0.0.1:8443`, `/api/health/ready` → `{"ready":true,"problems":[]}`, `image provenance OK` |
 
 **Vì sao forge báo 53 ở nơi này và 48 ở nơi khác.** Vẫn là khác biệt **cách đếm**, không phải test bị bỏ: image

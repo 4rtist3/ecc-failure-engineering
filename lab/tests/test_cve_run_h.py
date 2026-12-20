@@ -17,10 +17,15 @@ CVES = {
 
 def _fake_attempts():
     """One attempt per committed tier: real build (ok / partial / failed) and class-level synthetic.
-    CVE-2019-9155 has no attempt at all — that is what `literature_only` means."""
+
+    CVE-2019-9155 is a real build since wave 14 (OpenPGP.js 4.2.0 vs 4.3.0, `lab/cve/reproductions/
+    openpgp_js.py`): the residue oracle was measured but full key recovery was not attempted, so the
+    attempt is `ok` AND `partial` — the same shape as go-jose's stdlib backstop."""
     return {
         "CVE-2015-7940": {"tier": "real_build", "ok": True, "observed": {"invalid_accepted": True}},
         "CVE-2016-9121": {"tier": "real_build", "ok": True, "partial": True, "observed": {"outcome": "stdlib_backstop"}},
+        "CVE-2019-9155": {"tier": "real_build", "ok": True, "partial": True,
+                          "observed": {"summary": {"orders": [3, 5, 7, 11, 13], "all_matched": True}}},
         "CVE-2024-31497": {"tier": "class_synthetic", "ok": True, "observed": {"recovered": True}},
         "CVE-2024-13176": {"tier": "real_build", "ok": False, "reason": "host unsuitable"},
         "CVE-2026-26007": {"tier": "class_synthetic", "ok": True, "observed": {"small_order": 3}},
@@ -44,21 +49,21 @@ def test_no_fake_reproduced():
     assert by["CVE-2026-26007"]["status"] == "partially_reproduced"
     # go-jose partial flag -> partially, not reproduced
     assert by["CVE-2016-9121"]["status"] == "partially_reproduced"
+    # the OpenPGP.js residue oracle measured the flaw but not a full key recovery -> partially
+    assert by["CVE-2019-9155"]["status"] == "partially_reproduced"
     # full real builds -> reproduced
     assert by["CVE-2015-7940"]["status"] == "reproduced"
     assert by["CVE-2026-33895"]["status"] == "reproduced"
     # a real build that could not be measured -> blocked
     assert by["CVE-2024-13176"]["status"] == "blocked"
-    # no attempt at all -> literature only
-    assert by["CVE-2019-9155"]["status"] == "literature_only"
 
 
 def test_summary_counts():
     ds = build_dossiers(_fake_attempts())
     summary = summarize_status(ds)
     assert summary["reproduced"] == 2
-    assert summary["partially_reproduced"] == 3
-    assert summary["literature_only"] == 1
+    assert summary["partially_reproduced"] == 4
+    assert summary["literature_only"] == 0
     assert summary["blocked"] == 1
     assert sum(summary.values()) == 7
 
@@ -100,14 +105,17 @@ def test_generated_from_names_the_source_the_run_really_used(tmp_path, monkeypat
     assert written == [(tmp_path, out / "registry.json", out)] * 3, \
         "the registry is written beside the dossiers and describes the tree the run wrote into"
 
-    # the documented-only CVE comes from the module, so a captured file cannot rewrite its reason
-    run_h.run(False, out, root=tmp_path, attempts={"CVE-2019-9155": {"tier": "literature_only",
-                                                                    "reason": "stale wording"}})
+    # `_LITERATURE_ONLY` is empty since wave 14 (CVE-2019-9155 has a real OpenPGP.js build), so nothing in
+    # this module can rewrite a captured attempt — and a CVE missing from a captured file is spelled out
+    run_h.run(False, out, root=tmp_path, attempts={"CVE-2019-9155": {"tier": "real_build", "ok": True,
+                                                                    "reason": "captured wording"}})
+    assert run_h._LITERATURE_ONLY == {}
     dossier = json.loads((out / "D7" / "CVE-2019-9155.json").read_text())
-    assert dossier["attempt"]["reason"] == run_h._LITERATURE_ONLY["CVE-2019-9155"]["reason"]
-    on_disk = json.loads((ROOT / "data" / "public-corpus" / "D7" / "CVE-2019-9155.json").read_text())
-    assert on_disk["attempt"]["reason"] == run_h._LITERATURE_ONLY["CVE-2019-9155"]["reason"], \
-        "the committed dossier must carry the module's own wording"
+    assert dossier["attempt"]["reason"] == "captured wording"
+    assert dossier["status"] == "reproduced", "a captured reason is not overridden by a module constant"
+    absent = json.loads((out / "D7" / "CVE-2015-7940.json").read_text())
+    assert absent["status"] == "literature_only"
+    assert "no attempt was captured" in absent["attempt"]["reason"]
 
     # a missing committed dossier stops the run instead of synthesising literature_only
     (committed / "CVE-2015-7940.json").unlink()
@@ -259,4 +267,4 @@ def test_committed_dossiers_point_at_the_vulnerable_build():
         assert _vulnerable_log(logs, version) == attempt["evidence_path"], p.name
         assert dossier["evidence"]["relative_path"] == attempt["evidence_path"], p.name
         checked += 1
-    assert checked == 4, "the four real-build dossiers carry raw logs"
+    assert checked == 5, "the five dossiers that carry raw logs are the four real builds plus pyca's probe"

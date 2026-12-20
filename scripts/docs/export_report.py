@@ -721,8 +721,14 @@ def _tight(text: str) -> str:
 
 def _without_footer(text: str, title: str) -> str:
     """Bỏ chân trang (tiêu đề + 'trang N') khỏi văn bản trích xuất, vì nó nằm giữa hai nửa của một đoạn
-    văn bị ngắt qua trang."""
-    return re.sub(r"trang\s+\d+", " ", text.replace(title[:110], " "))
+    văn bị ngắt qua trang.
+
+    Chỉ bỏ đúng dòng chân trang mà bộ dựng vẽ ở mỗi trang (`<tiêu đề> trang N`), hoặc một dòng chỉ chứa
+    `trang N`. Bản trước bỏ **mọi** cụm `trang <số>` nên nuốt luôn những chỗ thân bài nói tới số trang (ví
+    dụ `trang 225–242` của một tài liệu tham khảo) và báo một đoạn văn có mặt đầy đủ trong PDF là thiếu.
+    """
+    footer = rf"{re.escape(title[:110])}\s*trang\s+\d+"
+    return re.sub(rf"(?m){footer}|^\s*trang\s+\d+\s*$", " ", text)
 
 
 def _plain(runs: list[Run]) -> str:

@@ -279,6 +279,24 @@ def test_extractor_stamps_its_own_commit_only_when_the_run_recorded_none(tmp_pat
     assert "git_commit" in entry["rewritten"], entry["rewritten"]
 
 
+def test_cve_raw_log_entries_are_what_the_extractor_computes():
+    """The `cve-raw-log` entries of `evidence/index.json` ARE `index_cve_raw_logs()` — never hand-typed.
+
+    Wave 14 added two OpenPGP.js stdout files and re-indexed them in place (a full re-extraction needs
+    `runs/`, which a clone does not have). The index declares that in `incremental_reindex`; this pins that
+    the entries themselves are exactly what the extractor's own function produces — hashes and sizes
+    included — so an incremental update cannot drift from what a full re-extraction would write.
+    """
+    index = json.loads((EVIDENCE / "index.json").read_text())
+    listed = [e for e in index["entries"] if e["kind"] == "cve-raw-log"]
+    assert listed, "no cve-raw-log entry in the index"
+    assert listed == _extractor().index_cve_raw_logs()
+    added = (index.get("incremental_reindex") or {}).get("entries") or []
+    paths = {e["path"] for e in listed}
+    assert all(a in paths for a in added), "an incrementally added entry is not in the index"
+    assert index["incremental_reindex"]["scope"] == "cve-raw-log"
+
+
 def test_committed_evidence_passes_the_extractor_scan():
     """REQ-31: every committed file must pass the extractor's OWN `scan` (secret keys, scalar secrets,
     nonce values, absolute paths) — the key list above is narrower: it never looked at `nonce`, and it

@@ -435,7 +435,17 @@ def test_cve_2019_9155_dossier_exists():
     assert d["cve"] == "CVE-2019-9155" and "OpenPGP.js" in d["component"]
     assert d["track"] == "D" and d["language"] == "javascript"
     assert "invalid" in d["vuln_class"].lower()
-    assert d["status"] == "literature_only" and d["evidence"]["kind"] == "none"  # no repro claimed
+    # wave 14: a REAL OpenPGP.js build measured the residue oracle, so this is no longer a documented-only
+    # dossier — but full key recovery was NOT attempted, so it may never claim `reproduced`
+    assert d["status"] == "partially_reproduced" and d["evidence"]["kind"] == "real_build"
+    att = d["attempt"]
+    assert att["tier"] == "real_build" and att["ok"] is True and att["partial"] is True
+    assert att["version"] == "4.2.0"
+    assert att["raw_logs"] == ["evidence/cve/CVE-2019-9155/openpgp-4.2.0.stdout.json",
+                               "evidence/cve/CVE-2019-9155/openpgp-4.3.0.stdout.json"]
+    assert d["evidence"]["relative_path"] == "evidence/cve/CVE-2019-9155/openpgp-4.2.0.stdout.json"
+    assert "Full key recovery not attempted" in att["reason"]
+    assert "4.2.0" in att["reason"] and "4.3.0" in att["reason"]
     assert any("CVE-2019-9155" in s for s in d["provenance"]["sources"])
     assert "feedback" in (d["root_cause"] + d["impact"]).lower()
     assert "CVE-2019-9155" in {m.cve for m in CATALOG}
@@ -446,7 +456,6 @@ def test_cve_2019_9155_dossier_exists():
     assert (m.affected, m.fixed) == ("<=4.2.0", "4.3.0")
     for note in (d["provenance"]["note"], m.note):
         assert all(tok in note for tok in ("OSV", "4.2.1", "4.2.2")), "the two-source gap must stay disclosed"
-    assert "NVD only" not in d["attempt"]["reason"]
 
 
 def test_d7_dossiers_have_revised_fields():

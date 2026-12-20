@@ -53,8 +53,6 @@ _PENDING_NOTES = {
         "Phép đo chuẩn ở mức ~300 ns trên host Linux x86_64 có ghim nhân và tắt turbo (mục 4.3.6 và mục 6.4).",
     "cve-2026-26007-sect-witness":
         "Witness off-subgroup thật trên binary pyca/cryptography (SECT) cho CVE-2026-26007 (mục 6.3.3).",
-    "cve-2019-9155-build":
-        "Bản dựng OpenPGP.js và một oracle thật để đưa hồ sơ CVE-2019-9155 về trạng thái đo được (mục 6.5).",
 }
 
 
@@ -204,12 +202,21 @@ def _evidence_summary(root: Path) -> str:
         return _EVIDENCE_MISSING
     total = sum(int(e.get("size", 0)) for e in idx["entries"])
 
-    return (f"Index có {_evidence_counts(idx)}, tổng dung lượng **{_group_int(total)} byte**; "
+    text = (f"Index có {_evidence_counts(idx)}, tổng dung lượng **{_group_int(total)} byte**; "
             f"`extracted_at = {idx.get('extracted_at')}`, `git_commit = {_short_commit(idx.get('git_commit'))}` "
             f"(nguồn `{idx.get('git_commit_source')}`), "
             f"`source_runs_git_commit = {_short_commit(idx.get('source_runs_git_commit'))}`, "
             f"`schema_validated = {str(idx.get('schema_validated')).lower()}`. "
             f"Chuỗi `selection` của index ghi: “{idx.get('selection')}”.")
+    # An index updated IN PLACE after its extraction says so in the index itself; a full re-extraction drops
+    # the key (it no longer applies) and this sentence goes with it, so the report can never claim a full
+    # extraction that did not happen.
+    extra = idx.get("incremental_reindex")
+    if isinstance(extra, dict) and extra.get("at"):
+        text += (f" Index được cập nhật **tăng dần** vào `{extra['at']}` cho phạm vi `{extra.get('scope')}` "
+                 f"({len(extra.get('entries') or [])} mục mới), KHÔNG trích xuất lại toàn bộ; index tự ghi lý do: "
+                 f"“{extra.get('reason')}”.")
+    return text
 
 
 def _evidence_table(root: Path) -> str:
@@ -615,7 +622,7 @@ def build_thesis(root: Path) -> str:
            "`docs/report/README.md` ghi); số trang phụ thuộc định dạng nộp nên "
            "báo cáo không tự nhận một con số trang — cách quy đổi và **số trang đo được** ghi ở `docs/report/README.md`, "
            "còn `scripts/docs/export_report.py` xuất chính `report.md` ra `.docx`/`.pdf` và đo số trang thật của PDF "
-           "(log đo ở `docs/report/verification/report-export-2026-12-20.txt`).\n"]
+           "(log đo ở `docs/report/verification/report-export-w14-2026-12-20.txt`).\n"]
 
     out.append(f"\n## 1. {CHAPTERS[0]}\n\nBối cảnh, mục tiêu, phạm vi (sàn swap EVM cục bộ + lab ECC 4 track + {n_cve} CVE).\n")
     out.append(body(1))

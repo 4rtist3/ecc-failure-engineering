@@ -6,7 +6,7 @@
 
 2. **Một corpus công khai có nhãn, có băm và tự kiểm chứng (chương 7).** Corpus `{{CORPUS_RANGE}}` gồm {{REGISTRY_ARTIFACTS}} artifact (số đếm sinh từ `data/public-corpus/registry.json`), mỗi artifact ghi `sha256`, `size` và `media_type`; nhãn chỉ có ba giá trị (`synthetic`, `historical`, `ctf-style`) và được kiểm bằng enum của schema. Registry được tái sinh bằng lệnh và có test dựng lại rồi so với bản đã commit, nên "corpus bị lệch khỏi registry" là một lỗi build chứ không phải một rủi ro âm thầm.
 
-3. **Một bộ quy tắc trạng thái trung thực cho {{N_CVE}} hồ sơ CVE (chương 6).** Bảy hồ sơ D7 cho kết quả 2 `reproduced`, 3 `partially_reproduced`, 1 `literature_only`, 1 `blocked`. Trạng thái được **suy ra** từ trường dữ liệu của dossier, không phải gõ tay; và ba hồ sơ `partially_reproduced` nói thẳng giới hạn của mình: hai hồ sơ (PuTTY, pyca/cryptography) tái lập **lớp lỗi** bằng dữ liệu synthetic, còn go-jose được thử trên **bản dựng thật** nhưng chỉ đạt partial vì `crypto/elliptic` của stdlib chặn lại trước khi khai thác trọn vẹn. Đây là đóng góp về phương pháp: nó cho phép một báo cáo nói "tôi chưa làm được" mà vẫn hữu ích.
+3. **Một bộ quy tắc trạng thái trung thực cho {{N_CVE}} hồ sơ CVE (chương 6).** Bảy hồ sơ D7 cho kết quả 2 `reproduced`, 4 `partially_reproduced`, 0 `literature_only`, 1 `blocked`. Trạng thái được **suy ra** từ trường dữ liệu của dossier, không phải gõ tay; và bốn hồ sơ `partially_reproduced` nói thẳng giới hạn của mình: hai hồ sơ (PuTTY, pyca/cryptography) tái lập **lớp lỗi** bằng dữ liệu synthetic, go-jose được thử trên **bản dựng thật** nhưng chỉ đạt partial vì `crypto/elliptic` của stdlib chặn lại trước khi khai thác trọn vẹn, còn OpenPGP.js đo được oracle residue trên bản dựng thật mà không thử khôi phục trọn khoá. Đây là đóng góp về phương pháp: nó cho phép một báo cáo nói "tôi chưa làm được" mà vẫn hữu ích.
 
 4. **Một quy trình tách bằng chứng để commit (mục 7.7, phụ lục 10.1).** `evidence/extract_evidence.py` áp dụng {{EVIDENCE_RULES}} quy tắc mà chính script liệt kê trong docstring của nó, dừng ngay khi một quy tắc bị vi phạm, và tạo ra `evidence/` gồm {{EVIDENCE_COUNTS}} không chứa ground truth, không chứa đường dẫn tuyệt đối và không chứa khoá bí mật. Trước đó, toàn bộ bằng chứng chạy thật chỉ tồn tại trên host đo.
 
@@ -54,7 +54,7 @@ Các hướng mở rộng được sắp theo mức độ mở khoá nghiệm th
 2. **Đối chiếu độc lập bảng hồ sơ lattice của Track E** bằng một công cụ ngoài (ví dụ SageMath), và mở rộng sweep `N` đủ seed để CI của `N = 68` và `N = 72` không còn chồng nhau.
 3. **Mở rộng tập bậc nhỏ trên P-256** cho tới khi tích các bậc ≥ `n`, để định lượng chi phí truy vấn của một lần khôi phục đầy đủ ở quy mô đường cong chuẩn (hiện mới phủ 84,118 bit).
 4. **Sandbox thật cho solver**: container hoặc user riêng, để ranh giới giữa solver và ground truth không còn là quy ước trong cùng tiến trình.
-5. **Hai hạng mục CVE còn mở**: đo witness off-subgroup trên binary pyca (SECT) và dựng OpenPGP.js để đưa hồ sơ `literature_only` về trạng thái đo được.
+5. **Hạng mục CVE còn mở**: đo witness off-subgroup trên binary pyca (SECT); hồ sơ OpenPGP.js đã có bản dựng và oracle residue từ đợt 14 (mục 6.5), phần còn lại của nó là ghép CRT tới khi tích các bậc đủ lớn.
 6. **Đưa `make cycle`, `make report` và `make dashboard` vào CI**, dựng stack thật cho cả bốn hồ sơ lỗi, và ghim image theo digest thay vì theo tag.
 7. **Mở rộng D8 với đường tấn công khôi phục trạng thái bộ sinh** (ví dụ MT19937), tách khỏi bài toán thiên lệch nonce hiện có.
 

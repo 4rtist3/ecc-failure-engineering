@@ -521,7 +521,10 @@ def test_d7_summary_counts_are_recomputed_from_the_dossiers():
         cves.append(d["cve"])
         counts[d["status"]] = counts.get(d["status"], 0) + 1
     summary = json.loads((D7 / "summary.json").read_text())
-    assert summary["counts"] == counts
+    # `summarize_status` reports EVERY status, so a status nobody holds is an explicit 0 and not a missing
+    # key — no dossier is `literature_only` since wave 14. The recomputed counts are zero-filled to match,
+    # which keeps the check honest in both directions (a dropped status would still fail).
+    assert summary["counts"] == {s: counts.get(s, 0) for s in STATUS}
     assert sorted(summary["cves"]) == sorted(cves)
     assert set(counts) <= set(STATUS)
 

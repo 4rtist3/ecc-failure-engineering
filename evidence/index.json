@@ -58,6 +58,30 @@
       "note": "stdout th\u00f4 c\u1ee7a b\u1ea3n d\u1ef1ng th\u1eadt (CVE reproduction), kh\u00f4ng ph\u1ea3i b\u1ea3n sao t\u1eeb runs/"
     },
     {
+      "path": "cve/CVE-2019-9155/openpgp-4.2.0.stdout.json",
+      "kind": "cve-raw-log",
+      "source": "evidence/cve/CVE-2019-9155/openpgp-4.2.0.stdout.json",
+      "source_sha256": "1f85b0bf4826989f62e5404538c97de294d33325b276465e5b927ef659fd5f6c",
+      "source_size": 5921,
+      "sha256": "1f85b0bf4826989f62e5404538c97de294d33325b276465e5b927ef659fd5f6c",
+      "size": 5921,
+      "rewritten": [],
+      "manifest": null,
+      "note": "stdout th\u00f4 c\u1ee7a b\u1ea3n d\u1ef1ng th\u1eadt (CVE reproduction), kh\u00f4ng ph\u1ea3i b\u1ea3n sao t\u1eeb runs/"
+    },
+    {
+      "path": "cve/CVE-2019-9155/openpgp-4.3.0.stdout.json",
+      "kind": "cve-raw-log",
+      "source": "evidence/cve/CVE-2019-9155/openpgp-4.3.0.stdout.json",
+      "source_sha256": "e90725473be0a2d1df8fbabfd47495b96a08f8a659dd4d5166fd6718c4d8dc6e",
+      "source_size": 6176,
+      "sha256": "e90725473be0a2d1df8fbabfd47495b96a08f8a659dd4d5166fd6718c4d8dc6e",
+      "size": 6176,
+      "rewritten": [],
+      "manifest": null,
+      "note": "stdout th\u00f4 c\u1ee7a b\u1ea3n d\u1ef1ng th\u1eadt (CVE reproduction), kh\u00f4ng ph\u1ea3i b\u1ea3n sao t\u1eeb runs/"
+    },
+    {
       "path": "cve/CVE-2026-26007/pyca-cryptography-45.0.0.stdout.json",
       "kind": "cve-raw-log",
       "source": "evidence/cve/CVE-2026-26007/pyca-cryptography-45.0.0.stdout.json",
@@ -642,5 +666,14 @@
       "outcome": "accepted_invalid",
       "created_at": "2026-12-19T03:31:36Z"
     }
-  ]
+  ],
+  "incremental_reindex": {
+    "at": "2026-12-20T12:57:59Z",
+    "scope": "cve-raw-log",
+    "entries": [
+      "cve/CVE-2019-9155/openpgp-4.2.0.stdout.json",
+      "cve/CVE-2019-9155/openpgp-4.3.0.stdout.json"
+    ],
+    "reason": "CVE-2019-9155 c\u00f3 b\u1ea3n d\u1ef1ng OpenPGP.js th\u1eadt t\u1eeb \u0111\u1ee3t 14; hai file stdout th\u00f4 c\u1ee7a n\u00f3 \u0111\u01b0\u1ee3c l\u1eadp ch\u1ec9 m\u1ee5c t\u1ea1i ch\u1ed7 b\u1eb1ng `index_cve_raw_logs()` \u2014 \u0111\u00fang h\u00e0m m\u00e0 m\u1ed9t l\u1ea7n tr\u00edch xu\u1ea5t to\u00e0n b\u1ed9 d\u00f9ng cho lo\u1ea1i m\u1ee5c n\u00e0y \u2014 n\u00ean hash v\u00e0 k\u00edch th\u01b0\u1edbc kh\u1edbp v\u1edbi file \u0111ang n\u1eb1m tr\u00ean \u0111\u0129a. M\u1ecdi m\u1ee5c kh\u00e1c v\u1eabn \u0111\u1ebfn t\u1eeb l\u1ea7n tr\u00edch xu\u1ea5t ghi \u1edf tr\u00ean."
+  }
 }

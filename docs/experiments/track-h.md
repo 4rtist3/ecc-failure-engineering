@@ -35,10 +35,10 @@ và phần **không phải** binary gốc. Trạng thái được suy ra bởi s
 | CVE-2026-26007 pyca | class_synthetic | SECT hỗ trợ trên host; witness off-subgroup thật chưa dựng → demo class small-order(3) trên receiver Track D không check | partially_reproduced |
 | CVE-2024-31497 PuTTY P-521 | class_synthetic (Track E) | P-521 với 9 bit MSB nonce=0, khôi phục khóa d qua HNP recentered (80 chữ ký, real recovery) | partially_reproduced |
 | CVE-2024-13176 OpenSSL | real_build (detection-level, D6) | OpenSSL 3.0.15 vs 3.0.16 (P-521, aarch64 `cntvct_el0`, 3000 chữ ký/bản): median 5 157 560 ns vs 5 152 320 ns, `detectable=false`; host không đạt chuẩn ~300 ns, chưa trích khóa | **blocked** |
-| CVE-2019-9155 OpenPGP.js | literature_only | chưa dựng build OpenPGP.js ≤4.2.0 / 4.3.0 hay oracle trong lab này; provenance từ NVD và OSV | literature_only |
+| CVE-2019-9155 OpenPGP.js | real_build (npm 4.2.0/4.3.0) | 4.2.0: năm điểm off-curve bậc 3,5,7,11,13 được giải mã và lộ `d mod r` tới dấu (khớp khoá dùng thử sinh trong lần chạy); 4.3.0: từ chối mọi điểm off-curve (`Invalid elliptic public key`); chưa khôi phục trọn khoá | partially_reproduced |
 
-Phân bố: **2 reproduced** (node-forge, Bouncy Castle), **3 partially_reproduced** (go-jose, PuTTY P-521,
-pyca), **1 literature_only** (OpenPGP.js), **1 blocked** (OpenSSL).
+Phân bố: **2 reproduced** (node-forge, Bouncy Castle), **4 partially_reproduced** (go-jose, PuTTY P-521,
+pyca, OpenPGP.js), **0 literature_only**, **1 blocked** (OpenSSL).
 
 **Phần không phải binary gốc / không trọn vẹn:**
 - go-jose: xác nhận **thiếu curve check** ở lớp thư viện + bản vá ở đúng ranh giới version; Go
@@ -48,7 +48,8 @@ pyca), **1 literature_only** (OpenPGP.js), **1 blocked** (OpenSSL).
 - OpenSSL: **đã đo detection-level** trên cặp bản dựng thật (D6) nhưng kết quả **null** và host
   aarch64 không đủ điều kiện đo ~300 ns (cần Linux x86_64, pin core, tắt turbo); chưa thử trích khóa
   → `blocked`, không overclaim.
-- OpenPGP.js: **chưa đo/chưa build** — chỉ literature từ advisory.
+- OpenPGP.js: bản dựng thật 4.2.0/4.3.0 và oracle residue đã đo, nhưng **không** khôi phục trọn khoá (năm bậc chỉ
+  ghép được `d mod 15 015`) → `partially_reproduced`.
 
 ## L04 — Registry corpus D1–D8
 

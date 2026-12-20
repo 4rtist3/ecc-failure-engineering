@@ -1,0 +1,118 @@
+Log đo đạc xuất báo cáo — đợt rà soát độc lập thứ mười bốn, 20/12/2026
+=====================================================================
+
+Mục đích: đợt mười bốn đổi nội dung báo cáo (hồ sơ CVE-2019-9155 chuyển sang `partially_reproduced` sau khi dựng
+thật OpenPGP.js 4.2.0 và 4.3.0, thêm log đối chiếu PuTTY, sửa hai câu văn xuôi ở phụ lục) nên `report.md` không
+còn là tệp mà khối đo thứ hai của `docs/report/verification/report-export-2026-12-20.txt` đã đo (42 869 từ). Log
+này đo lại chính tệp `report.md` mà đợt này commit, bằng đúng bốn định dạng của khối ấy. Tệp log cũ không bị sửa.
+
+Tệp nguồn và cây đo:
+- docs/report/report.md, sha256 c320094a27e1fee449b836c92bad3aefe33dfcb8eac141148e7734d732092428
+- 44 566 từ (đếm bằng len(md.split()), cùng cách đếm mà docs/report/README.md ghi); 574 khối (bullets=20, code=2,
+  h1=1, h2=10, h3=78, h4=34, image=10, numbers=21, para=362, table=36, table_merged=1)
+- gốc repo /home/ubuntu/learning/ecc-ra-w14, nhánh wave14-2026-12-20; HEAD e938690 cộng các thay đổi chưa commit
+  của đợt mười bốn. Tệp nguồn được commit cùng log này, nên ai kiểm lại chỉ cần so sha256 ở trên với tệp đã commit.
+
+Lệnh đã chạy (nguyên văn; mỗi lệnh kèm --split-heading để có số trang riêng của thân bài và của phụ lục):
+
+/tmp/ecclab-venv/bin/python scripts/docs/export_report.py --split-heading '## 10. Phụ lục: bằng chứng' --outdir
+  /tmp/opencode/w14/export2/default
+  (lệnh được xuống dòng ở đây cho vừa 118 cột; nội dung không đổi)
+/tmp/ecclab-venv/bin/python scripts/docs/export_report.py --wide-cols 7 --split-heading '## 10. Phụ lục: bằng chứng'
+  --outdir /tmp/opencode/w14/export2/w7
+  (lệnh được xuống dòng ở đây cho vừa 118 cột; nội dung không đổi)
+/tmp/ecclab-venv/bin/python scripts/docs/export_report.py --body-pt 11 --margin-cm 2 --split-heading
+  '## 10. Phụ lục: bằng chứng' --outdir /tmp/opencode/w14/export2/p11
+  (lệnh được xuống dòng ở đây cho vừa 118 cột; nội dung không đổi)
+/tmp/ecclab-venv/bin/python scripts/docs/export_report.py --wide-cols 99 --body-pt 9.0 --margin-cm 1.5 --split-heading
+  '## 10. Phụ lục: bằng chứng' --outdir /tmp/opencode/w14/export2/dense
+  (lệnh được xuống dòng ở đây cho vừa 118 cột; nội dung không đổi)
+
+Công cụ: python 3.12.3; python-docx 1.2.0; reportlab 5.1.3; pypdf 7.4.2; Pillow 13.0.0. Font: DejaVu, lấy từ
+matplotlib trong venv (/tmp/ecclab-venv/lib/python3.12/site-packages/matplotlib/mpl-data/fonts/ttf). Mọi con số dưới
+đây được đọc ra từ stdout của chính bộ xuất.
+
+Cấu trúc Markdown mà bộ xuất xử lý thêm (do chính bộ xuất in ra, giống nhau ở cả bốn định dạng): bảng ở dòng 329 bị
+ngắt bởi một dòng trống sau dòng phân cách nên được gộp 24 dòng dữ liệu vào cùng bảng; hai khối mã bash ở dòng 1453
+và dòng 1464 được render nguyên văn.
+
+Định dạng 1 — mặc định của bộ xuất (thân bài 9,8 pt, lề 1,8 cm, bảng từ 5 cột trở lên ở trang ngang):
+- Số trang PDF gộp: 89 (đo bằng pypdf; bộ đếm nội bộ của reportlab cũng vẽ đúng 89 trang nên hai cách đếm khớp nhau).
+- Tách tại `## 10. Phụ lục: bằng chứng`: thân bài 78 trang (38 387 từ, 525 khối, 30 bảng, 10 hình), phụ lục 12 trang
+  (6 179 từ, 49 khối, 6 bảng, 0 hình). Tổng hai phần là 90 trang so với 89 trang của bản gộp: hai tệp con được dàn
+  trang độc lập nên không cần bằng nhau.
+- Hình đã nhúng: 10 khối ảnh trong bộ đọc, đếm lại được 10 XObject ảnh trong PDF. Bảng đã render: 36. Glyph thiếu: 0.
+- Kiểm chứng nội dung trên chính tệp đã ghi: 10/10 tiêu đề chương, 362/362 đoạn văn, 139/139 mục danh sách, 36/36
+  tiêu đề bảng, 1501/1501 ô bảng, 10/10 chú thích hình; 0 run không phải code còn chứa dấu *.
+- DOCX đọc lại: 722 đoạn, 36 bảng, 10 ảnh, 122 tiêu đề, 41 section (20 section ngang); 362/362 đoạn văn và 1501/1501 ô
+  bảng có mặt trong tệp .docx.
+- Tệp sinh ra (ngoài repo, không commit): 3298 KB PDF và 2827 KB DOCX trong /tmp/opencode/w14/export2/default. Thời
+  điểm chạy (UTC): 2026-12-20T13:37:40Z.
+
+Định dạng 2 — chỉ bảng từ 7 cột trở lên mới sang trang ngang:
+- Số trang PDF gộp: 73 (đo bằng pypdf; bộ đếm nội bộ của reportlab cũng vẽ đúng 73 trang nên hai cách đếm khớp nhau).
+- Tách tại `## 10. Phụ lục: bằng chứng`: thân bài 63 trang (38 387 từ, 525 khối, 30 bảng, 10 hình), phụ lục 10 trang
+  (6 179 từ, 49 khối, 6 bảng, 0 hình). Tổng hai phần là 73 trang, trùng với bản gộp.
+- Hình đã nhúng: 10 khối ảnh trong bộ đọc, đếm lại được 10 XObject ảnh trong PDF. Bảng đã render: 36. Glyph thiếu: 0.
+- Kiểm chứng nội dung trên chính tệp đã ghi: 10/10 tiêu đề chương, 362/362 đoạn văn, 139/139 mục danh sách, 36/36
+  tiêu đề bảng, 1501/1501 ô bảng, 10/10 chú thích hình; 0 run không phải code còn chứa dấu *.
+- DOCX đọc lại: 694 đoạn, 36 bảng, 10 ảnh, 122 tiêu đề, 13 section (6 section ngang); 362/362 đoạn văn và 1501/1501 ô
+  bảng có mặt trong tệp .docx.
+- Tệp sinh ra (ngoài repo, không commit): 3291 KB PDF và 2826 KB DOCX trong /tmp/opencode/w14/export2/w7. Thời điểm
+  chạy (UTC): 2026-12-20T13:38:18Z.
+
+Định dạng 3 — thân bài 11 pt, lề 2 cm:
+- Số trang PDF gộp: 106 (đo bằng pypdf; bộ đếm nội bộ của reportlab cũng vẽ đúng 106 trang nên hai cách đếm khớp
+  nhau).
+- Tách tại `## 10. Phụ lục: bằng chứng`: thân bài 91 trang (38 387 từ, 525 khối, 30 bảng, 10 hình), phụ lục 15 trang
+  (6 179 từ, 49 khối, 6 bảng, 0 hình). Tổng hai phần là 106 trang, trùng với bản gộp.
+- Hình đã nhúng: 10 khối ảnh trong bộ đọc, đếm lại được 10 XObject ảnh trong PDF. Bảng đã render: 36. Glyph thiếu: 0.
+- Kiểm chứng nội dung trên chính tệp đã ghi: 10/10 tiêu đề chương, 362/362 đoạn văn, 139/139 mục danh sách, 36/36
+  tiêu đề bảng, 1501/1501 ô bảng, 10/10 chú thích hình; 0 run không phải code còn chứa dấu *.
+- DOCX đọc lại: 722 đoạn, 36 bảng, 10 ảnh, 122 tiêu đề, 41 section (20 section ngang); 362/362 đoạn văn và 1501/1501 ô
+  bảng có mặt trong tệp .docx.
+- Tệp sinh ra (ngoài repo, không commit): 3316 KB PDF và 2827 KB DOCX trong /tmp/opencode/w14/export2/p11. Thời điểm
+  chạy (UTC): 2026-12-20T13:38:57Z.
+
+Định dạng 4 — dày đặc (thân bài 9 pt, lề 1,5 cm, không bảng nào sang trang ngang):
+- Số trang PDF gộp: 56 (đo bằng pypdf; bộ đếm nội bộ của reportlab cũng vẽ đúng 56 trang nên hai cách đếm khớp nhau).
+- Tách tại `## 10. Phụ lục: bằng chứng`: thân bài 48 trang (38 387 từ, 525 khối, 30 bảng, 10 hình), phụ lục 9 trang
+  (6 179 từ, 49 khối, 6 bảng, 0 hình). Tổng hai phần là 57 trang so với 56 trang của bản gộp: hai tệp con được dàn
+  trang độc lập nên không cần bằng nhau.
+- Hình đã nhúng: 10 khối ảnh trong bộ đọc, đếm lại được 10 XObject ảnh trong PDF. Bảng đã render: 36. Glyph thiếu: 0.
+- Kiểm chứng nội dung trên chính tệp đã ghi: 10/10 tiêu đề chương, 362/362 đoạn văn, 139/139 mục danh sách, 36/36
+  tiêu đề bảng, 1501/1501 ô bảng, 10/10 chú thích hình; 0 run không phải code còn chứa dấu *.
+- DOCX đọc lại: 682 đoạn, 36 bảng, 10 ảnh, 122 tiêu đề, 1 section (0 section ngang); 362/362 đoạn văn và 1501/1501 ô
+  bảng có mặt trong tệp .docx.
+- Tệp sinh ra (ngoài repo, không commit): 3273 KB PDF và 2825 KB DOCX trong /tmp/opencode/w14/export2/dense. Thời điểm
+  chạy (UTC): 2026-12-20T13:39:35Z.
+
+Kết luận: số trang gộp của bốn định dạng lần lượt là 89, 73, 106, 56 (mặc định / `--wide-cols 7` / thân bài 11 pt /
+dày đặc). Chỉ định dạng dày đặc nằm trong dải 40–60 trang của đề bài; ba định dạng còn lại vượt cận trên. Số trang vì
+thế là hàm của định dạng nộp chứ không phải của nội dung. Báo cáo không tự nhận con số trang nào; con số hiện hành và
+cách quy đổi theo mật độ trang nằm ở docs/report/README.md.
+
+- Chạy lại định dạng mặc định lần thứ hai (cùng lệnh, thư mục ra khác) cho đúng mọi con số của lần đầu — đối chiếu
+  từng dòng stdout, chỉ khác đường dẫn tệp ra và thời điểm chạy — nên số đo là tất định trên tệp nguồn này.
+
+Sửa bộ xuất trong đợt này (361/362 → 362/362 ở phép tự kiểm đoạn văn):
+- Lần chạy đầu tiên trên cây này in `đoạn văn: 361/362`. Đoạn văn bị báo là thiếu là đoạn kể về hai log đối chiếu tài
+  liệu tham khảo, trong đó có nhắc `trang 225–242` của một tài liệu tham khảo. Đoạn ấy có mặt đầy đủ trong văn bản
+  trích xuất từ PDF (kiểm bằng cả hai cách so khớp: bỏ khoảng trắng thừa và bỏ mọi khoảng trắng) và có mặt trong tệp
+  .docx. Nguyên nhân là hàm `_without_footer` của `scripts/docs/export_report.py` bỏ **mọi** cụm `trang <số>` trong
+  văn bản trích xuất để gỡ chân trang, nên nuốt luôn những chỗ thân bài nói tới số trang. Đây là lỗi của phép tự
+  kiểm, không phải mất nội dung.
+- Hàm nay chỉ gỡ đúng dòng chân trang mà bộ dựng vẽ (`<tiêu đề> trang N`) hoặc một dòng chỉ chứa `trang N`. Sau khi
+  sửa, cả bốn định dạng in 362/362 đoạn văn, còn số trang và mọi con số khác **không đổi**: đối chiếu từng dòng stdout
+  của bốn lần chạy trước và sau khi sửa, khác nhau đúng một dòng (`đoạn văn`).
+- Trước đợt này không đoạn văn nào của báo cáo nhắc số trang nên lỗi chưa từng hiện ra; nó chỉ lộ khi phụ lục của đợt
+  mười bốn thêm câu dẫn `trang 225–242`.
+
+Những gì KHÔNG xác minh được:
+- Số trang của tệp .docx: KHÔNG ĐO ĐƯỢC — python-docx không dàn trang, máy không có soffice/libreoffice.
+- Bản in ra giấy từ tệp DOCX có thể khác số trang PDF, vì DOCX dùng Calibri 10,5 pt còn PDF dùng DejaVu.
+- Hình thức trình bày (ngắt trang, khoảng trắng, vị trí hình) chưa được nhìn tận mắt: máy không có trình xem PDF.
+- Số trang gắn với đúng định dạng ghi ở trên; đổi cỡ chữ, lề hay ngưỡng bảng rộng thì số trang đổi theo.
+
+Hai tệp trong repo đổi ở đợt này: scripts/docs/export_report.py (chỉ hàm `_without_footer`) và
+docs/report/verification/report-export-w14-2026-12-20.txt (chính log này).

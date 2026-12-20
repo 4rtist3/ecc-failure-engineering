@@ -200,10 +200,15 @@ P-521 trên **OpenSSL 3.0.15 (vulnerable)** và **3.0.16 (patched)**, 3000 chữ
 `python -m lab.track_f.openssl_record --iters 3000` trong image `ecclab/openssl` với `--out` trỏ ra
 `runtime/track_f/` (thư mục bị `.gitignore`): median 5 226 220 ns (vuln) so với 5 211 820 ns (patched),
 chênh 14 400 ns (0,276 %), `detectable=false`, `host_suitable_for_cve_timing=false`. Kết luận **tái lập**
-(kết quả null, không phát hiện được); median tuyệt đối dịch ~1,3 % so với bản commit vì host đo dùng chung
-CPU — đó chính là lý do record giữ `detectable=false` thay vì một ngưỡng phát hiện. Bản commit
-`data/public-corpus/D6/openssl-cve-2024-13176-timing.json` (16/12/2026) được **giữ nguyên** để mọi số trích
-dẫn trong tài liệu khớp artifact; lần tái đo này chỉ chứng minh lệnh sinh record chạy lại được.
+(kết quả null, không phát hiện được). Bản ghi của lần tái đo này — tệp sinh ra ở `runtime/track_f/` — đã được
+commit nguyên trạng thành `docs/experiments/data/openssl-repro-2026-12-18.json` (sha256
+`b9f7c8f1b783d1077b58b224bf8e8452aaab1d68bc7261f944aa1b8124c85e96`, `generated_at = 2026-12-18T09:26:12+00:00`,
+`generated_by = "make track-f-openssl (ecclab/openssl image, python -m lab.track_f.openssl_record)"`), nên bốn
+con số trên đọc được từ repo chứ không còn chỉ nằm trên host đo. So với bản commit 16/12 thì median tuyệt đối dịch
+**+1,33 %** ở bản vuln (5 157 560 → 5 226 220 ns) và **+1,15 %** ở bản patched (5 152 320 → 5 211 820 ns); tài liệu
+này **không** gán nguyên nhân cho độ dịch ấy (nó chỉ là lý do record giữ `detectable=false` thay vì một ngưỡng phát
+hiện). Bản commit `data/public-corpus/D6/openssl-cve-2024-13176-timing.json` (16/12/2026) được **giữ nguyên** để mọi
+số trích dẫn trong tài liệu khớp artifact; lần tái đo này chỉ chứng minh lệnh sinh record chạy lại được.
 
 Vì vậy ở đây **không** tuyên bố CVE-2024-13176 quan sát được hay không quan sát được trên host này.
 Dossier `D7/CVE-2024-13176.json` phản ánh trung thực: trạng thái **`blocked`** (đã đo build thật,
