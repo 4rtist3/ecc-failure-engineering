@@ -3712,3 +3712,2133 @@ lần chạy này nằm ở mục 11.1.
 
 8. **Câu tham chiếu mục trong khối log thô.** Quy tắc mục-log của đợt mười ba quét chính tệp này, nhưng không câu tham
 chiếu nào trong khối log thô phải che: mọi câu đều trỏ tới một mục có thật, nên khối log được chép nguyên văn.
+### 12. Đợt rà soát thứ mười bốn — lần chạy trên cây đóng đợt, ba lần chạy bị thay thế, và lỗi thứ tự tệp backend
+
+Mục này ghi bốn việc. Mục 12.1 là lần chạy đo trên cây đóng đợt `a40c566`, cây sinh ra `report.md` của đợt mười bốn.
+Mục 12.2 ghi ba lần chạy trước đó đã bị thay thế, kèm khối log quyết định của từng lần: không lần nào được ghi là đạt.
+Mục 12.3 ghi lỗi thứ tự tệp của bộ test backend mà chính lần chạy đóng đợt phát hiện, cách chẩn đoán, cách sửa ở
+commit `a40c566` và kiểm chứng. Mục 12.4 đối chiếu các con số của lần chạy này với mục 11 của tệp log canh, với bản rà
+soát độc lập và với pin của S2.
+
+Mọi con số của mục 12.1 được đọc ra từ hai tệp log thô của lần chạy, và chính hai tệp ấy được chép nguyên văn vào đây;
+riêng những tên mà bộ canh đang quét chính tệp này sẽ báo thì được che, và những dòng rộng hơn 118 cột được xuống dòng
+với dấu `⏎`. Các khối của mục 12.2 và 12.3 cũng chép nguyên văn từ log thô của chúng, theo đúng hai quy ước ấy; những
+khối không được chép thì số của chúng không được dùng ở đâu, nên chép chúng chỉ làm dài thêm một bản ghi đã bị thay
+thế.
+
+#### 12.1 Lần chạy trên cây `a40c566`
+
+Cây đo: `a40c5661ecd799917357e23a6b27855da61a3140`; lần chạy 1 (kịch bản `close-w14e.sh`) bắt đầu lúc
+2026-12-20T20:13:08Z và kết thúc lúc 2026-12-20T20:41:31Z (UTC), lần chạy 2 (kịch bản `close-w14f.sh`) bắt đầu lúc
+2026-12-20T20:41:31Z và kết thúc lúc 2026-12-20T20:48:34Z. Tệp guard đo: `lab/tests/test_no_dangling_refs.py`, sha256
+`db9eab866aacfec1e8c5a0c057d6c7b54eb527373938292f8b954ae45be77bea` — bằng đúng blob của cây đo, nên lần chạy này đo
+chính bộ canh đã commit; tệp bộ canh thử đột biến `scripts/tests/guard_mutation_harness.py`, sha256
+`176c111f34ba8503e69ee19bab5dd2bd6188e25383d22f8a3a7735152d43f912`.
+
+Kết quả của lần chạy 1: `report.md` dựng lại trùng byte (sha256
+`4e478c920abfdf32a03b9a0ecfeb437b0cfddaf8211b57c29c6c7ff8729b7f3b`, `45167` từ); bộ canh báo cáo 51 passed in 5.79s;
+bộ fast 792 passed, 1 skipped, 7 deselected in 222.94s (0:03:42); phép đo sáu hình dạng đọc 636 tệp và coi 688 tên là
+tồn tại, không hình dạng nào và không quy tắc nào báo gì (`still blind: underscore-before-date 2, bare date 2` — hai
+điểm mù đã biết của chính phép đo); bộ canh thử đột biến 85 mutation, 0 escape, 0 broken, 0 unresolved,
+undetected-but-silent: 3 ['M22', 'M23', 'M24'], 0 caught-by-unrelated-pin, 113 control với 0 control không đỏ;
+`make smoke` in `SMOKE OK` với router `0x5FbDB2315678afecb367f032d93F642f64180aa3` và pool
+`0xDc64a140Aa3E981100a9becA4E685f962f0cF6C9`; bộ backend 26 tệp / 196 test ở thứ tự khắc nghiệt nhất (relayer đứng thứ
+8 trong 26 tệp, sau indexer thứ 2 và faults-live thứ 6), và không còn tiến trình anvil nào (`ANVIL_LEFT=`). Kết quả
+của lần chạy 2: bốn bộ TS trong image in bốn cặp tệp/test 2/25, 2/14, 39/250 (+1 skipped), 12/98, tổng cộng 55 tệp
+test và 387 test; bộ backend với bộ nhớ đệm lạnh 26 tệp / 196 test; cùng cây đo khi vắng `deployments/31337.json` đọc
+635 tệp và coi 687 tên là tồn tại; bộ corpus 54 passed, 1 deselected in 26.11s; bộ slow 8 passed, 2 skipped, 793
+deselected in 275.06s (0:04:35); bộ on-chain 2 passed in 3.27s. Cả hai lần chạy đều để lại cây sạch:
+`git status --porcelain` không in dòng nào trong bốn khối `### tree` / `### after`, hash cây không đổi, và hai tệp
+sha256 mà lần chạy 1 in sau khi chạy đúng bằng trước khi chạy.
+
+Kịch bản đo (nguyên văn, hai tệp):
+
+```
+#!/usr/bin/env bash
+# Wave-14 closing pass, part 1, on the closing tree `a40c566` (the docs commit `27ea560` plus the two closing fixes
+# `5b409a4` and `a40c566`).
+# Nothing here is typed by hand later: the section-12 appender parses this log. Run only on a clean tree.
+set -uo pipefail
+cd /home/ubuntu/learning/ecc-ra-w14
+# `make smoke` and the backend live tests need anvil/cast on PATH; the invoking shell does not always carry it.
+export PATH="$HOME/.foundry/bin:$PATH"
+D="sudo -n docker run --rm --init --user 1001:1001 -v $PWD:/w -w /w ecclab/lab"
+D2="sudo -n docker run --rm --init --user 1001:1001 -v $PWD:/w -w /w -v /tmp/opencode:/tmp/opencode:ro ecclab/lab"
+
+echo "### tree"
+date -u +"%Y-%m-%dT%H:%M:%SZ"
+git rev-parse HEAD
+git status --porcelain
+sha256sum lab/tests/test_no_dangling_refs.py
+sha256sum scripts/tests/guard_mutation_harness.py
+
+echo "### rebuild"
+$D bash -c 'python - <<PY
+import hashlib, pathlib, sys
+sys.path.insert(0, ".")
+from lab.reporting.thesis import build_thesis
+text = build_thesis(pathlib.Path("."))
+cur = pathlib.Path("docs/report/report.md").read_text(encoding="utf-8")
+print("rebuilt sha256 :", hashlib.sha256(text.encode()).hexdigest())
+print("committed sha256:", hashlib.sha256(cur.encode()).hexdigest())
+print("identical:", text == cur)
+print("words:", len(text.split()))
+PY'
+echo "exit=$?"
+
+echo "### guard"
+date -u +"%Y-%m-%dT%H:%M:%SZ"
+$D pytest -q -p no:cacheprovider lab/tests/test_thesis.py lab/tests/test_no_dangling_refs.py \
+   lab/tests/test_manifest.py lab/tests/test_portfolio.py lab/tests/test_ecdlp.py
+echo "exit=$?"
+
+echo "### fast"
+date -u +"%Y-%m-%dT%H:%M:%SZ"
+$D pytest -q -p no:cacheprovider lab/tests
+echo "exit=$?"
+
+echo "### shapes"
+date -u +"%Y-%m-%dT%H:%M:%SZ"
+$D2 python /tmp/opencode/w14/measure-shapes-118.py
+echo "exit=$?"
+
+echo "### harness"
+date -u +"%Y-%m-%dT%H:%M:%SZ"
+python3 scripts/tests/guard_mutation_harness.py --workdir /tmp/opencode/w14-mutation
+echo "exit=$?"
+
+echo "### live"
+date -u +"%Y-%m-%dT%H:%M:%SZ"
+make smoke
+echo "SMOKE_EXIT=$?"
+# vitest's default sequencer orders the files by the durations in its results cache (node_modules/.vite, not in
+# git), so the order of this run would be whatever the previous run left behind. Seed the cache with the
+# harshest order — faults-live and prune right before relayer, no chain reset in between — so the closing
+# measurement runs the backend suite there.
+mkdir -p services/backend/node_modules/.vite/vitest/da39a3ee5e6b4b0d3255bfef95601890afd80709
+python3 /tmp/opencode/w14/make-order-cache.py \
+  services/backend/node_modules/.vite/vitest/da39a3ee5e6b4b0d3255bfef95601890afd80709/results.json B
+make test-backend
+echo "BACKEND_EXIT=$?"
+pgrep -a anvil || echo "ANVIL_LEFT="
+
+echo "### after"
+date -u +"%Y-%m-%dT%H:%M:%SZ"
+git rev-parse HEAD
+git status --porcelain
+sha256sum lab/tests/test_no_dangling_refs.py
+sha256sum scripts/tests/guard_mutation_harness.py
+echo "### done"
+date -u +"%Y-%m-%dT%H:%M:%SZ"
+```
+
+```
+#!/usr/bin/env bash
+# Wave-14 closing pass, part 2, on the closing tree `a40c566`: the suites that were last measured on the S2
+# tree `72cf1ed`, re-measured on the closing tree. `### diff` shows which subtrees changed: the forge suites
+# read nothing that changed (they are not re-run), the TS suites read the three backend test files the second
+# closing fix touched, so they ARE re-run here.
+set -uo pipefail
+cd /home/ubuntu/learning/ecc-ra-w14
+export PATH="$HOME/.foundry/bin:$PATH"
+D="sudo -n docker run --rm --init --user 1001:1001 -v $PWD:/w -w /w ecclab/lab"
+D2="sudo -n docker run --rm --init --user 1001:1001 -v $PWD:/w -w /w -v /tmp/opencode:/tmp/opencode:ro ecclab/lab"
+
+echo "### tree"
+date -u +"%Y-%m-%dT%H:%M:%SZ"
+git rev-parse HEAD
+git status --porcelain
+
+echo "### diff"
+git diff --name-only 72cf1ed..HEAD
+echo "--- paths the FORGE suites read (contracts, packages, db, deploy) ---"
+git diff --stat 72cf1ed..HEAD -- contracts packages db deploy
+echo "(empty above = the forge suites read nothing that changed, so they are not re-run)"
+echo "--- paths the TS suites read (apps, packages, services, db, deploy, workspace manifests) ---"
+git diff --stat 72cf1ed..HEAD -- apps packages services db deploy package.json \
+   pnpm-workspace.yaml pnpm-lock.yaml tsconfig.base.json
+echo "(non-empty above = the TS suites are re-run in the block below)"
+echo "--- what the two closing fixes changed after the docs commit 27ea560 ---"
+git diff --stat 27ea560..HEAD
+
+echo "### ts"
+date -u +"%Y-%m-%dT%H:%M:%SZ"
+sudo -n docker run --rm --init -v "$PWD":/src:ro ecclab/backend:test
+echo "exit=$?"
+
+echo "### backend-cold"
+date -u +"%Y-%m-%dT%H:%M:%SZ"
+rm -rf services/backend/node_modules/.vite/vitest
+make test-backend
+echo "BACKEND_COLD_EXIT=$?"
+pgrep -a anvil || echo "ANVIL_LEFT="
+
+echo "### shapes-without-manifest"
+date -u +"%Y-%m-%dT%H:%M:%SZ"
+# The guard's read walk also reads untracked generated files; the chain manifest deployments/31337.json is one
+# of them, so "read files / known names" moves by one depending on whether a chain run left it behind.
+# Measure the same tree with the manifest moved out of the way.
+mv deployments/31337.json /tmp/opencode/w14/deployments-31337.json.bak
+$D2 python /tmp/opencode/w14/measure-shapes-118.py
+echo "exit=$?"
+mv /tmp/opencode/w14/deployments-31337.json.bak deployments/31337.json
+
+echo "### corpus"
+date -u +"%Y-%m-%dT%H:%M:%SZ"
+$D pytest -q -p no:cacheprovider lab/tests/test_corpus_registry.py lab/tests/test_corpus_d1_d6.py \
+   lab/tests/test_track_e_experiments.py lab/tests/test_corpus_d8.py
+echo "exit=$?"
+
+echo "### slow"
+date -u +"%Y-%m-%dT%H:%M:%SZ"
+$D pytest -q -p no:cacheprovider -m slow lab/tests tests/integration
+echo "exit=$?"
+
+echo "### onchain"
+date -u +"%Y-%m-%dT%H:%M:%SZ"
+sudo -n docker run --rm --init --user 1001:1001 -v "$PWD":/w -w /w \
+  -v "$HOME/.foundry":/home/ubuntu/.foundry \
+  -v "$HOME/.local/share/svm":/home/ubuntu/.local/share/svm \
+  -e HOME=/home/ubuntu \
+  ecclab/lab bash -c 'export PATH=/home/ubuntu/.foundry/bin:$PATH; \
+    python3 -m pytest -p no:cacheprovider -m slow \
+    tests/integration/lab-signer-swap/test_onchain_impact.py -v -rs'
+echo "exit=$?"
+
+echo "### after"
+date -u +"%Y-%m-%dT%H:%M:%SZ"
+git rev-parse HEAD
+git status --porcelain
+echo "### done"
+date -u +"%Y-%m-%dT%H:%M:%SZ"
+```
+
+Khối `### tree` của lần chạy 1 (nguyên văn):
+
+```
+2026-12-20T20:13:08Z
+a40c5661ecd799917357e23a6b27855da61a3140
+db9eab866aacfec1e8c5a0c057d6c7b54eb527373938292f8b954ae45be77bea  lab/tests/test_no_dangling_refs.py
+176c111f34ba8503e69ee19bab5dd2bd6188e25383d22f8a3a7735152d43f912  scripts/tests/guard_mutation_harness.py
+```
+
+Khối `### rebuild` của lần chạy 1 (nguyên văn):
+
+```
+rebuilt sha256 : 4e478c920abfdf32a03b9a0ecfeb437b0cfddaf8211b57c29c6c7ff8729b7f3b
+committed sha256: 4e478c920abfdf32a03b9a0ecfeb437b0cfddaf8211b57c29c6c7ff8729b7f3b
+identical: True
+words: 45167
+exit=0
+```
+
+Khối `### guard` của lần chạy 1 (nguyên văn):
+
+```
+2026-12-20T20:13:09Z
+...................................................                      [100%]
+51 passed in 5.79s
+exit=0
+```
+
+Khối `### fast` của lần chạy 1 (nguyên văn):
+
+```
+2026-12-20T20:13:16Z
+........................................................................ [  9%]
+........................................................................ [ 18%]
+........................................................................ [ 27%]
+........................................................................ [ 36%]
+........................................................................ [ 45%]
+........................................................................ [ 54%]
+........................................................................ [ 63%]
+........................................................................ [ 72%]
+........................................................................ [ 81%]
+.......................................s................................ [ 90%]
+........................................................................ [ 99%]
+.                                                                        [100%]
+792 passed, 1 skipped, 7 deselected in 222.94s (0:03:42)
+exit=0
+```
+
+Khối `### shapes` của lần chạy 1 (nguyên văn):
+
+```
+2026-12-20T20:17:01Z
+read files: 636  known names: 688
+shape 1 (prefix khác hoa thường): 0
+shape 2 (tham chiếu vắt qua một dòng): file-shaped 0, directory-shaped 0
+shape 3 (tham chiếu hình thư mục): 23 (bỏ qua vì một tham chiếu tệp bắt đầu ở đó: 0)
+           file-shaped references: 162
+           missing verification refs: []
+shape 4 (tên có ngày kèm tiền tố): prefixed 165 (giải được đúng tại tiền tố: 165), bare 46, fallback về tên trần 1
+shape 5 (đuôi tệp): {'json': 12, 'txt': 200}; đuôi có chữ hoa: 0; tên chỉ bộ đuôi MỚI bắt được: {}
+           missing dated artifacts: []
+shape 6 (khoá profile trong ngoặc kép): 254 lần xuất hiện, giá trị {'standard': 4, 'E_nonce_bias': 20, 'cycle': 57, 
+  ⏎ 'D_missing_validation': 40, '6': 1, 'fixed': 84, 'F_vulnerable_build': 17, 'G_weak_policy': 18, 'profile': 6, 
+  ⏎ 'fault_profile': 1, 'NEVER': 3, 'f': 1, 'pp': 1, 'PROBE_PROFILE': 1}; trúng phương án mới: 0
+           old-profile hits (mọi phương án): []
+deleted-path hits: []
+missing log sections: []
+wrong mutation claims: []
+harness shape (mutations, pdirs): (85, 11)
+still blind: underscore-before-date 2, bare date 2
+exit=0
+```
+
+Khối `### harness` của lần chạy 1 (nguyên văn):
+
+```
+2026-12-20T20:17:05Z
+=== tree a40c5661ecd799917357e23a6b27855da61a3140 ===
+db9eab866aacfec1e8c5a0c057d6c7b54eb527373938292f8b954ae45be77bea  lab/tests/test_no_dangling_refs.py
+baseline -> exit=0 51 passed in 5.70s
+control matrix apps                             hits     exit=1 red=True 1 failed, 50 passed in 4.31s
+control matrix apps                             verif    exit=1 red=True 1 failed, 50 passed in 4.41s
+control matrix apps                             dated    exit=1 red=True 1 failed, 50 passed in 5.24s
+control matrix apps                             anchor   exit=1 red=True 1 failed, 50 passed in 5.38s
+control matrix docs                             claim    exit=1 red=True 1 failed, 50 passed in 5.57s
+control matrix apps                             profile  exit=1 red=True 1 failed, 50 passed in 5.77s
+control matrix data                             hits     exit=1 red=True 1 failed, 50 passed in 4.29s
+control matrix data                             verif    exit=1 red=True 1 failed, 50 passed in 4.53s
+control matrix data                             dated    exit=1 red=True 1 failed, 50 passed in 5.20s
+control matrix data                             anchor   exit=1 red=True 1 failed, 50 passed in 5.44s
+control matrix data                             profile  exit=1 red=True 1 failed, 50 passed in 5.78s
+control matrix docs                             hits     exit=1 red=True 1 failed, 50 passed in 4.27s
+control matrix docs                             verif    exit=1 red=True 1 failed, 50 passed in 4.48s
+control matrix docs                             dated    exit=1 red=True 1 failed, 50 passed in 5.18s
+control matrix docs                             anchor   exit=1 red=True 1 failed, 50 passed in 5.36s
+control matrix docs                             profile  exit=1 red=True 1 failed, 50 passed in 5.79s
+control matrix docs/report                      hits     exit=1 red=True 1 failed, 50 passed in 4.27s
+control matrix docs/report                      verif    exit=1 red=True 1 failed, 50 passed in 4.51s
+control matrix docs/report                      dated    exit=1 red=True 1 failed, 50 passed in 5.24s
+control matrix docs/report                      anchor   exit=1 red=True 1 failed, 50 passed in 5.43s
+control matrix docs/report                      profile  exit=1 red=True 1 failed, 50 passed in 5.69s
+control matrix docs/report/prose                hits     exit=1 red=True 1 failed, 50 passed in 4.26s
+control matrix docs/report/prose                verif    exit=1 red=True 1 failed, 50 passed in 4.49s
+control matrix docs/report/prose                dated    exit=1 red=True 1 failed, 50 passed in 5.21s
+control matrix docs/report/prose                anchor   exit=1 red=True 1 failed, 50 passed in 5.42s
+control matrix docs/report/prose                profile  exit=1 red=True 1 failed, 50 passed in 5.84s
+control matrix docs/report/verification         hits     exit=1 red=True 1 failed, 50 passed in 4.31s
+control matrix docs/report/verification         verif    exit=1 red=True 1 failed, 50 passed in 4.51s
+control matrix docs/report/verification         dated    exit=1 red=True 1 failed, 50 passed in 5.25s
+control matrix docs/report/verification         anchor   exit=1 red=True 1 failed, 50 passed in 5.44s
+control matrix docs/report/verification         profile  exit=1 red=True 1 failed, 50 passed in 5.81s
+control matrix evidence                         hits     exit=1 red=True 2 failed, 49 passed in 4.26s
+control matrix evidence                         verif    exit=1 red=True 2 failed, 49 passed in 4.47s
+control matrix evidence                         dated    exit=1 red=True 2 failed, 49 passed in 5.19s
+control matrix evidence                         anchor   exit=1 red=True 2 failed, 49 passed in 5.46s
+control matrix evidence                         profile  exit=1 red=True 2 failed, 49 passed in 5.73s
+control matrix lab                              hits     exit=1 red=True 1 failed, 50 passed in 4.30s
+control matrix lab                              verif    exit=1 red=True 1 failed, 50 passed in 4.49s
+control matrix lab                              dated    exit=1 red=True 1 failed, 50 passed in 5.32s
+control matrix lab                              anchor   exit=1 red=True 1 failed, 50 passed in 5.38s
+control matrix lab                              profile  exit=1 red=True 1 failed, 50 passed in 5.71s
+control matrix packages                         hits     exit=1 red=True 1 failed, 50 passed in 4.33s
+control matrix packages                         verif    exit=1 red=True 1 failed, 50 passed in 4.62s
+control matrix packages                         dated    exit=1 red=True 1 failed, 50 passed in 5.27s
+control matrix packages                         anchor   exit=1 red=True 1 failed, 50 passed in 5.39s
+control matrix packages                         profile  exit=1 red=True 1 failed, 50 passed in 5.75s
+control matrix scripts                          hits     exit=1 red=True 1 failed, 50 passed in 4.36s
+control matrix scripts                          verif    exit=1 red=True 1 failed, 50 passed in 4.47s
+control matrix scripts                          dated    exit=1 red=True 1 failed, 50 passed in 5.25s
+control matrix scripts                          anchor   exit=1 red=True 1 failed, 50 passed in 5.33s
+control matrix scripts                          profile  exit=1 red=True 1 failed, 50 passed in 5.80s
+control matrix services                         hits     exit=1 red=True 1 failed, 50 passed in 4.31s
+control matrix services                         verif    exit=1 red=True 1 failed, 50 passed in 4.53s
+control matrix services                         dated    exit=1 red=True 1 failed, 50 passed in 5.28s
+control matrix services                         anchor   exit=1 red=True 1 failed, 50 passed in 5.46s
+control matrix services                         profile  exit=1 red=True 1 failed, 50 passed in 5.74s
+control M01    docs/report/prose                claim    exit=1 red=True 1 failed, 50 passed in 5.54s
+control M02    docs/report/prose                claim    exit=1 red=True 1 failed, 50 passed in 5.65s
+control M04    evidence                         claim    exit=1 red=True 2 failed, 49 passed in 5.55s
+control M05    evidence                         claim    exit=1 red=True 2 failed, 49 passed in 5.57s
+control M10    docs/report                      verif    exit=1 red=True 1 failed, 50 passed in 4.44s
+control M11    docs/report                      dated    exit=1 red=True 1 failed, 50 passed in 5.27s
+control M17    docs/report                      dated    exit=1 red=True 1 failed, 50 passed in 5.21s
+control M22    docs/report                      claim    exit=1 red=True 1 failed, 50 passed in 5.55s
+control M23    docs/report                      claim    exit=1 red=True 1 failed, 50 passed in 5.60s
+control M24    docs/report                      claim    exit=1 red=True 1 failed, 50 passed in 5.59s
+control M25    docs/report                      claim    exit=1 red=True 1 failed, 50 passed in 5.62s
+control M26    docs/report                      claim    exit=1 red=True 1 failed, 50 passed in 5.55s
+control M27    lab                              claim    exit=1 red=True 1 failed, 50 passed in 5.50s
+control M28    apps                             claim    exit=1 red=True 1 failed, 50 passed in 5.60s
+control M29    services                         claim    exit=1 red=True 1 failed, 50 passed in 5.51s
+control M30    packages                         claim    exit=1 red=True 1 failed, 50 passed in 5.63s
+control M31    docs                             claim    exit=1 red=True 1 failed, 50 passed in 5.62s
+control N01    docs/report                      claim    exit=1 red=True 1 failed, 50 passed in 5.62s
+control N02    docs/report                      claim    exit=1 red=True 1 failed, 50 passed in 5.75s
+control N03    lab                              claim    exit=1 red=True 1 failed, 50 passed in 5.49s
+control N04    docs/report                      verif    exit=1 red=True 1 failed, 50 passed in 4.49s
+control A02    docs/report                      anchor   exit=1 red=True 1 failed, 50 passed in 5.39s
+control A04    docs/report                      anchor   exit=1 red=True 1 failed, 50 passed in 5.47s
+control A05    docs/report                      anchor   exit=1 red=True 1 failed, 50 passed in 4.46s
+control A07    docs/report                      anchor   exit=1 red=True 1 failed, 50 passed in 5.35s
+control A08    docs/report                      anchor   exit=1 red=True 1 failed, 50 passed in 5.40s
+control A09    docs/report                      anchor   exit=1 red=True 1 failed, 50 passed in 5.33s
+control A10    docs/report                      anchor   exit=1 red=True 1 failed, 50 passed in 5.47s
+control A11    docs/report                      anchor   exit=1 red=True 1 failed, 50 passed in 5.38s
+control A12    docs/report                      anchor   exit=1 red=True 1 failed, 50 passed in 5.36s
+control X01    docs/report                      hits     exit=1 red=True 1 failed, 50 passed in 4.30s
+control X02    docs/report                      hits     exit=1 red=True 1 failed, 50 passed in 4.25s
+control X03    docs/report                      hits     exit=1 red=True 1 failed, 50 passed in 4.29s
+control X05    docs/report                      hits     exit=1 red=True 1 failed, 50 passed in 4.32s
+control X06    docs/report                      hits     exit=1 red=True 1 failed, 50 passed in 4.32s
+control X08    docs/report                      profile  exit=1 red=True 1 failed, 50 passed in 5.82s
+control X09    docs/report                      profile  exit=1 red=True 1 failed, 50 passed in 5.83s
+control X10    docs/report                      profile  exit=1 red=True 1 failed, 50 passed in 5.69s
+control X11    docs/report                      profile  exit=1 red=True 1 failed, 50 passed in 5.80s
+control X12    docs/report                      dated    exit=1 red=True 1 failed, 50 passed in 5.26s
+control X13    docs/report                      verif    exit=1 red=True 1 failed, 50 passed in 4.46s
+control X14    docs/report                      verif    exit=1 red=True 1 failed, 50 passed in 4.50s
+control X15    docs/report                      verif    exit=1 red=True 1 failed, 50 passed in 4.41s
+control X17    docs/report                      anchor   exit=1 red=True 1 failed, 50 passed in 5.46s
+control X18    docs/report                      verif    exit=1 red=True 1 failed, 50 passed in 4.50s
+control X23    docs/report                      anchor   exit=1 red=True 1 failed, 50 passed in 5.40s
+control Y01    docs/report                      profile  exit=1 red=True 1 failed, 50 passed in 5.80s
+control Y02    docs/report                      verif    exit=1 red=True 1 failed, 50 passed in 4.46s
+control Y03    docs/report                      verif    exit=1 red=True 1 failed, 50 passed in 4.61s
+control Y04    docs/report                      verif    exit=1 red=True 1 failed, 50 passed in 4.46s
+control Y05    docs/report                      verif    exit=1 red=True 1 failed, 50 passed in 4.49s
+control Y06    docs/report                      dated    exit=1 red=True 1 failed, 50 passed in 5.19s
+control Y08    docs/report                      dated    exit=1 red=True 1 failed, 50 passed in 5.28s
+control Y09    docs/report                      dated    exit=1 red=True 1 failed, 50 passed in 5.26s
+control Y10    docs/report                      claim    exit=1 red=True 1 failed, 50 passed in 5.53s
+control Y11    docs/report                      claim    exit=1 red=True 1 failed, 50 passed in 5.53s
+control Y12    docs/report                      claim    exit=1 red=True 1 failed, 50 passed in 5.62s
+M01: _pruned(): drop the sub-directory named `prose`  [caught-by-pin]
+   clean  -> exit=1 1 failed, 50 passed in 3.78s
+   pin    -> test_no_dangling_doc_references: E           AssertionError: the walk no longer reads 
+  ⏎ docs/report/prose/02-co-so-ly-thuyet.md
+M02: EXEMPT_PREFIXES gains `docs/report/prose/`  [caught-by-pin]
+   clean  -> exit=1 1 failed, 50 passed in 3.72s
+   pin    -> test_no_dangling_doc_references: E       AssertionError: assert ('docs/superp...eport/prose/') == 
+  ⏎ ('docs/superp...ackend/test/')
+M03: EXEMPT_PREFIXES gains `docs/report/verification/`  [caught-by-pin]
+   clean  -> exit=1 1 failed, 50 passed in 3.62s
+   pin    -> test_no_dangling_doc_references: E       AssertionError: assert ('docs/superp...erification/') == 
+  ⏎ ('docs/superp...ackend/test/')
+M04: EXEMPT_PREFIXES gains `evidence/`  [caught-by-pin]
+   clean  -> exit=1 1 failed, 50 passed in 3.71s
+   pin    -> test_no_dangling_doc_references: E       AssertionError: assert ('docs/superp..., 'evidence/') == 
+  ⏎ ('docs/superp...ackend/test/')
+M05: GENERATED_DIRS gains `evidence` (both walks)  [caught-by-pin]
+   clean  -> exit=1 1 failed, 50 passed in 3.77s
+   pin    -> test_no_dangling_doc_references: E       AssertionError: assert {'.pytest_cac... 'build', ...} == 
+  ⏎ {'.pytest_cac... 'build', ...}
+M06: READ walk skips any path containing `verification`  [caught-by-pin]
+   clean  -> exit=1 1 failed, 50 passed in 3.75s
+   pin    -> test_no_dangling_doc_references: E           AssertionError: the walk no longer reads 
+  ⏎ docs/report/verification/final-tree-guard-2026-12-19.txt
+M07: _hits(): only the first 3 lines of each file  [caught-by-pin]
+   clean  -> exit=1 2 failed, 49 passed in 5.07s
+   pin    -> test_no_dangling_doc_references: E       AssertionError: assert [] == ['docs/zz-pin...CC.docx', ...]
+   pin    -> test_no_old_vulnerable_profile_vocabulary: E       assert [] == ['docs/zz-pin...rable"}', ...]
+M08: _missing_verification_refs(): only the first 3 lines of each file  [caught-by-pin]
+   clean  -> exit=1 1 failed, 50 passed in 5.49s
+   pin    -> test_no_dangling_doc_references: E       AssertionError: assert [] == ['apps/zz-pin...e.jsonl', ...]
+M09: _missing_dated_artifacts(): only the first 3 lines of each file  [caught-by-pin]
+   clean  -> exit=1 1 failed, 50 passed in 4.91s
+   pin    -> test_no_dangling_doc_references: E       AssertionError: assert [] == ['apps/zz-pin...-19.log', ...]
+M10: _missing_verification_refs(): never reports a `final-*` name  [caught-by-pin]
+   clean  -> exit=1 1 failed, 50 passed in 5.76s
+   pin    -> test_no_dangling_doc_references: E       AssertionError: assert [] == ['p.md:1: final-zz.txt']
+M11: _missing_dated_artifacts(): never reports a `.log` name  [caught-by-pin]
+   clean  -> exit=1 1 failed, 50 passed in 5.59s
+   pin    -> test_no_dangling_doc_references: E       AssertionError: assert ['apps/zz-pin...2-19.md', ...] == 
+  ⏎ ['apps/zz-pin...-19.log', ...]
+M12: DATED_ARTIFACT drops the `log` extension  [caught-by-pin]
+   clean  -> exit=1 1 failed, 50 passed in 5.62s
+   pin    -> test_no_dangling_doc_references: E       AssertionError: assert ['apps/zz-pin...2-19.md', ...] == 
+  ⏎ ['apps/zz-pin...-19.log', ...]
+M13: VERIFICATION_REF never matches a name whose path contains `final-`  [caught-by-pin]
+   clean  -> exit=1 1 failed, 50 passed in 5.50s
+   pin    -> test_no_dangling_doc_references: E       AssertionError: assert [] == ['p.md:1: /w/...XX-XX-XX.txt']
+M14: _hits(): only scans files OUTSIDE docs/  [caught-by-pin]
+   clean  -> exit=1 2 failed, 49 passed in 5.32s
+   pin    -> test_no_dangling_doc_references: E       AssertionError: assert ['lab/zz-pin....CC.docx', ...] == 
+  ⏎ ['docs/zz-pin...CC.docx', ...]
+   pin    -> test_no_old_vulnerable_profile_vocabulary: E       assert ['lab/zz-pin....rable"}', ...] == 
+  ⏎ ['docs/zz-pin...rable"}', ...]
+M15: _missing_dated_artifacts(): only scans files OUTSIDE docs/  [caught-by-pin]
+   clean  -> exit=1 1 failed, 50 passed in 5.30s
+   pin    -> test_no_dangling_doc_references: E       AssertionError: assert ['apps/zz-pin...-19.log', ...] == 
+  ⏎ ['apps/zz-pin...-19.log', ...]
+M16: _missing_verification_refs(): only scans files OUTSIDE docs/  [caught-by-pin]
+   clean  -> exit=1 1 failed, 50 passed in 5.49s
+   pin    -> test_no_dangling_doc_references: E       AssertionError: assert ['apps/zz-pin...e.jsonl', ...] == 
+  ⏎ ['apps/zz-pin...e.jsonl', ...]
+M17: _existing_names(): no pruning (names under runs/ count as existing)  [caught-by-pin]
+   clean  -> exit=1 1 failed, 50 passed in 6.22s
+   pin    -> test_no_dangling_doc_references: E           AssertionError: runs/ leaked into the name set
+M18: _hits(): stops after the very first hit in the whole scan  [caught-by-pin]
+   clean  -> exit=1 2 failed, 49 passed in 5.65s
+   pin    -> test_no_dangling_doc_references: E       AssertionError: assert ['docs/zz-pin...plans/old.md'] == 
+  ⏎ ['docs/zz-pin...CC.docx', ...]
+   pin    -> test_no_old_vulnerable_profile_vocabulary: E       assert ['docs/zz-pin...E=vulnerable'] == 
+  ⏎ ['docs/zz-pin...rable"}', ...]
+M19: _hits(): only scans the FIRST file of the walk  [caught-by-pin]
+   clean  -> exit=1 2 failed, 49 passed in 4.71s
+   pin    -> test_no_dangling_doc_references: E       AssertionError: assert ['docs/zz-pin...CC.docx', ...] == 
+  ⏎ ['docs/zz-pin...CC.docx', ...]
+   pin    -> test_no_old_vulnerable_profile_vocabulary: 
+M20: _missing_verification_refs(): only scans the FIRST file of the walk  [caught-by-pin]
+   clean  -> exit=1 1 failed, 50 passed in 5.35s
+   pin    -> test_no_dangling_doc_references: E       AssertionError: assert ['docs/zz-pin...e.jsonl', ...] == 
+  ⏎ ['apps/zz-pin...e.jsonl', ...]
+M21: _missing_dated_artifacts(): only scans the FIRST file of the walk  [caught-by-pin]
+   clean  -> exit=1 1 failed, 50 passed in 4.87s
+   pin    -> test_no_dangling_doc_references: E       AssertionError: assert ['docs/zz-pin...026-12-19.md'] == 
+  ⏎ ['apps/zz-pin...-19.log', ...]
+M22: walk pin weakened: `len(read) > 400` -> `> 4`  [undetected-but-silent]
+   clean  -> exit=0 51 passed in 5.67s
+   hits    -> exit=1 1 failed, 50 passed in 4.32s
+   verif   -> exit=1 1 failed, 50 passed in 4.53s
+   dated   -> exit=1 1 failed, 50 passed in 5.28s
+   anchor  -> exit=1 1 failed, 50 passed in 5.50s
+   claim   -> exit=1 1 failed, 50 passed in 5.61s
+   profile -> exit=1 1 failed, 50 passed in 5.72s
+M23: coverage pin loses `apps/dapp/src/lib/amount.ts`  [undetected-but-silent]
+   clean  -> exit=0 51 passed in 5.68s
+   hits    -> exit=1 1 failed, 50 passed in 4.32s
+   verif   -> exit=1 1 failed, 50 passed in 4.57s
+   dated   -> exit=1 1 failed, 50 passed in 5.30s
+   anchor  -> exit=1 1 failed, 50 passed in 5.47s
+   claim   -> exit=1 1 failed, 50 passed in 5.68s
+   profile -> exit=1 1 failed, 50 passed in 5.79s
+M24: pruned-path pin narrowed to `runs/` only  [undetected-but-silent]
+   clean  -> exit=0 51 passed in 5.81s
+   hits    -> exit=1 1 failed, 50 passed in 4.30s
+   verif   -> exit=1 1 failed, 50 passed in 4.48s
+   dated   -> exit=1 1 failed, 50 passed in 5.19s
+   anchor  -> exit=1 1 failed, 50 passed in 5.39s
+   claim   -> exit=1 1 failed, 50 passed in 5.57s
+   profile -> exit=1 1 failed, 50 passed in 5.75s
+M25: _pruned(): GENERATED_PATHS compared without the directory prefix  [caught-by-pin]
+   clean  -> exit=1 1 failed, 50 passed in 4.69s
+   pin    -> test_no_dangling_doc_references: E       AssertionError: a pruned path leaked in
+M26: READ walk size threshold 2 MB -> 20 kB  [caught-by-pin]
+   clean  -> exit=1 1 failed, 50 passed in 3.55s
+   pin    -> test_no_dangling_doc_references: E           AssertionError: the walk no longer reads 
+  ⏎ docs/report/report.md
+M27: EXEMPT_PREFIXES gains `lab/`  [caught-by-pin]
+   clean  -> exit=1 1 failed, 50 passed in 3.76s
+   pin    -> test_no_dangling_doc_references: E       AssertionError: assert ('docs/superp...est/', 'lab/') == 
+  ⏎ ('docs/superp...ackend/test/')
+M28: EXEMPT_PREFIXES gains `apps/`  [caught-by-pin]
+   clean  -> exit=1 1 failed, 50 passed in 3.70s
+   pin    -> test_no_dangling_doc_references: E       AssertionError: assert ('docs/superp...st/', 'apps/') == 
+  ⏎ ('docs/superp...ackend/test/')
+M29: EXEMPT_PREFIXES gains `services/`  [caught-by-pin]
+   clean  -> exit=1 1 failed, 50 passed in 3.70s
+   pin    -> test_no_dangling_doc_references: E       AssertionError: assert ('docs/superp..., 'services/') == 
+  ⏎ ('docs/superp...ackend/test/')
+M30: EXEMPT_PREFIXES gains `packages/`  [caught-by-pin]
+   clean  -> exit=1 1 failed, 50 passed in 3.73s
+   pin    -> test_no_dangling_doc_references: E       AssertionError: assert ('docs/superp..., 'packages/') == 
+  ⏎ ('docs/superp...ackend/test/')
+M31: GENERATED_DIRS gains `docs` (both walks prune the whole docs tree)  [caught-by-pin]
+   clean  -> exit=1 1 failed, 50 passed in 3.46s
+   pin    -> test_no_dangling_doc_references: E       AssertionError: assert {'.pytest_cac... 'build', ...} == 
+  ⏎ {'.pytest_cac... 'build', ...}
+N01: READ walk yields nothing (`or True` in the skip condition)  [caught-by-pin]
+   clean  -> exit=1 1 failed, 50 passed in 3.49s
+   pin    -> test_no_dangling_doc_references: E       AssertionError: the walk yields only 0 files
+N02: READ walk skips the whole `docs/` tree  [caught-by-pin]
+   clean  -> exit=1 1 failed, 50 passed in 3.54s
+   pin    -> test_no_dangling_doc_references: E           AssertionError: the walk no longer reads 
+  ⏎ docs/report/report.md
+N03: READ walk skips the whole `lab/` tree  [caught-by-pin]
+   clean  -> exit=1 1 failed, 50 passed in 3.77s
+   pin    -> test_no_dangling_doc_references: E           AssertionError: the walk no longer reads lab/cve/catalog.py
+N04: VERIFICATION_REF drops `/` (a reference into a sub-directory is invisible)  [caught-by-pin]
+   clean  -> exit=1 1 failed, 50 passed in 5.62s
+   pin    -> test_no_dangling_doc_references: E       AssertionError: assert ['apps/zz-pin...nope.md', ...] == 
+  ⏎ ['apps/zz-pin...e.jsonl', ...]
+A01: _has_section(): always True (every cited section counts as existing)  [caught-by-pin]
+   clean  -> exit=1 1 failed, 50 passed in 5.53s
+   pin    -> test_no_dangling_doc_references: E       AssertionError: assert [] == ['apps/zz-pin...-19.txt', ...]
+A02: _missing_log_sections(): the closing-commit mark excuses the whole file, not the line  [caught-by-pin]
+   clean  -> exit=1 1 failed, 50 passed in 5.74s
+   pin    -> test_no_dangling_doc_references: E       AssertionError: assert [] == ['p.md:1: mục...XX-XX-XX.txt']
+A03: _missing_log_sections(): only scans files under `docs/`  [caught-by-pin]
+   clean  -> exit=1 1 failed, 50 passed in 5.60s
+   pin    -> test_no_dangling_doc_references: E       AssertionError: assert ['docs/report...XX-XX-XX.txt'] == 
+  ⏎ ['apps/zz-pin...-19.txt', ...]
+A04: _missing_log_sections(): a nickname with no log above it resolves to the tree-guard log  [caught-by-pin]
+   clean  -> exit=1 1 failed, 50 passed in 5.59s
+   pin    -> test_no_dangling_doc_references: E       AssertionError: assert [] == ['p.md:1: mục...dẫn tệp log)']
+A05: _missing_log_sections() and _missing_verification_refs(): a `..` component is no longer refused  [caught-by-pin]
+   clean  -> exit=1 1 failed, 50 passed in 5.57s
+   pin    -> test_no_dangling_doc_references: E       AssertionError: assert [] == ['p.md:1: ../README.md']
+A06: _missing_log_sections(): only scans the FIRST file of the walk  [caught-by-pin]
+   clean  -> exit=1 1 failed, 50 passed in 5.42s
+   pin    -> test_no_dangling_doc_references: E       AssertionError: assert ['docs/zz-pin...XX-XX-XX.txt'] == 
+  ⏎ ['apps/zz-pin...-19.txt', ...]
+A07: LOG_SECTION_REF: the closing quote/bracket after the number is not allowed  [caught-by-pin]
+   clean  -> exit=1 1 failed, 50 passed in 5.73s
+   pin    -> test_no_dangling_doc_references: E       AssertionError: assert [] == ['p.md:1: mục...XX-XX-XX.txt']
+A08: LOG_SECTION_REF: the opening quote/bracket before the log is not allowed  [caught-by-pin]
+   clean  -> exit=1 1 failed, 50 passed in 5.63s
+   pin    -> test_no_dangling_doc_references: E       AssertionError: assert [] == ['p.md:1: mục...XX-XX-XX.txt']
+A09: LOG_SECTION_REF: only the preposition `của` is accepted (a `trong` reference escapes)  [caught-by-pin]
+   clean  -> exit=1 1 failed, 50 passed in 5.66s
+   pin    -> test_no_dangling_doc_references: E       AssertionError: assert [] == ['p.md:1: mục...XX-XX-XX.txt']
+A10: LOG_SECTION_REF: only the `mục ` prefix is accepted (a `§N` reference escapes)  [caught-by-pin]
+   clean  -> exit=1 1 failed, 50 passed in 5.63s
+   pin    -> test_no_dangling_doc_references: E       AssertionError: assert [] == ['p.md:1: mục...XX-XX-XX.txt']
+A11: _missing_log_sections(): the promise excuses a section of ANY log  [caught-by-pin]
+   clean  -> exit=1 1 failed, 50 passed in 5.70s
+   pin    -> test_no_dangling_doc_references: E       AssertionError: assert [] == ['p.md:1: mục...XX-XX-XX.txt']
+A12: _missing_log_sections(): the promise excuses a section that will never exist  [caught-by-pin]
+   clean  -> exit=1 1 failed, 50 passed in 5.54s
+   pin    -> test_no_dangling_doc_references: E       AssertionError: assert [] == ['p.md:1: mục...XX-XX-XX.txt']
+X01: DELETED_PATHS: the `pdf` branch of the binary export is gone  [caught-by-pin]
+   clean  -> exit=1 1 failed, 50 passed in 5.65s
+   pin    -> test_no_dangling_doc_references: E       AssertionError: assert ['docs/zz-pin...hain.md', ...] == 
+  ⏎ ['docs/zz-pin...CC.docx', ...]
+X02: DELETED_PATHS: the `docx` branch of the binary export is gone  [caught-by-pin]
+   clean  -> exit=1 1 failed, 50 passed in 5.64s
+   pin    -> test_no_dangling_doc_references: E       AssertionError: assert ['docs/zz-pin...hain.md', ...] == 
+  ⏎ ['docs/zz-pin...CC.docx', ...]
+X03: DELETED_PATHS: the dotted import form of the spike module is gone  [caught-by-pin]
+   clean  -> exit=1 1 failed, 50 passed in 5.63s
+   pin    -> test_no_dangling_doc_references: E       AssertionError: assert ['docs/zz-pin...hain.md', ...] == 
+  ⏎ ['docs/zz-pin...CC.docx', ...]
+X04: DELETED_PATHS: the superseded plan directory is gone  [caught-by-pin]
+   clean  -> exit=1 1 failed, 50 passed in 5.73s
+   pin    -> test_no_dangling_doc_references: E       AssertionError: assert ['docs/zz-pin...hain.md', ...] == 
+  ⏎ ['docs/zz-pin...CC.docx', ...]
+X05: DELETED_PATHS: the byte-identical proposal copy is gone  [caught-by-pin]
+   clean  -> exit=1 1 failed, 50 passed in 5.85s
+   pin    -> test_no_dangling_doc_references: E       AssertionError: assert ['docs/zz-pin...hain.md', ...] == 
+  ⏎ ['docs/zz-pin...CC.docx', ...]
+X06: DELETED_PATHS: the per-gate files are gone  [caught-by-pin]
+   clean  -> exit=1 1 failed, 50 passed in 5.74s
+   pin    -> test_no_dangling_doc_references: E       AssertionError: assert ['docs/zz-pin...CC.docx', ...] == 
+  ⏎ ['docs/zz-pin...CC.docx', ...]
+X07: OLD_PROFILE: the assignment form is gone  [caught-by-pin]
+   clean  -> exit=1 1 failed, 50 passed in 5.95s
+   pin    -> test_no_old_vulnerable_profile_vocabulary: E       assert ['docs/zz-pin...nerable', ...] == 
+  ⏎ ['docs/zz-pin...rable"}', ...]
+X08: OLD_PROFILE: the yaml-file form is gone  [caught-by-pin]
+   clean  -> exit=1 1 failed, 50 passed in 5.86s
+   pin    -> test_no_old_vulnerable_profile_vocabulary: E       assert ['docs/zz-pin...nerable', ...] == 
+  ⏎ ['docs/zz-pin...rable"}', ...]
+X09: OLD_PROFILE: the bare-word form is gone  [caught-by-pin]
+   clean  -> exit=1 1 failed, 50 passed in 5.96s
+   pin    -> test_no_old_vulnerable_profile_vocabulary: E       assert ['docs/zz-pin...nerable', ...] == 
+  ⏎ ['docs/zz-pin...rable"}', ...]
+X10: OLD_PROFILE: the reversed word order is gone  [caught-by-pin]
+   clean  -> exit=1 1 failed, 50 passed in 5.91s
+   pin    -> test_no_old_vulnerable_profile_vocabulary: E       assert ['docs/zz-pin...nerable', ...] == 
+  ⏎ ['docs/zz-pin...rable"}', ...]
+X11: OLD_PROFILE: the profile-list form is gone  [caught-by-pin]
+   clean  -> exit=1 1 failed, 50 passed in 5.85s
+   pin    -> test_no_old_vulnerable_profile_vocabulary: E       assert ['docs/zz-pin...nerable', ...] == 
+  ⏎ ['docs/zz-pin...rable"}', ...]
+X12: DATED_ARTIFACT drops the `json` extension  [caught-by-pin]
+   clean  -> exit=1 1 failed, 50 passed in 5.79s
+   pin    -> test_no_dangling_doc_references: E       AssertionError: assert ['apps/zz-pin...2-19.md', ...] == 
+  ⏎ ['apps/zz-pin...-19.log', ...]
+X13: VERIFICATION_REF drops the `jsonl` extension  [caught-by-pin]
+   clean  -> exit=1 1 failed, 50 passed in 5.64s
+   pin    -> test_no_dangling_doc_references: E       AssertionError: assert ['apps/zz-pin...nope.md', ...] == 
+  ⏎ ['apps/zz-pin...e.jsonl', ...]
+X14: VERIFICATION_REF drops the `html` extension  [caught-by-pin]
+   clean  -> exit=1 1 failed, 50 passed in 5.66s
+   pin    -> test_no_dangling_doc_references: E       AssertionError: assert ['apps/zz-pin...nope.md', ...] == 
+  ⏎ ['apps/zz-pin...e.jsonl', ...]
+X15: VERIFICATION_REF drops the further-suffix group (a `.bak` name is not reported at all)  [caught-by-pin]
+   clean  -> exit=1 1 failed, 50 passed in 5.56s
+   pin    -> test_no_dangling_doc_references: E       AssertionError: assert [] == ['p.md:1: aa-nope.txt.bak']
+X16: VERIFICATION_REF drops the lookahead (a longer name is reported under a name nobody wrote)  [caught-by-pin]
+   clean  -> exit=1 1 failed, 50 passed in 5.62s
+   pin    -> test_no_dangling_doc_references: E       AssertionError: assert ['apps/zz-pin...pe.json', ...] == 
+  ⏎ ['apps/zz-pin...e.jsonl', ...]
+X17: nickname: `before[-1]` -> `before[0]` (the FIRST path instead of the NEAREST one)  [caught-by-pin]
+   clean  -> exit=1 1 failed, 50 passed in 5.47s
+   pin    -> test_no_dangling_doc_references: E       AssertionError: references to log sections that do not exist:
+X18: _missing_verification_refs(): a name that restarts at the filesystem root is no longer refused  [caught-by-pin]
+   clean  -> exit=1 1 failed, 50 passed in 5.64s
+   pin    -> test_no_dangling_doc_references: E       AssertionError: assert [] == ['p.md:1: /w/...XX-XX-XX.txt']
+X19: _hits(): never scans `evidence/`  [caught-by-pin]
+   clean  -> exit=1 2 failed, 49 passed in 5.65s
+   pin    -> test_no_dangling_doc_references: E       AssertionError: assert ['docs/zz-pin...CC.docx', ...] == 
+  ⏎ ['docs/zz-pin...CC.docx', ...]
+   pin    -> test_no_old_vulnerable_profile_vocabulary: E       assert ['docs/zz-pin...rable"}', ...] == 
+  ⏎ ['docs/zz-pin...rable"}', ...]
+X20: _missing_verification_refs(): never scans `data/`  [caught-by-pin]
+   clean  -> exit=1 1 failed, 50 passed in 5.59s
+   pin    -> test_no_dangling_doc_references: E       AssertionError: assert ['apps/zz-pin...e.jsonl', ...] == 
+  ⏎ ['apps/zz-pin...e.jsonl', ...]
+X21: _missing_log_sections(): never scans `scripts/`  [caught-by-pin]
+   clean  -> exit=1 1 failed, 50 passed in 5.64s
+   pin    -> test_no_dangling_doc_references: E       AssertionError: assert ['apps/zz-pin...-19.txt', ...] == 
+  ⏎ ['apps/zz-pin...-19.txt', ...]
+X22: LOG_SECTION_REF: `_GAP` allows two line breaks (a blank line no longer ends the sentence)  [caught-by-pin]
+   clean  -> exit=1 1 failed, 50 passed in 5.65s
+   pin    -> test_no_dangling_doc_references: E       AssertionError: assert ['p.md:1: mục...XX-XX-XX.txt'] == []
+X23: LOG_SECTION_REF: `_GAP` allows no line break at all (a split reference is not seen)  [caught-by-pin]
+   clean  -> exit=1 1 failed, 50 passed in 5.65s
+   pin    -> test_no_dangling_doc_references: E       AssertionError: assert [] == ['p.md:1: mục...XX-XX-XX.txt']
+Y01: OLD_PROFILE: the quoted-key form is gone  [caught-by-pin]
+   clean  -> exit=1 1 failed, 50 passed in 6.00s
+   pin    -> test_no_old_vulnerable_profile_vocabulary: E       assert ['docs/zz-pin...nerable', ...] == 
+  ⏎ ['docs/zz-pin...rable"}', ...]
+Y02: VERIFICATION_REF: the prefix is case-sensitive again  [caught-by-pin]
+   clean  -> exit=1 1 failed, 50 passed in 5.53s
+   pin    -> test_no_dangling_doc_references: E       AssertionError: assert [] == ['p.md:1: aa-nope.txt']
+Y03: VERIFICATION_REF: no line break after the prefix (a split reference is not seen)  [caught-by-pin]
+   clean  -> exit=1 1 failed, 50 passed in 5.64s
+   pin    -> test_no_dangling_doc_references: E       AssertionError: assert [] == ['p.md:1: aa-nope.txt']
+Y04: VERIFICATION_REF: no line break after a `/` inside the name  [caught-by-pin]
+   clean  -> exit=1 1 failed, 50 passed in 5.59s
+   pin    -> test_no_dangling_doc_references: E       AssertionError: assert ['p.md:1: zz-sub/'] == ['p.md:1: 
+  ⏎ zz-sub/aa-nope.txt']
+Y05: _missing_verification_refs(): the directory-shaped rule is gone  [caught-by-pin]
+   clean  -> exit=1 1 failed, 50 passed in 5.52s
+   pin    -> test_no_dangling_doc_references: E       AssertionError: assert [] == ['p.md:1: zz-nope-dir/']
+Y06: _missing_dated_names(): a prefixed name falls back to the bare-name rule  [caught-by-pin]
+   clean  -> exit=1 1 failed, 50 passed in 5.73s
+   pin    -> test_no_dangling_doc_references: E       AssertionError: assert [] == ['p.md:1: doc...XX-XX-XX.txt']
+Y07: _missing_dated_names(): a prefixed name no longer resolves from the directory that writes it  [caught-by-pin]
+   clean  -> exit=1 1 failed, 50 passed in 5.66s
+   pin    -> test_no_dangling_doc_references: E       AssertionError: assert ['docs/report...XX-XX-XX.txt'] == []
+Y08: DATED_ARTIFACT drops the `csv` extension  [caught-by-pin]
+   clean  -> exit=1 1 failed, 50 passed in 5.71s
+   pin    -> test_no_dangling_doc_references: E       AssertionError: assert [] == ['zz-probe-2026-XX-XX.CSV']
+Y09: DATED_ARTIFACT: the extension is case-sensitive again  [caught-by-pin]
+   clean  -> exit=1 1 failed, 50 passed in 5.66s
+   pin    -> test_no_dangling_doc_references: E       AssertionError: assert [] == ['zz-probe-2026-XX-XX.CSV']
+Y10: _wrong_mutation_claims(): the numeric-claim rule reports nothing  [caught-by-pin]
+   clean  -> exit=1 1 failed, 50 passed in 5.70s
+   pin    -> test_no_dangling_doc_references: E       AssertionError: assert [] == ['docs/a.md:1...ness has 85)']
+Y11: _harness_shape(): counts no mutation at all  [caught-by-pin]
+   clean  -> exit=1 1 failed, 50 passed in 5.75s
+   pin    -> test_no_dangling_doc_references: E       AssertionError: the two counts disagree
+Y12: _wrong_mutation_claims(): the directory count is not compared  [caught-by-pin]
+   clean  -> exit=1 1 failed, 50 passed in 5.82s
+   pin    -> test_no_dangling_doc_references: E       AssertionError: assert [] == ['docs/a.md:1...lants in 11)']
+Y13: _wrong_mutation_claims(): closed records are no longer exempt  [caught-by-pin]
+   clean  -> exit=1 1 failed, 50 passed in 5.67s
+   pin    -> test_no_dangling_doc_references: E       AssertionError: documents state a mutation count the harness 
+  ⏎ does not have:
+Y14: _missing_verification_refs(): the file rule no longer takes precedence over the directory rule  [caught-by-pin]
+   clean  -> exit=1 1 failed, 50 passed in 5.63s
+   pin    -> test_no_dangling_doc_references: E       AssertionError: assert ['p.md:1: zz-.../aa-nope.txt'] == 
+  ⏎ ['p.md:1: zz-sub/aa-nope.txt']
+Y15: _missing_verification_refs(): a directory reference that climbs out is checked again  [caught-by-pin]
+   clean  -> exit=1 1 failed, 50 passed in 4.55s
+   pin    -> test_no_dangling_doc_references: E       AssertionError: references to verification logs that do not 
+  ⏎ exist:
+RESTORED sha: db9eab866aacfec1e8c5a0c057d6c7b54eb527373938292f8b954ae45be77bea expected: 
+  ⏎ db9eab866aacfec1e8c5a0c057d6c7b54eb527373938292f8b954ae45be77bea
+mutations: 85  escapes: 0 []  broken: 0 []
+unresolved (red baseline): 0 []
+undetected-but-silent: 3 ['M22', 'M23', 'M24']
+caught-by-unrelated-pin: 0 []
+controls: 113  not red: 0 []
+exit=0
+```
+
+Khối `### live` của lần chạy 1 (nguyên văn):
+
+```
+2026-12-20T20:40:44Z
+SMOKE OK router=0x5FbDB2315678afecb367f032d93F642f64180aa3 pool=0xDc64a140Aa3E981100a9becA4E685f962f0cF6C9
+SMOKE_EXIT=0
+B: 26 files; order: review-fixes, indexer, orders, history, reconcile, faults-live, prune, relayer, api.config, cors, 
+  ⏎ db, e2e
+pnpm --filter @ecclab/backend test
+$ vitest run
+
+ RUN  v3.2.7 /home/ubuntu/learning/ecc-ra-w14/services/backend
+
+ ✓ test/review-fixes.test.ts (11 tests) 3893ms
+   ✓ M3 review fixes > I1_rate_limit_not_bypassed_by_query_string  394ms
+   ✓ M3 review fixes > I3_gas_nonce_not_reused_after_dropped_tx_and_both_settle  377ms
+   ✓ M3 review fixes > I2_old_transactions_are_never_replayed_on_a_reset_chain  1183ms
+ ✓ test/indexer.test.ts (6 tests) 2790ms
+   ✓ indexer > indexes_swap_and_confirms_order  415ms
+   ✓ indexer > OPS09_chain_reset_detected  1340ms
+ ✓ test/orders.test.ts (15 tests) 3434ms
+   ✓ POST /orders > API01_valid_order_202_validated  388ms
+   ✓ POST /orders > API10_twenty_concurrent_same_order  466ms
+ ✓ test/history.test.ts (12 tests) 2592ms
+   ✓ history API > get_order_by_hash  413ms
+ ✓ test/reconcile.test.ts (7 tests) 2100ms
+   ✓ reconcile > OPS04_response_lost_after_broadcast  412ms
+   ✓ reconcile > M4_a_given_up_order_frees_its_gas_nonce_for_the_next_order  341ms
+ ✓ test/faults-live.test.ts (4 tests) 2579ms
+   ✓ live faults on the running backend (fault profiles vs fixed) > /config publishes the active faults section and 
+  ⏎ leaks no private material  797ms
+   ✓ live faults on the running backend (fault profiles vs fixed) > SEC-C01 live over HTTP: off-curve order-2 point 
+  ⏎ is an oracle on D_missing_validation, refused on fixed  420ms
+   ✓ live faults on the running backend (fault profiles vs fixed) > SEC-V01 live over HTTP: high-s twin accepted by 
+  ⏎ G_weak_policy backend (202), rejected by fixed (400), reverted on-chain  350ms
+   ✓ live faults on the running backend (fault profiles vs fixed) > SEC-N01 live via CLI: cliSubmit against 
+  ⏎ E_nonce_bias produces biased nonces (8 MSB = 0); against fixed produces RFC6979  523ms
+ ✓ test/prune.test.ts (4 tests) 1128ms
+   ✓ pruneRejectedOrders (L10) > deletes old rejected orders with their jobs and attempts, children first  404ms
+ ✓ test/relayer.test.ts (7 tests) 1816ms
+   ✓ relay worker > happy_path_submits_and_mines  403ms
+ ✓ test/api.config.test.ts (11 tests) 173ms
+ ✓ test/cors.test.ts (3 tests) 67ms
+ ✓ test/db.test.ts (7 tests) 1272ms
+ ✓ test/e2e.test.ts (1 test) 528ms
+   ✓ end to end > e2e_cli_to_history  526ms
+ ✓ test/keys.test.ts (7 tests) 1324ms
+ ✓ test/limits.test.ts (3 tests) 788ms
+ ✓ test/unit/auth.test.ts (26 tests) 273ms
+ ✓ test/unit/config.test.ts (13 tests) 18ms
+ ✓ test/unit/envelope-legacy.test.ts (8 tests) 58ms
+ ✓ test/unit/envelope.test.ts (8 tests) 54ms
+ ✓ test/unit/faults.test.ts (15 tests) 35ms
+ ✓ test/unit/indexer.test.ts (1 test) 5ms
+ ✓ test/unit/limits.test.ts (6 tests) 111ms
+ ✓ test/unit/orders.test.ts (5 tests) 165ms
+ ✓ test/unit/receiver-keys.test.ts (3 tests) 20ms
+ ✓ test/unit/reconcile.test.ts (5 tests) 8ms
+ ✓ test/unit/telemetry-wiring.test.ts (2 tests) 110ms
+ ✓ test/unit/telemetry.test.ts (6 tests) 11ms
+
+ Test Files  26 passed (26)
+      Tests  196 passed (196)
+   Start at  20:40:47
+   Duration  44.32s (transform 578ms, setup 0ms, collect 11.78s, tests 25.35s, environment 6ms, prepare 2.18s)
+
+BACKEND_EXIT=0
+ANVIL_LEFT=
+```
+
+Khối `### after` của lần chạy 1 (nguyên văn):
+
+```
+2026-12-20T20:41:31Z
+a40c5661ecd799917357e23a6b27855da61a3140
+db9eab866aacfec1e8c5a0c057d6c7b54eb527373938292f8b954ae45be77bea  lab/tests/test_no_dangling_refs.py
+176c111f34ba8503e69ee19bab5dd2bd6188e25383d22f8a3a7735152d43f912  scripts/tests/guard_mutation_harness.py
+```
+
+Khối `### done` của lần chạy 1 (nguyên văn):
+
+```
+2026-12-20T20:41:31Z
+SCRIPT_EXIT=0
+```
+
+Khối `### tree` của lần chạy 2 (nguyên văn):
+
+```
+2026-12-20T20:41:31Z
+a40c5661ecd799917357e23a6b27855da61a3140
+```
+
+Khối `### diff` của lần chạy 2 (nguyên văn):
+
+```
+data/public-corpus/D7/CVE-2024-13176.json
+data/public-corpus/registry.json
+docs/experiments/acceptance.md
+docs/experiments/track-e.md
+docs/report/README.md
+docs/report/independent-review.md
+docs/report/prose/08-danh-gia-thong-ke.md
+docs/report/prose/10-phu-luc.md
+docs/report/report.md
+docs/report/verification/clean-rebuild-drill-failed-2026-12-20.txt
+docs/report/verification/clean-rebuild-drill-w14-2026-12-20.txt
+docs/report/verification/corpus-regeneration-w14-2026-12-20.txt
+docs/report/verification/external-crosscheck-2026-12-20.txt
+docs/report/verification/external-crosscheck-2026-12-20/README.md
+docs/report/verification/guard-shapes-w14-2026-12-20.txt
+docs/report/verification/report-export-w14-2026-12-20.txt
+docs/report/verification/secret-scan-coincidence-w14-2026-12-20.txt
+docs/report/verification/uv-sync-python-baseline-2026-12-20.txt
+docs/report/verification/w14-battery-2026-12-20.txt
+docs/requirements/requirements-map.md
+docs/spec/checklist.md
+lab/cve/reproductions/openssl_timing.py
+lab/tests/secret_scan.py
+lab/tests/test_cve_repro_logic.py
+lab/tests/test_oracle_runner.py
+lab/tests/test_review_fixes.py
+scripts/tests/guard_mutation_harness.py
+services/backend/test/helpers/orders.ts
+services/backend/test/relayer.test.ts
+services/backend/test/review-fixes.test.ts
+--- paths the FORGE suites read (contracts, packages, db, deploy) ---
+(empty above = the forge suites read nothing that changed, so they are not re-run)
+--- paths the TS suites read (apps, packages, services, db, deploy, workspace manifests) ---
+ services/backend/test/helpers/orders.ts    | 13 ++++++++++++-
+ services/backend/test/relayer.test.ts      | 11 +++++++++--
+ services/backend/test/review-fixes.test.ts |  8 +++-----
+ 3 files changed, 24 insertions(+), 8 deletions(-)
+(non-empty above = the TS suites are re-run in the block below)
+--- what the two closing fixes changed after the docs commit 27ea560 ---
+ scripts/tests/guard_mutation_harness.py    | 10 ++++++++--
+ services/backend/test/helpers/orders.ts    | 13 ++++++++++++-
+ services/backend/test/relayer.test.ts      | 11 +++++++++--
+ services/backend/test/review-fixes.test.ts |  8 +++-----
+ 4 files changed, 32 insertions(+), 10 deletions(-)
+```
+
+Khối `### ts` của lần chạy 2 (nguyên văn):
+
+```
+2026-12-20T20:41:31Z
+== packages (crypto-vectors, schemas) ==
+Scope: 2 of 5 workspace projects
+packages/crypto-vectors test$ vitest run
+packages/schemas test$ vitest run
+packages/crypto-vectors test:  RUN  v3.2.7 /app/packages/crypto-vectors
+packages/schemas test:  RUN  v3.2.7 /app/packages/schemas
+packages/schemas test:  ✓ test/smoke.test.ts (1 test) 3ms
+packages/schemas test:  ✓ test/fixtures.test.ts (24 tests) 81ms
+packages/schemas test:  Test Files  2 passed (2)
+packages/schemas test:       Tests  25 passed (25)
+packages/schemas test:    Start at  20:41:33
+packages/schemas test:    Duration  863ms (transform 111ms, setup 0ms, collect 298ms, tests 84ms, environment 0ms, 
+  ⏎ prepare 315ms)
+packages/crypto-vectors test:  ✓ test/verify.test.ts (6 tests) 92ms
+packages/schemas test: Done
+packages/crypto-vectors test:  ✓ test/signer.test.ts (8 tests) 394ms
+packages/crypto-vectors test:    ✓ lab wallet — SEC-N01 > msb_zero build: 24 orders all recover to the wallet, all 
+  ⏎ nonces biased  328ms
+packages/crypto-vectors test:  Test Files  2 passed (2)
+packages/crypto-vectors test:       Tests  14 passed (14)
+packages/crypto-vectors test:    Start at  20:41:33
+packages/crypto-vectors test:    Duration  1.49s (transform 174ms, setup 0ms, collect 1.17s, tests 486ms, environment 
+  ⏎ 0ms, prepare 304ms)
+packages/crypto-vectors test: Done
+== DApp vitest ==
+$ vitest run
+
+ RUN  v3.2.7 /app/apps/dapp
+
+ ✓ src/swap/form/SwapForm.test.tsx (13 tests) 587ms
+ ✓ src/history/useOrderPoll.test.tsx (9 tests) 712ms
+ ✓ src/App.test.tsx (9 tests) 2381ms
+   ✓ App > renders the title and the connect gate when disconnected (UI09)  447ms
+   ✓ App > mounts pool, balances, faucet, swap and history once connected; liquidity has its own page (UI09)  461ms
+   ✓ App > M07: gates the product flow on the WALLET's chain, not on the config's last-used chain  306ms
+   ✓ App > opens the demo script drawer from the topbar; it navigates and tracks the session  480ms
+ ✓ src/App.swapSession.test.tsx (4 tests) 2514ms
+   ✓ App swap session (M05/M06: one signed order per session, whatever the user does in between) > M05: the signed 
+  ⏎ order survives leaving the trade page — no second signature, no second order, receipt still watched  1691ms
+   ✓ App swap session (M05/M06: one signed order per session, whatever the user does in between) > M06: a signature 
+  ⏎ that arrives after 'Hủy' is dropped — nothing stored, nothing encrypted, nothing sent  490ms
+   ✓ App swap session (M05/M06: one signed order per session, whatever the user does in between) > 14B-64: /quote is 
+  ⏎ asked for in BASE units of the token actually being spent  304ms
+ ✓ src/liquidity/LiquidityPanel.test.tsx (12 tests) 503ms
+ ✓ src/swap/session.test.ts (9 tests) 34ms
+ ✓ src/lab/LabResults.a11y.test.tsx (8 tests) 937ms
+ ✓ src/lab/LabResults.test.tsx (5 tests) 708ms
+   ✓ LabResults (read-only evidence table) > lists every run including failed/timed-out ones and the control that was 
+  ⏎ switched off  366ms
+ ✓ src/App.a11y.test.tsx (8 tests) 976ms
+ ✓ src/demo/DemoGuide.test.tsx (8 tests) 465ms
+ ✓ src/lib/useTx.test.ts (8 tests) 47ms
+ ✓ src/swap/submit/SubmitPanel.test.tsx (6 tests) 197ms
+ ✓ src/market/Markets.test.tsx (5 tests) 592ms
+   ✓ Markets (read-only: chain data only, nothing invented) > renders the ticker, the quote table and an empty pool 
+  ⏎ feed  335ms
+ ✓ src/theme/ThemeToggle.test.tsx (4 tests) 180ms
+ ✓ src/demo/DemoGuide.a11y.test.tsx (4 tests) 344ms
+ ✓ src/swap/review/ReviewPanel.test.tsx (6 tests) 210ms
+ ✓ src/theme/theme.test.ts (6 tests) 14ms
+ ✓ src/market/Markets.a11y.test.tsx (2 tests) 440ms
+   ✓ Markets — every table keeps its semantics and its cell labels > captions each table and keeps the header/cell 
+  ⏎ roles in the markup  338ms
+ ✓ src/market/PoolTrades.test.tsx (2 tests) 104ms
+ ✓ src/styles.test.ts (11 tests) 22ms
+ ✓ src/wallet/ConnectPanel.test.tsx (3 tests) 137ms
+ ✓ src/history/HistoryPanel.test.tsx (4 tests) 178ms
+ ✓ src/lib/submit.test.ts (16 tests) 27ms
+ ✓ src/lib/poolEvents.test.ts (4 tests) 10ms
+ ✓ src/lib/poolMath.test.ts (7 tests) 17ms
+ ✓ src/lib/lifecycle.test.ts (7 tests) 10ms
+ ✓ src/wagmi.test.ts (11 tests) 277ms
+ ✓ src/auth/useSession.test.ts (5 tests) 21ms
+ ✓ src/bundle.test.ts (3 tests | 1 skipped) 20ms
+ ✓ src/lib/labRuns.test.ts (6 tests) 25ms
+ ✓ src/lib/order.test.ts (6 tests) 27ms
+ ✓ src/lib/liquidity.test.ts (8 tests) 9ms
+ ✓ src/lib/amount.test.ts (5 tests) 6ms
+ ✓ src/lib/history.test.ts (4 tests) 16ms
+ ✓ src/lib/config.test.ts (13 tests) 19ms
+ ✓ src/lib/session.test.ts (4 tests) 4ms
+ ✓ src/lib/quote.test.ts (2 tests) 44ms
+ ✓ src/lib/envelope.test.ts (1 test) 16ms
+ ✓ src/lib/tx.test.ts (3 tests) 4ms
+
+ Test Files  39 passed (39)
+      Tests  250 passed | 1 skipped (251)
+   Start at  20:41:36
+   Duration  22.87s (transform 1.64s, setup 8.84s, collect 20.07s, tests 12.84s, environment 13.82s, prepare 4.72s)
+
+== DApp typecheck ==
+$ tsc --noEmit
+== backend typecheck ==
+$ tsc --noEmit
+== backend vitest (test/unit only; live-chain/DB suites are out of scope here) ==
+
+ RUN  v3.2.7 /app/services/backend
+
+ ✓ test/unit/auth.test.ts (26 tests) 283ms
+ ✓ test/unit/faults.test.ts (15 tests) 40ms
+ ✓ test/unit/envelope-legacy.test.ts (8 tests) 61ms
+ ✓ test/unit/reconcile.test.ts (5 tests) 9ms
+ ✓ test/unit/limits.test.ts (6 tests) 120ms
+ ✓ test/unit/envelope.test.ts (8 tests) 55ms
+ ✓ test/unit/orders.test.ts (5 tests) 162ms
+ ✓ test/unit/receiver-keys.test.ts (3 tests) 21ms
+ ✓ test/unit/telemetry-wiring.test.ts (2 tests) 118ms
+ ✓ test/unit/telemetry.test.ts (6 tests) 12ms
+ ✓ test/unit/config.test.ts (13 tests) 20ms
+ ✓ test/unit/indexer.test.ts (1 test) 5ms
+
+ Test Files  12 passed (12)
+      Tests  98 passed (98)
+   Start at  20:42:22
+   Duration  8.11s (transform 429ms, setup 0ms, collect 4.18s, tests 905ms, environment 3ms, prepare 1.09s)
+
+exit=0
+```
+
+Khối `### backend-cold` của lần chạy 2 (nguyên văn):
+
+```
+2026-12-20T20:42:32Z
+pnpm --filter @ecclab/backend test
+$ vitest run
+
+ RUN  v3.2.7 /home/ubuntu/learning/ecc-ra-w14/services/backend
+
+ ✓ test/unit/auth.test.ts (26 tests) 282ms
+ ✓ test/faults-live.test.ts (4 tests) 2563ms
+   ✓ live faults on the running backend (fault profiles vs fixed) > /config publishes the active faults section and 
+  ⏎ leaks no private material  767ms
+   ✓ live faults on the running backend (fault profiles vs fixed) > SEC-C01 live over HTTP: off-curve order-2 point 
+  ⏎ is an oracle on D_missing_validation, refused on fixed  407ms
+   ✓ live faults on the running backend (fault profiles vs fixed) > SEC-V01 live over HTTP: high-s twin accepted by 
+  ⏎ G_weak_policy backend (202), rejected by fixed (400), reverted on-chain  355ms
+   ✓ live faults on the running backend (fault profiles vs fixed) > SEC-N01 live via CLI: cliSubmit against 
+  ⏎ E_nonce_bias produces biased nonces (8 MSB = 0); against fixed produces RFC6979  550ms
+ ✓ test/review-fixes.test.ts (11 tests) 3953ms
+   ✓ M3 review fixes > I1_rate_limit_not_bypassed_by_query_string  399ms
+   ✓ M3 review fixes > I3_gas_nonce_not_reused_after_dropped_tx_and_both_settle  355ms
+   ✓ M3 review fixes > I2_old_transactions_are_never_replayed_on_a_reset_chain  1336ms
+ ✓ test/unit/faults.test.ts (15 tests) 35ms
+ ✓ test/unit/envelope-legacy.test.ts (8 tests) 57ms
+ ✓ test/reconcile.test.ts (7 tests) 2063ms
+   ✓ reconcile > OPS04_response_lost_after_broadcast  409ms
+   ✓ reconcile > M4_a_given_up_order_frees_its_gas_nonce_for_the_next_order  349ms
+ ✓ test/orders.test.ts (15 tests) 3488ms
+   ✓ POST /orders > API01_valid_order_202_validated  393ms
+   ✓ POST /orders > API10_twenty_concurrent_same_order  480ms
+ ✓ test/unit/reconcile.test.ts (5 tests) 8ms
+ ✓ test/unit/limits.test.ts (6 tests) 110ms
+ ✓ test/relayer.test.ts (7 tests) 1911ms
+   ✓ relay worker > happy_path_submits_and_mines  457ms
+ ✓ test/prune.test.ts (4 tests) 1201ms
+   ✓ pruneRejectedOrders (L10) > deletes old rejected orders with their jobs and attempts, children first  414ms
+ ✓ test/indexer.test.ts (6 tests) 3014ms
+   ✓ indexer > indexes_swap_and_confirms_order  443ms
+   ✓ indexer > OPS07_restart_mid_batch_consistent  316ms
+   ✓ indexer > OPS08_scan_twice_no_duplicates  302ms
+   ✓ indexer > OPS09_chain_reset_detected  1405ms
+ ✓ test/unit/envelope.test.ts (8 tests) 57ms
+ ✓ test/history.test.ts (12 tests) 2514ms
+   ✓ history API > get_order_by_hash  409ms
+ ✓ test/unit/orders.test.ts (5 tests) 164ms
+ ✓ test/keys.test.ts (7 tests) 1353ms
+ ✓ test/unit/receiver-keys.test.ts (3 tests) 19ms
+ ✓ test/db.test.ts (7 tests) 1294ms
+ ✓ test/unit/telemetry-wiring.test.ts (2 tests) 110ms
+ ✓ test/api.config.test.ts (11 tests) 171ms
+ ✓ test/unit/telemetry.test.ts (6 tests) 12ms
+ ✓ test/limits.test.ts (3 tests) 793ms
+   ✓ limits and logging > API08_body_too_large_413  313ms
+ ✓ test/unit/config.test.ts (13 tests) 20ms
+ ✓ test/e2e.test.ts (1 test) 540ms
+   ✓ end to end > e2e_cli_to_history  539ms
+ ✓ test/cors.test.ts (3 tests) 69ms
+ ✓ test/unit/indexer.test.ts (1 test) 5ms
+
+ Test Files  26 passed (26)
+      Tests  196 passed (196)
+   Start at  20:42:33
+   Duration  45.10s (transform 607ms, setup 0ms, collect 12.00s, tests 25.81s, environment 8ms, prepare 2.21s)
+
+BACKEND_COLD_EXIT=0
+ANVIL_LEFT=
+```
+
+Khối `### shapes-without-manifest` của lần chạy 2 (nguyên văn):
+
+```
+2026-12-20T20:43:18Z
+read files: 635  known names: 687
+shape 1 (prefix khác hoa thường): 0
+shape 2 (tham chiếu vắt qua một dòng): file-shaped 0, directory-shaped 0
+shape 3 (tham chiếu hình thư mục): 23 (bỏ qua vì một tham chiếu tệp bắt đầu ở đó: 0)
+           file-shaped references: 162
+           missing verification refs: []
+shape 4 (tên có ngày kèm tiền tố): prefixed 165 (giải được đúng tại tiền tố: 165), bare 46, fallback về tên trần 1
+shape 5 (đuôi tệp): {'json': 12, 'txt': 200}; đuôi có chữ hoa: 0; tên chỉ bộ đuôi MỚI bắt được: {}
+           missing dated artifacts: []
+shape 6 (khoá profile trong ngoặc kép): 254 lần xuất hiện, giá trị {'standard': 4, 'E_nonce_bias': 20, 'cycle': 57, 
+  ⏎ 'D_missing_validation': 40, '6': 1, 'fixed': 84, 'F_vulnerable_build': 17, 'G_weak_policy': 18, 'profile': 6, 
+  ⏎ 'fault_profile': 1, 'NEVER': 3, 'f': 1, 'pp': 1, 'PROBE_PROFILE': 1}; trúng phương án mới: 0
+           old-profile hits (mọi phương án): []
+deleted-path hits: []
+missing log sections: []
+wrong mutation claims: []
+harness shape (mutations, pdirs): (85, 11)
+still blind: underscore-before-date 2, bare date 2
+exit=0
+```
+
+Khối `### corpus` của lần chạy 2 (nguyên văn):
+
+```
+2026-12-20T20:43:23Z
+......................................................                   [100%]
+54 passed, 1 deselected in 26.11s
+exit=0
+```
+
+Khối `### slow` của lần chạy 2 (nguyên văn):
+
+```
+2026-12-20T20:43:51Z
+.......ss.                                                               [100%]
+8 passed, 2 skipped, 793 deselected in 275.06s (0:04:35)
+exit=0
+```
+
+Khối `### onchain` của lần chạy 2 (nguyên văn):
+
+```
+2026-12-20T20:48:28Z
+============================= test session starts ==============================
+platform linux -- Python 3.12.16, pytest-9.2.0, pluggy-1.7.0 -- /opt/venv/bin/python3
+rootdir: /w
+configfile: pyproject.toml
+collecting ... collected 2 items
+
+tests/integration/lab-signer-swap/test_onchain_impact.py::test_recovered_key_signs_order_balance_changes PASSED [ 50%]
+tests/integration/lab-signer-swap/test_onchain_impact.py::test_rotated_key_revokes_old_allowance PASSED [100%]
+
+============================== 2 passed in 3.27s ===============================
+exit=0
+```
+
+Khối `### after` của lần chạy 2 (nguyên văn):
+
+```
+2026-12-20T20:48:34Z
+a40c5661ecd799917357e23a6b27855da61a3140
+```
+
+Khối `### done` của lần chạy 2 (nguyên văn):
+
+```
+2026-12-20T20:48:34Z
+SCRIPT_EXIT=0
+```
+
+#### 12.2 Ba lần chạy bị thay thế
+
+Không lần chạy nào dưới đây được dùng làm số đo của cây đóng đợt. Lần 1 hỏng hai chỗ. Lần 2 chạy đúng nhưng đo một cây
+chưa có commit sửa. Lần 3 đo đúng cây có commit `5b409a4` nhưng hỏng bộ backend, nên nó không được ghi là đạt.
+
+1. **Lần chạy đóng đợt đầu tiên, trên cây tài liệu `27ea560` (2026-12-20T18:47:55Z → 2026-12-20T19:12:05Z), kịch bản
+   `close-w14.sh`.** Nó KHÔNG đạt, vì hai chỗ hỏng độc lập:
+   - bộ canh thử đột biến thoát mã 1 với
+     `controls: 115  not red: 2 ['M03:docs/report/verification/claim', 'M06:docs/report/verification/claim']`: hai
+     control của M03 và M06 cắm probe `claim` vào `docs/report/verification`, nơi quy tắc đối chiếu con số không bao
+     giờ đọc (bản ghi đóng), nên probe ấy không thể đỏ. Đã sửa ở commit `5b409a4`;
+   - khối `### live` hỏng vì kịch bản không đặt `/home/ubuntu/.foundry/bin` lên `PATH`: `make smoke` thoát mã 2
+     (`anvil not found on PATH: install foundry (curl -L https://foundry.paradigm.xyz | bash && foundryup)`) và
+     `make test-backend` thoát mã 2 theo (globalSetup gọi `scripts/chain/reset.sh`). Đã sửa trong kịch bản
+     `close-w14c.sh`.
+
+   Sáu dòng cuối của khối `### harness` (nguyên văn):
+
+```
+mutations: 85  escapes: 0 []  broken: 0 []
+unresolved (red baseline): 0 []
+undetected-but-silent: 3 ['M22', 'M23', 'M24']
+caught-by-unrelated-pin: 0 []
+controls: 115  not red: 2 ['M03:docs/report/verification/claim', 'M06:docs/report/verification/claim']
+exit=1
+```
+
+   Khối `### live` (nguyên văn):
+
+```
+2026-12-20T19:12:04Z
+anvil not found on PATH: install foundry (curl -L https://foundry.paradigm.xyz | bash && foundryup)
+make: *** [Makefile:306: smoke] Error 1
+SMOKE_EXIT=2
+pnpm --filter @ecclab/backend test
+$ vitest run
+
+ RUN  v3.2.7 /home/ubuntu/learning/ecc-ra-w14/services/backend
+
+No test files found, exiting with code 1
+
+include: **/*.{test,spec}.?(c|m)[jt]s?(x)
+exclude:  **/node_modules/**, **/dist/**, **/cypress/**, **/.{idea,git,cache,output,temp}/**, 
+  ⏎ **/{karma,rollup,webpack,vite,vitest,jest,ava,babel,nyc,cypress,tsup,build,eslint,prettier}.config.*
+
+
+⎯⎯⎯⎯⎯⎯ Unhandled Error ⎯⎯⎯⎯⎯⎯⎯
+Error: Command failed: bash /home/ubuntu/learning/ecc-ra-w14/scripts/chain/reset.sh
+ ❯ genericNodeError node:internal/errors:983:15
+ ❯ wrappedFn node:internal/errors:537:14
+ ❯ checkExecSyncError node:child_process:916:11
+ ❯ execFileSync node:child_process:952:15
+ ❯ Object.setup test/helpers/globalSetup.ts:8:41
+      6| /** Integration prerequisite: a freshly reset anvil chain (deploy + se…
+      7| export default async function setup() {
+      8|   execFileSync("bash", [join(ROOT, "scripts/chain/reset.sh")], { stdio…
+       |                                         ^
+      9|   return () => execFileSync("bash", [join(ROOT, "scripts/chain/down.sh…
+     10| }
+ ❯ TestProject._initializeGlobalSetup 
+  ⏎ ../../node_modules/.pnpm/vitest@3.2.7_@types+debug@4.1.13_@types+node@26.6.11_jsdom@25.0.1_bufferutil@4.2.0_utf-8-
+  ⏎ validate@5.0.10__tsx@4.23.15/node_modules/vitest/dist/chunks/cli-api.DVe0nWUx.js:7084:50
+ ❯ Vitest.initializeGlobalSetup 
+  ⏎ ../../node_modules/.pnpm/vitest@3.2.7_@types+debug@4.1.13_@types+node@26.6.11_jsdom@25.0.1_bufferutil@4.2.0_utf-8-
+  ⏎ validate@5.0.10__tsx@4.23.15/node_modules/vitest/dist/chunks/cli-api.DVe0nWUx.js:9734:35
+ ❯ 
+  ⏎ ../../node_modules/.pnpm/vitest@3.2.7_@types+debug@4.1.13_@types+node@26.6.11_jsdom@25.0.1_bufferutil@4.2.0_utf-8-
+  ⏎ validate@5.0.10__tsx@4.23.15/node_modules/vitest/dist/chunks/cli-api.DVe0nWUx.js:9646:5
+ ❯ Vitest.runFiles 
+  ⏎ ../../node_modules/.pnpm/vitest@3.2.7_@types+debug@4.1.13_@types+node@26.6.11_jsdom@25.0.1_bufferutil@4.2.0_utf-8-
+  ⏎ validate@5.0.10__tsx@4.23.15/node_modules/vitest/dist/chunks/cli-api.DVe0nWUx.js:9676:10
+ ❯ Vitest.start 
+  ⏎ ../../node_modules/.pnpm/vitest@3.2.7_@types+debug@4.1.13_@types+node@26.6.11_jsdom@25.0.1_bufferutil@4.2.0_utf-8-
+  ⏎ validate@5.0.10__tsx@4.23.15/node_modules/vitest/dist/chunks/cli-api.DVe0nWUx.js:9564:18
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯
+Serialized Error: { status: 1, signal: null, output: [ null, null, null ], pid: 2252202, stdout: null, stderr: null }
+
+
+
+/home/ubuntu/learning/ecc-ra-w14/services/backend:
+[ERR_PNPM_RECURSIVE_RUN_FIRST_FAIL] @ecclab/backend@ test: `vitest run`
+Exit status 1
+make: *** [Makefile:157: test-backend] Error 1
+BACKEND_EXIT=2
+ANVIL_LEFT=
+```
+
+   Khối `### after` và `### done` (nguyên văn; cây sạch sau khi chạy):
+
+```
+2026-12-20T19:12:05Z
+27ea560e2c7e4d5b37736bff637661e6f63617d5
+db9eab866aacfec1e8c5a0c057d6c7b54eb527373938292f8b954ae45be77bea  lab/tests/test_no_dangling_refs.py
+```
+
+```
+2026-12-20T19:12:05Z
+SCRIPT_EXIT=0
+```
+
+2. **Lần đo corpus / slow / on-chain trên cùng cây `27ea560` (2026-12-20T19:12:10Z → 2026-12-20T19:17:28Z), kịch bản
+   `close-w14b.sh`.** Nó chạy đúng và để lại cây sạch, nhưng nó đo cây chưa có commit `5b409a4`, nên nó bị thay thế
+   bởi lần chạy 2 ở mục 12.1. Số của nó không được dùng ở đâu, nên chỉ ba khối chứng minh nó đã chạy được chép ở đây:
+
+```
+2026-12-20T19:12:10Z
+27ea560e2c7e4d5b37736bff637661e6f63617d5
+```
+
+```
+2026-12-20T19:17:28Z
+27ea560e2c7e4d5b37736bff637661e6f63617d5
+```
+
+```
+2026-12-20T19:17:28Z
+SCRIPT_EXIT=0
+```
+
+3. **Lần chạy đóng đợt trên cây `5b409a4` (2026-12-20T19:19:54Z → 2026-12-20T19:48:22Z), kịch bản `close-w14c.sh` cộng
+   `close-w14d.sh`.** Nó đo đúng cây có commit `5b409a4`, và `make smoke` in `SMOKE OK` với router
+   `0x5FbDB2315678afecb367f032d93F642f64180aa3`, nhưng `make test-backend` thoát mã 2 với
+   `Test Files 1 failed | 25 passed (26)`, `Tests 1 failed | 195 passed (196)`:
+   `test/relayer.test.ts > relay worker > simulation_revert_rejects_without_broadcast` —
+   `expected 'simulation: ERC20InsufficientBalance' to match /ERC20InsufficientAllowance/`. Lần chạy ấy vì thế không
+   được ghi là đạt; các bộ còn lại của nó không được chép ở đây vì số của chúng bị thay thế bởi lần chạy ở mục 12.1.
+
+   Khối `### tree` và `### live` (nguyên văn):
+
+```
+2026-12-20T19:19:54Z
+5b409a497df6dfe4a0e33515e5f584a7edba15a5
+db9eab866aacfec1e8c5a0c057d6c7b54eb527373938292f8b954ae45be77bea  lab/tests/test_no_dangling_refs.py
+176c111f34ba8503e69ee19bab5dd2bd6188e25383d22f8a3a7735152d43f912  scripts/tests/guard_mutation_harness.py
+```
+
+```
+2026-12-20T19:47:34Z
+SMOKE OK router=0x5FbDB2315678afecb367f032d93F642f64180aa3 pool=0xDc64a140Aa3E981100a9becA4E685f962f0cF6C9
+SMOKE_EXIT=0
+pnpm --filter @ecclab/backend test
+$ vitest run
+
+ RUN  v3.2.7 /home/ubuntu/learning/ecc-ra-w14/services/backend
+
+ ✓ test/review-fixes.test.ts (11 tests) 3927ms
+   ✓ M3 review fixes > I1_rate_limit_not_bypassed_by_query_string  398ms
+   ✓ M3 review fixes > I3_gas_nonce_not_reused_after_dropped_tx_and_both_settle  370ms
+   ✓ M3 review fixes > I2_old_transactions_are_never_replayed_on_a_reset_chain  1325ms
+ ✓ test/orders.test.ts (15 tests) 3414ms
+   ✓ POST /orders > API01_valid_order_202_validated  396ms
+   ✓ POST /orders > API10_twenty_concurrent_same_order  484ms
+ ✓ test/indexer.test.ts (6 tests) 2733ms
+   ✓ indexer > indexes_swap_and_confirms_order  413ms
+   ✓ indexer > OPS09_chain_reset_detected  1253ms
+ ✓ test/faults-live.test.ts (4 tests) 2581ms
+   ✓ live faults on the running backend (fault profiles vs fixed) > /config publishes the active faults section and 
+  ⏎ leaks no private material  785ms
+   ✓ live faults on the running backend (fault profiles vs fixed) > SEC-C01 live over HTTP: off-curve order-2 point 
+  ⏎ is an oracle on D_missing_validation, refused on fixed  395ms
+   ✓ live faults on the running backend (fault profiles vs fixed) > SEC-V01 live over HTTP: high-s twin accepted by 
+  ⏎ G_weak_policy backend (202), rejected by fixed (400), reverted on-chain  368ms
+   ✓ live faults on the running backend (fault profiles vs fixed) > SEC-N01 live via CLI: cliSubmit against 
+  ⏎ E_nonce_bias produces biased nonces (8 MSB = 0); against fixed produces RFC6979  532ms
+ ✓ test/history.test.ts (12 tests) 2494ms
+   ✓ history API > get_order_by_hash  410ms
+ ✓ test/reconcile.test.ts (7 tests) 2089ms
+   ✓ reconcile > OPS04_response_lost_after_broadcast  413ms
+   ✓ reconcile > M4_a_given_up_order_frees_its_gas_nonce_for_the_next_order  347ms
+ ❯ test/relayer.test.ts (7 tests | 1 failed) 1811ms
+   ✓ relay worker > happy_path_submits_and_mines  404ms
+   × relay worker > simulation_revert_rejects_without_broadcast 232ms
+     → expected 'simulation: ERC20InsufficientBalance' to match /ERC20InsufficientAllowance/
+   ✓ relay worker > OPS01_kill_before_claim 242ms
+   ✓ relay worker > OPS02_kill_after_claim_before_persist 238ms
+   ✓ relay worker > OPS03_kill_after_persist_before_broadcast 249ms
+   ✓ relay worker > OPS03b_kill_between_the_two_persist_writes_leaves_neither 254ms
+   ✓ relay worker > OPS10_second_relayer_cannot_acquire_lock 190ms
+ ✓ test/keys.test.ts (7 tests) 1345ms
+ ✓ test/db.test.ts (7 tests) 1273ms
+ ✓ test/prune.test.ts (4 tests) 1149ms
+   ✓ pruneRejectedOrders (L10) > deletes old rejected orders with their jobs and attempts, children first  407ms
+ ✓ test/limits.test.ts (3 tests) 789ms
+   ✓ limits and logging > API08_body_too_large_413  304ms
+ ✓ test/e2e.test.ts (1 test) 496ms
+   ✓ end to end > e2e_cli_to_history  494ms
+ ✓ test/unit/auth.test.ts (26 tests) 270ms
+ ✓ test/api.config.test.ts (11 tests) 172ms
+ ✓ test/unit/orders.test.ts (5 tests) 161ms
+ ✓ test/unit/limits.test.ts (6 tests) 108ms
+ ✓ test/unit/telemetry-wiring.test.ts (2 tests) 103ms
+ ✓ test/cors.test.ts (3 tests) 65ms
+ ✓ test/unit/envelope-legacy.test.ts (8 tests) 58ms
+ ✓ test/unit/envelope.test.ts (8 tests) 53ms
+ ✓ test/unit/faults.test.ts (15 tests) 35ms
+ ✓ test/unit/receiver-keys.test.ts (3 tests) 19ms
+ ✓ test/unit/config.test.ts (13 tests) 18ms
+ ✓ test/unit/telemetry.test.ts (6 tests) 12ms
+ ✓ test/unit/reconcile.test.ts (5 tests) 8ms
+ ✓ test/unit/indexer.test.ts (1 test) 5ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  test/relayer.test.ts > relay worker > simulation_revert_rejects_without_broadcast
+AssertionError: expected 'simulation: ERC20InsufficientBalance' to match /ERC20InsufficientAllowance/
+
+[32m- Expected:[39m 
+/ERC20InsufficientAllowance/
+
+[31m+ Received:[39m 
+"simulation: ERC20InsufficientBalance"
+
+ ❯ test/relayer.test.ts:34:24
+     32|     const row = await fx.order(o.orderHash);
+     33|     expect(row.status).toBe("rejected");
+     34|     expect(row.reason).toMatch(/ERC20InsufficientAllowance/);
+       |                        ^
+     35|     expect(await attempts()).toHaveLength(0);
+     36|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed | 25 passed (26)
+      Tests  1 failed | 195 passed (196)
+   Start at  19:47:37
+   Duration  44.17s (transform 603ms, setup 0ms, collect 11.80s, tests 25.19s, environment 5ms, prepare 2.19s)
+
+/home/ubuntu/learning/ecc-ra-w14/services/backend:
+[ERR_PNPM_RECURSIVE_RUN_FIRST_FAIL] @ecclab/backend@ test: `vitest run`
+Exit status 1
+make: *** [Makefile:157: test-backend] Error 1
+BACKEND_EXIT=2
+ANVIL_LEFT=
+```
+
+   Khối `### after` (nguyên văn; cây sạch và hai tệp sha256 được khôi phục):
+
+```
+2026-12-20T19:48:22Z
+5b409a497df6dfe4a0e33515e5f584a7edba15a5
+db9eab866aacfec1e8c5a0c057d6c7b54eb527373938292f8b954ae45be77bea  lab/tests/test_no_dangling_refs.py
+176c111f34ba8503e69ee19bab5dd2bd6188e25383d22f8a3a7735152d43f912  scripts/tests/guard_mutation_harness.py
+```
+
+#### 12.3 Lỗi thứ tự tệp của bộ test backend: chẩn đoán, cách sửa, kiểm chứng
+
+Lần chạy ở mục 12.2 (mục 3) hỏng đúng một test:
+`test/relayer.test.ts > relay worker > simulation_revert_rejects_without_broadcast` —
+`expected 'simulation: ERC20InsufficientBalance' to match /ERC20InsufficientAllowance/`. Bộ pin của S2 `72cf1ed` chạy
+cùng nội dung test ấy lại xanh — `git diff --stat 72cf1ed..5b409a4 -- services/backend/test` rỗng (khối
+`time-evidence` dưới đây), nên nội dung test không đổi; bản ghi của pin không ghi thứ tự tệp, nên nó không chứng minh
+thứ tự nào. Khác biệt giữa các lần chạy là thứ tự tệp: `services/backend/vitest.config.ts` đặt
+`fileParallelism: false`, nên các tệp chạy nối tiếp nhau, còn vitest 3.2.7 xếp hàng tệp theo thời lượng ghi trong bộ
+nhớ đệm kết quả (`services/backend/node_modules/.vite/vitest/…/results.json`, không theo git) — bộ nhớ đệm ấy được ghi
+lại sau mỗi lần chạy, nên thứ tự đổi theo lịch sử chạy của máy.
+
+- **Tiền đề của test.** `simulation_revert_rejects_without_broadcast` dựng một lệnh của tài khoản #3 và chờ mô phỏng
+  revert vì "#3 chưa từng approve Router". Tiền đề ấy chỉ đúng khi `relayer.test.ts` chạy trước `faults-live.test.ts`,
+  hoặc sau một lần đặt lại chuỗi: `SEC-N01` của `faults-live` gọi `cliSubmit` với `privateKey = OTHER_PK` và
+  `amount = "2"`, nên `src/cli/submit.ts` approve Router cho #3 đúng `2e18`; `Seed.s.sol` không cấp token cho #3 (chỉ
+  deployer và anvil #1/#2), và lần drip của `review-fixes.test.ts` bị lần đặt lại chuỗi cuối cùng của
+  `indexer.test.ts` xoá.
+- **Bằng chứng ở thời điểm hỏng.** Lần chạy chẩn đoán thêm một test tạm `ZZ_diagnose_state` vào chính
+  `test/relayer.test.ts`: tệp ấy có 8 test thay vì 7 và assertion hỏng nằm ở dòng 35 thay vì 34, nên nội dung
+  `relayer.test.ts` của lần chạy ấy khác bản commit; test tạm ấy đã được gỡ lại trước lần chạy bộ nhớ đệm lạnh
+  (relayer trở lại 7 test). Test tạm in trạng thái chuỗi ngay trước khi mô phỏng: `head` = 38,
+  `allowance(#3 → Router)` = 2000000000000000000, `balanceOf(#3)` = 0, số dư pool `100011000000000000000000` /
+  `199978068414` khớp `getReserves()` (`100011000000000000000000 / 199978068414`), và lỗi `eth_call` được giải mã
+  thành `ERC20InsufficientBalance` với `sender` = `0x90F79bf6EB2c4f870365E785982E1f101E93b906`, `balance` = `0`,
+  `needed` = `1000000000000000000` — OpenZeppelin 5.1 kiểm allowance trước balance, nên allowance `2e18` ≥ `amountIn`
+  `1000000000000000000` qua được và lỗi đổi sang balance. Lần chạy ấy: `Test Files 1 failed | 25 passed (26)`,
+  `Tests 1 failed | 196 passed (197)`, thoát mã 2.
+
+```
+pnpm --filter @ecclab/backend test
+$ vitest run
+
+ RUN  v3.2.7 /home/ubuntu/learning/ecc-ra-w14/services/backend
+
+ ✓ test/review-fixes.test.ts (11 tests) 3842ms
+   ✓ M3 review fixes > I1_rate_limit_not_bypassed_by_query_string  403ms
+   ✓ M3 review fixes > I3_gas_nonce_not_reused_after_dropped_tx_and_both_settle  370ms
+   ✓ M3 review fixes > I2_old_transactions_are_never_replayed_on_a_reset_chain  1195ms
+ ✓ test/orders.test.ts (15 tests) 3430ms
+   ✓ POST /orders > API01_valid_order_202_validated  389ms
+   ✓ POST /orders > API10_twenty_concurrent_same_order  464ms
+ ✓ test/indexer.test.ts (6 tests) 2735ms
+   ✓ indexer > indexes_swap_and_confirms_order  410ms
+   ✓ indexer > OPS09_chain_reset_detected  1317ms
+ ✓ test/faults-live.test.ts (4 tests) 2570ms
+   ✓ live faults on the running backend (fault profiles vs fixed) > /config publishes the active faults section and 
+  ⏎ leaks no private material  776ms
+   ✓ live faults on the running backend (fault profiles vs fixed) > SEC-C01 live over HTTP: off-curve order-2 point 
+  ⏎ is an oracle on D_missing_validation, refused on fixed  412ms
+   ✓ live faults on the running backend (fault profiles vs fixed) > SEC-V01 live over HTTP: high-s twin accepted by 
+  ⏎ G_weak_policy backend (202), rejected by fixed (400), reverted on-chain  360ms
+   ✓ live faults on the running backend (fault profiles vs fixed) > SEC-N01 live via CLI: cliSubmit against 
+  ⏎ E_nonce_bias produces biased nonces (8 MSB = 0); against fixed produces RFC6979  532ms
+ ✓ test/history.test.ts (12 tests) 2483ms
+   ✓ history API > get_order_by_hash  400ms
+ ✓ test/reconcile.test.ts (7 tests) 2088ms
+   ✓ reconcile > OPS04_response_lost_after_broadcast  415ms
+   ✓ reconcile > M4_a_given_up_order_frees_its_gas_nonce_for_the_next_order  341ms
+stdout | test/relayer.test.ts > relay worker > ZZ_diagnose_state
+ZZSTATE 
+  ⏎ {"head":"38","genesis":"0xa74ac95326d82b9b5554973801120601073fbfd1abc2d0b4eed7722713814ea2","manifestGenesis":"0xa
+  ⏎ 74ac95326d82b9b5554973801120601073fbfd1abc2d0b4eed7722713814ea2","deployBlock":"0","router":"0x5FbDB2315678afecb36
+  ⏎ 7f032d93F642f64180aa3","pool":"0xDc64a140Aa3E981100a9becA4E685f962f0cF6C9","faucet":"0xCf7Ed3AccA5a467e9e704C703E8
+  ⏎ D87F634fB0Fc9","tokenA":"0xe7f1725E7734CE288F8367e1Bb143E90bb3F0512","tokenB":"0x9fE46736679d2D9a65F0992F2272dE9f3
+  ⏎ c7fa6e0","other":"0x90F79bf6EB2c4f870365E785982E1f101E93b906","otherBalA":"0","otherBalB":"0","otherAllowance":"20
+  ⏎ 00000000000000000","ownerBalA":"9989000000000000000000","ownerAllowance":"5789604461865809771178549250434395392663
+  ⏎ 4992332820282019728792003956564819968","poolBalA":"100011000000000000000000","poolBalB":"199978068414","reserves":
+  ⏎ ["100011000000000000000000","199978068414"],"token0":"0xe7f1725E7734CE288F8367e1Bb143E90bb3F0512","token1":"0x9fE4
+  ⏎ 6736679d2D9a65F0992F2272dE9f3c7fa6e0","order":{"owner":"0x90F79bf6EB2c4f870365E785982E1f101E93b906","tokenIn":"0xe
+  ⏎ 7f1725E7734CE288F8367e1Bb143E90bb3F0512","tokenOut":"0x9fE46736679d2D9a65F0992F2272dE9f3c7fa6e0","amountIn":"10000
+  ⏎ 00000000000000","minAmountOut":"1","recipient":"0x90F79bf6EB2c4f870365E785982E1f101E93b906","nonce":"0","deadline"
+  ⏎ :"1797800711"},"call":{"message":"RPC Request failed.\n\nURL: http://127.0.0.1:8545\nRequest body: 
+  ⏎ {\"method\":\"eth_call\",\"params\":[{\"from\":\"0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC\",\"to\":\"0x5FbDB2315
+  ⏎ 678afecb367f032d93F642f64180aa3\",\"data\":\"0xc048f94200000000000000000000000090","raw":"0xe450d38c00000000000000
+  ⏎ 000000000090f79bf6eb2c4f870365e785982e1f101e93b9060000000000000000000000000000000000000000000000000000000000000000
+  ⏎ 0000000000000000000000000000000000000000000000000de0b6b3a7640000","decoded":{"abiItem":{"name":"ERC20InsufficientB
+  ⏎ alance","type":"error","inputs":[{"type":"address","name":"sender"},{"type":"uint256","name":"balance"},{"type":"u
+  ⏎ int256","name":"needed"}]},"args":["0x90F79bf6EB2c4f870365E785982E1f101E93b906","0","1000000000000000000"],"errorN
+  ⏎ ame":"ERC20InsufficientBalance"}}}
+
+ ❯ test/relayer.test.ts (8 tests | 1 failed) 2058ms
+   ✓ relay worker > happy_path_submits_and_mines  409ms
+   × relay worker > simulation_revert_rejects_without_broadcast 239ms
+     → expected 'simulation: ERC20InsufficientBalance' to match /ERC20InsufficientAllowance/
+   ✓ relay worker > OPS01_kill_before_claim 249ms
+   ✓ relay worker > OPS02_kill_after_claim_before_persist 251ms
+   ✓ relay worker > OPS03_kill_after_persist_before_broadcast 246ms
+   ✓ relay worker > OPS03b_kill_between_the_two_persist_writes_leaves_neither 255ms
+   ✓ relay worker > OPS10_second_relayer_cannot_acquire_lock 194ms
+   ✓ relay worker > ZZ_diagnose_state 213ms
+ ✓ test/keys.test.ts (7 tests) 1359ms
+ ✓ test/db.test.ts (7 tests) 1300ms
+ ✓ test/prune.test.ts (4 tests) 1152ms
+   ✓ pruneRejectedOrders (L10) > deletes old rejected orders with their jobs and attempts, children first  413ms
+ ✓ test/limits.test.ts (3 tests) 813ms
+   ✓ limits and logging > API08_body_too_large_413  321ms
+ ✓ test/e2e.test.ts (1 test) 515ms
+   ✓ end to end > e2e_cli_to_history  513ms
+ ✓ test/unit/auth.test.ts (26 tests) 265ms
+ ✓ test/api.config.test.ts (11 tests) 163ms
+ ✓ test/unit/orders.test.ts (5 tests) 162ms
+ ✓ test/unit/limits.test.ts (6 tests) 111ms
+ ✓ test/unit/telemetry-wiring.test.ts (2 tests) 109ms
+ ✓ test/cors.test.ts (3 tests) 68ms
+ ✓ test/unit/envelope-legacy.test.ts (8 tests) 58ms
+ ✓ test/unit/envelope.test.ts (8 tests) 52ms
+ ✓ test/unit/faults.test.ts (15 tests) 36ms
+ ✓ test/unit/receiver-keys.test.ts (3 tests) 21ms
+ ✓ test/unit/config.test.ts (13 tests) 17ms
+ ✓ test/unit/telemetry.test.ts (6 tests) 12ms
+ ✓ test/unit/reconcile.test.ts (5 tests) 8ms
+ ✓ test/unit/indexer.test.ts (1 test) 5ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  test/relayer.test.ts > relay worker > simulation_revert_rejects_without_broadcast
+AssertionError: expected 'simulation: ERC20InsufficientBalance' to match /ERC20InsufficientAllowance/
+
+[32m- Expected:[39m 
+/ERC20InsufficientAllowance/
+
+[31m+ Received:[39m 
+"simulation: ERC20InsufficientBalance"
+
+ ❯ test/relayer.test.ts:35:24
+     33|     const row = await fx.order(o.orderHash);
+     34|     expect(row.status).toBe("rejected");
+     35|     expect(row.reason).toMatch(/ERC20InsufficientAllowance/);
+       |                        ^
+     36|     expect(await attempts()).toHaveLength(0);
+     37|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed | 25 passed (26)
+      Tests  1 failed | 196 passed (197)
+   Start at  20:04:20
+   Duration  44.44s (transform 577ms, setup 0ms, collect 11.71s, tests 25.43s, environment 6ms, prepare 2.18s)
+
+/home/ubuntu/learning/ecc-ra-w14/services/backend:
+[ERR_PNPM_RECURSIVE_RUN_FIRST_FAIL] @ecclab/backend@ test: `vitest run`
+Exit status 1
+make: *** [Makefile:157: test-backend] Error 1
+BACKEND_EXIT=2
+```
+
+- **Bốn lần chạy trên nội dung test chưa sửa của `5b409a4`** (cùng lệnh `make test-backend`; ba tệp test được ghi lần
+  cuối lúc 20:07:29–20:07:34 UTC, tức là sau cả bốn lần chạy — khối `time-evidence` dưới đây):
+  1. lần chạy đóng đợt ở mục 12.2 (mục 3), `Start at 19:47:37`: relayer đứng thứ 7 trong 26 tệp, sau indexer (thứ 3)
+     và faults-live (thứ 4) → hỏng;
+  2. chạy lại ngay sau đó, `Start at 19:55:15`: relayer đứng thứ 1, trước faults-live (thứ 5) →
+     `Test Files 26 passed (26)`, `Tests 196 passed (196)`, thoát mã 0;
+  3. lần chạy chẩn đoán, `Start at 20:04:20` (thêm một test tạm in trạng thái): relayer đứng thứ 7, sau indexer (thứ
+     3) và faults-live (thứ 4) → hỏng lại đúng test ấy;
+  4. bộ nhớ đệm bị xoá, `Start at 20:05:49`: faults-live đứng thứ 2, indexer thứ 11, relayer thứ 13 →
+     `Test Files 26 passed (26)`, `Tests 196 passed (196)`, thoát mã 0.
+
+  Biến số duy nhất giữa ba lần chạy không có test chẩn đoán là thứ tự tệp; lần chạy chẩn đoán thêm đúng một test tạm
+  để in trạng thái chuỗi, và vẫn hỏng đúng test ấy.
+
+```
+pnpm --filter @ecclab/backend test
+$ vitest run
+
+ RUN  v3.2.7 /home/ubuntu/learning/ecc-ra-w14/services/backend
+
+ ✓ test/relayer.test.ts (7 tests) 1822ms
+   ✓ relay worker > happy_path_submits_and_mines  415ms
+ ✓ test/review-fixes.test.ts (11 tests) 4038ms
+   ✓ M3 review fixes > I1_rate_limit_not_bypassed_by_query_string  405ms
+   ✓ M3 review fixes > I3_gas_nonce_not_reused_after_dropped_tx_and_both_settle  367ms
+   ✓ M3 review fixes > I2_old_transactions_are_never_replayed_on_a_reset_chain  1339ms
+ ✓ test/orders.test.ts (15 tests) 3379ms
+   ✓ POST /orders > API01_valid_order_202_validated  387ms
+   ✓ POST /orders > API10_twenty_concurrent_same_order  443ms
+ ✓ test/indexer.test.ts (6 tests) 2840ms
+   ✓ indexer > indexes_swap_and_confirms_order  418ms
+   ✓ indexer > OPS09_chain_reset_detected  1354ms
+ ✓ test/faults-live.test.ts (4 tests) 2599ms
+   ✓ live faults on the running backend (fault profiles vs fixed) > /config publishes the active faults section and 
+  ⏎ leaks no private material  782ms
+   ✓ live faults on the running backend (fault profiles vs fixed) > SEC-C01 live over HTTP: off-curve order-2 point 
+  ⏎ is an oracle on D_missing_validation, refused on fixed  419ms
+   ✓ live faults on the running backend (fault profiles vs fixed) > SEC-V01 live over HTTP: high-s twin accepted by 
+  ⏎ G_weak_policy backend (202), rejected by fixed (400), reverted on-chain  371ms
+   ✓ live faults on the running backend (fault profiles vs fixed) > SEC-N01 live via CLI: cliSubmit against 
+  ⏎ E_nonce_bias produces biased nonces (8 MSB = 0); against fixed produces RFC6979  534ms
+ ✓ test/history.test.ts (12 tests) 2473ms
+   ✓ history API > get_order_by_hash  400ms
+ ✓ test/reconcile.test.ts (7 tests) 2076ms
+   ✓ reconcile > OPS04_response_lost_after_broadcast  402ms
+   ✓ reconcile > M4_a_given_up_order_frees_its_gas_nonce_for_the_next_order  345ms
+ ✓ test/keys.test.ts (7 tests) 1388ms
+ ✓ test/db.test.ts (7 tests) 1259ms
+ ✓ test/prune.test.ts (4 tests) 1130ms
+   ✓ pruneRejectedOrders (L10) > deletes old rejected orders with their jobs and attempts, children first  404ms
+ ✓ test/limits.test.ts (3 tests) 787ms
+   ✓ limits and logging > API08_body_too_large_413  309ms
+ ✓ test/e2e.test.ts (1 test) 505ms
+   ✓ end to end > e2e_cli_to_history  504ms
+ ✓ test/unit/auth.test.ts (26 tests) 262ms
+ ✓ test/api.config.test.ts (11 tests) 168ms
+ ✓ test/unit/orders.test.ts (5 tests) 157ms
+ ✓ test/unit/limits.test.ts (6 tests) 109ms
+ ✓ test/unit/telemetry-wiring.test.ts (2 tests) 104ms
+ ✓ test/cors.test.ts (3 tests) 65ms
+ ✓ test/unit/envelope-legacy.test.ts (8 tests) 56ms
+ ✓ test/unit/envelope.test.ts (8 tests) 53ms
+ ✓ test/unit/faults.test.ts (15 tests) 37ms
+ ✓ test/unit/receiver-keys.test.ts (3 tests) 20ms
+ ✓ test/unit/config.test.ts (13 tests) 18ms
+ ✓ test/unit/telemetry.test.ts (6 tests) 11ms
+ ✓ test/unit/reconcile.test.ts (5 tests) 8ms
+ ✓ test/unit/indexer.test.ts (1 test) 5ms
+
+ Test Files  26 passed (26)
+      Tests  196 passed (196)
+   Start at  19:55:15
+   Duration  44.29s (transform 593ms, setup 0ms, collect 11.70s, tests 25.37s, environment 6ms, prepare 2.19s)
+
+BACKEND_EXIT=0
+```
+
+```
+pnpm --filter @ecclab/backend test
+$ vitest run
+
+ RUN  v3.2.7 /home/ubuntu/learning/ecc-ra-w14/services/backend
+
+ ✓ test/unit/auth.test.ts (26 tests) 268ms
+ ✓ test/faults-live.test.ts (4 tests) 2579ms
+   ✓ live faults on the running backend (fault profiles vs fixed) > /config publishes the active faults section and 
+  ⏎ leaks no private material  782ms
+   ✓ live faults on the running backend (fault profiles vs fixed) > SEC-C01 live over HTTP: off-curve order-2 point 
+  ⏎ is an oracle on D_missing_validation, refused on fixed  419ms
+   ✓ live faults on the running backend (fault profiles vs fixed) > SEC-V01 live over HTTP: high-s twin accepted by 
+  ⏎ G_weak_policy backend (202), rejected by fixed (400), reverted on-chain  360ms
+   ✓ live faults on the running backend (fault profiles vs fixed) > SEC-N01 live via CLI: cliSubmit against 
+  ⏎ E_nonce_bias produces biased nonces (8 MSB = 0); against fixed produces RFC6979  524ms
+ ✓ test/review-fixes.test.ts (11 tests) 3967ms
+   ✓ M3 review fixes > I1_rate_limit_not_bypassed_by_query_string  387ms
+   ✓ M3 review fixes > I3_gas_nonce_not_reused_after_dropped_tx_and_both_settle  358ms
+   ✓ M3 review fixes > I2_old_transactions_are_never_replayed_on_a_reset_chain  1348ms
+ ✓ test/unit/faults.test.ts (15 tests) 37ms
+ ✓ test/unit/envelope-legacy.test.ts (8 tests) 56ms
+ ✓ test/reconcile.test.ts (7 tests) 2104ms
+   ✓ reconcile > OPS04_response_lost_after_broadcast  423ms
+   ✓ reconcile > M4_a_given_up_order_frees_its_gas_nonce_for_the_next_order  347ms
+ ✓ test/orders.test.ts (15 tests) 3467ms
+   ✓ POST /orders > API01_valid_order_202_validated  414ms
+   ✓ POST /orders > API10_twenty_concurrent_same_order  440ms
+ ✓ test/unit/reconcile.test.ts (5 tests) 8ms
+ ✓ test/unit/limits.test.ts (6 tests) 113ms
+ ✓ test/prune.test.ts (4 tests) 1129ms
+   ✓ pruneRejectedOrders (L10) > deletes old rejected orders with their jobs and attempts, children first  405ms
+ ✓ test/indexer.test.ts (6 tests) 2764ms
+   ✓ indexer > indexes_swap_and_confirms_order  432ms
+   ✓ indexer > OPS09_chain_reset_detected  1230ms
+ ✓ test/unit/envelope.test.ts (8 tests) 54ms
+ ✓ test/relayer.test.ts (7 tests) 1848ms
+   ✓ relay worker > happy_path_submits_and_mines  416ms
+ ✓ test/history.test.ts (12 tests) 2505ms
+   ✓ history API > get_order_by_hash  395ms
+ ✓ test/unit/orders.test.ts (5 tests) 150ms
+ ✓ test/keys.test.ts (7 tests) 1382ms
+ ✓ test/unit/receiver-keys.test.ts (3 tests) 20ms
+ ✓ test/db.test.ts (7 tests) 1300ms
+ ✓ test/unit/telemetry-wiring.test.ts (2 tests) 108ms
+ ✓ test/api.config.test.ts (11 tests) 164ms
+ ✓ test/unit/telemetry.test.ts (6 tests) 11ms
+ ✓ test/limits.test.ts (3 tests) 794ms
+   ✓ limits and logging > API08_body_too_large_413  320ms
+ ✓ test/unit/config.test.ts (13 tests) 17ms
+ ✓ test/e2e.test.ts (1 test) 504ms
+   ✓ end to end > e2e_cli_to_history  502ms
+ ✓ test/cors.test.ts (3 tests) 66ms
+ ✓ test/unit/indexer.test.ts (1 test) 4ms
+
+ Test Files  26 passed (26)
+      Tests  196 passed (196)
+   Start at  20:05:49
+   Duration  44.30s (transform 582ms, setup 0ms, collect 11.70s, tests 25.42s, environment 7ms, prepare 2.18s)
+
+BACKEND_EXIT=0
+```
+
+```
+$ git log -3 --format="%h %cI %s"
+a40c566 2026-12-20T20:12:18+00:00 Đợt 14 (mã, đóng đợt): test relayer không còn phụ thuộc thứ tự tệp — allowance của 
+  ⏎ tài khoản #3 đặt tường minh
+5b409a4 2026-12-20T19:19:37+00:00 Đợt 14 (mã, đóng đợt): bộ canh thử đột biến — bỏ probe không thể đỏ của hai 
+  ⏎ mutation trên bản ghi đóng
+27ea560 2026-12-20T18:43:10+00:00 Đợt 14 (tài liệu): mục 8.21 của bản rà soát, log đo sáu hình dạng bộ canh, sáu sai 
+  ⏎ lệch, số đo 20/12
+$ git diff --stat 72cf1ed..5b409a4 -- services/backend/test
+(empty above = the three backend test files at 5b409a4 are byte-identical to the S2 pin 72cf1ed)
+$ stat -c "%y  %n" services/backend/test/relayer.test.ts services/backend/test/review-fixes.test.ts 
+  ⏎ services/backend/test/helpers/orders.ts
+2026-12-20 20:07:29.710381921 +0000  services/backend/test/relayer.test.ts
+2026-12-20 20:07:34.020409612 +0000  services/backend/test/review-fixes.test.ts
+2026-12-20 20:07:29.710381921 +0000  services/backend/test/helpers/orders.ts
+$ git log -1 --format="%h %cI" a40c566
+a40c566 2026-12-20T20:12:18+00:00
+```
+
+- **Cách sửa (commit `a40c566`).** Test tự đặt trạng thái: `dripFromFaucet` (helper mới, dùng chung với
+  `review-fixes.test.ts`) cho số dư, rồi `approveRouter(fx.cfg, OTHER_PK, 0n)` cho allowance — nên nó đúng với mọi thứ
+  tự tệp. Thống kê của commit (`git show --stat a40c566`, nguyên văn):
+
+```
+a40c566 Đợt 14 (mã, đóng đợt): test relayer không còn phụ thuộc thứ tự tệp — allowance của tài khoản #3 đặt tường minh
+
+ services/backend/test/helpers/orders.ts    | 13 ++++++++++++-
+ services/backend/test/relayer.test.ts      | 11 +++++++++--
+ services/backend/test/review-fixes.test.ts |  8 +++-----
+ 3 files changed, 24 insertions(+), 8 deletions(-)
+```
+
+  Toàn bộ diff của ba tệp test (nguyên văn):
+
+```
+diff --git a/services/backend/test/helpers/orders.ts b/services/backend/test/helpers/orders.ts
+index e9382c8..cc51c9e 100644
+--- a/services/backend/test/helpers/orders.ts
++++ b/services/backend/test/helpers/orders.ts
+@@ -1,5 +1,5 @@
+ import type { JWK } from "jose";
+-import { createWalletClient, http, type Hex } from "viem";
++import { createWalletClient, http, parseAbi, type Hex } from "viem";
+ import { privateKeyToAccount } from "viem/accounts";
+ import { erc20Abi, labChain, makeClient, routerAbi } from "../../src/chain.js";
+ import type { AppConfig } from "../../src/config.js";
+@@ -53,3 +53,14 @@ export async function approveRouter(cfg: AppConfig, pk: Hex = OWNER_PK, amount =
+   const hash = await wallet.writeContract({ address: cfg.tokenA.address, abi: erc20Abi, functionName: "approve", 
+  ⏎ args: [cfg.router, amount] });
+   await makeClient(cfg).waitForTransactionReceipt({ hash });
+ }
++
++const faucetAbi = parseAbi(["function drip(address)"]);
++
++/** Lab faucet drip for `pk` (lab chain only): mints `dripA` LBA and `dripB` LBB, so a test that needs a funded
++ *  account never depends on what an earlier file left on the chain. */
++export async function dripFromFaucet(cfg: AppConfig, pk: Hex) {
++  const acct = privateKeyToAccount(pk);
++  const wallet = createWalletClient({ account: acct, chain: labChain(cfg), transport: http(cfg.rpcUrl) });
++  const hash = await wallet.writeContract({ address: cfg.faucet, abi: faucetAbi, functionName: "drip", args: 
+  ⏎ [acct.address] });
++  await makeClient(cfg).waitForTransactionReceipt({ hash });
++}
+diff --git a/services/backend/test/relayer.test.ts b/services/backend/test/relayer.test.ts
+index 2407bd1..ea29a0b 100644
+--- a/services/backend/test/relayer.test.ts
++++ b/services/backend/test/relayer.test.ts
+@@ -1,7 +1,7 @@
+ import { afterEach, beforeEach, describe, expect, test } from "vitest";
+ import { acquireSingleton, runOnce } from "../src/relayer/worker.js";
+ import { backendFixture } from "./helpers/backend.js";
+-import { approveRouter, OTHER_PK } from "./helpers/orders.js";
++import { approveRouter, dripFromFaucet, OTHER_PK } from "./helpers/orders.js";
+ 
+ let fx: Awaited<ReturnType<typeof backendFixture>>;
+ beforeEach(async () => {
+@@ -27,7 +27,14 @@ describe("relay worker", () => {
+   });
+ 
+   test("simulation_revert_rejects_without_broadcast", async () => {
+-    const o = await fx.submit({}, OTHER_PK); // account #3 never approved the Router
++    // The premise is "this account has no allowance", not "no earlier file granted one": vitest orders the
++    // files by its results cache (node_modules/.vite), and faults-live's CLI submit approves the Router for
++    // account #3 whenever it runs after the last chain reset. So the state is set here — a faucet drip for
++    // the balance, then an explicit zero allowance, which is what the simulation has to trip over
++    // (OpenZeppelin checks the allowance before the balance).
++    await dripFromFaucet(fx.cfg, OTHER_PK);
++    await approveRouter(fx.cfg, OTHER_PK, 0n);
++    const o = await fx.submit({}, OTHER_PK);
+     expect(await runOnce(deps())).toBe("rejected");
+     const row = await fx.order(o.orderHash);
+     expect(row.status).toBe("rejected");
+diff --git a/services/backend/test/review-fixes.test.ts b/services/backend/test/review-fixes.test.ts
+index 4fcc058..7dc4be9 100644
+--- a/services/backend/test/review-fixes.test.ts
++++ b/services/backend/test/review-fixes.test.ts
+@@ -1,7 +1,7 @@
+ /** Regression tests for the M3 final review (I1-I7). Runs after indexer.test (alphabetical) and resets the chain 
+  ⏎ itself. */
+ import { execFileSync } from "node:child_process";
+ import { join } from "node:path";
+-import { ContractFunctionRevertedError, createWalletClient, http, parseAbi } from "viem";
++import { ContractFunctionRevertedError, createWalletClient, http } from "viem";
+ import { privateKeyToAccount } from "viem/accounts";
+ import { afterEach, beforeEach, describe, expect, test } from "vitest";
+ import { buildApp } from "../src/api/app.js";
+@@ -14,7 +14,7 @@ import { reconcile } from "../src/relayer/reconcile.js";
+ import { classifySimulationError, faultyRpc, viemRelayRpc } from "../src/relayer/rpc.js";
+ import { runOnce } from "../src/relayer/worker.js";
+ import { backendFixture } from "./helpers/backend.js";
+-import { approveRouter, makeOrder, OTHER_PK, RELAYER_PK, seal } from "./helpers/orders.js";
++import { approveRouter, dripFromFaucet, makeOrder, OTHER_PK, RELAYER_PK, seal } from "./helpers/orders.js";
+ 
+ let fx: Awaited<ReturnType<typeof backendFixture>>;
+ beforeEach(async () => {
+@@ -22,9 +22,7 @@ beforeEach(async () => {
+   await approveRouter(fx.cfg);
+   await approveRouter(fx.cfg, OTHER_PK);
+   // account #3 is not seeded: give it lab tokens from the faucet
+-  const w = createWalletClient({ account: privateKeyToAccount(OTHER_PK), chain: labChain(fx.cfg), transport: 
+  ⏎ http(fx.cfg.rpcUrl) });
+-  const h = await w.writeContract({ address: fx.cfg.faucet, abi: parseAbi(["function drip(address)"]), functionName: 
+  ⏎ "drip", args: [w.account.address] });
+-  await fx.client.waitForTransactionReceipt({ hash: h });
++  await dripFromFaucet(fx.cfg, OTHER_PK);
+ });
+ afterEach(async () => {
+   await fx.db.close();
+```
+
+- **Kiểm chứng.** Trước khi commit, cùng nội dung cây sửa (cây bẩn: `status: 3 changed file(s)` trong khối dưới đây)
+  chạy ở 4 thứ tự gieo sẵn `A`, `B`, `D`, `C`, bắt đầu lúc 2026-12-20T20:08:04Z — cả bốn lần đều thoát mã 0, 26 tệp /
+  196 test ở cả bốn lần; tên đầy đủ của từng thứ tự nằm trong khối. Lần chạy đóng đợt ở mục 12.1 chạy lại bộ trên cây
+  đã commit ở thứ tự khắc nghiệt nhất và với bộ nhớ đệm lạnh. Nhật ký bốn lần chạy ấy (nguyên văn):
+
+```
+### A-warm-order-that-failed
+started 2026-12-20T20:08:04Z  cache=/tmp/opencode/w14/results-before-diag.json
+tree 5b409a4  status: 3 changed file(s)
+finished 2026-12-20T20:08:50Z  BACKEND_EXIT=0
+   ✓ test/review-fixes.test.ts (11 tests)
+   ✓ test/orders.test.ts (15 tests)
+   ✓ test/indexer.test.ts (6 tests)
+   ✓ test/faults-live.test.ts (4 tests)
+   ✓ test/history.test.ts (12 tests)
+   ✓ test/reconcile.test.ts (7 tests)
+   ✓ test/relayer.test.ts (7 tests)
+   ✓ test/keys.test.ts (7 tests)
+   ✓ test/db.test.ts (7 tests)
+   ✓ test/prune.test.ts (4 tests)
+   ✓ test/limits.test.ts (3 tests)
+   ✓ test/e2e.test.ts (1 test)
+   ✓ test/unit/auth.test.ts (26 tests)
+   ✓ test/api.config.test.ts (11 tests)
+   ✓ test/unit/orders.test.ts (5 tests)
+   ✓ test/unit/limits.test.ts (6 tests)
+   ✓ test/unit/telemetry-wiring.test.ts (2 tests)
+   ✓ test/cors.test.ts (3 tests)
+   ✓ test/unit/envelope-legacy.test.ts (8 tests)
+   ✓ test/unit/envelope.test.ts (8 tests)
+   ✓ test/unit/faults.test.ts (15 tests)
+   ✓ test/unit/receiver-keys.test.ts (3 tests)
+   ✓ test/unit/config.test.ts (13 tests)
+   ✓ test/unit/telemetry.test.ts (6 tests)
+   ✓ test/unit/reconcile.test.ts (5 tests)
+   ✓ test/unit/indexer.test.ts (1 test)
+   Test Files  26 passed (26)
+        Tests  196 passed (196)
+
+B: 26 files; order: review-fixes, indexer, orders, history, reconcile, faults-live, prune, relayer, api.config, cors, 
+  ⏎ db, e2e
+### B-faults-live-and-prune-right-before-relayer
+started 2026-12-20T20:08:50Z  cache=/tmp/opencode/w14/cache-B.json
+tree 5b409a4  status: 3 changed file(s)
+finished 2026-12-20T20:09:36Z  BACKEND_EXIT=0
+   ✓ test/review-fixes.test.ts (11 tests)
+   ✓ test/indexer.test.ts (6 tests)
+   ✓ test/orders.test.ts (15 tests)
+   ✓ test/history.test.ts (12 tests)
+   ✓ test/reconcile.test.ts (7 tests)
+   ✓ test/faults-live.test.ts (4 tests)
+   ✓ test/prune.test.ts (4 tests)
+   ✓ test/relayer.test.ts (7 tests)
+   ✓ test/api.config.test.ts (11 tests)
+   ✓ test/cors.test.ts (3 tests)
+   ✓ test/db.test.ts (7 tests)
+   ✓ test/e2e.test.ts (1 test)
+   ✓ test/keys.test.ts (7 tests)
+   ✓ test/limits.test.ts (3 tests)
+   ✓ test/unit/auth.test.ts (26 tests)
+   ✓ test/unit/config.test.ts (13 tests)
+   ✓ test/unit/envelope-legacy.test.ts (8 tests)
+   ✓ test/unit/envelope.test.ts (8 tests)
+   ✓ test/unit/faults.test.ts (15 tests)
+   ✓ test/unit/indexer.test.ts (1 test)
+   ✓ test/unit/limits.test.ts (6 tests)
+   ✓ test/unit/orders.test.ts (5 tests)
+   ✓ test/unit/receiver-keys.test.ts (3 tests)
+   ✓ test/unit/reconcile.test.ts (5 tests)
+   ✓ test/unit/telemetry-wiring.test.ts (2 tests)
+   ✓ test/unit/telemetry.test.ts (6 tests)
+   Test Files  26 passed (26)
+        Tests  196 passed (196)
+
+D: 26 files; order: api.config, cors, db, e2e, faults-live, history, indexer, keys, limits, orders, prune, reconcile
+### D-relayer-last
+started 2026-12-20T20:09:36Z  cache=/tmp/opencode/w14/cache-D.json
+tree 5b409a4  status: 3 changed file(s)
+finished 2026-12-20T20:10:22Z  BACKEND_EXIT=0
+   ✓ test/api.config.test.ts (11 tests)
+   ✓ test/cors.test.ts (3 tests)
+   ✓ test/db.test.ts (7 tests)
+   ✓ test/e2e.test.ts (1 test)
+   ✓ test/faults-live.test.ts (4 tests)
+   ✓ test/history.test.ts (12 tests)
+   ✓ test/indexer.test.ts (6 tests)
+   ✓ test/keys.test.ts (7 tests)
+   ✓ test/limits.test.ts (3 tests)
+   ✓ test/orders.test.ts (15 tests)
+   ✓ test/prune.test.ts (4 tests)
+   ✓ test/reconcile.test.ts (7 tests)
+   ✓ test/review-fixes.test.ts (11 tests)
+   ✓ test/unit/auth.test.ts (26 tests)
+   ✓ test/unit/config.test.ts (13 tests)
+   ✓ test/unit/envelope-legacy.test.ts (8 tests)
+   ✓ test/unit/envelope.test.ts (8 tests)
+   ✓ test/unit/faults.test.ts (15 tests)
+   ✓ test/unit/indexer.test.ts (1 test)
+   ✓ test/unit/limits.test.ts (6 tests)
+   ✓ test/unit/orders.test.ts (5 tests)
+   ✓ test/unit/receiver-keys.test.ts (3 tests)
+   ✓ test/unit/reconcile.test.ts (5 tests)
+   ✓ test/unit/telemetry-wiring.test.ts (2 tests)
+   ✓ test/unit/telemetry.test.ts (6 tests)
+   ✓ test/relayer.test.ts (7 tests)
+   Test Files  26 passed (26)
+        Tests  196 passed (196)
+
+### C-cold-cache
+started 2026-12-20T20:10:22Z  cache=cold
+tree 5b409a4  status: 3 changed file(s)
+finished 2026-12-20T20:11:09Z  BACKEND_EXIT=0
+   ✓ test/unit/auth.test.ts (26 tests)
+   ✓ test/faults-live.test.ts (4 tests)
+   ✓ test/review-fixes.test.ts (11 tests)
+   ✓ test/unit/faults.test.ts (15 tests)
+   ✓ test/unit/envelope-legacy.test.ts (8 tests)
+   ✓ test/reconcile.test.ts (7 tests)
+   ✓ test/orders.test.ts (15 tests)
+   ✓ test/unit/reconcile.test.ts (5 tests)
+   ✓ test/unit/limits.test.ts (6 tests)
+   ✓ test/relayer.test.ts (7 tests)
+   ✓ test/prune.test.ts (4 tests)
+   ✓ test/indexer.test.ts (6 tests)
+   ✓ test/unit/envelope.test.ts (8 tests)
+   ✓ test/history.test.ts (12 tests)
+   ✓ test/unit/orders.test.ts (5 tests)
+   ✓ test/keys.test.ts (7 tests)
+   ✓ test/unit/receiver-keys.test.ts (3 tests)
+   ✓ test/db.test.ts (7 tests)
+   ✓ test/unit/telemetry-wiring.test.ts (2 tests)
+   ✓ test/api.config.test.ts (11 tests)
+   ✓ test/unit/telemetry.test.ts (6 tests)
+   ✓ test/limits.test.ts (3 tests)
+   ✓ test/unit/config.test.ts (13 tests)
+   ✓ test/e2e.test.ts (1 test)
+   ✓ test/cors.test.ts (3 tests)
+   ✓ test/unit/indexer.test.ts (1 test)
+   Test Files  26 passed (26)
+        Tests  196 passed (196)
+```
+
+#### 12.4 Đối chiếu
+
+1. **Số tệp của phép đo sáu hình dạng.** §8.21 của bản rà soát độc lập trích lần đo trên cây S4 `560ef81`
+   (`docs/report/verification/guard-shapes-w14-2026-12-20.txt`): 634 tệp đọc và 686 tên tồn tại. Lần đo trên cây tài
+   liệu `27ea560` (lần chạy đóng đợt đầu tiên, mục 12.2) cho 635 và 687; lần đo ở mục 12.1 cho 636 và 688 — nhiều hơn
+   đúng một tệp và một tên. Bộ đọc của guard đọc cả tệp chưa theo git (`_tracked_text_files` ghi rõ "tracked or not"),
+   nên manifest chuỗi `deployments/31337.json` mà lần chạy sống trước đó để lại cũng được đếm. Khối
+   `### shapes-without-manifest` của lần chạy 2 đo lại đúng cây ấy khi vắng manifest: 635 tệp và 687 tên — đúng bằng
+   lần đo trên `27ea560`, nên chênh lệch được giải thích trọn vẹn và không có tệp nào khác lọt vào giữa hai lần đo.
+   Mọi con số hình dạng của lần đo này trùng khít lần đo trên `27ea560` (shape 3 23 thư mục và 162 tham chiếu tệp;
+   shape 4 prefixed 165, bare 46, fallback 1; shape 5 json 12, txt 200; shape 6 254 lần xuất hiện;
+   `still blind: underscore-before-date 2, bare date 2`), nên manifest không thêm một hit nào vào hình dạng nào. So
+   với cây S4, phần tăng nằm trọn trong commit tài liệu `27ea560`, chính là commit thêm tệp log kể trên: shape 3 21 →
+   23 thư mục và 144 → 162 tham chiếu tệp; shape 4 prefixed 146 → 165, bare 35 → 46; shape 5 json 11 → 12, txt 171 →
+   200; shape 6 253 → 254 lần xuất hiện. Thống kê của hai khoảng commit sau S4 (nguyên văn) cho thấy commit tài liệu
+   thêm 482 dòng vào 9 tệp mà phép đo đọc, còn hai commit mã chỉ sửa 4 tệp đã có sẵn và không làm đổi một con số hình
+   dạng nào:
+
+```
+$ git --no-optional-locks diff --stat=118,72 560ef81..27ea560
+ docs/experiments/acceptance.md                                    |  10 +--
+ docs/experiments/track-e.md                                       |   2 +-
+ docs/report/README.md                                             |  93 +++++++++++-----------
+ docs/report/independent-review.md                                 | 157 ++++++++++++++++++++++++++++++++++++
+ docs/report/verification/external-crosscheck-2026-12-20.txt       |   3 +-
+ docs/report/verification/external-crosscheck-2026-12-20/README.md |  14 ++++
+ docs/report/verification/guard-shapes-w14-2026-12-20.txt          | 188 ++++++++++++++++++++++++++++++++++++++++++++
+ docs/requirements/requirements-map.md                             |  86 +++++++++++++++-----
+ docs/spec/checklist.md                                            |   2 +-
+ 9 files changed, 482 insertions(+), 73 deletions(-)
+$ git --no-optional-locks diff --stat=118,72 27ea560..a40c566
+ scripts/tests/guard_mutation_harness.py    | 10 ++++++++--
+ services/backend/test/helpers/orders.ts    | 13 ++++++++++++-
+ services/backend/test/relayer.test.ts      | 11 +++++++++--
+ services/backend/test/review-fixes.test.ts |  8 +++-----
+ 4 files changed, 32 insertions(+), 10 deletions(-)
+```
+
+2. **Số đo tuyệt đối phụ thuộc môi trường đo: các tệp chưa theo git trong worktree.** Bộ đọc của guard đi bộ mọi tệp
+   văn bản UTF-8 dưới 2 MB trên đĩa, theo git hay không (`_tracked_text_files` ghi rõ "tracked or not"; nó chỉ trừ bốn
+   `EXEMPT_PREFIXES`, đường dẫn chứa `pnpm-lock`, `SKIP_DIRS` và `GENERATED_PATHS`), nên ba lần đo của đợt (S4
+   `560ef81`, cây tài liệu `27ea560` và cây đóng `a40c566`) đếm trong worktree `ecc-ra-w14` thêm những tệp chưa theo
+   git mà một bản clone sạch không có: tệp con trỏ `.git` (trong worktree `.git` là một tệp nên bộ đọc đọc nó; trong
+   clone nó là một thư mục nằm trong `NON_REPO_DIRS` nên bị cắt khỏi lần đi bộ), `deploy/certs/edge.crt` và
+   `deploy/certs/edge.key` do `scripts/ops/gen-certs.sh` sinh ra, `apps/dapp/public/lab/lab-runs.json` do
+   `lab/reporting/dashboard.py` sinh ra, và manifest chuỗi `deployments/31337.json` do `scripts/chain/reset.sh` cùng
+   `Deploy.s.sol` và `Seed.s.sol` sinh ra. Bốn tệp đầu được sửa lần cuối trước commit S4 `2026-12-20T17:55:38+00:00`,
+   nên chúng có mặt ở mọi lần đo của đợt; manifest vắng ở hai lần đo đầu và có mặt ở lần đo trên cây đóng. Đo lại đúng
+   ba cây ấy trên BẢN CLONE SẠCH (chỉ tệp theo git) cho 630/682 (S4 `560ef81`), 631/683 (cây tài liệu `27ea560`) và
+   631/683 (cây đóng `a40c566`): ít hơn đúng 4 tệp và 4 tên ở hai lần đo đầu, 5 tệp và 5 tên ở lần đo trên cây đóng.
+   Mọi dòng còn lại của đầu ra trùng khít từng dòng giữa hai môi trường trên cả ba cây — shape 1, shape 2, shape 3,
+   shape 4, shape 5, cặp số của bộ canh thử đột biến và hai điểm mù; cả sáu danh sách quy tắc đều rỗng ở mọi lần đo.
+   Chỉ shape 6 khác: 253 → 163, 254 → 164, 254 → 164, và chênh lệch ấy đúng bằng 90 lần khoá profile của
+   `apps/dapp/public/lab/lab-runs.json`, tệp không đổi từ trước mọi lần đo. Manifest chuỗi được ghi lại lúc
+   2026-12-20T20:48:31Z, trong khối on-chain của lần chạy 2 (2026-12-20T20:48:28Z → 2026-12-20T20:48:34Z), tức sau cả
+   ba lần đo (2026-12-20T17:59:54Z, 2026-12-20T18:48:03Z, 2026-12-20T20:17:01Z) — fixture của bộ on-chain gọi
+   `scripts/chain/reset.sh` khi chuỗi không đang chạy hoặc manifest vắng mặt, và `reset.sh` xoá rồi ghi lại nó — nên
+   số đóng góp bằng 0 của manifest không suy ra từ nội dung hiện tại của nó mà từ chính phép đo: mọi con số của hình
+   dạng 1–5 trùng khít giữa worktree và clone. Bản ghi thô của ba lần đo trên clone sạch, kèm bảng năm tệp chưa theo
+   git: `docs/report/verification/guard-shapes-w14-clean-clone-2026-12-20.txt`. Vì vậy mọi con số của mục 12 phải được
+   đọc cùng câu "đo trong worktree `ecc-ra-w14`, có bốn tệp chưa theo git và manifest chuỗi"; trên một bản clone sạch
+   của cây đóng `a40c566`, phép đo đọc 631 tệp, coi 683 tên là tồn tại và shape 6 là 164 chứ không phải 254. Sau
+   commit tài liệu này, bộ đọc trong worktree thấy 637 tệp (thêm chính tệp log đo trên clone sạch) và một bản clone
+   sạch của commit này thấy 632 tệp.
+
+3. **Số đếm của các bộ so với pin S2 `72cf1ed`** (log `docs/report/verification/w14-battery-2026-12-20.txt`, đọc bằng
+   máy và so với lần chạy này; mọi cặp đều trùng khít): bộ canh báo cáo 51 = 51 test; bộ fast 792 passed / 1 skipped /
+   7 deselected = 792 passed / 1 skipped / 7 deselected; bộ slow 8 passed / 2 skipped / 793 deselected = 8 passed / 2
+   skipped / 793 deselected; bộ corpus 54 passed / 1 deselected = 54 passed / 1 deselected; bộ on-chain 2 passed = 2
+   passed; bốn bộ TS 2/25, 2/14, 39/250 (+1 skipped), 12/98 = 2/25, 2/14, 39/250 (+1 skipped), 12/98; bộ backend 26
+   tệp / 196 test = 26 tệp / 196 test (thứ tự khắc nghiệt) = 26 tệp / 196 test (bộ nhớ đệm lạnh). Chỉ thời lượng khác
+   nhau, vì mỗi bộ được đo lại trên cây đóng.
+4. **Những gì lần chạy đóng đợt không đo.** Bộ forge không chạy lại. Khối `### diff` của lần chạy 2 cho thấy
+   `git diff --stat 72cf1ed..HEAD -- contracts packages db deploy` rỗng (0 dòng thống kê), và khối dưới đây cho thấy
+   bộ test forge chỉ đọc `../packages/crypto-vectors` (không đổi), còn kẻ ghi `../deployments` là `Deploy.s.sol` — một
+   script, không phải test. Số forge của pin S2 — 9 suite / 60 test trong image (115,41 s) và 9 suite / 55 test khi
+   chạy native (40,27 s) (cùng một tập 60 test, chỉ khác cách đếm của hai bản forge, như chính pin S2 đã ghi) — vì thế
+   vẫn mô tả cây đóng. Stack compose cũng không chạy lại trên cây đóng: `make lab-up` gọi `$(COMPOSE) build`, nên dựng
+   lại image sẽ làm lệch digest khỏi pin đã commit; số của stack vì thế vẫn là số của pin S2 (LABUP 14:43:50Z →
+   LABDOWN 14:44:26Z, `TREE_STATUS_AFTER=0`, đối chứng âm `GATE_AFTER_STOP_EXIT=1` / `GATE_AFTER_START_EXIT=0`).
+
+```
+$ cat contracts/foundry.toml
+[profile.default]
+src = "src"
+test = "test"
+script = "script"
+out = "out"
+libs = ["lib"]
+solc = "0.8.28"
+fs_permissions = [
+  { access = "read", path = "../packages/crypto-vectors" },
+  { access = "read-write", path = "../deployments" },
+]
+remappings = [
+  "forge-std/=lib/forge-std/src/",
+  "@openzeppelin/contracts/=lib/openzeppelin-contracts/contracts/",
+]
+
+# The invariant campaign size is part of the claim: PoolInvariant.t.sol waits for 100 fuzzed swap() attempts
+# before asserting that fuzzed swaps reach the Pool, and that threshold is only meaningful against a committed
+# depth. These are forge's own defaults — pinning them changes no run, it only makes the campaign reproducible
+# from the repo.
+[invariant]
+runs = 256
+depth = 500
+fail_on_revert = false
+$ grep -rn "readFile\|writeJson\|parseJson\|readDir" contracts/test contracts/script
+contracts/test/router/Router.t.sol:23:        string memory json = 
+  ⏎ vm.readFile("../packages/crypto-vectors/eip712-swap-order.json");
+contracts/test/router/Router.t.sol:24:        assertEq(address(router), vm.parseJsonAddress(json, 
+  ⏎ ".domain.verifyingContract"));
+contracts/test/router/Router.t.sol:27:            owner: vm.parseJsonAddress(json, ".cases[0].order.owner"),
+contracts/test/router/Router.t.sol:28:            tokenIn: vm.parseJsonAddress(json, ".cases[0].order.tokenIn"),
+contracts/test/router/Router.t.sol:29:            tokenOut: vm.parseJsonAddress(json, ".cases[0].order.tokenOut"),
+contracts/test/router/Router.t.sol:30:            amountIn: vm.parseUint(vm.parseJsonString(json, 
+  ⏎ ".cases[0].order.amountIn")),
+contracts/test/router/Router.t.sol:31:            minAmountOut: vm.parseUint(vm.parseJsonString(json, 
+  ⏎ ".cases[0].order.minAmountOut")),
+contracts/test/router/Router.t.sol:32:            recipient: vm.parseJsonAddress(json, ".cases[0].order.recipient"),
+contracts/test/router/Router.t.sol:33:            nonce: vm.parseUint(vm.parseJsonString(json, 
+  ⏎ ".cases[0].order.nonce")),
+contracts/test/router/Router.t.sol:34:            deadline: vm.parseUint(vm.parseJsonString(json, 
+  ⏎ ".cases[0].order.deadline"))
+contracts/test/router/Router.t.sol:36:        assertEq(router.orderHash(o), vm.parseJsonBytes32(json, 
+  ⏎ ".cases[0].digest"));
+contracts/test/SwapOrderVectors.t.sol:14:        json = 
+  ⏎ vm.readFile("../packages/crypto-vectors/eip712-swap-order.json");
+contracts/test/SwapOrderVectors.t.sol:21:                keccak256(bytes(vm.parseJsonString(json, ".domain.name"))),
+contracts/test/SwapOrderVectors.t.sol:22:                keccak256(bytes(vm.parseJsonString(json, 
+  ⏎ ".domain.version"))),
+contracts/test/SwapOrderVectors.t.sol:23:                vm.parseJsonUint(json, ".domain.chainId"),
+contracts/test/SwapOrderVectors.t.sol:24:                vm.parseJsonAddress(json, ".domain.verifyingContract")
+contracts/test/SwapOrderVectors.t.sol:30:        o.owner = vm.parseJsonAddress(json, string.concat(p, ".owner"));
+contracts/test/SwapOrderVectors.t.sol:31:        o.tokenIn = vm.parseJsonAddress(json, string.concat(p, ".tokenIn"));
+contracts/test/SwapOrderVectors.t.sol:32:        o.tokenOut = vm.parseJsonAddress(json, string.concat(p, 
+  ⏎ ".tokenOut"));
+contracts/test/SwapOrderVectors.t.sol:33:        o.amountIn = vm.parseUint(vm.parseJsonString(json, string.concat(p, 
+  ⏎ ".amountIn")));
+contracts/test/SwapOrderVectors.t.sol:34:        o.minAmountOut = vm.parseUint(vm.parseJsonString(json, 
+  ⏎ string.concat(p, ".minAmountOut")));
+contracts/test/SwapOrderVectors.t.sol:35:        o.recipient = vm.parseJsonAddress(json, string.concat(p, 
+  ⏎ ".recipient"));
+contracts/test/SwapOrderVectors.t.sol:36:        o.nonce = vm.parseUint(vm.parseJsonString(json, string.concat(p, 
+  ⏎ ".nonce")));
+contracts/test/SwapOrderVectors.t.sol:37:        o.deadline = vm.parseUint(vm.parseJsonString(json, string.concat(p, 
+  ⏎ ".deadline")));
+contracts/test/SwapOrderVectors.t.sol:51:            assertEq(digest, vm.parseJsonBytes32(json, string.concat(p, 
+  ⏎ ".digest")), "digest");
+contracts/test/SwapOrderVectors.t.sol:52:            bytes memory sig = vm.parseJsonBytes(json, string.concat(p, 
+  ⏎ ".signature"));
+contracts/test/SwapOrderVectors.t.sol:53:            address signer = vm.parseJsonAddress(json, string.concat(p, 
+  ⏎ ".signer"));
+contracts/test/SwapOrderVectors.t.sol:54:            string memory expectKind = vm.parseJsonString(json, 
+  ⏎ string.concat(p, ".expect"));
+contracts/test/SwapOrderVectors.t.sol:84:            string memory ty = vm.parseJsonString(json, string.concat(p, 
+  ⏎ ".type"));
+contracts/test/SwapOrderVectors.t.sol:85:            string memory nm = vm.parseJsonString(json, string.concat(p, 
+  ⏎ ".name"));
+contracts/test/pool/PoolQuoteVectors.t.sol:28:        json = 
+  ⏎ vm.readFile("../packages/crypto-vectors/pool-quotes.json");
+contracts/test/pool/PoolQuoteVectors.t.sol:33:        return vm.parseUint(vm.parseJsonString(json, path));
+contracts/test/pool/PoolQuoteVectors.t.sol:45:            string memory expectKind = vm.parseJsonString(json, 
+  ⏎ string.concat(p, ".expect"));
+contracts/test/pool/PoolQuoteVectors.t.sol:50:                    vm.parseJsonString(json, string.concat(p, ".id"))
+contracts/test/pool/PoolQuoteVectors.t.sol:63:        assertEq(h.feeNum(), vm.parseJsonUint(json, ".fee.num"), "fee 
+  ⏎ numerator drifted from pool-quotes.json");
+contracts/test/pool/PoolQuoteVectors.t.sol:64:        assertEq(h.feeDen(), vm.parseJsonUint(json, ".fee.den"), "fee 
+  ⏎ denominator drifted from pool-quotes.json");
+contracts/test/pool/PoolQuoteVectors.t.sol:79:        assertEq(vm.parseJsonString(json, ".cases[2].id"), 
+  ⏎ "decimals_18_to_6");
+contracts/script/Deploy.s.sol:36:        vm.writeJson(out, string.concat("../deployments/", 
+  ⏎ vm.toString(block.chainid), ".json"));
+contracts/script/Seed.s.sol:16:        string memory json = vm.readFile(string.concat("../deployments/", 
+  ⏎ vm.toString(block.chainid), ".json"));
+contracts/script/Seed.s.sol:17:        Faucet faucet = Faucet(vm.parseJsonAddress(json, ".faucet"));
+contracts/script/Seed.s.sol:18:        ConstantProductPool pool = ConstantProductPool(vm.parseJsonAddress(json, 
+  ⏎ ".pool"));
+contracts/script/Seed.s.sol:19:        LabToken a = LabToken(vm.parseJsonAddress(json, ".tokenA.address"));
+contracts/script/Seed.s.sol:20:        LabToken b = LabToken(vm.parseJsonAddress(json, ".tokenB.address"));
+```
+
+5. **Che và xuống dòng.** Trong các khối được chép ở mục này có 2 tên probe có ngày của bộ canh thử đột biến và 15
+   đuôi tên bị pytest cắt; phần ngày tháng của chúng được che bằng `XX` (`zz-probe-2026-XX-XX.CSV`, `...XX-XX-XX.txt`)
+   đúng như mục 11 đã làm, vì chính tệp log này nằm trong phạm vi quét của guard. Không tên nào khác bị che, và không
+   dòng nào của khối thô bị bỏ đi: mọi dòng rộng hơn 118 cột chỉ được xuống dòng với dấu `⏎`.

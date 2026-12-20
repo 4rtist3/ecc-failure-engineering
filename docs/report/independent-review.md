@@ -2025,3 +2025,90 @@ chúng; mọi số đo dẫn ở đây đều nằm trong các tệp log đã co
   5,61 s, bộ corpus 54 passed / 1 deselected 25,86 s, bộ fast 792 passed / 1 skipped / 7 deselected 223,56 s). Cây đóng chỉ
   thêm phần tài liệu của đợt, nên nó không có lần chạy nào được commit; lần chạy trên nó — bộ canh báo cáo, bộ fast, bộ
   canh thử đột biến và phép đo lại sáu hình dạng — nằm ở mục 12 của tệp log canh (do commit đóng đợt thêm vào).
+
+### 8.22 Đợt rà soát thứ mười bốn, phần đóng (20/12/2026) — trên `a40c566`
+
+§8.21 được commit ở `27ea560`, khi cây đóng của đợt còn chưa có commit mã nào sau S4 `560ef81`. Phần đóng của đợt mười
+bốn thêm hai commit mã — `5b409a4` và `a40c566` — và một lần chạy đo trên cây `a40c566`, ghi ở mục 12 của tệp log
+canh. Mục này ghi hai commit ấy, lần chạy ấy và một đính chính cho §8.21. `report.md` không được sinh lại ở phần đóng
+này. Đợt mười bốn vì thế có 33 commit từ `221b146` đến `a40c566`, trong đó 8 là merge.
+
+- **Đính chính gạch đầu dòng cuối của §8.21.** §8.21 viết: "Cây đóng chỉ thêm phần tài liệu của đợt, nên nó không có
+  lần chạy nào được commit". Câu ấy đúng với cây `27ea560` mà §8.21 được viết trên, nhưng không còn đúng với cây đóng
+  của đợt: cây đóng còn mang hai commit mã `5b409a4` và `a40c566`, và nó có một lần chạy được commit — mục 12 của tệp
+  log canh, đo trên `a40c566`, chính là cây sinh ra `report.md` của đợt. Commit tài liệu này chỉ thêm mục 12 vào tệp
+  log canh, mục 8.22 này và tệp log đo trên clone sạch
+  `docs/report/verification/guard-shapes-w14-clean-clone-2026-12-20.txt`, nên trong chính commit này không thể có lần
+  chạy nào đo chính nó: ba lần đo trên clone sạch nằm ở tệp log ấy và đo ba cây trước đó.
+
+- **Hai commit mã của phần đóng, cả hai do chính lần chạy đóng đợt phát hiện.** Không commit nào mang mã phát hiện của
+  ba bản rà soát (bản rà soát B dừng ở 14B-226), nên ở đây chúng được gọi bằng nội dung và commit.
+  - `5b409a4` — bộ canh thử đột biến. Lần chạy đóng đợt đầu tiên, trên cây tài liệu `27ea560`, dừng ở bộ canh thử đột
+    biến với `controls: 115  not red: 2` (thoát mã 1): hai control của M03 và M06 cắm probe `claim` vào
+    `docs/report/verification`, nơi quy tắc đối chiếu con số không bao giờ đọc vì đó là bản ghi đóng, nên probe ấy
+    không thể đỏ. Commit bỏ probe ấy khỏi hai mutation đó (hai mutation vẫn còn `hits`, `verif`, `dated`, `anchor`,
+    `profile`); số mutation không đổi (85 → 85) và số thư mục vẫn là 11, còn số control đi từ 115 xuống 113.
+  - `a40c566` — một test backend không còn phụ thuộc thứ tự tệp. Lần chạy đóng đợt trên cây `5b409a4` hỏng đúng một
+    test, `simulation_revert_rejects_without_broadcast`, với `Test Files 1 failed | 25 passed (26)`,
+    `Tests 1 failed | 195 passed (196)` (thoát mã 2):
+    `expected 'simulation: ERC20InsufficientBalance' to match /ERC20InsufficientAllowance/`. Bộ pin của S2 `72cf1ed`
+    chạy cùng nội dung test ấy lại xanh, và `git diff --stat 72cf1ed..5b409a4 -- services/backend/test` rỗng, nên
+    nguyên nhân không phải nội dung mà là thứ tự tệp: `services/backend/vitest.config.ts` đặt `fileParallelism: false`
+    (các tệp chạy nối tiếp), còn vitest 3.2.7 xếp hàng tệp theo thời lượng ghi trong bộ nhớ đệm kết quả không theo
+    git. Bốn lần chạy trên cùng cây chưa sửa cho bốn kết quả theo đúng thứ tự tệp: relayer đứng thứ 7, sau indexer thứ
+    3 và faults-live thứ 4 → hỏng (`Start at 19:47:37`); đứng thứ 1, trước faults-live thứ 5 → xanh
+    (`Start at 19:55:15`); đứng thứ 7 → hỏng lại (`Start at 20:04:20`); đứng thứ 13, sau indexer thứ 11 → xanh
+    (`Start at 20:05:49`). Lần chạy chẩn đoán thêm một test tạm `ZZ_diagnose_state` vào chính `test/relayer.test.ts`
+    (tệp ấy có 8 test thay vì 7, assertion hỏng nằm ở dòng 35 thay vì 34, và test tạm ấy đã được gỡ lại trước lần chạy
+    bộ nhớ đệm lạnh); test tạm in trạng thái chuỗi ngay trước khi mô phỏng: `head` = 38, `allowance(#3 → Router)` =
+    2000000000000000000, `balanceOf(#3)` = 0, và lỗi giải mã thành `ERC20InsufficientBalance` với `sender` =
+    `0x90F79bf6EB2c4f870365E785982E1f101E93b906`, `balance` = `0`, `needed` = `1000000000000000000` — OpenZeppelin 5.1
+    kiểm allowance trước balance, nên allowance `2e18` ≥ `amountIn` 1000000000000000000 qua được và lỗi đổi sang
+    balance. Cách sửa: test tự đặt trạng thái (`dripFromFaucet` rồi `approveRouter(fx.cfg, OTHER_PK, 0n)`), nên nó
+    đúng với mọi thứ tự tệp; 4 thứ tự gieo sẵn đều xanh (26 tệp / 196 test, cả bốn lần đều thoát mã 0) và lần chạy
+    đóng đợt chạy lại bộ ấy ở thứ tự khắc nghiệt nhất lẫn với bộ nhớ đệm lạnh. Log thô và toàn bộ diff: mục 12.3 của
+    tệp log canh.
+
+- **Lần chạy đóng đợt trên `a40c566`** (2026-12-20T20:13:08Z → 2026-12-20T20:41:31Z và 2026-12-20T20:41:31Z →
+  2026-12-20T20:48:34Z; mục 12.1 của tệp log canh): `report.md` dựng lại trùng byte (sha256
+  `4e478c920abfdf32a03b9a0ecfeb437b0cfddaf8211b57c29c6c7ff8729b7f3b`, 45167 từ); bộ canh báo cáo 51 passed in 5.79s;
+  bộ fast 792 passed, 1 skipped, 7 deselected in 222.94s (0:03:42); phép đo sáu hình dạng (trong worktree
+  `ecc-ra-w14`, có năm tệp chưa theo git) đọc 636 tệp và coi 688 tên là tồn tại, không hình dạng nào và không quy tắc
+  nào báo gì; bộ canh thử đột biến 85 mutation, 0 escape, 0 broken, 0 unresolved, undetected-but-silent: 3 ['M22',
+  'M23', 'M24'], 0 caught-by-unrelated-pin, 113 control với 0 control không đỏ; `make smoke` in `SMOKE OK` với router
+  `0x5FbDB2315678afecb367f032d93F642f64180aa3`; bộ backend 26 tệp / 196 test ở thứ tự khắc nghiệt nhất và 26 tệp / 196
+  test với bộ nhớ đệm lạnh; bốn bộ TS 2/25, 2/14, 39/250 (+1 skipped), 12/98 (tổng cộng 55 tệp test và 387 test); bộ
+  corpus 54 passed, 1 deselected in 26.11s; bộ slow 8 passed, 2 skipped, 793 deselected in 275.06s (0:04:35); bộ
+  on-chain 2 passed in 3.27s; cây sạch và hai tệp sha256 của guard và harness như trước khi chạy.
+
+- **Ba lần chạy bị thay thế, không lần nào được ghi là đạt** (mục 12.2 của tệp log canh). Lần đầu, trên cây tài liệu
+  `27ea560`, hỏng hai chỗ độc lập: hai control không đỏ của bộ canh thử đột biến, và `make smoke` thoát mã 2 vì kịch
+  bản không đặt `/home/ubuntu/.foundry/bin` lên `PATH`. Lần thứ hai chạy đúng nhưng đo cây chưa có `5b409a4`. Lần thứ
+  ba đo đúng cây `5b409a4` nhưng hỏng bộ backend. Chỉ lần chạy trên `a40c566` được dùng làm số đo của đợt.
+
+- **Số tệp của phép đo sáu hình dạng: 634/686 → 636/688.** §8.21 trích lần đo trên cây S4 `560ef81`. Lần đo trên cây
+  đóng đọc nhiều hơn đúng hai tệp và coi nhiều hơn đúng hai tên: commit tài liệu `27ea560` thêm tệp log
+  `docs/report/verification/guard-shapes-w14-2026-12-20.txt`, và bộ đọc của guard đọc cả tệp chưa theo git nên
+  manifest chuỗi `deployments/31337.json` mà lần chạy sống để lại cũng được đếm. Đo lại chính cây đóng khi vắng
+  manifest cho 635/687 — đúng một tệp và một tên ít hơn, và đúng bằng lần đo trên cây tài liệu `27ea560` (635/687),
+  nên chênh lệch được giải thích trọn vẹn và manifest không thêm một hit nào: mọi con số hình dạng của hai lần đo ấy
+  trùng nhau. Các hình dạng 3–6 tăng theo cùng nguyên nhân: shape 3 21 → 23 thư mục và 144 → 162 tham chiếu tệp; shape
+  4 prefixed 146 → 165, bare 35 → 46; shape 5 json 11 → 12, txt 171 → 200; shape 6 253 → 254 lần xuất hiện. Số đo
+  tuyệt đối ấy phụ thuộc môi trường: bộ đọc đi bộ mọi tệp văn bản trên đĩa, theo git hay không (trừ bốn
+  `EXEMPT_PREFIXES`, `pnpm-lock`, `SKIP_DIRS`, `GENERATED_PATHS`), nên worktree `ecc-ra-w14` có thêm những tệp chưa
+  theo git mà bản clone sạch không có — bốn tệp ở hai lần đo đầu, năm tệp ở lần đo trên cây đóng (tệp con trỏ `.git`,
+  `deploy/certs/edge.crt`, `deploy/certs/edge.key`, `apps/dapp/public/lab/lab-runs.json` với 90 khoá profile viết
+  trong ngoặc kép, và manifest chuỗi `deployments/31337.json`). Đo lại đúng ba cây ấy trên bản clone sạch (chỉ tệp
+  theo git; bản ghi thô `docs/report/verification/guard-shapes-w14-clean-clone-2026-12-20.txt`) cho 630/682 → 631/683
+  → 631/683 và shape 6 163 → 164 → 164; mọi dòng còn lại của đầu ra trùng khít từng dòng với worktree, và chênh lệch
+  shape 6 đúng bằng 90 lần khoá profile của bản tổng hợp ấy. Manifest chuỗi được `scripts/chain/reset.sh` ghi lại lúc
+  2026-12-20T20:48:31Z, trong khối on-chain của lần chạy 2 (2026-12-20T20:48:28Z → 2026-12-20T20:48:34Z), tức sau cả
+  ba lần đo, nên số đóng góp bằng 0 của nó không suy ra từ nội dung hiện tại mà từ chính phép đo. Chi tiết: mục 12.4
+  của tệp log canh.
+
+- **Những gì phần đóng không làm.** Bộ forge và stack compose không chạy lại trên cây đóng, nên số của chúng vẫn là số
+  của pin S2 `72cf1ed` (mục 12.4 của tệp log canh): bộ forge 9 suite / 60 test trong image (115,41 s) và 9 suite / 55
+  test khi chạy native (40,27 s); stack sống LABUP 14:43:50Z → LABDOWN 14:44:26Z, `TREE_STATUS_AFTER=0`, đối chứng âm
+  `GATE_AFTER_STOP_EXIT=1` / `GATE_AFTER_START_EXIT=0`. Bằng chứng `evidence/` không được trích xuất lại, và các giới
+  hạn đã ghi ở §8.21 (Track F x86_64, witness SECT, job `compose-smoke` trên runner, bdd-predicate, SageMath, slide và
+  video) giữ nguyên.

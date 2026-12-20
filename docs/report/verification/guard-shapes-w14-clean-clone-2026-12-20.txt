@@ -1,0 +1,173 @@
+ĐO SÁU HÌNH DẠNG BỘ CANH TRÊN BẢN CLONE SẠCH (CHỈ TỆP THEO GIT) — ngày 2026-12-20
+================================================================================
+
+Tệp này là bản ghi đo đạc thô của phép đo "sáu hình dạng" chạy trên BẢN CLONE SẠCH của ba cây của đợt 14:
+clone chỉ chứa tệp theo git, không chứa tệp nào sinh ra mà chưa theo git. Nó trả lời câu hỏi vì sao cùng
+một commit lại cho hai bộ số khác nhau: bộ đọc của guard (`_tracked_text_files`) đọc mọi tệp văn bản UTF-8
+dưới 2 MB trên đĩa, theo git hay không, nên số đo phụ thuộc vào những tệp chưa theo git đang nằm trong cây
+đo. Tệp này KHÔNG dùng tiêu đề markdown, nên không được trích dẫn theo kiểu "mục N của tệp này".
+
+Quy ước xuống dòng của đầu ra thô trong khối ```: dòng nối tiếp bắt đầu bằng hai dấu cách, dấu `⏎` và một
+dấu cách; bỏ phần ấy rồi nối thẳng vào dòng trước thì đúng nguyên văn (dấu cách nằm sẵn ở cuối đoạn trên).
+Không dòng nào bị bỏ đi và không tên nào bị che.
+
+1. Lệnh đo
+   Mỗi cây được clone ra một thư mục riêng rồi đo trong image `ecclab/lab`, cây mount tại `/w`:
+
+     git clone /home/ubuntu/learning/ecc-failure-engineering /tmp/opencode/w14/mtree-<commit>
+     git -C /tmp/opencode/w14/mtree-<commit> checkout <commit>
+     cd /tmp/opencode/w14/mtree-<commit>
+     sudo -n docker run --rm --init --user 1001:1001 -v "$PWD":/w -w /w \
+       -v /tmp/opencode:/tmp/opencode:ro ecclab/lab python /tmp/opencode/w14/measure-shapes-118.py
+
+   Script đo (`measure-shapes-118.py`, 112 dòng) được chép nguyên văn ở phần 3 của
+   `docs/report/verification/guard-shapes-w14-2026-12-20.txt`; nó chỉ đọc, không sửa tệp nào của cây đo.
+
+2. Đầu ra thô của ba lần đo (nguyên văn)
+
+   Cây `560ef81` (S4): clone `/tmp/opencode/w14/mtree-560ef81`,
+   HEAD `560ef815bd831cb0e6d9e30c94b8d8de11f725d5`, `git ls-files` đếm 788 tệp, `git status --porcelain` rỗng,
+   thoát mã 0:
+```
+read files: 630  known names: 682
+shape 1 (prefix khác hoa thường): 0
+shape 2 (tham chiếu vắt qua một dòng): file-shaped 0, directory-shaped 0
+shape 3 (tham chiếu hình thư mục): 21 (bỏ qua vì một tham chiếu tệp bắt đầu ở đó: 0)
+           file-shaped references: 144
+           missing verification refs: []
+shape 4 (tên có ngày kèm tiền tố): prefixed 146 (giải được đúng tại tiền tố: 146), bare 35, fallback về tên trần 1
+shape 5 (đuôi tệp): {'json': 11, 'txt': 171}; đuôi có chữ hoa: 0; tên chỉ bộ đuôi MỚI bắt được: {}
+           missing dated artifacts: []
+shape 6 (khoá profile trong ngoặc kép): 163 lần xuất hiện, giá trị {'standard': 4, 'E_nonce_bias': 14, 'cycle': 33, 
+  ⏎ 'D_missing_validation': 24, 'profile': 6, 'fault_profile': 1, 'fixed': 52, 'F_vulnerable_build': 11, 
+  ⏎ 'G_weak_policy': 12, 'NEVER': 3, 'f': 1, 'pp': 1, 'PROBE_PROFILE': 1}; trúng phương án mới: 0
+           old-profile hits (mọi phương án): []
+deleted-path hits: []
+missing log sections: []
+wrong mutation claims: []
+harness shape (mutations, pdirs): (85, 11)
+still blind: underscore-before-date 1, bare date 1
+```
+
+   Cây `27ea560` (Z): clone `/tmp/opencode/w14/mtree-27ea560`,
+   HEAD `27ea560e2c7e4d5b37736bff637661e6f63617d5`, `git ls-files` đếm 789 tệp, `git status --porcelain` rỗng,
+   thoát mã 0:
+```
+read files: 631  known names: 683
+shape 1 (prefix khác hoa thường): 0
+shape 2 (tham chiếu vắt qua một dòng): file-shaped 0, directory-shaped 0
+shape 3 (tham chiếu hình thư mục): 23 (bỏ qua vì một tham chiếu tệp bắt đầu ở đó: 0)
+           file-shaped references: 162
+           missing verification refs: []
+shape 4 (tên có ngày kèm tiền tố): prefixed 165 (giải được đúng tại tiền tố: 165), bare 46, fallback về tên trần 1
+shape 5 (đuôi tệp): {'json': 12, 'txt': 200}; đuôi có chữ hoa: 0; tên chỉ bộ đuôi MỚI bắt được: {}
+           missing dated artifacts: []
+shape 6 (khoá profile trong ngoặc kép): 164 lần xuất hiện, giá trị {'standard': 4, 'E_nonce_bias': 14, 'cycle': 33, 
+  ⏎ 'D_missing_validation': 24, '6': 1, 'profile': 6, 'fault_profile': 1, 'fixed': 52, 'F_vulnerable_build': 11, 
+  ⏎ 'G_weak_policy': 12, 'NEVER': 3, 'f': 1, 'pp': 1, 'PROBE_PROFILE': 1}; trúng phương án mới: 0
+           old-profile hits (mọi phương án): []
+deleted-path hits: []
+missing log sections: []
+wrong mutation claims: []
+harness shape (mutations, pdirs): (85, 11)
+still blind: underscore-before-date 2, bare date 2
+```
+
+   Cây `a40c566` (cây đóng): clone `/tmp/opencode/w14/mtree-a40c566`,
+   HEAD `a40c5661ecd799917357e23a6b27855da61a3140`, `git ls-files` đếm 789 tệp, `git status --porcelain` rỗng,
+   thoát mã 0:
+```
+read files: 631  known names: 683
+shape 1 (prefix khác hoa thường): 0
+shape 2 (tham chiếu vắt qua một dòng): file-shaped 0, directory-shaped 0
+shape 3 (tham chiếu hình thư mục): 23 (bỏ qua vì một tham chiếu tệp bắt đầu ở đó: 0)
+           file-shaped references: 162
+           missing verification refs: []
+shape 4 (tên có ngày kèm tiền tố): prefixed 165 (giải được đúng tại tiền tố: 165), bare 46, fallback về tên trần 1
+shape 5 (đuôi tệp): {'json': 12, 'txt': 200}; đuôi có chữ hoa: 0; tên chỉ bộ đuôi MỚI bắt được: {}
+           missing dated artifacts: []
+shape 6 (khoá profile trong ngoặc kép): 164 lần xuất hiện, giá trị {'standard': 4, 'E_nonce_bias': 14, 'cycle': 33, 
+  ⏎ 'D_missing_validation': 24, '6': 1, 'profile': 6, 'fault_profile': 1, 'fixed': 52, 'F_vulnerable_build': 11, 
+  ⏎ 'G_weak_policy': 12, 'NEVER': 3, 'f': 1, 'pp': 1, 'PROBE_PROFILE': 1}; trúng phương án mới: 0
+           old-profile hits (mọi phương án): []
+deleted-path hits: []
+missing log sections: []
+wrong mutation claims: []
+harness shape (mutations, pdirs): (85, 11)
+still blind: underscore-before-date 2, bare date 2
+```
+
+3. Những tệp chưa theo git mà bộ đọc thấy trong worktree
+   Bộ đọc của guard thấy trong worktree `/home/ubuntu/learning/ecc-ra-w14` đúng năm tệp sau mà clone không
+   có (đối chiếu bằng chính `_tracked_text_files` chạy trên máy chủ: phần chưa theo git của bộ đọc trong
+   worktree đúng bằng năm đường dẫn này). Cột cuối là số lần khoá profile viết trong ngoặc kép, đếm bằng đúng
+   biểu thức của script đo; mọi hình dạng 1–5 nhận từ chúng đúng 0 (đếm bằng biểu thức của guard).
+
+   tệp                                  byte   sửa lần cuối (UTC)   quy tắc .gitignore         khoá profile
+   .git                                    80   2026-12-20T08:16:26Z      (tệp con trỏ của worktree)    0
+   deploy/certs/edge.crt                 1180   2026-12-20T08:32:32Z      .gitignore:27:deploy/certs/    0
+   deploy/certs/edge.key                 1708   2026-12-20T08:32:32Z      .gitignore:27:deploy/certs/    0
+   apps/dapp/public/lab/lab-runs.json   40638   2026-12-20T08:45:38Z      .gitignore:28:apps/dapp/public/lab/   90
+   deployments/31337.json                 655   2026-12-20T20:48:31Z      .gitignore:24:deployments/*.json    0
+
+   Bốn tệp đầu có thời điểm sửa lần cuối trước commit S4 `2026-12-20T17:55:38+00:00`, nên chúng có mặt trong
+   mọi lần đo của đợt. Chênh lệch +4 ở hai lần đo đầu đúng bằng bốn tệp ấy, nên manifest chuỗi vắng mặt ở
+   hai lần đo đầu (nếu có mặt thì chênh lệch sẽ là +5) và có mặt ở lần đo trên cây đóng (+5).
+   Manifest được ghi lại lúc 2026-12-20T20:48:31Z, nằm trong khối on-chain của lần chạy 2 của đợt đóng
+   (`2026-12-20T20:48:28Z` → `2026-12-20T20:48:34Z`), tức sau cả ba lần đo: fixture của bộ on-chain gọi
+   `scripts/chain/reset.sh` khi chuỗi không đang chạy hoặc manifest vắng mặt, và `reset.sh` xoá rồi ghi lại
+   manifest. Nội dung hiện tại của nó vì thế không nhất thiết là nội dung lúc đo, nên số đóng góp bằng 0 của
+   nó không suy ra từ nội dung hiện tại mà từ chính phép đo: mọi con số của hình dạng 1–5 trùng khít giữa
+   worktree và clone, và chênh lệch shape 6 đúng bằng 90 lần khoá profile của `lab-runs.json`
+   (tệp có nội dung không đổi từ trước mọi lần đo). Trong một worktree, `.git` là một TỆP (con trỏ tới
+   `.git/worktrees/...`) nên bộ đọc đọc nó; trong một clone, `.git` là một THƯ MỤC nằm trong
+   `NON_REPO_DIRS` nên bị cắt khỏi lần đi bộ.
+
+   Tổng số lần khoá profile của năm tệp ấy là 90, đúng bằng chênh lệch shape 6 giữa worktree và
+   clone trên cả ba cây.
+
+4. So sánh với số đo trong worktree
+   cây              worktree (tệp / tên)   clone (tệp / tên)   chênh lệch   shape 6 worktree → clone
+   560ef81 S4       634 / 686             630 / 682            +4 / +4      253 → 163
+   27ea560 Z        635 / 687             631 / 683            +4 / +4      254 → 164
+   a40c566 cây đóng 636 / 688             631 / 683            +5 / +5      254 → 164
+
+   Số của worktree lấy từ `docs/report/verification/guard-shapes-w14-2026-12-20.txt` (S4) và từ mục 12 của
+   `docs/report/verification/final-tree-guard-2026-12-19.txt` (cây tài liệu `27ea560` và cây đóng `a40c566`);
+   hai tệp log thô nguồn của mục 12 là `/tmp/opencode/w14/close-w14.raw.txt` và `close-w14e.raw.txt`. Bộ đọc
+   chạy trên máy chủ (cùng mô-đun guard) cho đúng số tệp mà phép đo trong container đã đếm trên cả ba clone.
+
+   Mọi con số khác trùng khít giữa hai môi trường trên cả ba cây:
+   shape 1 = 0; shape 2 = 0 và 0;
+   shape 3: 21 tham chiếu hình thư mục và 144 tham chiếu hình tệp (S4), 23 và 162 (Z, cây đóng);
+   shape 4: prefixed 146 / bare 35 / fallback 1 (S4), prefixed 165 / bare 46 / fallback 1 (Z, cây đóng);
+   shape 5: json 11 và txt 171 (S4), json 12 và txt 200 (Z, cây đóng);
+   harness shape (85, 11); still blind: 1 và 1 (S4), 2 và 2 (Z, cây đóng).
+   Cả 6 danh sách quy tắc ("missing ...", "... hits", "wrong mutation claims") đều rỗng trong mọi
+   lần đo của cả hai môi trường.
+
+5. Đọc kết quả
+   - Chênh lệch giữa các lần đo trong cùng một môi trường không đổi: S4 → Z thêm đúng một tệp và một tên (tệp
+     log `guard-shapes-w14-2026-12-20.txt` của commit tài liệu `27ea560`), Z → cây đóng thêm đúng một tệp và
+     một tên (manifest chuỗi, chỉ có trong worktree). Trên clone sạch vì thế khoảng đầu là
+     630 → 631 tệp còn khoảng sau là 631 → 631: clone không có manifest.
+   - Số đo tuyệt đối thì phụ thuộc môi trường: bản clone sạch của `a40c566` cho 631 tệp và 683 tên,
+     không phải 636 và 688; shape 6 là 164 chứ không phải 254. Vì vậy mọi con số của mục 12 phải được đọc
+     cùng câu "đo trong worktree `ecc-ra-w14`, có bốn tệp chưa theo git và manifest chuỗi".
+   - Nguồn gốc của năm tệp ấy: `scripts/ops/gen-certs.sh` (đích `certs` của `Makefile`) sinh
+     `deploy/certs/edge.crt` và `deploy/certs/edge.key`; `lab/reporting/dashboard.py` (đích `dashboard`,
+     `--bundle apps/dapp/public/lab`) sinh `apps/dapp/public/lab/lab-runs.json`; `scripts/chain/reset.sh` cùng
+     `Deploy.s.sol` và `Seed.s.sol` sinh `deployments/31337.json`; `.git` là tệp con trỏ của worktree, không
+     phải sản phẩm của lần chạy nào. Không tệp nào trong năm tệp ấy nằm trong repo, nên không ai clone về sẽ
+     thấy chúng.
+
+6. Giới hạn
+   - Tệp này được thêm vào cây ở commit tài liệu đóng đợt, nên bộ đọc trong worktree hiện thấy 637 tệp
+     (636 của lần đo trên cây đóng + chính tệp này) và bản clone sạch của commit ấy sẽ thấy
+     631 + 1 = 632 tệp; các con số ở đây là của ba cây trước đó.
+   - Số byte và thời điểm sửa của năm tệp chưa theo git là số đo tại thời điểm viết tệp này (2026-12-20);
+     chúng có thể đổi sau một lần chạy sống mới.
+   - Hai tệp log thô nguồn của mục 12 (`close-w14.raw.txt`, `close-w14e.raw.txt`) không nằm trong repo; mục 12
+     của tệp log canh chép nguyên văn các khối của chúng.
+   - Lần đo trên clone không chạy lại bộ canh thử đột biến hay bất kỳ bộ kiểm thử nào; nó chỉ đo sáu hình
+     dạng và các quy tắc còn lại trên cây đọc được.
