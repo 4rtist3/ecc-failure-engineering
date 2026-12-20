@@ -270,14 +270,21 @@ lab-logs: compose-env
 # verified here, deliberately NOT forwarded to lab-runner, so the manifest keeps exactly the shape it had.
 # Container ids come from `compose ps -aq <svc>`, not from a name template, so a `container_name:` override or a
 # compose version with a different separator cannot turn every service into a false DRIFT.
+# The pin key is `<prefix>_<SERVICE>` and the underscore is part of it: `api` -> `DOCKER_IMAGE_DIGEST_API`,
+# `lab-runner` -> `DOCKER_IMAGE_DIGEST_LAB_RUNNER`, exactly the names `image-digests.sh` writes. Joining the two
+# halves without it makes every `sed` lookup miss and every service report "no recorded digest"; the functional
+# test `test_verify_images_recipe_resolves_every_pin_key` runs this recipe against a stub and would go red.
+# The `|| true` on the `sed` matters too: the pin file is generated, so a clean clone that never ran `lab-up` has
+# none, and under `set -e` a failing `sed` inside `$( )` aborts the whole recipe with exit 2 and NO output — the
+# one case an operator most needs the message for ("no recorded digest (run make lab-up)").
 verify-images:
 	@set -e; ok=1; \
 	for pair in api:DOCKER_IMAGE_DIGEST relayer:DOCKER_IMAGE_DIGEST indexer:DOCKER_IMAGE_DIGEST \
 	            lab-runner:DOCKER_IMAGE_DIGEST edge:DOCKER_IMAGE_PIN chain:DOCKER_IMAGE_PIN \
 	            deployer:DOCKER_IMAGE_PIN dashboard:DOCKER_IMAGE_PIN; do \
 	  svc="$${pair%%:*}"; key="$${pair#*:}"; \
-	  key="$$key$$(printf '%s' "$$svc" | tr 'a-z-' 'A-Z_')"; \
-	  want=$$(sed -n "s/^$$key=//p" runtime/image-pins.env 2>/dev/null); \
+	  key="$${key}_$$(printf '%s' "$$svc" | tr 'a-z-' 'A-Z_')"; \
+	  want=$$(sed -n "s/^$$key=//p" runtime/image-pins.env 2>/dev/null || true); \
 	  cid=$$($(COMPOSE) ps -aq "$$svc" 2>/dev/null | head -n1); \
 	  got=$$([ -n "$$cid" ] && $(DOCKER) inspect --format '{{.Image}}' "$$cid" 2>/dev/null || echo missing); \
 	  if [ -z "$$want" ]; then echo "$$svc: no recorded digest (run make lab-up)"; ok=0; \

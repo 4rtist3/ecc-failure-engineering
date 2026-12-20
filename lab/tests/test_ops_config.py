@@ -1037,6 +1037,150 @@ def test_image_pin_contract_is_in_the_makefile_and_the_pin_file_stays_generated(
     assert "runtime/" in ignored, "runtime/ must stay gitignored — the pin file is generated, never committed"
 
 
+def test_verify_images_recipe_resolves_every_pin_key(tmp_path):
+    """Chạy thật công thức `verify-images` trên một bản clone giả — cả tám service phải ra `OK`.
+
+    Bản ghi pin (`scripts/ops/image-digests.sh`) và bản đọc pin (`verify-images`) là hai nơi khác nhau, nên một
+    chỗ đổi tên key hay ghép thiếu dấu `_` chỉ lộ ra khi chạy: mọi service báo `no recorded digest` và `make
+    lab-up` hỏng ngay sau khi vừa ghi pin. Test này ghép hai nửa ấy bằng stub `docker`/`compose` (id ảnh là
+    chuỗi mờ, chỉ cần hai bên trùng nhau) rồi chạy đúng công thức đã commit trong Makefile.
+
+    Ba trạng thái phải phân biệt được: pin khớp (`OK`, exit 0), pin lệch (`DRIFT`, exit 1) và pin vắng
+    (`no recorded digest`, exit 1 — một bản clone sạch chưa chạy `lab-up` phải nói rõ điều đó, không được chết
+    im với exit 2 vì `sed` không đọc được tệp vắng mặt dưới `set -e`).
+    """
+    import os
+    import subprocess
+
+    mk = (ROOT / "Makefile").read_text()
+    m = re.search(r"^verify-images:\n((?:\t.*\n)+)", mk, re.M)
+    assert m, "Makefile must expose a verify-images recipe"
+    recipe = m.group(1)
+    assert "sed 's/^export //'" in mk, "lab-up phải ghi pin bằng `sed 's/^export //'` — test này mô phỏng đúng bước đó"
+
+    pairs = re.findall(r"([a-z][a-z0-9-]*):(DOCKER_IMAGE_(?:DIGEST|PIN))(?![A-Z_])", recipe)
+    assert [svc for svc, _ in pairs] == ["api", "relayer", "indexer", "lab-runner",
+                                        "edge", "chain", "deployer", "dashboard"], pairs
+    upper = {svc: svc.upper().replace("-", "_") for svc, _ in pairs}
+
+    script = (ROOT / "scripts" / "ops" / "image-digests.sh").read_text()
+    writer: dict[str, str] = {}
+    for chunk in re.findall(r"^for pair in (.+?); do", script, re.M):
+        for svc, img in re.findall(r"([A-Z_]+):(ecclab/[a-z0-9-]+)", chunk):
+            writer[svc] = img
+    assert set(writer) == set(upper.values()), sorted(writer)
+
+    stub = tmp_path / "stub"
+    stub.mkdir()
+    (stub / "map").write_text("\n".join(f"{svc} {writer[upper[svc]]}" for svc, _ in pairs) + "\n")
+    docker = stub / "docker"
+    docker.write_text(r"""#!/bin/sh
+# stub: the last argument is an image ref or a container id `cid-<service>`; the id is an opaque string.
+last=""
+for a in "$@"; do last="$a"; done
+case "$last" in
+  cid-*) img=$(awk -v s="${last#cid-}" '$1 == s { print $2 }' "$MAP") ;;
+  *) img="$last" ;;
+esac
+[ -n "$img" ] || exit 1
+echo "sha256:$img"
+""")
+    compose = stub / "compose"
+    compose.write_text(r"""#!/bin/sh
+# stub: `ps -aq <service>` prints one fake container id.
+last=""
+for a in "$@"; do last="$a"; done
+echo "cid-$last"
+""")
+    for path in (docker, compose):
+        path.chmod(0o755)
+
+    env = {**os.environ, "MAP": str(stub / "map")}
+    assert "DOCKER='$(DOCKER)' bash scripts/ops/image-digests.sh" in mk, \
+        "lab-up phải truyền DOCKER cho image-digests.sh — thiếu thì script tự dò `docker`/`sudo docker` và pin rỗng"
+    w = subprocess.run(["bash", str(ROOT / "scripts" / "ops" / "image-digests.sh")],
+                       cwd=tmp_path, env={**env, "DOCKER": str(docker)},
+                       capture_output=True, text=True, timeout=60)
+    assert w.returncode == 0, w.stderr
+    pins: dict[str, str] = {}
+    for line in w.stdout.splitlines():
+        assert line.startswith("export "), line
+        key, _, value = line[len("export "):].partition("=")
+        pins[key] = value
+    # vòng khép: key bản ghi sinh ra phải đúng bằng key bản đọc tra cứu
+    assert set(pins) == {f"{prefix}_{upper[svc]}" for svc, prefix in pairs}, sorted(pins)
+
+    makefile = tmp_path / "pins.mk"
+    makefile.write_text(f"COMPOSE := {compose}\nDOCKER := {docker}\nverify-images:\n{recipe}")
+    pins_text = "\n".join(f"{k}={v}" for k, v in sorted(pins.items())) + "\n"
+    pins_file = tmp_path / "runtime" / "image-pins.env"
+    pins_file.parent.mkdir()
+
+    def run(cwd: Path):
+        return subprocess.run(["make", "-f", str(makefile), "verify-images"], cwd=cwd, env=env,
+                              capture_output=True, text=True, timeout=60)
+
+    pins_file.write_text(pins_text)
+    ok = run(tmp_path)
+    assert ok.returncode == 0, ok.stdout + ok.stderr
+    assert "image provenance OK" in ok.stdout
+    assert "no recorded digest" not in ok.stdout and "DRIFT" not in ok.stdout
+    for svc, _ in pairs:
+        assert f"{svc}: OK sha256:{writer[upper[svc]]}" in ok.stdout, ok.stdout
+    assert ok.stdout.count(": OK ") == len(pairs)
+
+    edge_key = f"DOCKER_IMAGE_PIN_{upper['edge']}"
+    pins_file.write_text(pins_text.replace(f"{edge_key}={pins[edge_key]}", f"{edge_key}=sha256:stale"))
+    drift = run(tmp_path)
+    # `make` luôn trả 2 khi công thức hỏng, nên trạng thái phải đọc ở đầu ra chứ không ở mã thoát của make.
+    assert drift.returncode != 0, drift.stdout + drift.stderr
+    assert f"edge: DRIFT recorded=sha256:stale running=sha256:{writer[upper['edge']]}" in drift.stdout
+    assert "image provenance MISMATCH" in drift.stderr
+    assert drift.stdout.count(": OK ") == len(pairs) - 1
+
+    clean = tmp_path / "clean-clone"
+    clean.mkdir()
+    missing = run(clean)
+    # Bản clone sạch chưa chạy `lab-up`: phải nói rõ từng service, KHÔNG được chết im (trước đây `sed` không
+    # đọc được tệp vắng mặt dưới `set -e` làm công thức thoát 2 mà không in một dòng nào).
+    assert missing.returncode != 0, (missing.returncode, missing.stdout, missing.stderr)
+    assert missing.stdout.count("no recorded digest (run make lab-up)") == len(pairs), missing.stdout
+    assert "image provenance MISMATCH" in missing.stderr
+
+
+def test_image_digest_names_reach_the_run_manifest():
+    """Tên biến digest phải đi trọn đường: `image-digests.sh` (ghi) → `stack.yml` (chuyển tiếp) → manifest (đọc).
+
+    Cùng lớp lỗi với `verify-images`: hai nửa hợp đồng trôi lệch thì không có gì đỏ, chỉ có provenance trong
+    run manifest rỗng đi. Nhóm `DOCKER_IMAGE_PIN_*` (chỉ để `verify-images` đối chiếu) phải KHÔNG được chuyển
+    tiếp, để manifest giữ đúng bốn mục như trước.
+    """
+    from lab.common.manifest import image_digests
+
+    script = (ROOT / "scripts" / "ops" / "image-digests.sh").read_text()
+    keys: dict[str, str] = {}
+    for chunk, body in re.findall(r"^for pair in (.+?); do\n(.*?)^done", script, re.M | re.S):
+        prefix = re.search(r"printf 'export (DOCKER_IMAGE_(?:DIGEST|PIN))_%s", body)
+        assert prefix, body
+        for svc, _img in re.findall(r"([A-Z_]+):(ecclab/[a-z0-9-]+)", chunk):
+            keys[f"{prefix.group(1)}_{svc}"] = svc
+    digest = {k: v for k, v in keys.items() if k.startswith("DOCKER_IMAGE_DIGEST_")}
+    pins = {k: v for k, v in keys.items() if k.startswith("DOCKER_IMAGE_PIN_")}
+    assert sorted(digest) == ["DOCKER_IMAGE_DIGEST_API", "DOCKER_IMAGE_DIGEST_INDEXER",
+                              "DOCKER_IMAGE_DIGEST_LAB_RUNNER", "DOCKER_IMAGE_DIGEST_RELAYER"], sorted(digest)
+    assert len(pins) == 4, sorted(pins)
+
+    forwarded = _compose("stack.yml")["services"]["lab-runner"]["environment"]
+    for key in digest:
+        assert forwarded.get(key) == f"${{{key}:-}}", (key, forwarded.get(key))
+    for key in pins:
+        assert key not in forwarded, f"{key} chỉ dùng cho verify-images, không được chuyển vào lab-runner"
+
+    assert set(image_digests({k: "sha256:x" for k in digest})) == {"api", "relayer", "indexer", "lab-runner"}
+    assert image_digests({k: "" for k in digest}) == {}
+    assert image_digests({k: "sha256:x" for k in pins}) == {}
+
+
 def test_makefile_exposes_7_11_contract():
     """P§7.11: sáu lệnh vận hành mà bản đề xuất nêu tên phải là target thật của Makefile, có công thức.
 
