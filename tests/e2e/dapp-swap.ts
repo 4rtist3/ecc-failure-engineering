@@ -67,9 +67,11 @@ async function main() {
   assert.ok(res2.ok && res2.orderHash === hash, "resubmit should be idempotent");
 
   let status = "received";
+  let txHash: string | null = null;
   for (let i = 0; i < 100; i++) {
     const o = await getJson(`${BACKEND}/orders/${hash}`);
     status = o.status;
+    txHash = o.txHash ?? null;
     if (["confirmed", "reverted", "rejected", "pending_unknown"].includes(status)) break;
     await new Promise((r) => setTimeout(r, 200));
   }
@@ -85,6 +87,8 @@ async function main() {
   assert.equal(s.getPending(), null, "account change must invalidate pending signature");
 
   console.log(`DAPP E2E OK — status=${status}, amountOut=${quote.amountOut}, recipient delta matches`);
+  // The identifiers the surrounding script (scripts/e2e/stack.sh) re-reads through the edge and on the chain.
+  console.log(`DAPP E2E order=${hash} tx=${txHash ?? "-"}`);
 }
 
 main().catch((e) => { console.error("DAPP E2E FAIL:", e.message); process.exit(1); });

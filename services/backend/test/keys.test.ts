@@ -1,11 +1,11 @@
-import { mkdtempSync, statSync } from "node:fs";
+import { mkdtempSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } from "vitest";
 import { buildApp } from "../src/api/app.js";
 import { makeClient } from "../src/chain.js";
 import { loadConfig } from "../src/config.js";
-import { generateReceiverKey, resolveDecryptionKey, rotate } from "../src/keys/receiverKeys.js";
+import { ensureActiveReceiverKey, generateReceiverKey, resolveDecryptionKey, rotate } from "../src/keys/receiverKeys.js";
 import { freshDb, type TestDb } from "./helpers/db.js";
 
 let db: TestDb;
@@ -65,5 +65,25 @@ describe("receiver keys", () => {
     await app.close();
     expect(r.statusCode).toBe(503);
     expect(r.json().code).toBe("TEMPORARILY_UNAVAILABLE");
+  });
+
+  // A `key_metadata` row can outlive its private half (volume kept, secrets directory lost): the API must not
+  // publish a key it cannot decrypt with. Found by the in-stack e2e on a fresh worktree with the old DB volume.
+  test("startup_keeps_a_usable_active_key", async () => {
+    const { kid } = await generateReceiverKey(db.pool, secrets, T0);
+    expect((await ensureActiveReceiverKey(db.pool, secrets, later(1000))).kid).toBe(kid);
+  });
+
+  test("startup_retires_an_active_key_whose_private_half_is_gone", async () => {
+    const { kid } = await generateReceiverKey(db.pool, secrets, T0);
+    rmSync(join(secrets, "receiver", `${kid}.json`));
+    const events: Array<Record<string, unknown>> = [];
+    const { kid: healed } = await ensureActiveReceiverKey(db.pool, secrets, later(1000), (o) => events.push(o));
+    expect(healed).not.toBe(kid);
+    expect(events).toEqual([{ event: "receiver_key_retired", kid, reason: "private_material_missing" }]);
+    const row = await db.pool.query("SELECT status FROM key_metadata WHERE kid = $1", [kid]);
+    expect(row.rows[0].status).toBe("retired");
+    expect(await resolveDecryptionKey(db.pool, secrets, kid, later(2000))).toBeNull();
+    expect(await resolveDecryptionKey(db.pool, secrets, healed, later(2000))).not.toBeNull();
   });
 });

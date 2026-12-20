@@ -24,10 +24,8 @@ Khoá `d` là bí mật: `query` chỉ trả bool, `__repr__`/`metrics()` không
 
 from __future__ import annotations
 
-from lab.common.curves import load_d1
 from lab.common.ec import Curve, Point, is_on_curve, mul
-
-P256: Curve = load_d1()["P-256"]
+from lab.track_d.p256_curve import P256
 
 #: giới hạn bộ nhớ điểm đã nhớ (khoá là đầu vào của kẻ tấn công — bản đồ không giới hạn là rò rỉ)
 _CACHE_LIMIT = 64

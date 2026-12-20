@@ -37,10 +37,31 @@ async function retireExpired(db: Db, now: Date) {
   );
 }
 
-/** Startup helper: return the usable active key, creating one when none is valid (an expired one is retired first). */
-export async function ensureActiveReceiverKey(db: Db, secretsDir: string, now: Date): Promise<{ kid: string }> {
+/**
+ * Startup helper: return the usable active key, creating one when none is valid (an expired one is retired first).
+ *
+ * The key the API PUBLISHES must be one it can decrypt with. A `key_metadata` row can outlive its private half:
+ * the database volume survives `make lab-down`/`lab-up`, a restored snapshot or a moved host, while
+ * `<SECRETS_DIR>/receiver/<kid>.json` does not (a fresh worktree/clone, a lost secrets directory). Publishing such
+ * a key answers GET /receiver-key with 200 and then refuses every POST /orders with `unknown_kid`, so the row is
+ * retired here (it can never decrypt again) and a fresh key is minted instead. `log` receives the event.
+ */
+export async function ensureActiveReceiverKey(
+  db: Db,
+  secretsDir: string,
+  now: Date,
+  log?: (obj: Record<string, unknown>, msg: string) => void,
+): Promise<{ kid: string }> {
   const k = await activeReceiverKey(db, now);
-  return k ? { kid: k.kid } : generateReceiverKey(db, secretsDir, now);
+  if (k) {
+    if (await usablePrivateKey(secretsDir, k.kid)) return { kid: k.kid };
+    await db.query(`UPDATE key_metadata SET status = 'retired' WHERE kid = $1 AND purpose = $2`, [k.kid, PURPOSE]);
+    log?.(
+      { event: "receiver_key_retired", kid: k.kid, reason: "private_material_missing" },
+      "active receiver key has no usable private material in SECRETS_DIR; retired it and minted a new key",
+    );
+  }
+  return generateReceiverKey(db, secretsDir, now);
 }
 
 /** Publish a new kid; the old active key becomes `retiring` until now + overlapMs, then stops decrypting. */
@@ -85,15 +106,20 @@ function readPrivateJwk(secretsDir: string, kid: string): JWK | null {
   }
 }
 
-/** Private key for `kid` only while it is active, or retiring and still inside its window. */
-export async function resolveDecryptionKey(db: Db, secretsDir: string, kid: string, now: Date): Promise<CryptoKey | null> {
-  const jwk = (await usableKid(db, kid, now)) ? readPrivateJwk(secretsDir, kid) : null;
+/** The private half of `kid` as an importable ECDH-ES key, or null when the file is missing, unreadable or not a key. */
+async function usablePrivateKey(secretsDir: string, kid: string): Promise<CryptoKey | null> {
+  const jwk = readPrivateJwk(secretsDir, kid);
   if (!jwk) return null;
   try {
     return (await importJWK(jwk, "ECDH-ES")) as CryptoKey;
   } catch {
     return null;
   }
+}
+
+/** Private key for `kid` only while it is active, or retiring and still inside its window. */
+export async function resolveDecryptionKey(db: Db, secretsDir: string, kid: string, now: Date): Promise<CryptoKey | null> {
+  return (await usableKid(db, kid, now)) ? usablePrivateKey(secretsDir, kid) : null;
 }
 
 /**

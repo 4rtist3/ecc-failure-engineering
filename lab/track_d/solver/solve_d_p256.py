@@ -25,7 +25,7 @@ from pathlib import Path
 
 from lab.common.numtheory import crt
 from lab.track_d.oracle_client import OracleChannel
-from lab.track_d.p256_receiver import P256
+from lab.track_d.p256_curve import P256
 from lab.track_d.solver.orders import classify, collect
 
 

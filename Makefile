@@ -1,4 +1,4 @@
-.PHONY: images image-lab image-foundry image-backend image-edge image-openssl images-ensure track-f-openssl sol-libs test test-py-c test-sol-c test-ts-c test-host doctor test-ts test-py test-sol test-slow test-m4 test-m5 test-m6 test-dapp test-m7 test-m8 test-m9 test-eplus test-dapp-e2e test-all chain-down chain-reset test-chain db-up db-down test-backend test-backend-smoke chain-up seed-secrets compose-env print-compose lab-config lab-up lab-down lab-logs verify-images seed-demo smoke lab-switch cycle run-track report reset-demo dashboard corpus-d2-perf guard-mutation reference-probes
+.PHONY: images image-lab image-foundry image-backend image-edge image-openssl images-ensure track-f-openssl sol-libs test test-py-c test-sol-c test-ts-c test-host doctor test-ts test-py test-sol test-slow test-m4 test-m5 test-m6 test-dapp test-m7 test-m8 test-m9 test-eplus test-dapp-e2e test-stack-e2e test-all chain-down chain-reset test-chain db-up db-down test-backend test-backend-smoke chain-up seed-secrets compose-env print-compose lab-config lab-up lab-down lab-logs verify-images seed-demo smoke lab-switch cycle run-track report reset-demo dashboard corpus-d2-perf guard-mutation reference-probes
 
 doctor:
 	@bash scripts/doctor/doctor.sh
@@ -121,6 +121,11 @@ test-eplus:
 
 test-dapp-e2e:
 	@bash scripts/e2e/dapp.sh
+
+# U07 in-stack: the same DApp client flow, but driven INSIDE the running compose stack and through the published
+# HTTPS edge (scripts/e2e/stack.sh). Needs `make lab-up PROFILE=<p>` to be up; the host needs no foundry/psql.
+test-stack-e2e:
+	@PROFILE=$(PROFILE) EDGE_PORT=$(or $(EDGE_PORT),8443) bash scripts/e2e/stack.sh
 
 chain-down:
 	@bash scripts/chain/down.sh
