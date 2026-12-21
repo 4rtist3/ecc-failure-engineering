@@ -1,0 +1,2158 @@
+{
+  "schema": "track-e-external-crosscheck-bdd/1",
+  "generated_at_utc": "2026-12-21T10:58:26Z",
+  "external_tool": {
+    "name": "bdd-predicate",
+    "url": "https://github.com/malb/bdd-predicate",
+    "tool_dir": "/tmp/opencode/w15/bdd-predicate",
+    "commit": "9ff858b65ca42dffd46cca9c549e1cdcc97e616f",
+    "runner": "/home/ubuntu/learning/ecc-ra-w15/scripts/tests/bdd_predicate_runner.py"
+  },
+  "host": {
+    "python": "3.14.11",
+    "platform": "Linux-7.0.0-1013-oracle-aarch64-with-glibc2.39",
+    "machine": "aarch64"
+  },
+  "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+  ],
+  "configs": [
+    {
+      "curve": "secp256k1",
+      "zero_msb_bits": 8,
+      "count": 48
+    },
+    {
+      "curve": "secp256k1",
+      "zero_msb_bits": 8,
+      "count": 40
+    },
+    {
+      "curve": "secp256k1",
+      "zero_msb_bits": 8,
+      "count": 32
+    },
+    {
+      "curve": "P-256",
+      "zero_msb_bits": 8,
+      "count": 48
+    },
+    {
+      "curve": "P-256",
+      "zero_msb_bits": 8,
+      "count": 40
+    },
+    {
+      "curve": "P-521",
+      "zero_msb_bits": 9,
+      "count": 80
+    },
+    {
+      "curve": "P-521",
+      "zero_msb_bits": 9,
+      "count": 64
+    },
+    {
+      "curve": "secp256k1",
+      "zero_msb_bits": 4,
+      "count": 20
+    }
+  ],
+  "solver": "enum_pred",
+  "script_sha256": "3d4921cdbae7a7ffcea6fa5b143344f16622935af53519b3ee4dddfa63d22c3e",
+  "runner_sha256": "6b165af0af19d776acb79e0c04017eb94f81003ca9a2509157ad333af054c8b4",
+  "model": "msb_zero",
+  "model_limit": "bdd-predicate tự kiểm từng chữ ký bằng verify_digest nên không dịch được (R,S,Z), và `r = (kG).x` gắn r với nonce thật; lattice của nó giả định nonce nằm trọn trong [0, 2^klen_i) cho TỪNG chữ ký, đặt tâm ở 2^(klen_i-1) và không có tham số dịch, nên chỉ mô hình msb_zero biểu diễn được",
+  "failures_kept": true,
+  "external_status": "ran",
+  "versions": {
+    "sage": "SageMath version 10.10, Release Date: 2026-09-28",
+    "fpylll": "0.6.4",
+    "ecdsa": "0.19.2",
+    "click": "8.5.1"
+  },
+  "workdir": "/tmp/opencode/w15/run-enum",
+  "rows": [
+    {
+      "config": {
+        "curve": "secp256k1",
+        "zero_msb_bits": 8,
+        "count": 48
+      },
+      "seed": 1,
+      "curve_bits": 256,
+      "klen": 248,
+      "input": "/tmp/opencode/w15/run-enum/secp256k1-msbzero-b8-n48-s1.txt",
+      "instance_ok": true,
+      "hidden_ok": true,
+      "sign_seconds": 0.5132,
+      "true_d_fingerprint": "3fef9ec6262f7af4fbdd2978f6dd9d47fad9fd230890d949f9af2befba7e6d91",
+      "lab": {
+        "candidate_fingerprint": "3fef9ec6262f7af4fbdd2978f6dd9d47fad9fd230890d949f9af2befba7e6d91",
+        "verified_dG_eq_Q": true,
+        "matches_true_d": true,
+        "seconds": 0.3045,
+        "lattice_dim": 50,
+        "reduction": "LLL",
+        "recentered": true
+      },
+      "external": {
+        "cmd": [
+          "/tmp/opencode/w15/mamba/envs/bddp/bin/python",
+          "/home/ubuntu/learning/ecc-ra-w15/scripts/tests/bdd_predicate_runner.py",
+          "/tmp/opencode/w15/bdd-predicate",
+          "solve",
+          "-c",
+          "secp256k1",
+          "-a",
+          "enum_pred",
+          "/tmp/opencode/w15/run-enum/secp256k1-msbzero-b8-n48-s1.txt"
+        ],
+        "returncode": 0,
+        "seconds": 2.853,
+        "stdout_tail": "Success. Secret key: <redacted>",
+        "stderr_tail": "",
+        "n_candidates": 1,
+        "n_verified_dG_eq_Q": 1,
+        "verified_fingerprint": "3fef9ec6262f7af4fbdd2978f6dd9d47fad9fd230890d949f9af2befba7e6d91",
+        "matches_true_d": true,
+        "outcome": "verified_match",
+        "solver": "enum_pred"
+      },
+      "agree_with_lab": true
+    },
+    {
+      "config": {
+        "curve": "secp256k1",
+        "zero_msb_bits": 8,
+        "count": 48
+      },
+      "seed": 2,
+      "curve_bits": 256,
+      "klen": 248,
+      "input": "/tmp/opencode/w15/run-enum/secp256k1-msbzero-b8-n48-s2.txt",
+      "instance_ok": true,
+      "hidden_ok": true,
+      "sign_seconds": 0.507,
+      "true_d_fingerprint": "4a81b75fa5dfb40e22f60d371b465a24da230836a6173c68aa11aaa84b593287",
+      "lab": {
+        "candidate_fingerprint": "4a81b75fa5dfb40e22f60d371b465a24da230836a6173c68aa11aaa84b593287",
+        "verified_dG_eq_Q": true,
+        "matches_true_d": true,
+        "seconds": 0.309,
+        "lattice_dim": 50,
+        "reduction": "LLL",
+        "recentered": true
+      },
+      "external": {
+        "cmd": [
+          "/tmp/opencode/w15/mamba/envs/bddp/bin/python",
+          "/home/ubuntu/learning/ecc-ra-w15/scripts/tests/bdd_predicate_runner.py",
+          "/tmp/opencode/w15/bdd-predicate",
+          "solve",
+          "-c",
+          "secp256k1",
+          "-a",
+          "enum_pred",
+          "/tmp/opencode/w15/run-enum/secp256k1-msbzero-b8-n48-s2.txt"
+        ],
+        "returncode": 0,
+        "seconds": 2.8447,
+        "stdout_tail": "Success. Secret key: <redacted>",
+        "stderr_tail": "",
+        "n_candidates": 1,
+        "n_verified_dG_eq_Q": 1,
+        "verified_fingerprint": "4a81b75fa5dfb40e22f60d371b465a24da230836a6173c68aa11aaa84b593287",
+        "matches_true_d": true,
+        "outcome": "verified_match",
+        "solver": "enum_pred"
+      },
+      "agree_with_lab": true
+    },
+    {
+      "config": {
+        "curve": "secp256k1",
+        "zero_msb_bits": 8,
+        "count": 48
+      },
+      "seed": 3,
+      "curve_bits": 256,
+      "klen": 248,
+      "input": "/tmp/opencode/w15/run-enum/secp256k1-msbzero-b8-n48-s3.txt",
+      "instance_ok": true,
+      "hidden_ok": true,
+      "sign_seconds": 0.5095,
+      "true_d_fingerprint": "8a0777394f63fd899995e15c37328dacc6e891b7958979d4709d118952e440d2",
+      "lab": {
+        "candidate_fingerprint": "8a0777394f63fd899995e15c37328dacc6e891b7958979d4709d118952e440d2",
+        "verified_dG_eq_Q": true,
+        "matches_true_d": true,
+        "seconds": 0.312,
+        "lattice_dim": 50,
+        "reduction": "LLL",
+        "recentered": true
+      },
+      "external": {
+        "cmd": [
+          "/tmp/opencode/w15/mamba/envs/bddp/bin/python",
+          "/home/ubuntu/learning/ecc-ra-w15/scripts/tests/bdd_predicate_runner.py",
+          "/tmp/opencode/w15/bdd-predicate",
+          "solve",
+          "-c",
+          "secp256k1",
+          "-a",
+          "enum_pred",
+          "/tmp/opencode/w15/run-enum/secp256k1-msbzero-b8-n48-s3.txt"
+        ],
+        "returncode": 0,
+        "seconds": 2.8706,
+        "stdout_tail": "Success. Secret key: <redacted>",
+        "stderr_tail": "",
+        "n_candidates": 1,
+        "n_verified_dG_eq_Q": 1,
+        "verified_fingerprint": "8a0777394f63fd899995e15c37328dacc6e891b7958979d4709d118952e440d2",
+        "matches_true_d": true,
+        "outcome": "verified_match",
+        "solver": "enum_pred"
+      },
+      "agree_with_lab": true
+    },
+    {
+      "config": {
+        "curve": "secp256k1",
+        "zero_msb_bits": 8,
+        "count": 48
+      },
+      "seed": 4,
+      "curve_bits": 256,
+      "klen": 248,
+      "input": "/tmp/opencode/w15/run-enum/secp256k1-msbzero-b8-n48-s4.txt",
+      "instance_ok": true,
+      "hidden_ok": true,
+      "sign_seconds": 0.5118,
+      "true_d_fingerprint": "46de62b12714874c9ea368bbf0af559aac558b1a224fd21b3b756e6416410d6a",
+      "lab": {
+        "candidate_fingerprint": "46de62b12714874c9ea368bbf0af559aac558b1a224fd21b3b756e6416410d6a",
+        "verified_dG_eq_Q": true,
+        "matches_true_d": true,
+        "seconds": 0.3025,
+        "lattice_dim": 50,
+        "reduction": "LLL",
+        "recentered": true
+      },
+      "external": {
+        "cmd": [
+          "/tmp/opencode/w15/mamba/envs/bddp/bin/python",
+          "/home/ubuntu/learning/ecc-ra-w15/scripts/tests/bdd_predicate_runner.py",
+          "/tmp/opencode/w15/bdd-predicate",
+          "solve",
+          "-c",
+          "secp256k1",
+          "-a",
+          "enum_pred",
+          "/tmp/opencode/w15/run-enum/secp256k1-msbzero-b8-n48-s4.txt"
+        ],
+        "returncode": 0,
+        "seconds": 2.8786,
+        "stdout_tail": "Success. Secret key: <redacted>",
+        "stderr_tail": "",
+        "n_candidates": 1,
+        "n_verified_dG_eq_Q": 1,
+        "verified_fingerprint": "46de62b12714874c9ea368bbf0af559aac558b1a224fd21b3b756e6416410d6a",
+        "matches_true_d": true,
+        "outcome": "verified_match",
+        "solver": "enum_pred"
+      },
+      "agree_with_lab": true
+    },
+    {
+      "config": {
+        "curve": "secp256k1",
+        "zero_msb_bits": 8,
+        "count": 48
+      },
+      "seed": 5,
+      "curve_bits": 256,
+      "klen": 248,
+      "input": "/tmp/opencode/w15/run-enum/secp256k1-msbzero-b8-n48-s5.txt",
+      "instance_ok": true,
+      "hidden_ok": true,
+      "sign_seconds": 0.5207,
+      "true_d_fingerprint": "df527bc2732788321c308db6702ee40bf930290d7403050892ec89a9658e2008",
+      "lab": {
+        "candidate_fingerprint": "df527bc2732788321c308db6702ee40bf930290d7403050892ec89a9658e2008",
+        "verified_dG_eq_Q": true,
+        "matches_true_d": true,
+        "seconds": 0.3024,
+        "lattice_dim": 50,
+        "reduction": "LLL",
+        "recentered": true
+      },
+      "external": {
+        "cmd": [
+          "/tmp/opencode/w15/mamba/envs/bddp/bin/python",
+          "/home/ubuntu/learning/ecc-ra-w15/scripts/tests/bdd_predicate_runner.py",
+          "/tmp/opencode/w15/bdd-predicate",
+          "solve",
+          "-c",
+          "secp256k1",
+          "-a",
+          "enum_pred",
+          "/tmp/opencode/w15/run-enum/secp256k1-msbzero-b8-n48-s5.txt"
+        ],
+        "returncode": 0,
+        "seconds": 2.8908,
+        "stdout_tail": "Success. Secret key: <redacted>",
+        "stderr_tail": "",
+        "n_candidates": 1,
+        "n_verified_dG_eq_Q": 1,
+        "verified_fingerprint": "df527bc2732788321c308db6702ee40bf930290d7403050892ec89a9658e2008",
+        "matches_true_d": true,
+        "outcome": "verified_match",
+        "solver": "enum_pred"
+      },
+      "agree_with_lab": true
+    },
+    {
+      "config": {
+        "curve": "secp256k1",
+        "zero_msb_bits": 8,
+        "count": 40
+      },
+      "seed": 1,
+      "curve_bits": 256,
+      "klen": 248,
+      "input": "/tmp/opencode/w15/run-enum/secp256k1-msbzero-b8-n40-s1.txt",
+      "instance_ok": true,
+      "hidden_ok": true,
+      "sign_seconds": 0.4185,
+      "true_d_fingerprint": "3fef9ec6262f7af4fbdd2978f6dd9d47fad9fd230890d949f9af2befba7e6d91",
+      "lab": {
+        "candidate_fingerprint": "3fef9ec6262f7af4fbdd2978f6dd9d47fad9fd230890d949f9af2befba7e6d91",
+        "verified_dG_eq_Q": true,
+        "matches_true_d": true,
+        "seconds": 0.1749,
+        "lattice_dim": 42,
+        "reduction": "LLL",
+        "recentered": true
+      },
+      "external": {
+        "cmd": [
+          "/tmp/opencode/w15/mamba/envs/bddp/bin/python",
+          "/home/ubuntu/learning/ecc-ra-w15/scripts/tests/bdd_predicate_runner.py",
+          "/tmp/opencode/w15/bdd-predicate",
+          "solve",
+          "-c",
+          "secp256k1",
+          "-a",
+          "enum_pred",
+          "/tmp/opencode/w15/run-enum/secp256k1-msbzero-b8-n40-s1.txt"
+        ],
+        "returncode": 0,
+        "seconds": 2.3734,
+        "stdout_tail": "Success. Secret key: <redacted>",
+        "stderr_tail": "",
+        "n_candidates": 1,
+        "n_verified_dG_eq_Q": 1,
+        "verified_fingerprint": "3fef9ec6262f7af4fbdd2978f6dd9d47fad9fd230890d949f9af2befba7e6d91",
+        "matches_true_d": true,
+        "outcome": "verified_match",
+        "solver": "enum_pred"
+      },
+      "agree_with_lab": true
+    },
+    {
+      "config": {
+        "curve": "secp256k1",
+        "zero_msb_bits": 8,
+        "count": 40
+      },
+      "seed": 2,
+      "curve_bits": 256,
+      "klen": 248,
+      "input": "/tmp/opencode/w15/run-enum/secp256k1-msbzero-b8-n40-s2.txt",
+      "instance_ok": true,
+      "hidden_ok": true,
+      "sign_seconds": 0.4213,
+      "true_d_fingerprint": "4a81b75fa5dfb40e22f60d371b465a24da230836a6173c68aa11aaa84b593287",
+      "lab": {
+        "candidate_fingerprint": "4a81b75fa5dfb40e22f60d371b465a24da230836a6173c68aa11aaa84b593287",
+        "verified_dG_eq_Q": true,
+        "matches_true_d": true,
+        "seconds": 0.1802,
+        "lattice_dim": 42,
+        "reduction": "LLL",
+        "recentered": true
+      },
+      "external": {
+        "cmd": [
+          "/tmp/opencode/w15/mamba/envs/bddp/bin/python",
+          "/home/ubuntu/learning/ecc-ra-w15/scripts/tests/bdd_predicate_runner.py",
+          "/tmp/opencode/w15/bdd-predicate",
+          "solve",
+          "-c",
+          "secp256k1",
+          "-a",
+          "enum_pred",
+          "/tmp/opencode/w15/run-enum/secp256k1-msbzero-b8-n40-s2.txt"
+        ],
+        "returncode": 0,
+        "seconds": 2.3389,
+        "stdout_tail": "Success. Secret key: <redacted>",
+        "stderr_tail": "",
+        "n_candidates": 1,
+        "n_verified_dG_eq_Q": 1,
+        "verified_fingerprint": "4a81b75fa5dfb40e22f60d371b465a24da230836a6173c68aa11aaa84b593287",
+        "matches_true_d": true,
+        "outcome": "verified_match",
+        "solver": "enum_pred"
+      },
+      "agree_with_lab": true
+    },
+    {
+      "config": {
+        "curve": "secp256k1",
+        "zero_msb_bits": 8,
+        "count": 40
+      },
+      "seed": 3,
+      "curve_bits": 256,
+      "klen": 248,
+      "input": "/tmp/opencode/w15/run-enum/secp256k1-msbzero-b8-n40-s3.txt",
+      "instance_ok": true,
+      "hidden_ok": true,
+      "sign_seconds": 0.4245,
+      "true_d_fingerprint": "8a0777394f63fd899995e15c37328dacc6e891b7958979d4709d118952e440d2",
+      "lab": {
+        "candidate_fingerprint": "8a0777394f63fd899995e15c37328dacc6e891b7958979d4709d118952e440d2",
+        "verified_dG_eq_Q": true,
+        "matches_true_d": true,
+        "seconds": 0.1767,
+        "lattice_dim": 42,
+        "reduction": "LLL",
+        "recentered": true
+      },
+      "external": {
+        "cmd": [
+          "/tmp/opencode/w15/mamba/envs/bddp/bin/python",
+          "/home/ubuntu/learning/ecc-ra-w15/scripts/tests/bdd_predicate_runner.py",
+          "/tmp/opencode/w15/bdd-predicate",
+          "solve",
+          "-c",
+          "secp256k1",
+          "-a",
+          "enum_pred",
+          "/tmp/opencode/w15/run-enum/secp256k1-msbzero-b8-n40-s3.txt"
+        ],
+        "returncode": 0,
+        "seconds": 2.3498,
+        "stdout_tail": "Success. Secret key: <redacted>",
+        "stderr_tail": "",
+        "n_candidates": 1,
+        "n_verified_dG_eq_Q": 1,
+        "verified_fingerprint": "8a0777394f63fd899995e15c37328dacc6e891b7958979d4709d118952e440d2",
+        "matches_true_d": true,
+        "outcome": "verified_match",
+        "solver": "enum_pred"
+      },
+      "agree_with_lab": true
+    },
+    {
+      "config": {
+        "curve": "secp256k1",
+        "zero_msb_bits": 8,
+        "count": 40
+      },
+      "seed": 4,
+      "curve_bits": 256,
+      "klen": 248,
+      "input": "/tmp/opencode/w15/run-enum/secp256k1-msbzero-b8-n40-s4.txt",
+      "instance_ok": true,
+      "hidden_ok": true,
+      "sign_seconds": 0.4222,
+      "true_d_fingerprint": "46de62b12714874c9ea368bbf0af559aac558b1a224fd21b3b756e6416410d6a",
+      "lab": {
+        "candidate_fingerprint": "46de62b12714874c9ea368bbf0af559aac558b1a224fd21b3b756e6416410d6a",
+        "verified_dG_eq_Q": true,
+        "matches_true_d": true,
+        "seconds": 0.1908,
+        "lattice_dim": 42,
+        "reduction": "LLL",
+        "recentered": true
+      },
+      "external": {
+        "cmd": [
+          "/tmp/opencode/w15/mamba/envs/bddp/bin/python",
+          "/home/ubuntu/learning/ecc-ra-w15/scripts/tests/bdd_predicate_runner.py",
+          "/tmp/opencode/w15/bdd-predicate",
+          "solve",
+          "-c",
+          "secp256k1",
+          "-a",
+          "enum_pred",
+          "/tmp/opencode/w15/run-enum/secp256k1-msbzero-b8-n40-s4.txt"
+        ],
+        "returncode": 0,
+        "seconds": 2.3401,
+        "stdout_tail": "Success. Secret key: <redacted>",
+        "stderr_tail": "",
+        "n_candidates": 1,
+        "n_verified_dG_eq_Q": 1,
+        "verified_fingerprint": "46de62b12714874c9ea368bbf0af559aac558b1a224fd21b3b756e6416410d6a",
+        "matches_true_d": true,
+        "outcome": "verified_match",
+        "solver": "enum_pred"
+      },
+      "agree_with_lab": true
+    },
+    {
+      "config": {
+        "curve": "secp256k1",
+        "zero_msb_bits": 8,
+        "count": 40
+      },
+      "seed": 5,
+      "curve_bits": 256,
+      "klen": 248,
+      "input": "/tmp/opencode/w15/run-enum/secp256k1-msbzero-b8-n40-s5.txt",
+      "instance_ok": true,
+      "hidden_ok": true,
+      "sign_seconds": 0.4242,
+      "true_d_fingerprint": "df527bc2732788321c308db6702ee40bf930290d7403050892ec89a9658e2008",
+      "lab": {
+        "candidate_fingerprint": "df527bc2732788321c308db6702ee40bf930290d7403050892ec89a9658e2008",
+        "verified_dG_eq_Q": true,
+        "matches_true_d": true,
+        "seconds": 0.1746,
+        "lattice_dim": 42,
+        "reduction": "LLL",
+        "recentered": true
+      },
+      "external": {
+        "cmd": [
+          "/tmp/opencode/w15/mamba/envs/bddp/bin/python",
+          "/home/ubuntu/learning/ecc-ra-w15/scripts/tests/bdd_predicate_runner.py",
+          "/tmp/opencode/w15/bdd-predicate",
+          "solve",
+          "-c",
+          "secp256k1",
+          "-a",
+          "enum_pred",
+          "/tmp/opencode/w15/run-enum/secp256k1-msbzero-b8-n40-s5.txt"
+        ],
+        "returncode": 0,
+        "seconds": 2.3099,
+        "stdout_tail": "Success. Secret key: <redacted>",
+        "stderr_tail": "",
+        "n_candidates": 1,
+        "n_verified_dG_eq_Q": 1,
+        "verified_fingerprint": "df527bc2732788321c308db6702ee40bf930290d7403050892ec89a9658e2008",
+        "matches_true_d": true,
+        "outcome": "verified_match",
+        "solver": "enum_pred"
+      },
+      "agree_with_lab": true
+    },
+    {
+      "config": {
+        "curve": "secp256k1",
+        "zero_msb_bits": 8,
+        "count": 32
+      },
+      "seed": 1,
+      "curve_bits": 256,
+      "klen": 248,
+      "input": "/tmp/opencode/w15/run-enum/secp256k1-msbzero-b8-n32-s1.txt",
+      "instance_ok": true,
+      "hidden_ok": true,
+      "sign_seconds": 0.3399,
+      "true_d_fingerprint": "3fef9ec6262f7af4fbdd2978f6dd9d47fad9fd230890d949f9af2befba7e6d91",
+      "lab": {
+        "candidate_fingerprint": null,
+        "verified_dG_eq_Q": false,
+        "matches_true_d": false,
+        "seconds": 0.1618,
+        "lattice_dim": 34,
+        "reduction": "LLL",
+        "recentered": true
+      },
+      "external": {
+        "cmd": [
+          "/tmp/opencode/w15/mamba/envs/bddp/bin/python",
+          "/home/ubuntu/learning/ecc-ra-w15/scripts/tests/bdd_predicate_runner.py",
+          "/tmp/opencode/w15/bdd-predicate",
+          "solve",
+          "-c",
+          "secp256k1",
+          "-a",
+          "enum_pred",
+          "/tmp/opencode/w15/run-enum/secp256k1-msbzero-b8-n32-s1.txt"
+        ],
+        "returncode": 1,
+        "seconds": 2.832,
+        "stdout_tail": "",
+        "stderr_tail": "d-predicate/usvp.py\", line 183, in __call__\n    solutions = enum_obj.enumerate(0, M.d, squared_target_norm / 2**ph, ph, pruning=coeffs)\n  File \"src/fpylll/fplll/enumeration.pyx\", line 370, in fpylll.fplll.enumeration.Enumeration.enumerate\nSystemError: calling remove_from_pari_stack() inside sig_on()",
+        "n_candidates": 0,
+        "n_verified_dG_eq_Q": 0,
+        "verified_fingerprint": null,
+        "matches_true_d": false,
+        "outcome": "tool_error",
+        "solver": "enum_pred"
+      },
+      "agree_with_lab": true
+    },
+    {
+      "config": {
+        "curve": "secp256k1",
+        "zero_msb_bits": 8,
+        "count": 32
+      },
+      "seed": 2,
+      "curve_bits": 256,
+      "klen": 248,
+      "input": "/tmp/opencode/w15/run-enum/secp256k1-msbzero-b8-n32-s2.txt",
+      "instance_ok": true,
+      "hidden_ok": true,
+      "sign_seconds": 0.3407,
+      "true_d_fingerprint": "4a81b75fa5dfb40e22f60d371b465a24da230836a6173c68aa11aaa84b593287",
+      "lab": {
+        "candidate_fingerprint": null,
+        "verified_dG_eq_Q": false,
+        "matches_true_d": false,
+        "seconds": 0.1228,
+        "lattice_dim": 34,
+        "reduction": "LLL",
+        "recentered": true
+      },
+      "external": {
+        "cmd": [
+          "/tmp/opencode/w15/mamba/envs/bddp/bin/python",
+          "/home/ubuntu/learning/ecc-ra-w15/scripts/tests/bdd_predicate_runner.py",
+          "/tmp/opencode/w15/bdd-predicate",
+          "solve",
+          "-c",
+          "secp256k1",
+          "-a",
+          "enum_pred",
+          "/tmp/opencode/w15/run-enum/secp256k1-msbzero-b8-n32-s2.txt"
+        ],
+        "returncode": 1,
+        "seconds": 2.8844,
+        "stdout_tail": "",
+        "stderr_tail": "d-predicate/usvp.py\", line 183, in __call__\n    solutions = enum_obj.enumerate(0, M.d, squared_target_norm / 2**ph, ph, pruning=coeffs)\n  File \"src/fpylll/fplll/enumeration.pyx\", line 370, in fpylll.fplll.enumeration.Enumeration.enumerate\nSystemError: calling remove_from_pari_stack() inside sig_on()",
+        "n_candidates": 0,
+        "n_verified_dG_eq_Q": 0,
+        "verified_fingerprint": null,
+        "matches_true_d": false,
+        "outcome": "tool_error",
+        "solver": "enum_pred"
+      },
+      "agree_with_lab": true
+    },
+    {
+      "config": {
+        "curve": "secp256k1",
+        "zero_msb_bits": 8,
+        "count": 32
+      },
+      "seed": 3,
+      "curve_bits": 256,
+      "klen": 248,
+      "input": "/tmp/opencode/w15/run-enum/secp256k1-msbzero-b8-n32-s3.txt",
+      "instance_ok": true,
+      "hidden_ok": true,
+      "sign_seconds": 0.3376,
+      "true_d_fingerprint": "8a0777394f63fd899995e15c37328dacc6e891b7958979d4709d118952e440d2",
+      "lab": {
+        "candidate_fingerprint": null,
+        "verified_dG_eq_Q": false,
+        "matches_true_d": false,
+        "seconds": 0.121,
+        "lattice_dim": 34,
+        "reduction": "LLL",
+        "recentered": true
+      },
+      "external": {
+        "cmd": [
+          "/tmp/opencode/w15/mamba/envs/bddp/bin/python",
+          "/home/ubuntu/learning/ecc-ra-w15/scripts/tests/bdd_predicate_runner.py",
+          "/tmp/opencode/w15/bdd-predicate",
+          "solve",
+          "-c",
+          "secp256k1",
+          "-a",
+          "enum_pred",
+          "/tmp/opencode/w15/run-enum/secp256k1-msbzero-b8-n32-s3.txt"
+        ],
+        "returncode": 0,
+        "seconds": 2.1915,
+        "stdout_tail": "Success. Secret key: <redacted>",
+        "stderr_tail": "",
+        "n_candidates": 1,
+        "n_verified_dG_eq_Q": 1,
+        "verified_fingerprint": "8a0777394f63fd899995e15c37328dacc6e891b7958979d4709d118952e440d2",
+        "matches_true_d": true,
+        "outcome": "verified_match",
+        "solver": "enum_pred"
+      },
+      "agree_with_lab": false
+    },
+    {
+      "config": {
+        "curve": "secp256k1",
+        "zero_msb_bits": 8,
+        "count": 32
+      },
+      "seed": 4,
+      "curve_bits": 256,
+      "klen": 248,
+      "input": "/tmp/opencode/w15/run-enum/secp256k1-msbzero-b8-n32-s4.txt",
+      "instance_ok": true,
+      "hidden_ok": true,
+      "sign_seconds": 0.3232,
+      "true_d_fingerprint": "46de62b12714874c9ea368bbf0af559aac558b1a224fd21b3b756e6416410d6a",
+      "lab": {
+        "candidate_fingerprint": null,
+        "verified_dG_eq_Q": false,
+        "matches_true_d": false,
+        "seconds": 0.0996,
+        "lattice_dim": 34,
+        "reduction": "LLL",
+        "recentered": true
+      },
+      "external": {
+        "cmd": [
+          "/tmp/opencode/w15/mamba/envs/bddp/bin/python",
+          "/home/ubuntu/learning/ecc-ra-w15/scripts/tests/bdd_predicate_runner.py",
+          "/tmp/opencode/w15/bdd-predicate",
+          "solve",
+          "-c",
+          "secp256k1",
+          "-a",
+          "enum_pred",
+          "/tmp/opencode/w15/run-enum/secp256k1-msbzero-b8-n32-s4.txt"
+        ],
+        "returncode": 1,
+        "seconds": 2.8994,
+        "stdout_tail": "",
+        "stderr_tail": "d-predicate/usvp.py\", line 183, in __call__\n    solutions = enum_obj.enumerate(0, M.d, squared_target_norm / 2**ph, ph, pruning=coeffs)\n  File \"src/fpylll/fplll/enumeration.pyx\", line 370, in fpylll.fplll.enumeration.Enumeration.enumerate\nSystemError: calling remove_from_pari_stack() inside sig_on()",
+        "n_candidates": 0,
+        "n_verified_dG_eq_Q": 0,
+        "verified_fingerprint": null,
+        "matches_true_d": false,
+        "outcome": "tool_error",
+        "solver": "enum_pred"
+      },
+      "agree_with_lab": true
+    },
+    {
+      "config": {
+        "curve": "secp256k1",
+        "zero_msb_bits": 8,
+        "count": 32
+      },
+      "seed": 5,
+      "curve_bits": 256,
+      "klen": 248,
+      "input": "/tmp/opencode/w15/run-enum/secp256k1-msbzero-b8-n32-s5.txt",
+      "instance_ok": true,
+      "hidden_ok": true,
+      "sign_seconds": 0.3248,
+      "true_d_fingerprint": "df527bc2732788321c308db6702ee40bf930290d7403050892ec89a9658e2008",
+      "lab": {
+        "candidate_fingerprint": null,
+        "verified_dG_eq_Q": false,
+        "matches_true_d": false,
+        "seconds": 0.2008,
+        "lattice_dim": 34,
+        "reduction": "LLL",
+        "recentered": true
+      },
+      "external": {
+        "cmd": [
+          "/tmp/opencode/w15/mamba/envs/bddp/bin/python",
+          "/home/ubuntu/learning/ecc-ra-w15/scripts/tests/bdd_predicate_runner.py",
+          "/tmp/opencode/w15/bdd-predicate",
+          "solve",
+          "-c",
+          "secp256k1",
+          "-a",
+          "enum_pred",
+          "/tmp/opencode/w15/run-enum/secp256k1-msbzero-b8-n32-s5.txt"
+        ],
+        "returncode": 1,
+        "seconds": 2.9197,
+        "stdout_tail": "",
+        "stderr_tail": "d-predicate/usvp.py\", line 183, in __call__\n    solutions = enum_obj.enumerate(0, M.d, squared_target_norm / 2**ph, ph, pruning=coeffs)\n  File \"src/fpylll/fplll/enumeration.pyx\", line 370, in fpylll.fplll.enumeration.Enumeration.enumerate\nSystemError: calling remove_from_pari_stack() inside sig_on()",
+        "n_candidates": 0,
+        "n_verified_dG_eq_Q": 0,
+        "verified_fingerprint": null,
+        "matches_true_d": false,
+        "outcome": "tool_error",
+        "solver": "enum_pred"
+      },
+      "agree_with_lab": true
+    },
+    {
+      "config": {
+        "curve": "P-256",
+        "zero_msb_bits": 8,
+        "count": 48
+      },
+      "seed": 1,
+      "curve_bits": 256,
+      "klen": 248,
+      "input": "/tmp/opencode/w15/run-enum/P-256-msbzero-b8-n48-s1.txt",
+      "instance_ok": true,
+      "hidden_ok": true,
+      "sign_seconds": 0.4787,
+      "true_d_fingerprint": "3fef9ec6262f7af4fbdd2978f6dd9d47fad9fd230890d949f9af2befba7e6d91",
+      "lab": {
+        "candidate_fingerprint": "3fef9ec6262f7af4fbdd2978f6dd9d47fad9fd230890d949f9af2befba7e6d91",
+        "verified_dG_eq_Q": true,
+        "matches_true_d": true,
+        "seconds": 0.308,
+        "lattice_dim": 50,
+        "reduction": "LLL",
+        "recentered": true
+      },
+      "external": {
+        "cmd": [
+          "/tmp/opencode/w15/mamba/envs/bddp/bin/python",
+          "/home/ubuntu/learning/ecc-ra-w15/scripts/tests/bdd_predicate_runner.py",
+          "/tmp/opencode/w15/bdd-predicate",
+          "solve",
+          "-c",
+          "nist256p",
+          "-a",
+          "enum_pred",
+          "/tmp/opencode/w15/run-enum/P-256-msbzero-b8-n48-s1.txt"
+        ],
+        "returncode": 0,
+        "seconds": 2.6568,
+        "stdout_tail": "Success. Secret key: <redacted>",
+        "stderr_tail": "",
+        "n_candidates": 1,
+        "n_verified_dG_eq_Q": 1,
+        "verified_fingerprint": "3fef9ec6262f7af4fbdd2978f6dd9d47fad9fd230890d949f9af2befba7e6d91",
+        "matches_true_d": true,
+        "outcome": "verified_match",
+        "solver": "enum_pred"
+      },
+      "agree_with_lab": true
+    },
+    {
+      "config": {
+        "curve": "P-256",
+        "zero_msb_bits": 8,
+        "count": 48
+      },
+      "seed": 2,
+      "curve_bits": 256,
+      "klen": 248,
+      "input": "/tmp/opencode/w15/run-enum/P-256-msbzero-b8-n48-s2.txt",
+      "instance_ok": true,
+      "hidden_ok": true,
+      "sign_seconds": 0.4796,
+      "true_d_fingerprint": "4a81b75fa5dfb40e22f60d371b465a24da230836a6173c68aa11aaa84b593287",
+      "lab": {
+        "candidate_fingerprint": "4a81b75fa5dfb40e22f60d371b465a24da230836a6173c68aa11aaa84b593287",
+        "verified_dG_eq_Q": true,
+        "matches_true_d": true,
+        "seconds": 0.3074,
+        "lattice_dim": 50,
+        "reduction": "LLL",
+        "recentered": true
+      },
+      "external": {
+        "cmd": [
+          "/tmp/opencode/w15/mamba/envs/bddp/bin/python",
+          "/home/ubuntu/learning/ecc-ra-w15/scripts/tests/bdd_predicate_runner.py",
+          "/tmp/opencode/w15/bdd-predicate",
+          "solve",
+          "-c",
+          "nist256p",
+          "-a",
+          "enum_pred",
+          "/tmp/opencode/w15/run-enum/P-256-msbzero-b8-n48-s2.txt"
+        ],
+        "returncode": 0,
+        "seconds": 2.6627,
+        "stdout_tail": "Success. Secret key: <redacted>",
+        "stderr_tail": "",
+        "n_candidates": 1,
+        "n_verified_dG_eq_Q": 1,
+        "verified_fingerprint": "4a81b75fa5dfb40e22f60d371b465a24da230836a6173c68aa11aaa84b593287",
+        "matches_true_d": true,
+        "outcome": "verified_match",
+        "solver": "enum_pred"
+      },
+      "agree_with_lab": true
+    },
+    {
+      "config": {
+        "curve": "P-256",
+        "zero_msb_bits": 8,
+        "count": 48
+      },
+      "seed": 3,
+      "curve_bits": 256,
+      "klen": 248,
+      "input": "/tmp/opencode/w15/run-enum/P-256-msbzero-b8-n48-s3.txt",
+      "instance_ok": true,
+      "hidden_ok": true,
+      "sign_seconds": 0.4791,
+      "true_d_fingerprint": "8a0777394f63fd899995e15c37328dacc6e891b7958979d4709d118952e440d2",
+      "lab": {
+        "candidate_fingerprint": "8a0777394f63fd899995e15c37328dacc6e891b7958979d4709d118952e440d2",
+        "verified_dG_eq_Q": true,
+        "matches_true_d": true,
+        "seconds": 0.3064,
+        "lattice_dim": 50,
+        "reduction": "LLL",
+        "recentered": true
+      },
+      "external": {
+        "cmd": [
+          "/tmp/opencode/w15/mamba/envs/bddp/bin/python",
+          "/home/ubuntu/learning/ecc-ra-w15/scripts/tests/bdd_predicate_runner.py",
+          "/tmp/opencode/w15/bdd-predicate",
+          "solve",
+          "-c",
+          "nist256p",
+          "-a",
+          "enum_pred",
+          "/tmp/opencode/w15/run-enum/P-256-msbzero-b8-n48-s3.txt"
+        ],
+        "returncode": 0,
+        "seconds": 2.671,
+        "stdout_tail": "Success. Secret key: <redacted>",
+        "stderr_tail": "",
+        "n_candidates": 1,
+        "n_verified_dG_eq_Q": 1,
+        "verified_fingerprint": "8a0777394f63fd899995e15c37328dacc6e891b7958979d4709d118952e440d2",
+        "matches_true_d": true,
+        "outcome": "verified_match",
+        "solver": "enum_pred"
+      },
+      "agree_with_lab": true
+    },
+    {
+      "config": {
+        "curve": "P-256",
+        "zero_msb_bits": 8,
+        "count": 48
+      },
+      "seed": 4,
+      "curve_bits": 256,
+      "klen": 248,
+      "input": "/tmp/opencode/w15/run-enum/P-256-msbzero-b8-n48-s4.txt",
+      "instance_ok": true,
+      "hidden_ok": true,
+      "sign_seconds": 0.4799,
+      "true_d_fingerprint": "46de62b12714874c9ea368bbf0af559aac558b1a224fd21b3b756e6416410d6a",
+      "lab": {
+        "candidate_fingerprint": "46de62b12714874c9ea368bbf0af559aac558b1a224fd21b3b756e6416410d6a",
+        "verified_dG_eq_Q": true,
+        "matches_true_d": true,
+        "seconds": 0.3079,
+        "lattice_dim": 50,
+        "reduction": "LLL",
+        "recentered": true
+      },
+      "external": {
+        "cmd": [
+          "/tmp/opencode/w15/mamba/envs/bddp/bin/python",
+          "/home/ubuntu/learning/ecc-ra-w15/scripts/tests/bdd_predicate_runner.py",
+          "/tmp/opencode/w15/bdd-predicate",
+          "solve",
+          "-c",
+          "nist256p",
+          "-a",
+          "enum_pred",
+          "/tmp/opencode/w15/run-enum/P-256-msbzero-b8-n48-s4.txt"
+        ],
+        "returncode": 0,
+        "seconds": 2.616,
+        "stdout_tail": "Success. Secret key: <redacted>",
+        "stderr_tail": "",
+        "n_candidates": 1,
+        "n_verified_dG_eq_Q": 1,
+        "verified_fingerprint": "46de62b12714874c9ea368bbf0af559aac558b1a224fd21b3b756e6416410d6a",
+        "matches_true_d": true,
+        "outcome": "verified_match",
+        "solver": "enum_pred"
+      },
+      "agree_with_lab": true
+    },
+    {
+      "config": {
+        "curve": "P-256",
+        "zero_msb_bits": 8,
+        "count": 48
+      },
+      "seed": 5,
+      "curve_bits": 256,
+      "klen": 248,
+      "input": "/tmp/opencode/w15/run-enum/P-256-msbzero-b8-n48-s5.txt",
+      "instance_ok": true,
+      "hidden_ok": true,
+      "sign_seconds": 0.4815,
+      "true_d_fingerprint": "df527bc2732788321c308db6702ee40bf930290d7403050892ec89a9658e2008",
+      "lab": {
+        "candidate_fingerprint": "df527bc2732788321c308db6702ee40bf930290d7403050892ec89a9658e2008",
+        "verified_dG_eq_Q": true,
+        "matches_true_d": true,
+        "seconds": 0.3169,
+        "lattice_dim": 50,
+        "reduction": "LLL",
+        "recentered": true
+      },
+      "external": {
+        "cmd": [
+          "/tmp/opencode/w15/mamba/envs/bddp/bin/python",
+          "/home/ubuntu/learning/ecc-ra-w15/scripts/tests/bdd_predicate_runner.py",
+          "/tmp/opencode/w15/bdd-predicate",
+          "solve",
+          "-c",
+          "nist256p",
+          "-a",
+          "enum_pred",
+          "/tmp/opencode/w15/run-enum/P-256-msbzero-b8-n48-s5.txt"
+        ],
+        "returncode": 0,
+        "seconds": 2.5843,
+        "stdout_tail": "Success. Secret key: <redacted>",
+        "stderr_tail": "",
+        "n_candidates": 1,
+        "n_verified_dG_eq_Q": 1,
+        "verified_fingerprint": "df527bc2732788321c308db6702ee40bf930290d7403050892ec89a9658e2008",
+        "matches_true_d": true,
+        "outcome": "verified_match",
+        "solver": "enum_pred"
+      },
+      "agree_with_lab": true
+    },
+    {
+      "config": {
+        "curve": "P-256",
+        "zero_msb_bits": 8,
+        "count": 40
+      },
+      "seed": 1,
+      "curve_bits": 256,
+      "klen": 248,
+      "input": "/tmp/opencode/w15/run-enum/P-256-msbzero-b8-n40-s1.txt",
+      "instance_ok": true,
+      "hidden_ok": true,
+      "sign_seconds": 0.4017,
+      "true_d_fingerprint": "3fef9ec6262f7af4fbdd2978f6dd9d47fad9fd230890d949f9af2befba7e6d91",
+      "lab": {
+        "candidate_fingerprint": "3fef9ec6262f7af4fbdd2978f6dd9d47fad9fd230890d949f9af2befba7e6d91",
+        "verified_dG_eq_Q": true,
+        "matches_true_d": true,
+        "seconds": 0.1765,
+        "lattice_dim": 42,
+        "reduction": "LLL",
+        "recentered": true
+      },
+      "external": {
+        "cmd": [
+          "/tmp/opencode/w15/mamba/envs/bddp/bin/python",
+          "/home/ubuntu/learning/ecc-ra-w15/scripts/tests/bdd_predicate_runner.py",
+          "/tmp/opencode/w15/bdd-predicate",
+          "solve",
+          "-c",
+          "nist256p",
+          "-a",
+          "enum_pred",
+          "/tmp/opencode/w15/run-enum/P-256-msbzero-b8-n40-s1.txt"
+        ],
+        "returncode": 0,
+        "seconds": 2.262,
+        "stdout_tail": "Success. Secret key: <redacted>",
+        "stderr_tail": "",
+        "n_candidates": 1,
+        "n_verified_dG_eq_Q": 1,
+        "verified_fingerprint": "3fef9ec6262f7af4fbdd2978f6dd9d47fad9fd230890d949f9af2befba7e6d91",
+        "matches_true_d": true,
+        "outcome": "verified_match",
+        "solver": "enum_pred"
+      },
+      "agree_with_lab": true
+    },
+    {
+      "config": {
+        "curve": "P-256",
+        "zero_msb_bits": 8,
+        "count": 40
+      },
+      "seed": 2,
+      "curve_bits": 256,
+      "klen": 248,
+      "input": "/tmp/opencode/w15/run-enum/P-256-msbzero-b8-n40-s2.txt",
+      "instance_ok": true,
+      "hidden_ok": true,
+      "sign_seconds": 0.4033,
+      "true_d_fingerprint": "4a81b75fa5dfb40e22f60d371b465a24da230836a6173c68aa11aaa84b593287",
+      "lab": {
+        "candidate_fingerprint": "4a81b75fa5dfb40e22f60d371b465a24da230836a6173c68aa11aaa84b593287",
+        "verified_dG_eq_Q": true,
+        "matches_true_d": true,
+        "seconds": 0.1755,
+        "lattice_dim": 42,
+        "reduction": "LLL",
+        "recentered": true
+      },
+      "external": {
+        "cmd": [
+          "/tmp/opencode/w15/mamba/envs/bddp/bin/python",
+          "/home/ubuntu/learning/ecc-ra-w15/scripts/tests/bdd_predicate_runner.py",
+          "/tmp/opencode/w15/bdd-predicate",
+          "solve",
+          "-c",
+          "nist256p",
+          "-a",
+          "enum_pred",
+          "/tmp/opencode/w15/run-enum/P-256-msbzero-b8-n40-s2.txt"
+        ],
+        "returncode": 0,
+        "seconds": 2.2117,
+        "stdout_tail": "Success. Secret key: <redacted>",
+        "stderr_tail": "",
+        "n_candidates": 1,
+        "n_verified_dG_eq_Q": 1,
+        "verified_fingerprint": "4a81b75fa5dfb40e22f60d371b465a24da230836a6173c68aa11aaa84b593287",
+        "matches_true_d": true,
+        "outcome": "verified_match",
+        "solver": "enum_pred"
+      },
+      "agree_with_lab": true
+    },
+    {
+      "config": {
+        "curve": "P-256",
+        "zero_msb_bits": 8,
+        "count": 40
+      },
+      "seed": 3,
+      "curve_bits": 256,
+      "klen": 248,
+      "input": "/tmp/opencode/w15/run-enum/P-256-msbzero-b8-n40-s3.txt",
+      "instance_ok": true,
+      "hidden_ok": true,
+      "sign_seconds": 0.4013,
+      "true_d_fingerprint": "8a0777394f63fd899995e15c37328dacc6e891b7958979d4709d118952e440d2",
+      "lab": {
+        "candidate_fingerprint": "8a0777394f63fd899995e15c37328dacc6e891b7958979d4709d118952e440d2",
+        "verified_dG_eq_Q": true,
+        "matches_true_d": true,
+        "seconds": 0.1834,
+        "lattice_dim": 42,
+        "reduction": "LLL",
+        "recentered": true
+      },
+      "external": {
+        "cmd": [
+          "/tmp/opencode/w15/mamba/envs/bddp/bin/python",
+          "/home/ubuntu/learning/ecc-ra-w15/scripts/tests/bdd_predicate_runner.py",
+          "/tmp/opencode/w15/bdd-predicate",
+          "solve",
+          "-c",
+          "nist256p",
+          "-a",
+          "enum_pred",
+          "/tmp/opencode/w15/run-enum/P-256-msbzero-b8-n40-s3.txt"
+        ],
+        "returncode": 0,
+        "seconds": 2.1489,
+        "stdout_tail": "Success. Secret key: <redacted>",
+        "stderr_tail": "",
+        "n_candidates": 1,
+        "n_verified_dG_eq_Q": 1,
+        "verified_fingerprint": "8a0777394f63fd899995e15c37328dacc6e891b7958979d4709d118952e440d2",
+        "matches_true_d": true,
+        "outcome": "verified_match",
+        "solver": "enum_pred"
+      },
+      "agree_with_lab": true
+    },
+    {
+      "config": {
+        "curve": "P-256",
+        "zero_msb_bits": 8,
+        "count": 40
+      },
+      "seed": 4,
+      "curve_bits": 256,
+      "klen": 248,
+      "input": "/tmp/opencode/w15/run-enum/P-256-msbzero-b8-n40-s4.txt",
+      "instance_ok": true,
+      "hidden_ok": true,
+      "sign_seconds": 0.4023,
+      "true_d_fingerprint": "46de62b12714874c9ea368bbf0af559aac558b1a224fd21b3b756e6416410d6a",
+      "lab": {
+        "candidate_fingerprint": "46de62b12714874c9ea368bbf0af559aac558b1a224fd21b3b756e6416410d6a",
+        "verified_dG_eq_Q": true,
+        "matches_true_d": true,
+        "seconds": 0.1758,
+        "lattice_dim": 42,
+        "reduction": "LLL",
+        "recentered": true
+      },
+      "external": {
+        "cmd": [
+          "/tmp/opencode/w15/mamba/envs/bddp/bin/python",
+          "/home/ubuntu/learning/ecc-ra-w15/scripts/tests/bdd_predicate_runner.py",
+          "/tmp/opencode/w15/bdd-predicate",
+          "solve",
+          "-c",
+          "nist256p",
+          "-a",
+          "enum_pred",
+          "/tmp/opencode/w15/run-enum/P-256-msbzero-b8-n40-s4.txt"
+        ],
+        "returncode": 0,
+        "seconds": 2.1243,
+        "stdout_tail": "Success. Secret key: <redacted>",
+        "stderr_tail": "",
+        "n_candidates": 1,
+        "n_verified_dG_eq_Q": 1,
+        "verified_fingerprint": "46de62b12714874c9ea368bbf0af559aac558b1a224fd21b3b756e6416410d6a",
+        "matches_true_d": true,
+        "outcome": "verified_match",
+        "solver": "enum_pred"
+      },
+      "agree_with_lab": true
+    },
+    {
+      "config": {
+        "curve": "P-256",
+        "zero_msb_bits": 8,
+        "count": 40
+      },
+      "seed": 5,
+      "curve_bits": 256,
+      "klen": 248,
+      "input": "/tmp/opencode/w15/run-enum/P-256-msbzero-b8-n40-s5.txt",
+      "instance_ok": true,
+      "hidden_ok": true,
+      "sign_seconds": 0.4042,
+      "true_d_fingerprint": "df527bc2732788321c308db6702ee40bf930290d7403050892ec89a9658e2008",
+      "lab": {
+        "candidate_fingerprint": "df527bc2732788321c308db6702ee40bf930290d7403050892ec89a9658e2008",
+        "verified_dG_eq_Q": true,
+        "matches_true_d": true,
+        "seconds": 0.1738,
+        "lattice_dim": 42,
+        "reduction": "LLL",
+        "recentered": true
+      },
+      "external": {
+        "cmd": [
+          "/tmp/opencode/w15/mamba/envs/bddp/bin/python",
+          "/home/ubuntu/learning/ecc-ra-w15/scripts/tests/bdd_predicate_runner.py",
+          "/tmp/opencode/w15/bdd-predicate",
+          "solve",
+          "-c",
+          "nist256p",
+          "-a",
+          "enum_pred",
+          "/tmp/opencode/w15/run-enum/P-256-msbzero-b8-n40-s5.txt"
+        ],
+        "returncode": 0,
+        "seconds": 2.2153,
+        "stdout_tail": "Success. Secret key: <redacted>",
+        "stderr_tail": "",
+        "n_candidates": 1,
+        "n_verified_dG_eq_Q": 1,
+        "verified_fingerprint": "df527bc2732788321c308db6702ee40bf930290d7403050892ec89a9658e2008",
+        "matches_true_d": true,
+        "outcome": "verified_match",
+        "solver": "enum_pred"
+      },
+      "agree_with_lab": true
+    },
+    {
+      "config": {
+        "curve": "P-521",
+        "zero_msb_bits": 9,
+        "count": 80
+      },
+      "seed": 1,
+      "curve_bits": 521,
+      "klen": 512,
+      "input": "/tmp/opencode/w15/run-enum/P-521-msbzero-b9-n80-s1.txt",
+      "instance_ok": true,
+      "hidden_ok": true,
+      "sign_seconds": 4.0838,
+      "true_d_fingerprint": "a8495638009ba9b8b4681f23d9e95cf994d97d85c802de6e43fa633c96bf4740",
+      "lab": {
+        "candidate_fingerprint": "a8495638009ba9b8b4681f23d9e95cf994d97d85c802de6e43fa633c96bf4740",
+        "verified_dG_eq_Q": true,
+        "matches_true_d": true,
+        "seconds": 4.8426,
+        "lattice_dim": 82,
+        "reduction": "LLL",
+        "recentered": true
+      },
+      "external": {
+        "cmd": [
+          "/tmp/opencode/w15/mamba/envs/bddp/bin/python",
+          "/home/ubuntu/learning/ecc-ra-w15/scripts/tests/bdd_predicate_runner.py",
+          "/tmp/opencode/w15/bdd-predicate",
+          "solve",
+          "-c",
+          "nist521p",
+          "-a",
+          "enum_pred",
+          "/tmp/opencode/w15/run-enum/P-521-msbzero-b9-n80-s1.txt"
+        ],
+        "returncode": null,
+        "seconds": 300.1072,
+        "stdout_tail": "",
+        "stderr_tail": "",
+        "n_candidates": 0,
+        "n_verified_dG_eq_Q": 0,
+        "verified_fingerprint": null,
+        "matches_true_d": false,
+        "outcome": "timeout",
+        "solver": "enum_pred",
+        "note": "tiến trình không thoát trong giới hạn; ứng viên in ra KHÔNG được tính"
+      },
+      "agree_with_lab": false
+    },
+    {
+      "config": {
+        "curve": "P-521",
+        "zero_msb_bits": 9,
+        "count": 80
+      },
+      "seed": 2,
+      "curve_bits": 521,
+      "klen": 512,
+      "input": "/tmp/opencode/w15/run-enum/P-521-msbzero-b9-n80-s2.txt",
+      "instance_ok": true,
+      "hidden_ok": true,
+      "sign_seconds": 4.0295,
+      "true_d_fingerprint": "07747f16caae0c319f630090acc64b9a714cc37c561f00588c91a6af76267a3c",
+      "lab": {
+        "candidate_fingerprint": "07747f16caae0c319f630090acc64b9a714cc37c561f00588c91a6af76267a3c",
+        "verified_dG_eq_Q": true,
+        "matches_true_d": true,
+        "seconds": 4.865,
+        "lattice_dim": 82,
+        "reduction": "LLL",
+        "recentered": true
+      },
+      "external": {
+        "cmd": [
+          "/tmp/opencode/w15/mamba/envs/bddp/bin/python",
+          "/home/ubuntu/learning/ecc-ra-w15/scripts/tests/bdd_predicate_runner.py",
+          "/tmp/opencode/w15/bdd-predicate",
+          "solve",
+          "-c",
+          "nist521p",
+          "-a",
+          "enum_pred",
+          "/tmp/opencode/w15/run-enum/P-521-msbzero-b9-n80-s2.txt"
+        ],
+        "returncode": null,
+        "seconds": 300.0251,
+        "stdout_tail": "",
+        "stderr_tail": "",
+        "n_candidates": 0,
+        "n_verified_dG_eq_Q": 0,
+        "verified_fingerprint": null,
+        "matches_true_d": false,
+        "outcome": "timeout",
+        "solver": "enum_pred",
+        "note": "tiến trình không thoát trong giới hạn; ứng viên in ra KHÔNG được tính"
+      },
+      "agree_with_lab": false
+    },
+    {
+      "config": {
+        "curve": "P-521",
+        "zero_msb_bits": 9,
+        "count": 80
+      },
+      "seed": 3,
+      "curve_bits": 521,
+      "klen": 512,
+      "input": "/tmp/opencode/w15/run-enum/P-521-msbzero-b9-n80-s3.txt",
+      "instance_ok": true,
+      "hidden_ok": true,
+      "sign_seconds": 4.033,
+      "true_d_fingerprint": "ef5cdd49a63ff2aebe86d8284ad4e7bca4cd44a51cb4d171b82c462005815b0f",
+      "lab": {
+        "candidate_fingerprint": "ef5cdd49a63ff2aebe86d8284ad4e7bca4cd44a51cb4d171b82c462005815b0f",
+        "verified_dG_eq_Q": true,
+        "matches_true_d": true,
+        "seconds": 4.8043,
+        "lattice_dim": 82,
+        "reduction": "LLL",
+        "recentered": true
+      },
+      "external": {
+        "cmd": [
+          "/tmp/opencode/w15/mamba/envs/bddp/bin/python",
+          "/home/ubuntu/learning/ecc-ra-w15/scripts/tests/bdd_predicate_runner.py",
+          "/tmp/opencode/w15/bdd-predicate",
+          "solve",
+          "-c",
+          "nist521p",
+          "-a",
+          "enum_pred",
+          "/tmp/opencode/w15/run-enum/P-521-msbzero-b9-n80-s3.txt"
+        ],
+        "returncode": null,
+        "seconds": 300.1097,
+        "stdout_tail": "",
+        "stderr_tail": "",
+        "n_candidates": 0,
+        "n_verified_dG_eq_Q": 0,
+        "verified_fingerprint": null,
+        "matches_true_d": false,
+        "outcome": "timeout",
+        "solver": "enum_pred",
+        "note": "tiến trình không thoát trong giới hạn; ứng viên in ra KHÔNG được tính"
+      },
+      "agree_with_lab": false
+    },
+    {
+      "config": {
+        "curve": "P-521",
+        "zero_msb_bits": 9,
+        "count": 80
+      },
+      "seed": 4,
+      "curve_bits": 521,
+      "klen": 512,
+      "input": "/tmp/opencode/w15/run-enum/P-521-msbzero-b9-n80-s4.txt",
+      "instance_ok": true,
+      "hidden_ok": true,
+      "sign_seconds": 4.0277,
+      "true_d_fingerprint": "c78f87e9af21450d72f9cc2a296012c5dfca5e9692fc064f30b878533d76aef9",
+      "lab": {
+        "candidate_fingerprint": "c78f87e9af21450d72f9cc2a296012c5dfca5e9692fc064f30b878533d76aef9",
+        "verified_dG_eq_Q": true,
+        "matches_true_d": true,
+        "seconds": 4.7427,
+        "lattice_dim": 82,
+        "reduction": "LLL",
+        "recentered": true
+      },
+      "external": {
+        "cmd": [
+          "/tmp/opencode/w15/mamba/envs/bddp/bin/python",
+          "/home/ubuntu/learning/ecc-ra-w15/scripts/tests/bdd_predicate_runner.py",
+          "/tmp/opencode/w15/bdd-predicate",
+          "solve",
+          "-c",
+          "nist521p",
+          "-a",
+          "enum_pred",
+          "/tmp/opencode/w15/run-enum/P-521-msbzero-b9-n80-s4.txt"
+        ],
+        "returncode": null,
+        "seconds": 300.0753,
+        "stdout_tail": "",
+        "stderr_tail": "",
+        "n_candidates": 0,
+        "n_verified_dG_eq_Q": 0,
+        "verified_fingerprint": null,
+        "matches_true_d": false,
+        "outcome": "timeout",
+        "solver": "enum_pred",
+        "note": "tiến trình không thoát trong giới hạn; ứng viên in ra KHÔNG được tính"
+      },
+      "agree_with_lab": false
+    },
+    {
+      "config": {
+        "curve": "P-521",
+        "zero_msb_bits": 9,
+        "count": 80
+      },
+      "seed": 5,
+      "curve_bits": 521,
+      "klen": 512,
+      "input": "/tmp/opencode/w15/run-enum/P-521-msbzero-b9-n80-s5.txt",
+      "instance_ok": true,
+      "hidden_ok": true,
+      "sign_seconds": 4.0375,
+      "true_d_fingerprint": "66f7c919124a5dbe20e051fd5d5347c829ef218b0fc9a54331bc89d066815f55",
+      "lab": {
+        "candidate_fingerprint": "66f7c919124a5dbe20e051fd5d5347c829ef218b0fc9a54331bc89d066815f55",
+        "verified_dG_eq_Q": true,
+        "matches_true_d": true,
+        "seconds": 4.8134,
+        "lattice_dim": 82,
+        "reduction": "LLL",
+        "recentered": true
+      },
+      "external": {
+        "cmd": [
+          "/tmp/opencode/w15/mamba/envs/bddp/bin/python",
+          "/home/ubuntu/learning/ecc-ra-w15/scripts/tests/bdd_predicate_runner.py",
+          "/tmp/opencode/w15/bdd-predicate",
+          "solve",
+          "-c",
+          "nist521p",
+          "-a",
+          "enum_pred",
+          "/tmp/opencode/w15/run-enum/P-521-msbzero-b9-n80-s5.txt"
+        ],
+        "returncode": null,
+        "seconds": 300.1248,
+        "stdout_tail": "",
+        "stderr_tail": "",
+        "n_candidates": 0,
+        "n_verified_dG_eq_Q": 0,
+        "verified_fingerprint": null,
+        "matches_true_d": false,
+        "outcome": "timeout",
+        "solver": "enum_pred",
+        "note": "tiến trình không thoát trong giới hạn; ứng viên in ra KHÔNG được tính"
+      },
+      "agree_with_lab": false
+    },
+    {
+      "config": {
+        "curve": "P-521",
+        "zero_msb_bits": 9,
+        "count": 64
+      },
+      "seed": 1,
+      "curve_bits": 521,
+      "klen": 512,
+      "input": "/tmp/opencode/w15/run-enum/P-521-msbzero-b9-n64-s1.txt",
+      "instance_ok": true,
+      "hidden_ok": true,
+      "sign_seconds": 3.237,
+      "true_d_fingerprint": "a8495638009ba9b8b4681f23d9e95cf994d97d85c802de6e43fa633c96bf4740",
+      "lab": {
+        "candidate_fingerprint": null,
+        "verified_dG_eq_Q": false,
+        "matches_true_d": false,
+        "seconds": 2.3724,
+        "lattice_dim": 66,
+        "reduction": "LLL",
+        "recentered": true
+      },
+      "external": {
+        "cmd": [
+          "/tmp/opencode/w15/mamba/envs/bddp/bin/python",
+          "/home/ubuntu/learning/ecc-ra-w15/scripts/tests/bdd_predicate_runner.py",
+          "/tmp/opencode/w15/bdd-predicate",
+          "solve",
+          "-c",
+          "nist521p",
+          "-a",
+          "enum_pred",
+          "/tmp/opencode/w15/run-enum/P-521-msbzero-b9-n64-s1.txt"
+        ],
+        "returncode": 0,
+        "seconds": 41.585,
+        "stdout_tail": "Success. Secret key: <redacted>",
+        "stderr_tail": "",
+        "n_candidates": 1,
+        "n_verified_dG_eq_Q": 1,
+        "verified_fingerprint": "a8495638009ba9b8b4681f23d9e95cf994d97d85c802de6e43fa633c96bf4740",
+        "matches_true_d": true,
+        "outcome": "verified_match",
+        "solver": "enum_pred"
+      },
+      "agree_with_lab": false
+    },
+    {
+      "config": {
+        "curve": "P-521",
+        "zero_msb_bits": 9,
+        "count": 64
+      },
+      "seed": 2,
+      "curve_bits": 521,
+      "klen": 512,
+      "input": "/tmp/opencode/w15/run-enum/P-521-msbzero-b9-n64-s2.txt",
+      "instance_ok": true,
+      "hidden_ok": true,
+      "sign_seconds": 3.2395,
+      "true_d_fingerprint": "07747f16caae0c319f630090acc64b9a714cc37c561f00588c91a6af76267a3c",
+      "lab": {
+        "candidate_fingerprint": null,
+        "verified_dG_eq_Q": false,
+        "matches_true_d": false,
+        "seconds": 2.4023,
+        "lattice_dim": 66,
+        "reduction": "LLL",
+        "recentered": true
+      },
+      "external": {
+        "cmd": [
+          "/tmp/opencode/w15/mamba/envs/bddp/bin/python",
+          "/home/ubuntu/learning/ecc-ra-w15/scripts/tests/bdd_predicate_runner.py",
+          "/tmp/opencode/w15/bdd-predicate",
+          "solve",
+          "-c",
+          "nist521p",
+          "-a",
+          "enum_pred",
+          "/tmp/opencode/w15/run-enum/P-521-msbzero-b9-n64-s2.txt"
+        ],
+        "returncode": 0,
+        "seconds": 36.6298,
+        "stdout_tail": "Success. Secret key: <redacted>",
+        "stderr_tail": "",
+        "n_candidates": 1,
+        "n_verified_dG_eq_Q": 1,
+        "verified_fingerprint": "07747f16caae0c319f630090acc64b9a714cc37c561f00588c91a6af76267a3c",
+        "matches_true_d": true,
+        "outcome": "verified_match",
+        "solver": "enum_pred"
+      },
+      "agree_with_lab": false
+    },
+    {
+      "config": {
+        "curve": "P-521",
+        "zero_msb_bits": 9,
+        "count": 64
+      },
+      "seed": 3,
+      "curve_bits": 521,
+      "klen": 512,
+      "input": "/tmp/opencode/w15/run-enum/P-521-msbzero-b9-n64-s3.txt",
+      "instance_ok": true,
+      "hidden_ok": true,
+      "sign_seconds": 3.2345,
+      "true_d_fingerprint": "ef5cdd49a63ff2aebe86d8284ad4e7bca4cd44a51cb4d171b82c462005815b0f",
+      "lab": {
+        "candidate_fingerprint": null,
+        "verified_dG_eq_Q": false,
+        "matches_true_d": false,
+        "seconds": 2.33,
+        "lattice_dim": 66,
+        "reduction": "LLL",
+        "recentered": true
+      },
+      "external": {
+        "cmd": [
+          "/tmp/opencode/w15/mamba/envs/bddp/bin/python",
+          "/home/ubuntu/learning/ecc-ra-w15/scripts/tests/bdd_predicate_runner.py",
+          "/tmp/opencode/w15/bdd-predicate",
+          "solve",
+          "-c",
+          "nist521p",
+          "-a",
+          "enum_pred",
+          "/tmp/opencode/w15/run-enum/P-521-msbzero-b9-n64-s3.txt"
+        ],
+        "returncode": 0,
+        "seconds": 36.2203,
+        "stdout_tail": "Success. Secret key: <redacted>",
+        "stderr_tail": "",
+        "n_candidates": 1,
+        "n_verified_dG_eq_Q": 1,
+        "verified_fingerprint": "ef5cdd49a63ff2aebe86d8284ad4e7bca4cd44a51cb4d171b82c462005815b0f",
+        "matches_true_d": true,
+        "outcome": "verified_match",
+        "solver": "enum_pred"
+      },
+      "agree_with_lab": false
+    },
+    {
+      "config": {
+        "curve": "P-521",
+        "zero_msb_bits": 9,
+        "count": 64
+      },
+      "seed": 4,
+      "curve_bits": 521,
+      "klen": 512,
+      "input": "/tmp/opencode/w15/run-enum/P-521-msbzero-b9-n64-s4.txt",
+      "instance_ok": true,
+      "hidden_ok": true,
+      "sign_seconds": 3.2371,
+      "true_d_fingerprint": "c78f87e9af21450d72f9cc2a296012c5dfca5e9692fc064f30b878533d76aef9",
+      "lab": {
+        "candidate_fingerprint": null,
+        "verified_dG_eq_Q": false,
+        "matches_true_d": false,
+        "seconds": 2.3841,
+        "lattice_dim": 66,
+        "reduction": "LLL",
+        "recentered": true
+      },
+      "external": {
+        "cmd": [
+          "/tmp/opencode/w15/mamba/envs/bddp/bin/python",
+          "/home/ubuntu/learning/ecc-ra-w15/scripts/tests/bdd_predicate_runner.py",
+          "/tmp/opencode/w15/bdd-predicate",
+          "solve",
+          "-c",
+          "nist521p",
+          "-a",
+          "enum_pred",
+          "/tmp/opencode/w15/run-enum/P-521-msbzero-b9-n64-s4.txt"
+        ],
+        "returncode": 0,
+        "seconds": 35.4909,
+        "stdout_tail": "Success. Secret key: <redacted>",
+        "stderr_tail": "",
+        "n_candidates": 1,
+        "n_verified_dG_eq_Q": 1,
+        "verified_fingerprint": "c78f87e9af21450d72f9cc2a296012c5dfca5e9692fc064f30b878533d76aef9",
+        "matches_true_d": true,
+        "outcome": "verified_match",
+        "solver": "enum_pred"
+      },
+      "agree_with_lab": false
+    },
+    {
+      "config": {
+        "curve": "P-521",
+        "zero_msb_bits": 9,
+        "count": 64
+      },
+      "seed": 5,
+      "curve_bits": 521,
+      "klen": 512,
+      "input": "/tmp/opencode/w15/run-enum/P-521-msbzero-b9-n64-s5.txt",
+      "instance_ok": true,
+      "hidden_ok": true,
+      "sign_seconds": 3.2431,
+      "true_d_fingerprint": "66f7c919124a5dbe20e051fd5d5347c829ef218b0fc9a54331bc89d066815f55",
+      "lab": {
+        "candidate_fingerprint": null,
+        "verified_dG_eq_Q": false,
+        "matches_true_d": false,
+        "seconds": 2.4002,
+        "lattice_dim": 66,
+        "reduction": "LLL",
+        "recentered": true
+      },
+      "external": {
+        "cmd": [
+          "/tmp/opencode/w15/mamba/envs/bddp/bin/python",
+          "/home/ubuntu/learning/ecc-ra-w15/scripts/tests/bdd_predicate_runner.py",
+          "/tmp/opencode/w15/bdd-predicate",
+          "solve",
+          "-c",
+          "nist521p",
+          "-a",
+          "enum_pred",
+          "/tmp/opencode/w15/run-enum/P-521-msbzero-b9-n64-s5.txt"
+        ],
+        "returncode": 0,
+        "seconds": 37.7363,
+        "stdout_tail": "Success. Secret key: <redacted>",
+        "stderr_tail": "",
+        "n_candidates": 1,
+        "n_verified_dG_eq_Q": 1,
+        "verified_fingerprint": "66f7c919124a5dbe20e051fd5d5347c829ef218b0fc9a54331bc89d066815f55",
+        "matches_true_d": true,
+        "outcome": "verified_match",
+        "solver": "enum_pred"
+      },
+      "agree_with_lab": false
+    },
+    {
+      "config": {
+        "curve": "secp256k1",
+        "zero_msb_bits": 4,
+        "count": 20
+      },
+      "seed": 1,
+      "curve_bits": 256,
+      "klen": 252,
+      "input": "/tmp/opencode/w15/run-enum/secp256k1-msbzero-b4-n20-s1.txt",
+      "instance_ok": true,
+      "hidden_ok": true,
+      "sign_seconds": 0.2099,
+      "true_d_fingerprint": "3fef9ec6262f7af4fbdd2978f6dd9d47fad9fd230890d949f9af2befba7e6d91",
+      "lab": {
+        "candidate_fingerprint": null,
+        "verified_dG_eq_Q": false,
+        "matches_true_d": false,
+        "seconds": 0.0377,
+        "lattice_dim": 22,
+        "reduction": "LLL",
+        "recentered": true
+      },
+      "external": {
+        "cmd": [
+          "/tmp/opencode/w15/mamba/envs/bddp/bin/python",
+          "/home/ubuntu/learning/ecc-ra-w15/scripts/tests/bdd_predicate_runner.py",
+          "/tmp/opencode/w15/bdd-predicate",
+          "solve",
+          "-c",
+          "secp256k1",
+          "-a",
+          "enum_pred",
+          "/tmp/opencode/w15/run-enum/secp256k1-msbzero-b4-n20-s1.txt"
+        ],
+        "returncode": null,
+        "seconds": 300.1271,
+        "stdout_tail": "",
+        "stderr_tail": "",
+        "n_candidates": 0,
+        "n_verified_dG_eq_Q": 0,
+        "verified_fingerprint": null,
+        "matches_true_d": false,
+        "outcome": "timeout",
+        "solver": "enum_pred",
+        "note": "tiến trình không thoát trong giới hạn; ứng viên in ra KHÔNG được tính"
+      },
+      "agree_with_lab": true
+    },
+    {
+      "config": {
+        "curve": "secp256k1",
+        "zero_msb_bits": 4,
+        "count": 20
+      },
+      "seed": 2,
+      "curve_bits": 256,
+      "klen": 252,
+      "input": "/tmp/opencode/w15/run-enum/secp256k1-msbzero-b4-n20-s2.txt",
+      "instance_ok": true,
+      "hidden_ok": true,
+      "sign_seconds": 0.2133,
+      "true_d_fingerprint": "4a81b75fa5dfb40e22f60d371b465a24da230836a6173c68aa11aaa84b593287",
+      "lab": {
+        "candidate_fingerprint": null,
+        "verified_dG_eq_Q": false,
+        "matches_true_d": false,
+        "seconds": 0.0377,
+        "lattice_dim": 22,
+        "reduction": "LLL",
+        "recentered": true
+      },
+      "external": {
+        "cmd": [
+          "/tmp/opencode/w15/mamba/envs/bddp/bin/python",
+          "/home/ubuntu/learning/ecc-ra-w15/scripts/tests/bdd_predicate_runner.py",
+          "/tmp/opencode/w15/bdd-predicate",
+          "solve",
+          "-c",
+          "secp256k1",
+          "-a",
+          "enum_pred",
+          "/tmp/opencode/w15/run-enum/secp256k1-msbzero-b4-n20-s2.txt"
+        ],
+        "returncode": null,
+        "seconds": 300.0959,
+        "stdout_tail": "",
+        "stderr_tail": "",
+        "n_candidates": 0,
+        "n_verified_dG_eq_Q": 0,
+        "verified_fingerprint": null,
+        "matches_true_d": false,
+        "outcome": "timeout",
+        "solver": "enum_pred",
+        "note": "tiến trình không thoát trong giới hạn; ứng viên in ra KHÔNG được tính"
+      },
+      "agree_with_lab": true
+    },
+    {
+      "config": {
+        "curve": "secp256k1",
+        "zero_msb_bits": 4,
+        "count": 20
+      },
+      "seed": 3,
+      "curve_bits": 256,
+      "klen": 252,
+      "input": "/tmp/opencode/w15/run-enum/secp256k1-msbzero-b4-n20-s3.txt",
+      "instance_ok": true,
+      "hidden_ok": true,
+      "sign_seconds": 0.2104,
+      "true_d_fingerprint": "8a0777394f63fd899995e15c37328dacc6e891b7958979d4709d118952e440d2",
+      "lab": {
+        "candidate_fingerprint": null,
+        "verified_dG_eq_Q": false,
+        "matches_true_d": false,
+        "seconds": 0.0378,
+        "lattice_dim": 22,
+        "reduction": "LLL",
+        "recentered": true
+      },
+      "external": {
+        "cmd": [
+          "/tmp/opencode/w15/mamba/envs/bddp/bin/python",
+          "/home/ubuntu/learning/ecc-ra-w15/scripts/tests/bdd_predicate_runner.py",
+          "/tmp/opencode/w15/bdd-predicate",
+          "solve",
+          "-c",
+          "secp256k1",
+          "-a",
+          "enum_pred",
+          "/tmp/opencode/w15/run-enum/secp256k1-msbzero-b4-n20-s3.txt"
+        ],
+        "returncode": null,
+        "seconds": 300.1292,
+        "stdout_tail": "",
+        "stderr_tail": "",
+        "n_candidates": 0,
+        "n_verified_dG_eq_Q": 0,
+        "verified_fingerprint": null,
+        "matches_true_d": false,
+        "outcome": "timeout",
+        "solver": "enum_pred",
+        "note": "tiến trình không thoát trong giới hạn; ứng viên in ra KHÔNG được tính"
+      },
+      "agree_with_lab": true
+    },
+    {
+      "config": {
+        "curve": "secp256k1",
+        "zero_msb_bits": 4,
+        "count": 20
+      },
+      "seed": 4,
+      "curve_bits": 256,
+      "klen": 252,
+      "input": "/tmp/opencode/w15/run-enum/secp256k1-msbzero-b4-n20-s4.txt",
+      "instance_ok": true,
+      "hidden_ok": true,
+      "sign_seconds": 0.2175,
+      "true_d_fingerprint": "46de62b12714874c9ea368bbf0af559aac558b1a224fd21b3b756e6416410d6a",
+      "lab": {
+        "candidate_fingerprint": null,
+        "verified_dG_eq_Q": false,
+        "matches_true_d": false,
+        "seconds": 0.0381,
+        "lattice_dim": 22,
+        "reduction": "LLL",
+        "recentered": true
+      },
+      "external": {
+        "cmd": [
+          "/tmp/opencode/w15/mamba/envs/bddp/bin/python",
+          "/home/ubuntu/learning/ecc-ra-w15/scripts/tests/bdd_predicate_runner.py",
+          "/tmp/opencode/w15/bdd-predicate",
+          "solve",
+          "-c",
+          "secp256k1",
+          "-a",
+          "enum_pred",
+          "/tmp/opencode/w15/run-enum/secp256k1-msbzero-b4-n20-s4.txt"
+        ],
+        "returncode": null,
+        "seconds": 300.1206,
+        "stdout_tail": "",
+        "stderr_tail": "",
+        "n_candidates": 0,
+        "n_verified_dG_eq_Q": 0,
+        "verified_fingerprint": null,
+        "matches_true_d": false,
+        "outcome": "timeout",
+        "solver": "enum_pred",
+        "note": "tiến trình không thoát trong giới hạn; ứng viên in ra KHÔNG được tính"
+      },
+      "agree_with_lab": true
+    },
+    {
+      "config": {
+        "curve": "secp256k1",
+        "zero_msb_bits": 4,
+        "count": 20
+      },
+      "seed": 5,
+      "curve_bits": 256,
+      "klen": 252,
+      "input": "/tmp/opencode/w15/run-enum/secp256k1-msbzero-b4-n20-s5.txt",
+      "instance_ok": true,
+      "hidden_ok": true,
+      "sign_seconds": 0.2171,
+      "true_d_fingerprint": "df527bc2732788321c308db6702ee40bf930290d7403050892ec89a9658e2008",
+      "lab": {
+        "candidate_fingerprint": null,
+        "verified_dG_eq_Q": false,
+        "matches_true_d": false,
+        "seconds": 0.0379,
+        "lattice_dim": 22,
+        "reduction": "LLL",
+        "recentered": true
+      },
+      "external": {
+        "cmd": [
+          "/tmp/opencode/w15/mamba/envs/bddp/bin/python",
+          "/home/ubuntu/learning/ecc-ra-w15/scripts/tests/bdd_predicate_runner.py",
+          "/tmp/opencode/w15/bdd-predicate",
+          "solve",
+          "-c",
+          "secp256k1",
+          "-a",
+          "enum_pred",
+          "/tmp/opencode/w15/run-enum/secp256k1-msbzero-b4-n20-s5.txt"
+        ],
+        "returncode": null,
+        "seconds": 300.1286,
+        "stdout_tail": "",
+        "stderr_tail": "",
+        "n_candidates": 0,
+        "n_verified_dG_eq_Q": 0,
+        "verified_fingerprint": null,
+        "matches_true_d": false,
+        "outcome": "timeout",
+        "solver": "enum_pred",
+        "note": "tiến trình không thoát trong giới hạn; ứng viên in ra KHÔNG được tính"
+      },
+      "agree_with_lab": true
+    }
+  ],
+  "summary": {
+    "secp256k1:msb_zero:bits=8:N=48": {
+      "trials": 5,
+      "verified_match": 5,
+      "wrong_key": 0,
+      "no_candidate": 0,
+      "timeout": 0,
+      "tool_error": 0,
+      "invalid_instance": 0,
+      "lab_recovered": 5,
+      "agree_evaluated": 5,
+      "agree_with_lab": 5,
+      "both_verified": 5,
+      "both_failed": 0,
+      "external_only": 0,
+      "lab_only": 0,
+      "external_rate": 1.0,
+      "lab_rate": 1.0
+    },
+    "secp256k1:msb_zero:bits=8:N=40": {
+      "trials": 5,
+      "verified_match": 5,
+      "wrong_key": 0,
+      "no_candidate": 0,
+      "timeout": 0,
+      "tool_error": 0,
+      "invalid_instance": 0,
+      "lab_recovered": 5,
+      "agree_evaluated": 5,
+      "agree_with_lab": 5,
+      "both_verified": 5,
+      "both_failed": 0,
+      "external_only": 0,
+      "lab_only": 0,
+      "external_rate": 1.0,
+      "lab_rate": 1.0
+    },
+    "secp256k1:msb_zero:bits=8:N=32": {
+      "trials": 5,
+      "verified_match": 1,
+      "wrong_key": 0,
+      "no_candidate": 0,
+      "timeout": 0,
+      "tool_error": 4,
+      "invalid_instance": 0,
+      "lab_recovered": 0,
+      "agree_evaluated": 5,
+      "agree_with_lab": 4,
+      "both_verified": 0,
+      "both_failed": 4,
+      "external_only": 1,
+      "lab_only": 0,
+      "external_rate": 0.2,
+      "lab_rate": 0.0
+    },
+    "P-256:msb_zero:bits=8:N=48": {
+      "trials": 5,
+      "verified_match": 5,
+      "wrong_key": 0,
+      "no_candidate": 0,
+      "timeout": 0,
+      "tool_error": 0,
+      "invalid_instance": 0,
+      "lab_recovered": 5,
+      "agree_evaluated": 5,
+      "agree_with_lab": 5,
+      "both_verified": 5,
+      "both_failed": 0,
+      "external_only": 0,
+      "lab_only": 0,
+      "external_rate": 1.0,
+      "lab_rate": 1.0
+    },
+    "P-256:msb_zero:bits=8:N=40": {
+      "trials": 5,
+      "verified_match": 5,
+      "wrong_key": 0,
+      "no_candidate": 0,
+      "timeout": 0,
+      "tool_error": 0,
+      "invalid_instance": 0,
+      "lab_recovered": 5,
+      "agree_evaluated": 5,
+      "agree_with_lab": 5,
+      "both_verified": 5,
+      "both_failed": 0,
+      "external_only": 0,
+      "lab_only": 0,
+      "external_rate": 1.0,
+      "lab_rate": 1.0
+    },
+    "P-521:msb_zero:bits=9:N=80": {
+      "trials": 5,
+      "verified_match": 0,
+      "wrong_key": 0,
+      "no_candidate": 0,
+      "timeout": 5,
+      "tool_error": 0,
+      "invalid_instance": 0,
+      "lab_recovered": 5,
+      "agree_evaluated": 5,
+      "agree_with_lab": 0,
+      "both_verified": 0,
+      "both_failed": 0,
+      "external_only": 0,
+      "lab_only": 5,
+      "external_rate": 0.0,
+      "lab_rate": 1.0
+    },
+    "P-521:msb_zero:bits=9:N=64": {
+      "trials": 5,
+      "verified_match": 5,
+      "wrong_key": 0,
+      "no_candidate": 0,
+      "timeout": 0,
+      "tool_error": 0,
+      "invalid_instance": 0,
+      "lab_recovered": 0,
+      "agree_evaluated": 5,
+      "agree_with_lab": 0,
+      "both_verified": 0,
+      "both_failed": 0,
+      "external_only": 5,
+      "lab_only": 0,
+      "external_rate": 1.0,
+      "lab_rate": 0.0
+    },
+    "secp256k1:msb_zero:bits=4:N=20": {
+      "trials": 5,
+      "verified_match": 0,
+      "wrong_key": 0,
+      "no_candidate": 0,
+      "timeout": 5,
+      "tool_error": 0,
+      "invalid_instance": 0,
+      "lab_recovered": 0,
+      "agree_evaluated": 5,
+      "agree_with_lab": 5,
+      "both_verified": 0,
+      "both_failed": 5,
+      "external_only": 0,
+      "lab_only": 0,
+      "external_rate": 0.0,
+      "lab_rate": 0.0
+    }
+  },
+  "distinct_true_d_fingerprints": 10
+}

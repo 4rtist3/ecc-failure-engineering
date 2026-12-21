@@ -142,7 +142,10 @@ CATALOG: list[CveMeta] = [
         cwe="CWE-20",
         precondition="A SECT public key outside the prime-order subgroup is accepted by pyca/cryptography <46.0.5.",
         root_cause="Missing prime-order subgroup validation for binary (SECT) curves.",
-        impact="Small-subgroup attack leaks key bits; ECDSA can be forged in the small subgroup.",
+        impact="Small-subgroup attack on the SECT curves: an order-2 public key outside the prime-order "
+               "subgroup is accepted, so ECDH leaks the parity of the private scalar and, for an odd scalar, "
+               "yields the all-zero shared secret (a session key derived from it is fully known); ECDSA "
+               "signatures can be forged under an attacker-chosen order-2 public key, not under the victim's.",
         note="The NVD record lists CWE-345 (Secondary, the GitHub advisory) and CWE-354 (Secondary, "
              "`0b0ca135-0b70-47e7-9f44-1890c2a1c46c`); the report's failure-class taxonomy uses CWE-20 "
              "(improper input validation) for the missing-subgroup-validation class. The record's CPE "

@@ -84,8 +84,10 @@ lục, và đếm mọi dòng bắt đầu bằng `|` cho số dòng bảng (k�
   OK` → `make lab-down`, mọi lệnh thoát 0); khoan clean-rebuild trên bản clone sạch của `72cf1ed` → `DRILL_EXIT=0`,
   dòng cuối `clean-rebuild OK` (log `docs/report/verification/clean-rebuild-drill-w14-2026-12-20.txt`). Bằng chứng
   `runs/` (manifest, `cycle.json`, log phiên) chỉ nằm trên host đo và bị `.gitignore`; bản biên tập đã commit là
-  `evidence/` (**48 mục** trong `evidence/index.json`: 46 của lần trích xuất + 2 stdout thô OpenPGP.js lập chỉ mục
-  tăng dần), còn repo chứa artifact công khai (corpus, dossier, figure, báo cáo sinh lại được). Bộ bằng chứng
+  `evidence/` (**49 mục** trong `evidence/index.json`: 46 của lần trích xuất (trong đó stdout thô
+  pyca/cryptography 45.0.0 được ghi lại ở đợt 15) + 2 stdout thô OpenPGP.js của đợt 14 + 1 stdout thô
+  pyca/cryptography 46.0.5 của đợt 15; cả bốn tệp stdout thô ấy được lập chỉ mục lại tại chỗ, khoá
+  `incremental_reindex`), còn repo chứa artifact công khai (corpus, dossier, figure, báo cáo sinh lại được). Bộ bằng chứng
   KHÔNG trích xuất lại toàn bộ trong đợt này (worktree không có `runs/`), nên bốn run `make cycle` lúc 03:31 ngày
   19/12 vẫn là nguồn của hàng "Vòng lặp đề bài". Ảnh chụp 19/12/2026 (cây `d8a0cfc`: fast 648/1/5, slow 6/2/649,
   forge 48·53, DApp 195·32, backend 95·191) là lịch sử — giữ nguyên ở khối 2026-12-19 của
@@ -121,6 +123,7 @@ lục, và đếm mọi dòng bắt đầu bằng `|` cho số dòng bảng (k�
   phép quét khoá (`secret-scan-coincidence-w14-2026-12-20.txt`), tái sinh corpus sau
   khi sửa hồ sơ CVE-2024-13176 (`corpus-regeneration-w14-2026-12-20.txt`) và đo sáu
   hình dạng guard đã nới trên cây S4 `560ef81` (`guard-shapes-w14-2026-12-20.txt`).
+- `verification/` — log của **đợt mười lăm** (21/12/2026): đối chiếu solver Track E bằng công cụ ngoài thứ hai mà bản đề xuất nêu tên, bdd-predicate (`external-crosscheck-bdd-2026-12-21.txt` cùng thư mục artifact `external-crosscheck-bdd-2026-12-21/`), log lần dựng G6K thất bại và thăm dò toolchain giải thích vì sao chỉ hai solver fpylll-only chạy được (`g6k-build-2026-12-21.txt`), và bản sinh lại của `cve-reference-check-2026-12-19.txt` sau khi hồ sơ CVE-2026-26007 chuyển sang `reproduced`.
 - Kịch bản demo theo profile (6 profile, control tắt, bằng chứng, giới hạn) ở `docs/demo/demo-15-20.md`.
 
 ## Hạ tầng bàn giao

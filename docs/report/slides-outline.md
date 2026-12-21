@@ -36,7 +36,7 @@ Ma trận accept/reject, replay, before/after.
 ECDLP toy, weak curve Pohlig–Hellman, nonce reuse.
 
 ## 11. Bảy CVE historical — trạng thái thực
-2 reproduced / 4 partially_reproduced (gồm OpenPGP.js: bản dựng thật + oracle residue) / 0 literature_only / 1 blocked (OpenSSL, đã đo detection-level null trong D6); bảng provenance.
+3 reproduced / 3 partially_reproduced (go-jose, PuTTY P-521, OpenPGP.js: bản dựng thật + oracle residue) / 0 literature_only / 1 blocked (OpenSSL, đã đo detection-level null trong D6); bảng provenance.
 
 ## 12. So sánh vulnerable/fixed
 node-forge, go-jose, Bouncy Castle: trước/sau vá.

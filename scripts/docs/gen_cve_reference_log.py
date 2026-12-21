@@ -163,6 +163,15 @@ commit, vì hồ sơ CVE-2019-9155 đổi trạng thái:
         OSV chỉ đúng khi hồ sơ còn là `literature_only`. Nay nó được thay bằng câu đọc phiên bản hai bản dựng từ
         chính hồ sơ và nói rõ những gì lần đối chiếu này vẫn không kiểm; nếu hồ sơ không còn `attempt`, câu cũ
         vẫn được in, nên tệp này không thể mô tả sai một phép đo không tồn tại.
+
+Đính chính (đợt mười lăm, 21/12/2026) — tệp này được sinh lại từ chính các phản hồi thô đã commit, vì hồ sơ
+CVE-2026-26007 đổi trạng thái:
+  7. a. Hồ sơ `CVE-2026-26007` chuyển từ `partially_reproduced` sang `reproduced` sau khi đợt mười lăm dựng
+        witness off-subgroup thật — điểm bậc 2 `(0,1)` trên ba đường cong Koblitz — và đo nó trên
+        `cryptography` 45.0.0 cùng control 46.0.5 (`lab/cve/reproductions/pyca_cryptography.py`); dòng
+        `dossier: status` của khối CVE ấy vì thế đổi theo hồ sơ. Bảy `sha256 phản hồi`, bảy `sha256 chuẩn hoá`,
+        bốn băm của OSV/npm/CERT/GHSA và mọi ranh giới phiên bản đọc từ phản hồi thô không đổi; lần đối chiếu này
+        vẫn không dựng lại bản nào và không chạy lại phép đo nào.
 """
 
 NOT_CHECKED = """Những gì lần đối chiếu này **không** kiểm:

@@ -2309,3 +2309,220 @@ fast) không được trích ở đây.
   commit chỉ nhắc lại chúng). Bốn báo cáo D1, D2, D3 và D4 cũng nằm ngoài repo. Sai lệch có chủ ý của đợt sửa — sửa
   tại chỗ sáu tệp tài liệu, trong đó ba tệp của `e12cdf4`, và thêm hai điểm (g) và (h) vào
   `docs/requirements/requirements-map.md` — được ghi ở chính hai điểm ấy.
+
+### 8.24 Đợt rà soát thứ mười lăm (21/12/2026) — trên cây `wave15-2026-12-21` chưa commit
+
+Đợt mười lăm chạy sáu bản rà soát độc lập A, B, C, D, E và F trên bản sao chỉ đọc của cây làm việc (nhánh
+`wave15-2026-12-21`, gốc `188d5bb`), mỗi bản một bản sao riêng; báo cáo của chúng nằm ngoài repo, ở
+`/tmp/opencode/w15review/A-report.md`, `/tmp/opencode/w15review/B-report.md`, `/tmp/opencode/w15review/C-report.md`,
+`/tmp/opencode/w15review/D-report.md`, `/tmp/opencode/w15review/E-report.md` và `/tmp/opencode/w15review/F-report.md`.
+A đối chiếu tệp log đo và mục 10.11 của báo cáo với hai artifact, với bản clone và với truy nguồn; B rà toàn bộ diff
+của đợt, tính nhất quán giữa các tài liệu, và chạy lại bộ canh cùng phép dựng lại báo cáo trên bản sao của nó; C đo
+lại một phần lưới và tự xác minh khoá bằng hai thư viện độc lập; D rà phần đã sửa sau A, B và C; E rà phần đã sửa sau
+D; F rà phần đã sửa sau E. Mục này ghi kết quả của sáu bản ấy và những gì đợt đã làm sau đó; nó không trích kết quả
+của bộ canh, của bộ fast hay của phép dựng lại `report.md` trên chính cây mang nó.
+
+- **A: đạt.** Không lỗi CAO, bốn lỗi VỪA, bảy lỗi THẤP. A tự tính lại mọi con số của tệp log đo và của mục 10.11 (0
+  sai lệch), kiểm lại truy nguồn, xác nhận hai artifact trùng từng byte với bản chạy, sinh lại tệp log đúng từng byte
+  và xác nhận bản clone không bị sửa. Bốn lỗi VỪA: nguyên nhân G6K không khớp log dựng; cơ chế "10 khoá khác nhau"
+  viết sai; hai khẳng định trong docstring chưa được ghim; `redact()` chỉ che `0x` + từ 32 ký tự hex. Bảy lỗi THẤP:
+  NIT-1, hàng REQ-21 nói công cụ ngoài dùng N−1 chữ ký cho cả hai công cụ; `--timeout` không có trong artifact; cách
+  đếm ca `invalid_instance`; `parse_config` in traceback thay vì thoát mã 2; `AttributeError` ở `usvp.py:768`;
+  `workdir` tuyệt đối; câu chữ "Sage/pari" là suy luận chứ không phải phép đo.
+- **B: đạt có điều kiện.** Một lỗi CAO, ba lỗi VỪA, bốn lỗi THẤP; B không tìm thấy con số sai nào. B tự tính lại cả
+  hai lưới (80 hàng, 0 vi phạm công thức `agree_with_lab`, hai khối `summary` khớp từng số, 16 khối theo cấu hình của
+  tệp log khớp), băm lại 49 mục của `evidence/index.json` (0 sai lệch), xác nhận trạng thái `reproduced` được suy ra
+  chứ không gõ tay, và tự dựng lại phép thăm dò `immintrin.h` trên host. Lỗi CAO (M-1): `docs/report/report.md` cũ so
+  với `docs/report/prose/10-phu-luc.md`, nên báo cáo tự mâu thuẫn và cây đỏ ở chính bộ canh của nó
+  (`test_committed_report_is_exactly_what_the_generator_produces`, `1 failed, 50 passed` trên bản chụp B5). Ba lỗi
+  VỪA: m-1, hai artifact ghi đường dẫn tuyệt đối của máy chạy và không guard nào quét `docs/report/verification/`;
+  m-2, control trước/sau đổi cả pyca lẫn OpenSSL đi kèm (3.4.1 → 3.5.5) nên phép đo không tách riêng được bản vá; m-3,
+  `_reproduced` và `_reason` không kiểm bậc đo được cùng tính chất ngoài nhóm con của witness. Bốn lỗi THẤP: n-1, câu
+  đếm "0 chuỗi hex dài" chỉ đúng với hex có tiền tố `0x` (đo được 99 và 94 chuỗi hex không tiền tố); n-2,
+  `_run_version` ghi raw log trước khi kiểm đầu ra nên một probe không in gì có thể để lại một tệp một byte mà lần
+  trích xuất sau sẽ lập chỉ mục; n-3, `_reason` gõ cứng phiên bản; n-4, cách tách 49 mục bằng chứng khác nhau giữa ba
+  tài liệu.
+- **C: đạt.** Không lỗi. C đo lại bốn ô `bkz-enum` (21 trường, 0 sai lệch, vân tay khớp, tệp vào trùng sha256), tự xác
+  minh `d·G == Q` bằng `lab.common.ec` và bằng thư viện `ecdsa` của bên thứ ba, chạy lại một ô `tool_error` của
+  `enum_pred` (cùng thông báo `SystemError`) và xác nhận việc che khoá là thật.
+- **D: đạt có điều kiện.** Không lỗi CAO, năm lỗi VỪA, bốn lỗi THẤP. D tự dựng lại chuỗi `reason` (355 ký tự, trùng
+  từng byte `attempt.reason` và `evidence.notes`), dựng 100 ca giả lập cho năm trường witness (100 bị từ chối) cùng 16
+  ca bypass cấu trúc, chạy 13 đột biến trên `pyca_cryptography.py` (9 bắt được, 4 sống sót) và 5 đột biến trên driver
+  bdd, tính lại 80 hàng artifact, băm lại hai artifact, quét 47 tệp thay đổi tìm khoá riêng, và chạy bộ canh cùng bộ
+  nhanh trên bản sao của nó. Năm lỗi VỪA: V-1, mục 13.1 của tệp log canh đếm sai số tệp mới (9 thay vì 11, vì thư mục
+  artifact chứa ba tệp) và số tệp sửa (34 thay vì 36, thiếu chính hai tệp mang mục 13 và 8.24); V-2, hai mục ghi A có
+  sáu lỗi THẤP trong khi A có bảy, và gán sai nguồn của NIT-1; V-3, `_reproduced` cổng theo boolean còn `_reason` viết
+  theo danh sách, nên boolean đúng cùng danh sách rỗng vẫn cho `reproduced`; V-4, bậc ghi trong `reason` lấy từ
+  `witness.order` mà không đối chiếu bậc đo, và cổng chấp nhận mọi bậc nguyên từ 2 trở lên; V-5, hàng Q5 của bảng
+  nghiệm thu vẫn liệt kê "witness SECT cho pyca" cùng "build OpenPGP.js" là phần còn lại. Bốn lỗi THẤP: T-1,
+  `_run_version` vẫn ghi raw log trước khi parse nên một stdout là traceback vẫn để lại tệp được lập chỉ mục; T-2, bốn
+  đột biến của D sống sót qua cả bộ kiểm pyca; T-3, `accepted_curves` không được kiểm kiểu; T-4, các bản ghi đã đóng
+  vẫn nói "bdd-predicate chưa chạy".
+- **E: đạt có điều kiện.** Không lỗi CAO, hai lỗi VỪA, tám lỗi THẤP. E xác nhận cả chín phát hiện của D đã được xử lý
+  (V-3 và T-1 chỉ một nửa), chạy lại đủ 16 đột biến đã ghi (16/16 đỏ), tự viết 36 đột biến trên cùng tệp (10 bắt được,
+  26 sống sót, 9 ca làm đổi `_reproduced`), dựng 53 tài liệu giả lập, tính lại 80 hàng artifact, băm lại hai artifact
+  và 49 mục chỉ mục, quét 47 tệp thay đổi tìm khoá riêng, và chạy bộ canh cùng bộ nhanh trên bản sao của nó. Hai lỗi
+  VỪA: V1, cổng tác động và cổng control chỉ đọc `summary` chứ không đọc hàng theo đường cong, nên một tài liệu có
+  hàng và `summary` mâu thuẫn vẫn cho `reproduced` (năm ca đo được); V2, câu "không đột biến nào sống sót" chỉ đúng
+  với 16 đột biến đã ghi. Tám lỗi THẤP: T1, T-1 của D chỉ đóng một nửa (traceback rồi JSON, JSON không phải object và
+  hai dòng JSON vẫn ghi raw log); T2, boolean đọc bằng truthiness trong `interpret` và `_reproduced`; T3, `witness`
+  không phải dict lọt cổng rồi làm `_reason` nổ; T4, `_curve_names` nhận tuple, không khử trùng lặp và hàng đường cong
+  lạ lọt qua; T5, câu "mười bốn đột biến làm đỏ đúng một phép kiểm" không tái tạo được với cách viết theo nghĩa đen;
+  T6, sổ sách phép kiểm thiếu hai; T7, tệp log đo không tái sinh được từ một checkout khác và câu của A về việc sinh
+  lại tệp log không còn kiểm được trên cây hiện tại; T8, khi không khai bậc thì bậc đo giữa các đường cong được phép
+  khác nhau.
+- **F: đạt có điều kiện.** Không lỗi CAO, một lỗi VỪA, sáu lỗi THẤP. F rà phần đã sửa sau E trên bản sao chỉ đọc
+  (`diff -rq` với cây cho 0 dòng khác), dựng lại mười một trong ba mươi chín đột biến đã ghi với tập phép kiểm đỏ
+  trùng từng cái, tự tính lại 44 đường dẫn khác nhau và 203 lần xuất hiện của mỗi artifact, băm lại 49 mục của
+  `evidence/index.json` cùng hai artifact và hai tệp lệnh, đo lại T7, và không phá được đột biến tương đương số 35
+  trên ba corpus (11 236 + 11 236 + 250 000 cặp có thứ tự, 0 khác biệt). Lỗi VỪA: F1, cổng tính lại `summary` từ hàng
+  nhưng không tính lại ba boolean mà chính hàng suy ra từ trường con của nó, nên bốn tài liệu tự mâu thuẫn ở mức hàng
+  vẫn mang `reproduced` (hàng vulnerable ghi `accepted=True` với cả ba `verdict="reject"`; `leaks_parity=True` với
+  `odd=error` và `even=ok`; `forged=True` với `outcome` "không tìm được chữ ký giả"; hàng control ghi `accepted=False`
+  với cả ba `verdict="accept"`). Sáu lỗi THẤP: F2, phía control không được kiểm kiểu và không bị đòi không ghi nhận
+  tác động; F3, cổng raw log vẫn ghi `{}`, object bất kỳ, object chứa `NaN`, object 200 012 byte và báo cáo lỗi
+  `curve_supported_error` của chính probe, để tệp cũ sống sót qua một lần chạy hỏng và không liệt kê tệp đã ghi khi
+  control chết; F4, bậc đo `null` trên mọi hàng bị từ chối (false negative chưa ghi); F5, tài liệu thiếu đường cong,
+  đổi thứ tự `curves` và mang trường tự do đều qua cổng; F6, ba phép kiểm nói quá phạm vi thật và sổ sách T6 gán sai
+  nguồn cho ít nhất hai trong mười phép kiểm thêm sau E; F7, fixture bỏ đúng những trường con khiến lớp F1 không thể
+  bị bộ kiểm bắt.
+
+Hai ghi chú về quy trình của B. Thứ nhất, cây bị sửa liên tục trong lúc B rà soát: B ghim mọi phát hiện vào bản chụp
+B5 (12:25:01Z) và tự kiểm lại từ bốn bản sao mới; hai phát hiện ứng viên đã được tác giả sửa giữa chừng và được ghi là
+đã sửa, không tính là phát hiện. Thứ hai, tiền đề của B rằng artifact của đợt 13 không chứa đường dẫn tuyệt đối nào là
+không đúng: `run/result.json` có 43 và `e05/result.json` có 5, nhưng tất cả đều là đường dẫn trong container
+(`/work/…`, `/usr/local/bin/python`); khác biệt thật của đợt 15 là đường dẫn thuộc máy chạy, nên nội dung phát hiện
+không đổi.
+
+Hai ghi chú về quy trình của D và E. Bản chụp của D được chép lúc 12:41:39Z, nên V-1 phản ánh đúng cây ở thời điểm ấy;
+lần sửa số tệp của mục 13.1 đã được tác giả làm sau đó và được ghi ở đây là đã sửa. Bản chụp của E được chép lúc
+khoảng 13:15Z và khớp repo ở 13:38Z; E cũng xác nhận không tệp nào của repo bị sửa trong phiên của nó. Cả D lẫn E đều
+không rà được phần sửa sau bản chụp của chính mình — gồm cả lần sửa các phát hiện V1, V2 và T1–T8 của E.
+
+Ghi chú về quy trình của F. Bản sao của F được chép từ cây sau khi các phát hiện của E đã được xử lý, và `git status`
+cùng `diff -rq` cho thấy không tệp nào của repo bị sửa trong phiên của nó. F không chạy lại hai lưới bdd-predicate, bộ
+canh, bộ nhanh, phép trích xuất bằng chứng hay phép dựng lại `report.md`; F chạy
+`scripts/docs/gen_bdd_crosscheck_log.py` bằng python trên host chứ không trong container, và chỉ ghi ra thư mục
+scratch của chính nó.
+
+- **Những gì đợt đã làm sau sáu bản rà soát.**
+  - M-1: sinh lại `report.md` và `portfolio.md` sau khi mọi sửa đổi văn xuôi đã xong.
+  - Lỗi VỪA thứ nhất của A: thêm `docs/report/verification/g6k-build-2026-12-21.txt` (nguyên văn log dựng G6K dừng ở
+    `aclocal-1.16: command not found`, trước khi biên dịch, cùng phép thăm dò toolchain), và dẫn tệp ấy ở tệp log đo,
+    mục 10.11 và `docs/report/README.md`.
+  - Lỗi VỪA thứ hai của A: viết lại cơ chế 10 khoá khác nhau theo `randrange(1, n)` rút
+    `getrandbits((n-1).bit_length())`.
+  - Lỗi VỪA thứ ba của A: thêm hai phép kiểm hành vi vào `lab/tests/test_external_crosscheck_bdd.py` và thử ba đột
+    biến trên bản sao.
+  - Lỗi VỪA thứ tư của A và n-1 của B: ghi phạm vi của `redact()` thành giới hạn đã biết, và sửa câu đếm để nói rõ
+    loại nào bằng 0; tệp log đo và mục 10.11 giờ đếm thêm chuỗi hex không tiền tố (99 và 94, trong đó 98 và 93 chuỗi
+    dài đúng 64 ký tự là vân tay `sha256`).
+  - NIT-1 của A: sửa khối "Thiếu" của hàng REQ-21 trong `docs/requirements/requirements-map.md` để nói rõ công cụ thứ
+    nhất dùng N−1 chữ ký còn bdd-predicate dùng đủ m chữ ký trong lattice m+1 chiều.
+  - m-1 của B: đo đủ số đường dẫn tuyệt đối của hai artifact (mỗi tệp 44 đường dẫn khác nhau, 203 lần xuất hiện, chia
+    theo loại) và ghi ở tệp log đo cùng mục 10.11, kèm lý do không che.
+  - m-2 của B: ghi rõ ở mục 6.2.3 của báo cáo và trong docstring của `lab/cve/reproductions/pyca_cryptography.py` rằng
+    control đổi hai biến cùng lúc và phép đo không tách riêng được bản vá.
+  - m-3 của B: thêm `_witness_is_off_subgroup` và `_witness_clause` vào `lab/cve/reproductions/pyca_cryptography.py`,
+    bốn phép kiểm mới vào `lab/tests/test_cve_repro_logic.py`, và bốn phép thử đột biến; chuỗi `reason` của hồ sơ đã
+    commit vẫn trùng từng byte với chuỗi sinh lại từ hai tệp stdout thô.
+  - n-2 của B và T-1 của D: `_run_version` giờ parse stdout trước, và chỉ một bản ghi parse được mới được ghi thành
+    raw log; một probe không in gì, hoặc in traceback, không để lại tệp nào.
+  - n-3 của B: `_reason` đọc phiên bản từ chính hai tài liệu, hằng của mô-đun chỉ là dự phòng.
+  - n-4 của B: `docs/report/README.md` và `docs/report/security-architecture.md` giờ tách 49 mục cùng cách với khoá
+    `incremental_reindex` của `evidence/index.json`.
+  - Sáu lỗi THẤP còn lại của A: ghi vào tệp log đo và mục 10.11 của báo cáo; câu "Sage/pari" được đổi thành dẫn đúng
+    đuôi stderr đã che.
+  - V-1 của D: sửa mục 13.1 của tệp log canh thành mười một tệp mới và ba mươi sáu tệp sửa, và liệt kê đủ ba tệp của
+    thư mục artifact.
+  - V-2 của D: sửa số lỗi THẤP của A thành bảy trong cả mục 13.2 lẫn mục này, và chuyển việc sửa hàng REQ-21 từ "đợt
+    tự sửa" sang NIT-1 của A.
+  - V-3 của D: thêm `_impacts_are_on_accepted_curves` và `_curve_names`; `_reproduced` giờ đòi cả hai danh sách tác
+    động không rỗng và chỉ gồm những đường cong đã nhận witness.
+  - V-4 của D: cổng witness giờ đòi bậc khai trùng bậc đo trên mọi đường cong đã nhận, và từ chối bậc kiểu float hoặc
+    bool; docstring của hàm nói rõ cổng không tự kiểm lại phép đo `k·P == O`.
+  - V-5 của D: sửa hàng Q5 trong `docs/report/prose/08-danh-gia-thong-ke.md` và thêm một ghi chú ngày 21/12/2026 vào
+    `docs/experiments/acceptance.md`.
+  - T-2 của D: thêm sáu phép kiểm mới vào `lab/tests/test_cve_repro_logic.py`; cả bốn đột biến sống sót của D giờ đỏ
+    (xem mục 13.3 của tệp log canh).
+  - T-3 của D: `_curve_names` từ chối dict, chuỗi, số và danh sách không phải chuỗi.
+  - V1 của E: thêm `_document_matches_the_probe`, tính lại từ hàng mọi trường mà probe suy ra và đòi trùng với tài
+    liệu, cho cả hai phía; hàng phải thuộc ba đường cong mà probe duyệt và mọi phép đo phải là boolean hoặc số nguyên
+    JSON; năm ca E nêu giờ đều trả `False`. F chỉ ra rằng hai câu sau cùng rộng hơn những gì cổng ấy kiểm ở thời điểm
+    đó (F1 và F2); sau phần sửa của F thì câu ấy mới đúng.
+  - V2 của E: thu hẹp câu "không đột biến nào sống sót" về đúng phạm vi của nó, và xử lý chín ca đột biến E nêu (gate
+    tác động giao một phần, bỏ điều kiện `forged`, so bậc chỉ với đường cong đầu hoặc cuối, `is False` thành `not`,
+    bậc đo 1, `accepted_curves` dạng set, `witness` không phải dict, `params_selfcheck_ok` không phải boolean).
+  - T1 của E: `_run_version` chỉ ghi raw log khi stdout là đúng một dòng JSON object không mang khoá `error`.
+  - T2 của E: `interpret`, `_reproduced` và `_control_refuses` đòi đúng boolean JSON.
+  - T3 của E: cổng suy ra từ hàng đòi `witness` là dict có khoá `order`, và `_reason` không nổ với bất kỳ hình dạng
+    nào.
+  - T4 của E: `_curve_names` chỉ nhận list JSON gồm chuỗi không lặp; hàng phải thuộc `_PROBE_CURVES`, được ghim với
+    khoá `KOBLITZ` của chính asset.
+  - T5 của E: đo lại toàn bộ đột biến và ghi đúng số phép kiểm đỏ của từng cái ở mục 13.3.
+  - T6 của E: sửa sổ sách phép kiểm (50 phép kiểm so với 28 ở gốc; hai phép kiểm trước đó chưa được gán nguồn; mười
+    phép kiểm được thêm sau E). F chỉ ra rằng hai trong mười phép kiểm ấy
+    (`test_pyca_claimed_order_must_match_every_measured_order_not_just_one` và
+    `test_pyca_row_measurements_must_be_strict`) ghim các ca của V2 chứ không phải V1 hay T1–T4; sổ sách đã được sửa
+    lại theo đúng nguồn của cả mười phép kiểm, và sau phần sửa của F tệp có 58 phép kiểm.
+  - T7 của E: đo lại việc tái sinh tệp log (trùng từng byte từ đúng đường dẫn của cây, khác tám dòng từ một bản sao)
+    và ghi thành giới hạn đã biết của generator; sửa câu của A về việc sinh lại tệp log cho đúng phạm vi.
+  - T8 của E: ghim hành vi của chính probe (bậc đo khác nhau thì `order` là `null` và lời chú không nêu bậc) thành
+    phép kiểm.
+  - F1 của F: thêm `_row_matches_the_probe` vào `lab/cve/reproductions/pyca_cryptography.py`; hàng phải có đủ ba đường
+    nạp với `verdict` thuộc `accept`/`reject`/`not_built` và `error` đúng kiểu, `acceptance.accepted` phải suy ra lại
+    từ ba verdict ấy, `leaks_parity` từ hai phép đo ECDH (kể cả dạng bị chặn với hai scalar `null`), `forged` từ
+    `outcome` của phép giả mạo cùng dấu `u2_even`; cổng hàng còn đòi hai phép thăm dò tác động chặn cùng nhau và một
+    hàng bị từ chối không ghi nhận tác động nào. Bốn ca F1 nêu giờ trả `False`.
+  - F2 của F: `_control_refuses` đòi `any_accepted`, `any_parity_leak` và `any_forgery` là `False`, ba danh sách tác
+    động rỗng và `rejected_curves` đúng ba đường cong theo thứ tự của asset; hàng của control đi qua cùng cổng hàng.
+  - F3 của F: `_run_version` xoá tệp cũ của phiên bản ấy trước khi chạy, từ chối hằng số JSON (`NaN`, `Infinity`) bằng
+    `parse_constant`, và chỉ ghi khi tài liệu qua cổng; `attempt()` trả `raw_logs` trên mọi đường về không ngoại lệ.
+  - F4 của F: hàng mang bậc đo `null` là tài liệu probe hợp lệ, nhưng `_witness_is_off_subgroup` vẫn đòi bậc đo nguyên
+    trên mọi đường cong đã nhận, nên tài liệu ấy không bao giờ mang `reproduced`.
+  - F5 của F: `_document_matches_the_probe` ghim tập khoá cấp cao và tập khoá `witness`, điểm witness `(0,1)`,
+    `version` và `openssl` là chuỗi khác rỗng, `sect_class_exists` và `api` là boolean, `curve_supported` là `True` và
+    `tuple(curves)` đúng ba đường cong theo thứ tự asset; `_reproduced` ghim thêm hai bản dựng.
+  - F6 của F: sửa ba phép kiểm nói quá phạm vi thật và sửa sổ sách T6.
+  - F7 của F: fixture dựng hàng đúng như probe viết; sáu phép kiểm mới được thêm (một cho lớp F1, một cho phía
+    control, một cho bậc đo `null`, một cho hình dạng tài liệu, một cho `raw_logs` khi control chết, và một ghim hai
+    raw log đã commit với hồ sơ D7).
+  - Sau phần sửa của F, bản đo đột biến trên cây sau F chỉ ra ba chỗ hở của chính bộ kiểm: gate tác động không còn
+    đổi kết luận trên bất kỳ tài liệu nào còn qua được cổng hàng (hai đột biến bỏ nó sống sót vì tương đương — xem mục
+    13.3); cổng hình dạng chưa ghim một tài liệu thiếu hay đổi thứ tự đường cong mang `summary` nhất quán với chính
+    các hàng ấy; và khối `acceptance` chưa bị ghim tập khoá, nên một khối mang khoá lạ vẫn qua cổng hàng (đột biến bỏ
+    phép đòi tập khoá ấy sống sót, và nó không tương đương: cổng hàng trả `True` cho khối ấy). Đợt thêm hai mối liên
+    hệ giữa các khối của hàng (hai phép thăm dò tác động chặn cùng nhau, và một hàng bị từ chối không ghi nhận tác
+    động nào), thêm hai phép kiểm cho hàng bị từ chối ghi nhận tác động và cho tập khoá của khối `acceptance`, bổ sung
+    phép kiểm hình dạng bằng các tài liệu có `summary` nhất quán, thêm một đột biến cho tập khoá của từng đường nạp,
+    rồi đo lại toàn bộ các đột biến trên cây cuối (xem mục 13.3 của tệp log canh).
+  - Ngoài sáu bản rà soát, đợt tự sửa một chỗ: mục 10.10 của báo cáo còn nói bdd-predicate chưa được thử (nay trỏ sang
+    mục 10.11).
+
+- **Những gì đợt không làm.** Không sửa `scripts/tests/external_crosscheck_bdd.py` và
+  `scripts/tests/bdd_predicate_runner.py` sau khi hai lưới đã chạy, vì hai artifact ghi `script_sha256` và
+  `runner_sha256` của chính bản mã đã sinh ra chúng; các giới hạn đã biết của driver được ghi lại thay vì vá. Hai
+  artifact không được che đường dẫn, vì che sau lần chạy sẽ biến tệp đã commit thành một bản khác với bản đo. Không
+  chạy lại bộ nào của compose, forge hay on-chain, không chạy lại hai lưới bdd-predicate, không trích xuất lại bằng
+  chứng. REQ-21 vẫn là `partial` và `lab/track_e/crosscheck.py` vẫn trả `external_status="unavailable"`. Cổng witness
+  không tự kiểm lại phép đo `k·P == O`: một tài liệu tự nhất quán với bậc đo 3 hay 2^64 vẫn qua cổng, và một tài liệu
+  khai `order: null` với các bậc đo khác nhau vẫn qua cổng đúng như probe viết nó. Các bản ghi đã đóng nói
+  "bdd-predicate chưa chạy" không được sửa. Sáu đột biến của E chỉ đổi câu chữ của `_reason` và mười một đột biến
+  không đổi gì trên 53 tài liệu của E không được ghim riêng. Đột biến đọc ba boolean của `summary` bằng truthiness
+  sống sót vì tương đương với mã hiện tại; nó được đo và giải thích ở mục 13.3 của tệp log canh. Hai đột biến bỏ gate
+  tác động (một bỏ hẳn, một bỏ điều kiện `forged`) cũng sống sót vì tương đương với mã hiện tại: cổng hàng giờ đòi một
+  hàng bị từ chối không ghi nhận tác động nào, nên gate tác động chỉ còn là lớp phòng thủ thứ hai và vẫn được giữ.
+
+- **Những gì không kiểm được.** Việc hai lưới bdd-predicate đã chạy đúng như mô tả: lần chạy nằm ngoài repo, artifact
+  tự nhất quán, `script_sha256` và `runner_sha256` khớp với hai tệp đã commit, và bản clone ở `9ff858b6…` sạch — nhưng
+  không ai chạy lại được. Các con số của `make cycle` và của sweep E08 lấy từ bản chép trong `evidence/`, vì `runs/`
+  bị `.gitignore` và vắng mặt. Phép đo ngược của G6K (có autotools thì dựng được hay không) không được thử. Danh tính
+  máy đo ngoài trường `host` của artifact không kiểm được. Mọi thứ sau bản chụp B5 của B không nằm trong phạm vi rà
+  soát của B, mọi thứ sau bản chụp 12:41:39Z của D không nằm trong phạm vi của D, và mọi thứ sau bản chụp 13:15Z của E
+  không nằm trong phạm vi của E. D không đọc lại mã nguồn của bản clone, không kiểm được bản chạy đầu tiên (rò khoá)
+  đã bị xoá, và không xuất DOCX/PDF; E không chạy lại hai lưới, không có định nghĩa gốc của 16 đột biến đã ghi (E viết
+  lại từ câu chữ của mục 13.3), và chỉ thử hành vi traceback + JSON bằng runner giả chứ không bằng một lần `uv run`
+  thật. F không chạy lại hai lưới, không đo lại 80 hàng artifact hay công thức `agree_with_lab`, không chạy bộ canh và
+  bộ nhanh, không dựng lại `report.md`, không kiểm được liệu hai raw log đã commit có bị sửa tay hay không, chỉ đo
+  hành vi của `_run_version` bằng runner giả, và không đo nhánh "sinh lại tệp log trùng từng byte khi chạy từ đường
+  dẫn của cây" của T7.

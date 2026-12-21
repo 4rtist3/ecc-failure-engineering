@@ -34,7 +34,8 @@ uv run python -m lab.cli run --track A --curve toy24 --solver rho --seed 7 --bud
 ```bash
 uv run python -m lab.cve.run_h --live --out data/public-corpus
 ```
-Kết quả: 7 CVE = 2 reproduced (Bouncy Castle, node-forge), 4 partially_reproduced (go-jose, PuTTY P-521, pyca,
+Kết quả: 7 CVE = 3 reproduced (Bouncy Castle, node-forge, pyca — witness bậc 2 trên SECT đo trên 45.0.0 và bị
+46.0.5 từ chối), 3 partially_reproduced (go-jose, PuTTY P-521,
 OpenPGP.js — bản dựng thật 4.2.0/4.3.0 + oracle residue, chưa khôi phục trọn khóa), 0 literature_only,
 1 blocked (OpenSSL CVE-2024-13176 — đã đo detection-level
 OpenSSL 3.0.15/3.0.16 trong D6, kết quả null, host aarch64 không đủ chuẩn ~300 ns, chưa trích khóa).

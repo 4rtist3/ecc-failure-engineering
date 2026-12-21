@@ -60,16 +60,20 @@ def _measured(cve: str, d: dict, att: dict) -> tuple[str, str, str]:
         return vuln, "n/a", note
 
     if cve == "CVE-2026-26007":
-        cd = att.get("class_demo") or o.get("class_demo") or {}
-        rp = att.get("real_probe") or {}
-        receivers = cd.get("receivers") or []
-        vuln = (f"{receivers[0] if receivers else 'receiver không kiểm tra'}: nhận điểm bậc "
-                f"{cd.get('small_order', '?')} (class-level)" if cd.get("unchecked_accepts") else "n/a")
-        fx = (f"{fixed} / receiver có subgroup-check: từ chối điểm bậc nhỏ"
-              if cd.get("checked_rejects") else "n/a")
-        note = (f"`{tier}` trên receiver Track D, không có bản dựng thật của thành phần; real_probe: "
-                f"sect_class_exists={rp.get('sect_class_exists')}, "
-                f"real_layer_vulnerable={att.get('real_layer_vulnerable')}")
+        # The real build carries a genuine off-subgroup witness, so the row is read from `summary` of the
+        # two real runs — the Track-D class demo stays in the dossier but no longer carries the row.
+        s, fs = o.get("summary") or {}, cf.get("summary") or {}
+        acc = ",".join(s.get("accepted_curves") or []) or "?"
+        leak = ",".join(s.get("parity_oracle_curves") or []) or "?"
+        forged = ",".join(s.get("forged_curves") or []) or "?"
+        vuln = (f"{built}: nhận điểm bậc 2 ngoài nhóm con trên {acc}; ECDH lộ chẵn/lẻ khoá riêng ({leak}); "
+                f"giả mạo ECDSA ({forged})" if s.get("any_accepted") else "n/a")
+        refusal = None
+        for curve in (cf.get("curves") or {}).values():
+            refusal = ((curve.get("acceptance") or {}).get("from_encoded_point") or {}).get("error") or refusal
+        fx = (f"{fixed}: từ chối điểm bậc 2 trên mọi đường cong (`{refusal or '?'}`)"
+              if fs.get("any_accepted") is False else "n/a")
+        note = (f"`{tier}`: đo trên binary thật, đủ cả hai tác động đã nêu (rò rỉ bit khoá và giả mạo ECDSA)")
         return vuln, fx, note
 
     if cve == "CVE-2026-33895":

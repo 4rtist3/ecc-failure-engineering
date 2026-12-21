@@ -20,7 +20,7 @@ def test_comparison_seven_rows():
 
 def test_comparison_before_after_for_real_builds():
     by = {r["cve"]: r for r in comparison(D7)}
-    for cve in ("CVE-2015-7940", "CVE-2016-9121", "CVE-2026-33895", "CVE-2019-9155"):
+    for cve in ("CVE-2015-7940", "CVE-2016-9121", "CVE-2026-33895", "CVE-2019-9155", "CVE-2026-26007"):
         r = by[cve]
         assert r["vulnerable"] and r["fixed"]
         assert r["vulnerable"] != r["fixed"]

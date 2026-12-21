@@ -5920,3 +5920,410 @@ contracts/script/Seed.s.sol:20:        LabToken b = LabToken(vm.parseJsonAddress
    mục 11 nêu và mục 7.5 áp dụng cho cả đuôi bị cắt (mục 5.4 và 6.5 chỉ che tên đầy đủ), còn chính mục 11 thì không
    che tên nào, kể cả 14 đuôi tên bị cắt còn nguyên trong một khối của mục 11.1. Không tên nào khác bị che, và không
    dòng nào của khối thô bị bỏ đi: mọi dòng rộng hơn 118 cột chỉ được xuống dòng với dấu `⏎`.
+
+### 13. Đợt rà soát thứ mười lăm — đối chiếu bdd-predicate, bằng chứng G6K, và sáu lần rà soát độc lập
+
+Mục này ghi bốn việc của đợt mười lăm. Mục 13.1 kể những gì đợt thêm vào cây và những gì đợt cố ý không sửa. Mục 13.2
+ghi sáu lần rà soát độc lập cùng cách xử lý từng phát hiện. Mục 13.3 ghi các phép thử đột biến trên bản sao của cây.
+Mục 13.4 đối chiếu với các mục trước và nói rõ những con số nào không được ghi ở đây.
+
+Đợt mười lăm không chạy lại bộ nào của compose, forge hay on-chain, không chạy lại hai lưới bdd-predicate (artifact
+của chúng đã là bản đo, và chạy lại sẽ phá truy nguồn `script_sha256`), không trích xuất lại bằng chứng và không đo
+lại bất kỳ lần chạy nào của các đợt trước. Bản clone của công cụ ngoài nằm ngoài repo và không bị sửa tệp nào.
+
+#### 13.1 Những gì đợt mười lăm thêm vào cây
+
+Đợt thêm mười một tệp mới và sửa ba mươi sáu tệp có sẵn. Mười một tệp mới là:
+
+- `scripts/tests/external_crosscheck_bdd.py` — driver của lần đối chiếu bdd-predicate;
+- `scripts/tests/bdd_predicate_runner.py` — runner đặt mô-đun `g6k` giả vào `sys.modules` để nạp được `ecdsa_cli.py`
+  mà không sửa tệp nào của bản clone;
+- `scripts/docs/gen_bdd_crosscheck_log.py` — script sinh tệp log và chép hai artifact;
+- `lab/tests/test_external_crosscheck_bdd.py` — bộ kiểm hành vi của driver;
+- `docs/report/verification/external-crosscheck-bdd-2026-12-21.txt` — tệp log đo, sinh bằng script trên;
+- `docs/report/verification/external-crosscheck-bdd-2026-12-21/README.md` — bản giải thích của thư mục artifact;
+- `docs/report/verification/external-crosscheck-bdd-2026-12-21/bkz-enum/result.json` và
+  `docs/report/verification/external-crosscheck-bdd-2026-12-21/enum_pred/result.json` — hai artifact đã che khoá;
+- `docs/report/verification/g6k-build-2026-12-21.txt` — nguyên văn log lần dựng G6K thất bại và thăm dò toolchain;
+- `lab/cve/reproductions/assets/pyca_sect_witness.py` và
+  `evidence/cve/CVE-2026-26007/pyca-cryptography-46.0.5.stdout.json` — phần CVE của đợt.
+
+Chín tệp đầu thuộc việc đối chiếu solver Track E bằng công cụ ngoài thứ hai, hai tệp cuối thuộc việc nhân chứng SECT
+ngoài nhóm con của CVE-2026-26007. Phần CVE đã được rà soát riêng và không nằm trong phạm vi của mục này.
+
+Điều đợt cố ý KHÔNG làm: không sửa `scripts/tests/external_crosscheck_bdd.py` và
+`scripts/tests/bdd_predicate_runner.py` sau khi hai lưới đã chạy. Hai artifact ghi `script_sha256` và `runner_sha256`
+của chính bản mã đã sinh ra chúng, nên mọi sửa đổi — kể cả sửa một lỗi đã biết — đòi chạy lại cả hai lưới. Các giới
+hạn đã biết của driver vì thế được ghi trong tệp log đo và trong mục 10.11 của báo cáo thay vì được vá sau lần chạy.
+Cùng lý do ấy, hai artifact đã commit giữ nguyên đường dẫn tuyệt đối của máy chạy (mỗi tệp 44 đường dẫn khác nhau, 203
+lần xuất hiện) thay vì được che lại: che sau lần chạy sẽ biến tệp đã commit thành một bản khác với bản đo.
+
+
+
+#### 13.2 Sáu lần rà soát độc lập và cách xử lý
+
+Sáu bản rà soát độc lập chạy trên bản sao chỉ đọc của cây; báo cáo của chúng nằm ngoài repo, ở
+`/tmp/opencode/w15review/A-report.md`, `/tmp/opencode/w15review/B-report.md`, `/tmp/opencode/w15review/C-report.md`,
+`/tmp/opencode/w15review/D-report.md`, `/tmp/opencode/w15review/E-report.md` và `/tmp/opencode/w15review/F-report.md`.
+D chạy sau khi các phát hiện của A, B và C đã được xử lý, nên nó rà chính phần sửa ấy; E chạy sau khi các phát hiện
+của D đã được xử lý; F chạy sau khi các phát hiện của E đã được xử lý, nên nó rà chính phần sửa của E.
+
+- **A — đạt.** Không lỗi CAO, bốn lỗi VỪA và bảy lỗi THẤP. A tự tính lại mọi con số của tệp log đo và của mục 10.11 (0
+  sai lệch), kiểm lại truy nguồn, xác nhận hai artifact trùng từng byte với bản chạy, sinh lại tệp log đúng từng byte
+  và xác nhận bản clone không bị sửa. Bốn lỗi VỪA đều đã được xử lý: nguyên nhân G6K không khớp log dựng (thêm
+  `g6k-build-2026-12-21.txt`), cơ chế "10 khoá khác nhau" viết sai (viết lại theo `randrange`/`getrandbits`), hai
+  khẳng định trong docstring chưa được ghim (thêm hai phép kiểm hành vi và ba phép thử đột biến), và `redact()` chỉ
+  che `0x` + từ 32 ký tự hex (ghi thành giới hạn đã biết). Bảy lỗi THẤP: hàng REQ-21 nói công cụ ngoài dùng N−1 chữ ký
+  cho cả hai công cụ (sửa trong `docs/requirements/requirements-map.md`: công cụ thứ nhất dùng N−1 chữ ký, còn
+  bdd-predicate dùng đủ m chữ ký trong lattice m+1 chiều), `--timeout` không có trong artifact, cách đếm ca
+  `invalid_instance`, `parse_config` in traceback, `AttributeError` ở `usvp.py:768`, `workdir` tuyệt đối và câu chữ
+  "Sage/pari" là suy luận; sáu lỗi sau được ghi vào tệp log đo và mục 10.11, và câu cuối được đổi thành dẫn đúng đuôi
+  stderr đã che.
+- **B — đạt có điều kiện.** Một lỗi CAO, ba lỗi VỪA, bốn lỗi THẤP; B không tìm thấy con số sai nào. B tự tính lại cả
+  hai lưới (80 hàng, 0 vi phạm công thức `agree_with_lab`, hai khối `summary` khớp từng số, 16 khối theo cấu hình của
+  tệp log khớp), băm lại 49 mục của `evidence/index.json` (0 sai lệch) và tự dựng lại phép thăm dò `immintrin.h`. Lỗi
+  CAO là `docs/report/report.md` cũ so với `docs/report/prose/10-phu-luc.md` — cây đỏ ở chính bộ canh của nó
+  (`test_committed_report_is_exactly_what_the_generator_produces`, `1 failed, 50 passed` trên bản chụp B5) — và được
+  sửa bằng cách sinh lại `report.md` sau khi mọi sửa đổi văn xuôi đã xong. Ba lỗi VỪA: đường dẫn tuyệt đối trong hai
+  artifact (ghi lại, không che — xem mục 13.1); control trước/sau đổi cả pyca lẫn OpenSSL đi kèm (3.4.1 → 3.5.5) nên
+  phép đo không tách riêng được bản vá (ghi ở mục 6.2.3 của báo cáo và trong docstring của
+  `lab/cve/reproductions/pyca_cryptography.py`); và `_reproduced`/`_reason` không kiểm bậc đo được của witness (thêm
+  `_witness_is_off_subgroup` cùng `_witness_clause`, bốn phép kiểm mới và bốn phép thử đột biến). Bốn lỗi THẤP: câu
+  đếm "0 chuỗi hex dài" chỉ đúng với hex có tiền tố `0x` (sửa, và đếm thêm 99 cùng 94 chuỗi hex không tiền tố),
+  `_run_version` ghi raw log trước khi kiểm đầu ra (sửa thứ tự), `_reason` gõ cứng phiên bản (đọc từ chính hai tài
+  liệu), và cách tách 49 mục bằng chứng khác nhau giữa `docs/report/README.md`, `docs/report/security-architecture.md`
+  và chương 8 (viết lại cho khớp khoá `incremental_reindex`).
+- **C — đạt.** Không lỗi. C đo lại bốn ô `bkz-enum` (21 trường, 0 sai lệch, vân tay khớp, tệp vào trùng sha256), tự
+  xác minh `d·G == Q` bằng `lab.common.ec` và bằng thư viện `ecdsa` của bên thứ ba, chạy lại một ô `tool_error` của
+  `enum_pred` (cùng thông báo `SystemError`) và xác nhận việc che khoá là thật.
+- **D — đạt có điều kiện.** Không lỗi CAO, năm lỗi VỪA và bốn lỗi THẤP. D rà phần đã sửa sau A, B và C: tự dựng lại
+  chuỗi `reason` (355 ký tự, trùng từng byte `attempt.reason` và `evidence.notes`), dựng 100 ca giả lập cho năm trường
+  witness (100 bị từ chối) cùng 16 ca bypass cấu trúc, chạy 13 đột biến trên `pyca_cryptography.py` (9 bắt được, 4
+  sống sót) và 5 đột biến trên driver bdd, tính lại 80 hàng artifact, băm lại hai artifact, quét 47 tệp thay đổi tìm
+  khoá riêng và chạy bộ canh cùng bộ nhanh trên bản sao của nó. Năm lỗi VỪA: mục 13.1 đếm sai số tệp mới và tệp sửa
+  (sửa — xem mục 13.1); hai mục ghi A có sáu lỗi THẤP trong khi A có bảy (sửa, và gán đúng nguồn của NIT-1);
+  `_reproduced` cổng theo boolean còn `_reason` viết theo danh sách, nên trạng thái và lời chú có thể mâu thuẫn (thêm
+  `_impacts_are_on_accepted_curves` và `_curve_names`); bậc ghi trong `reason` lấy từ `witness.order` mà không đối
+  chiếu bậc đo (cổng giờ đòi bậc khai trùng bậc đo trên mọi đường cong đã nhận, và từ chối bậc kiểu float hoặc bool);
+  và hàng Q5 của bảng nghiệm thu vẫn liệt kê "witness SECT cho pyca" cùng "build OpenPGP.js" là phần còn lại (sửa hàng
+  Q5 trong `docs/report/prose/08-danh-gia-thong-ke.md` và thêm một ghi chú ngày 21/12/2026 vào
+  `docs/experiments/acceptance.md`). Bốn lỗi THẤP: `_run_version` vẫn ghi raw log trước khi parse, nên một stdout là
+  traceback vẫn để lại tệp được lập chỉ mục (sửa: chỉ bản ghi parse được mới được ghi); bốn đột biến của D sống sót
+  qua cả bộ kiểm pyca (thêm sáu phép kiểm mới, và cả bốn đột biến ấy giờ đỏ — xem mục 13.3); `accepted_curves` không
+  được kiểm kiểu (sửa trong `_curve_names`); và các bản ghi đã đóng vẫn nói "bdd-predicate chưa chạy" (không sửa, xem
+  mục 13.4).
+- **E — đạt có điều kiện.** Không lỗi CAO, hai lỗi VỪA và tám lỗi THẤP. E rà phần đã sửa sau D: xác nhận cả chín phát
+  hiện của D đã được xử lý (V-3 và T-1 chỉ được xử lý một nửa), chạy lại đủ 16 đột biến đã ghi (16/16 đỏ), tự viết 36
+  đột biến trên cùng tệp (10 bắt được, 26 sống sót, 9 ca làm đổi `_reproduced`), dựng 53 tài liệu giả lập, tính lại 80
+  hàng artifact, băm lại hai artifact và 49 mục chỉ mục, quét 47 tệp thay đổi tìm khoá riêng, và chạy bộ canh cùng bộ
+  nhanh trên bản sao của nó.
+  - **V1 (VỪA) — cổng chỉ đọc `summary`, không đọc hàng theo đường cong.** Đã sửa: thêm `_document_matches_the_probe`,
+    tính lại từ hàng mọi trường mà probe suy ra (`accepted_curves`, `rejected_curves`, `parity_oracle_curves`,
+    `forged_curves`, bốn boolean `any_*` / `params_selfcheck_ok`, `small_order_point_accepted` và `witness.order`) và
+    đòi trùng với tài liệu, cho cả hai phía; hàng phải thuộc ba đường cong mà probe duyệt (`_PROBE_CURVES`) và mọi
+    phép đo phải là boolean hoặc số nguyên JSON. Năm ca E nêu giờ đều trả `False`. F sau đó chỉ ra rằng hai câu sau
+    cùng rộng hơn những gì cổng ấy thật sự kiểm ở thời điểm đó: cổng không tính lại ba boolean mà chính hàng suy ra từ
+    trường con của nó, và không kiểm kiểu phía control (F1, F2); sau phần sửa của F thì câu ấy mới đúng.
+  - **V2 (VỪA) — "không đột biến nào sống sót" chỉ đúng với 16 đột biến đã ghi.** Đã sửa: câu ấy trong mục 13.3 được
+    thu hẹp lại thành đúng phạm vi nó nói, và chín ca đột biến mà E nêu được dựng lại rồi đo ở mục 13.3. Tám ca làm
+    đổi `_reproduced` trên corpus của E giờ đều đỏ: gate tác động chỉ giao một phần (E1) và bỏ điều kiện `forged`
+    (E24) bị một phép kiểm mới chặn — một tài liệu mà probe vẫn có thể viết, trong đó rò rỉ hoặc giả chữ ký được ghi
+    trên một đường cong đã từ chối witness; bậc khai chỉ so với đường cong đầu hoặc cuối (E23, E5) có phép kiểm riêng
+    cho từng đường cong; `is False` đổi thành `not` (E18) và bậc đo 1 (E28) có phép kiểm riêng; `accepted_curves` dạng
+    set (E29) bị từ chối vì `_curve_names` chỉ nhận list JSON không lặp tên; `witness` không phải dict (E35) bị cổng
+    suy ra từ hàng chặn và `_reason` không còn nổ. Ca thứ chín (E36, thêm `is True` vào `params_selfcheck_ok`) không
+    còn là đột biến vì mã đã có phép so ấy; chiều ngược lại của nó là đột biến tương đương, được đo và giải thích ở
+    mục 13.3. Sáu đột biến của E chỉ đổi câu chữ của `_reason` và mười một đột biến không đổi gì trên 53 tài liệu của
+    E: chúng không được ghim riêng, và mục 13.3 nói rõ điều đó.
+  - **T1 (THẤP) — T-1 của D chỉ đóng một nửa.** Đã sửa: `_run_version` giờ chỉ ghi raw log khi stdout là đúng một dòng
+    JSON object không mang khoá `error`; traceback rồi JSON, hai dòng JSON, list hay số thuần, và `{"error": …}` đều
+    không để lại tệp (tám hình dạng stdout trong một phép kiểm mới).
+  - **T2 (THẤP) — boolean đọc bằng truthiness.** Đã sửa: `interpret`, `_reproduced` và `_control_refuses` đòi đúng
+    boolean JSON; `"false"`, `1` và `0` không còn được đọc là phép đo.
+  - **T3 (THẤP) — `witness` không phải dict lọt cổng rồi làm `_reason` nổ.** Đã sửa: cổng suy ra từ hàng đòi `witness`
+    là dict có khoá `order`, và `_reason` không nổ với bất kỳ hình dạng nào.
+  - **T4 (THẤP) — `_curve_names` nhận tuple, không khử trùng lặp, và hàng đường cong lạ lọt qua.** Đã sửa: chỉ nhận
+    list JSON gồm chuỗi không lặp; hàng phải thuộc `_PROBE_CURVES`, và có một phép kiểm ghim bộ ba ấy với khoá
+    `KOBLITZ` trong chính asset.
+  - **T5 (THẤP) — câu "mười bốn đột biến làm đỏ đúng một phép kiểm".** Đã sửa bằng cách đo lại toàn bộ; mục 13.3 ghi
+    đúng số phép kiểm đỏ của từng đột biến.
+  - **T6 (THẤP) — sổ sách phép kiểm thiếu hai.** Đã sửa: `lab/tests/test_cve_repro_logic.py` có 50 phép kiểm so với 28
+    ở gốc `188d5bb`; bản ghi trước đó chỉ gán mười phép kiểm mới cho m-3 của B và T-2 của D trong khi tệp có mười hai,
+    nên hai phép kiểm còn lại (`test_pyca_pins_the_vulnerable_and_fixed_builds` và
+    `test_pyca_writes_no_raw_log_when_the_probe_printed_nothing`) được ghi là chưa gán nguồn; mười phép kiểm nữa được
+    thêm sau E. F chỉ ra rằng nguồn gán cho hai trong mười phép kiểm ấy là sai: bản ghi trước đó gộp cả mười vào "V1
+    và T1–T4", trong khi `test_pyca_claimed_order_must_match_every_measured_order_not_just_one` và
+    `test_pyca_row_measurements_must_be_strict` ghim các ca E5, E23, E18 và E28 của V2. Sổ sách đúng của mười phép
+    kiểm thêm sau E: V1 — `test_pyca_summary_must_be_derived_from_the_per_curve_rows`; T1 —
+    `test_pyca_writes_no_raw_log_unless_stdout_is_the_probe_document`; T2 —
+    `test_pyca_booleans_must_be_the_json_booleans_the_probe_writes`; T3 —
+    `test_pyca_witness_block_must_be_the_one_the_probe_writes`; T4 —
+    `test_pyca_curve_lists_must_be_json_lists_without_repeats` và `test_pyca_probe_curves_match_the_asset`; V2 —
+    `test_pyca_claimed_order_must_match_every_measured_order_not_just_one` và
+    `test_pyca_row_measurements_must_be_strict`; gate tác động trên đường cong bị từ chối —
+    `test_pyca_impacts_must_be_on_curves_that_accepted_the_witness`; kiểu JSON của phép đo —
+    `test_pyca_document_measurements_must_be_the_json_types_the_probe_writes`. Sau phần sửa của F tệp có 58 phép kiểm.
+  - **T7 (THẤP) — tệp log đo không tái sinh được từ một checkout khác.** Đo lại: chạy
+    `scripts/docs/gen_bdd_crosscheck_log.py` từ chính đường dẫn của cây thì tệp sinh lại trùng từng byte với tệp đã
+    commit (sha256 `098900df5a28e4aecc78305ed2e6210c4a99942eb0abd063ed0b19eba8f1c3a8`, 219 dòng); chạy cùng tệp lệnh
+    từ một bản sao ở đường dẫn khác thì khác đúng tám dòng (203–206 và 208–211), vì generator xếp loại đường dẫn bằng
+    cách so với `str(REPO_ROOT)` nên đường dẫn runner của chính repo rơi vào loại "khác"; tổng 44 đường dẫn khác nhau
+    và 203 lần xuất hiện không đổi. Đây là giới hạn đã biết của generator và không được sửa (sửa sẽ làm tệp log đã
+    commit khác với bản sinh lại). Câu "A sinh lại tệp log đúng từng byte" vì thế chỉ đúng ở thời điểm A rà soát: tệp
+    log đã được sinh lại sau đó, nên trên cây hiện tại phát biểu ấy không còn kiểm được. F đo lại nhánh thứ hai trên
+    bản sao của nó và thấy đúng tám dòng ấy.
+  - **T8 (THẤP) — không khai bậc thì bậc đo giữa các đường cong được phép khác nhau.** Đây là hành vi của chính probe
+    (khi các bậc đo khác nhau, probe ghi `order: null` và lời chú không nêu bậc nào), nên nó được ghim thành phép kiểm
+    thay vì sửa.
+- **F — đạt có điều kiện.** Không lỗi CAO, một lỗi VỪA và sáu lỗi THẤP. F rà phần đã sửa sau E trên bản sao chỉ đọc
+  (`/tmp/opencode/w15reviewF`; `diff -rq` với cây cho 0 dòng khác, nên không lệnh nào của F ghi vào repo): dựng lại
+  mười một trong ba mươi chín đột biến đã ghi với tập phép kiểm đỏ trùng từng cái, tự tính lại 44 đường dẫn khác nhau
+  và 203 lần xuất hiện của mỗi artifact, băm lại 49 mục của `evidence/index.json` cùng hai artifact và hai tệp lệnh,
+  đo lại T7, và không phá được đột biến tương đương số 35 trên ba corpus (11 236 + 11 236 + 250 000 cặp có thứ tự, 0
+  khác biệt). F không chạy lại hai lưới bdd-predicate, bộ canh, bộ nhanh, phép trích xuất bằng chứng hay phép dựng lại
+  `report.md`.
+  - **F1 (VỪA) — cổng tính lại `summary` từ hàng nhưng không tính lại ba boolean mà chính hàng suy ra từ trường con
+    của nó.** Bốn ca đo được vẫn mang `reproduced`, và lời chú khi ấy mâu thuẫn với chính tệp bằng chứng: hàng
+    vulnerable ghi `accepted=True` trong khi cả ba đường nạp ghi `verdict="reject"`; hàng ghi `leaks_parity=True`
+    trong khi `odd_scalar` là `error` và `even_scalar` là `ok`; hàng ghi `forged=True` trong khi `outcome` là "không
+    tìm được chữ ký giả trong 200 lần thử"; và hàng control ghi `accepted=False` trong khi cả ba đường nạp ghi
+    `verdict="accept"`. Đã sửa: thêm `_row_matches_the_probe(name, row)`, đòi hàng có đủ ba đường nạp với `verdict`
+    thuộc `accept`/`reject`/`not_built` và `error` đúng kiểu, suy ra lại `acceptance.accepted` từ ba verdict ấy, suy
+    ra lại `leaks_parity` từ hai phép đo ECDH (kể cả dạng bị chặn với hai scalar `null`), suy ra lại `forged` từ
+    `outcome` của phép giả mạo và đòi `u2_even` khi giả mạo thành công; bốn ca ấy giờ trả `False`. Cổng hàng còn giữ
+    hai mối liên hệ chạy giữa các khối của hàng, cả hai suy ra từ chính asset: hai phép thăm dò tác động cùng dựng
+    khoá công khai bằng `from_encoded_point` nên cùng bị chặn với nhau, và một hàng mà không đường nạp nào nhận
+    witness thì ghi nhận phép thăm dò chẵn/lẻ bị chặn cùng phép giả mạo bị chặn, tức không ghi nhận tác động nào. Gate
+    tác động trong `_reproduced` vì thế thành lớp phòng thủ thứ hai không còn đổi kết luận (xem mục 13.3).
+  - **F2 (THẤP) — phía control không được kiểm kiểu và không bị đòi không ghi nhận tác động.** Một control ghi
+    `witness_on_curve="true"`, hoặc rò chẵn/lẻ và giả chữ ký trên cả ba đường cong, vẫn được đọc là control từ chối.
+    Đã sửa: `_control_refuses` giờ đòi `any_accepted`, `any_parity_leak` và `any_forgery` là `False`, ba danh sách tác
+    động rỗng và `rejected_curves` đúng ba đường cong theo thứ tự của asset; hàng của control đi qua cùng
+    `_row_matches_the_probe` nên bị kiểm kiểu như phía vulnerable.
+  - **F3 (THẤP) — cổng raw log vẫn ghi tệp không phải tài liệu probe.** `{}`, object bất kỳ, object chứa `NaN`, object
+    200 012 byte và báo cáo lỗi `curve_supported_error` của chính probe đều để lại tệp, trong khi
+    `evidence/extract_evidence.py::index_cve_raw_logs()` lập chỉ mục mọi `*.stdout.json` mà không kiểm nội dung; tệp
+    cũ còn sống sót qua một lần chạy hỏng, và `attempt()` trả dict lỗi không liệt kê tệp nó đã ghi. Đã sửa:
+    `_run_version` xoá tệp cũ của phiên bản ấy trước khi chạy, từ chối hằng số JSON (`NaN`, `Infinity`) bằng
+    `parse_constant`, và chỉ ghi khi `_document_matches_the_probe(parsed)` là `True`; `attempt()` trả `raw_logs` trên
+    mọi đường về không ngoại lệ, kể cả khi control chết.
+  - **F4 (THẤP) — bậc đo `null` trên mọi hàng bị từ chối.** Đây là đúng thứ probe viết khi bậc đo vượt `limit=8`, nên
+    cổng cũ là false negative chưa được ghi. Đã sửa: hàng mang `witness_order_measured: null` giờ là tài liệu probe
+    hợp lệ, nhưng `_witness_is_off_subgroup` vẫn đòi bậc đo nguyên trên mọi đường cong đã nhận, nên một tài liệu như
+    thế không bao giờ mang `reproduced`.
+  - **F5 (THẤP) — tài liệu thiếu đường cong, đổi thứ tự `curves`, hoặc mang trường tự do đều qua cổng.** Đã sửa:
+    `_document_matches_the_probe` ghim đúng tập khoá cấp cao và tập khoá `witness` của probe, điểm witness `(0,1)`,
+    `version` và `openssl` là chuỗi khác rỗng, `sect_class_exists` và `api` là boolean, `curve_supported` là `True`,
+    và `tuple(curves)` đúng ba đường cong theo thứ tự asset; `_reproduced` ghim thêm `observed["version"] ==
+    VULN_VERSION` và `fixed["version"] == FIXED_VERSION`.
+  - **F6 (THẤP) — ba phép kiểm nói quá phạm vi thật.** Đã sửa:
+    `test_pyca_witness_block_must_be_the_one_the_probe_writes` giờ ghim cả tập khoá `witness` lẫn điểm witness,
+    `test_pyca_writes_no_raw_log_unless_stdout_is_the_probe_document` dùng ca dương tính là chính tài liệu probe (ca
+    `{"curve_supported": true}` cũ là tài liệu probe không bao giờ viết), và `test_pyca_probe_curves_match_the_asset`
+    đọc tên theo thứ tự của khối `KOBLITZ` và ghim cặp `(m, a)` cùng điểm witness với nguồn của asset; sổ sách T6 ở
+    trên đã được sửa cho đúng nguồn của mười phép kiểm thêm sau E.
+  - **F7 (THẤP) — fixture bỏ đúng những trường con khiến lớp F1 không thể bị bộ kiểm bắt.** Đã sửa: `_pyca_row` và
+    `_pyca_doc` dựng hàng đúng như probe viết (đủ ba đường nạp, `odd_scalar` và `even_scalar`, `outcome`, `tries` và
+    `u2_even`, `m`, `a`, `b` và `cofactor_sec2`, `api`, `sect_class_exists`, `witness.note`, `witness.order_source`),
+    và `_pyca_observed`/`_pyca_fixed` chỉ cập nhật đè lên tài liệu dựng sẵn. Sáu phép kiểm mới được thêm cho phần sửa
+    này: một cho lớp F1, một cho phía control, một cho bậc đo `null`, một cho hình dạng tài liệu, một cho `raw_logs`
+    khi control chết, và một ghim hai raw log đã commit với hồ sơ D7 (chuỗi `reason` 355 ký tự, sha256 `91eb0a6a…`).
+
+Đợt tự rà thêm sau khi đo lại đột biến trên cây cuối. Bản đo trên cây sau F chỉ ra ba chỗ hở của chính bộ kiểm: gate
+tác động trong `_reproduced` không còn đổi kết luận trên bất kỳ tài liệu nào còn qua cổng hàng (hai đột biến bỏ nó
+sống sót vì tương đương, xem mục 13.3); cổng hình dạng chưa ghim một tài liệu thiếu hay đổi thứ tự đường cong mà vẫn
+mang `summary` nhất quán với chính các hàng ấy; và khối `acceptance` chưa bị ghim tập khoá, nên một khối mang khoá lạ
+vẫn qua cổng hàng (đột biến bỏ phép đòi tập khoá ấy sống sót, và nó không tương đương: cổng hàng trả `True` cho khối
+ấy). Đợt xử lý cả ba: thêm hai mối liên hệ giữa các khối của hàng nêu ở F1 (hai phép thăm dò tác động chặn cùng nhau,
+và một hàng bị từ chối không ghi nhận tác động nào), thêm `test_pyca_a_refused_row_can_record_no_impact` và
+`test_pyca_acceptance_block_must_carry_exactly_the_probe_keys`, bổ sung
+`test_pyca_document_shape_must_be_the_probes_own` bằng các tài liệu có `summary` nhất quán, và thêm một đột biến cho
+tập khoá của từng đường nạp; sau đó toàn bộ các đột biến được đo lại trên cây cuối (mục 13.3).
+
+Một điều chỉnh đối với tiền đề của B: hai artifact của đợt 13 không phải là không chứa đường dẫn tuyệt đối nào — tệp
+`run/result.json` có 43 và tệp `e05/result.json` có 5 — nhưng tất cả đều là đường dẫn trong container (`/work/…`,
+`/usr/local/bin/python`). Khác biệt thật của đợt 15 là đường dẫn thuộc máy chạy, gồm cả đường dẫn của chính repo này;
+nội dung phát hiện vì thế không đổi, chỉ cách nêu đổi.
+
+Giới hạn mà D, E và F nêu và đợt giữ nguyên: cổng witness không tự kiểm lại phép đo `k·P == O`, nên một tài liệu tự
+nhất quán với bậc đo 3 hay 2^64 trên mọi đường cong vẫn qua cổng — bậc ấy là kết quả của chính probe, và tệp log đã
+commit đo 2/2/2. Một tài liệu khai `order: null` với các bậc đo khác nhau giữa các đường cong vẫn qua cổng, đúng như
+probe viết nó. Với một tài liệu bị từ chối vì lệch bậc ở một đường cong, `_reason` vẫn in bậc mà tài liệu khai, vì
+mệnh đề witness chỉ nhìn `on_curve`, `off_subgroup` và `witness.order`; `attempt()` khi ấy trả `ok=False`, nên không
+hồ sơ `reproduced` nào mang câu ấy.
+
+Giới hạn đã bị gỡ trong đợt này: trước đây một tài liệu không khai bậc (`witness.order` vắng mặt, hoặc cả khối
+`witness` vắng mặt) vẫn qua cổng; nay `_document_matches_the_probe` đòi `witness` là một mapping có khoá `order`, vì
+probe luôn ghi khoá ấy. Sau phần sửa của F, false negative với bậc đo `null` trên mọi hàng cũng đã được gỡ (F4), và
+cổng giờ ghim thêm hình dạng tài liệu — tập khoá, thứ tự đường cong, điểm witness và hai bản dựng (F5).
+
+#### 13.3 56 phép thử đột biến trên bản sao của cây
+
+Mỗi đột biến được áp lên một bản sao của cây (`/tmp/opencode/w15mut6`, chép từ chính cây này và bị xoá sau khi đo),
+chạy đúng bộ kiểm mà nó nhắm tới trong container, rồi tệp bị khôi phục nguyên trạng; không đột biến nào được áp lên
+cây này. Bộ kiểm của trạng thái gốc trên bản sao ấy là 173 phép kiểm của tám tệp chạm pyca và 17 phép kiểm của bộ kiểm
+driver bdd; con số của trạng thái gốc thuộc về thông điệp commit, còn mục này chỉ ghi số phép kiểm đỏ ĐO ĐƯỢC của từng
+đột biến.
+
+Bản đo trước đó của mục này chạy trên cây trước khi xử lý phát hiện của F, và một bản đo trung gian chạy trên cây sau
+F nhưng trước khi đợt thêm hai phép kiểm cuối; cả hai đều không còn mô tả mã đang nằm trong repo: toàn bộ các đột biến
+dưới đây được đo lại trên cây cuối, kể cả những đột biến không đổi nội dung. Ba đột biến đầu trên driver bdd (tệp
+driver không đổi từ lúc A rà soát); mười ba đột biến tiếp theo trên `lab/cve/reproductions/pyca_cryptography.py` là
+mười ba đột biến gốc của đợt này. Mười đột biến E là các ca E nêu, dựng lại từ mô tả của E vì định nghĩa gốc của chúng
+không nằm trong repo. Mười bốn đột biến kế tiếp nhắm vào chính cổng suy ra từ hàng mà đợt này thêm vào, và mười sáu
+đột biến cuối nhắm vào các cổng mới của phần sửa sau F.
+
+1. Bỏ `redact()` trên `stderr_tail` của driver — `test_a_key_printed_on_stderr_is_redacted_too` đỏ.
+2. Đặt cứng `agree_with_lab = True` — `test_agree_with_lab_is_derived_from_both_verdicts` đỏ.
+3. Cho `agree_with_lab` chỉ nhìn phía lab — `test_agree_with_lab_is_derived_from_both_verdicts` đỏ.
+4. Bỏ `_witness_is_off_subgroup(observed)` khỏi `_reproduced` — bốn phép kiểm đỏ:
+   `test_pyca_null_measured_orders_are_a_probe_document_but_never_reproduced`
+   `test_pyca_reason_does_not_describe_a_witness_that_is_not_on_the_curve`
+   `test_pyca_reproduced_needs_a_measured_off_subgroup_witness`
+   `test_pyca_row_measurements_must_be_strict`.
+5. Viết cứng mệnh đề witness trong `_reason` — năm phép kiểm đỏ:
+   `test_pyca_claimed_order_must_match_every_measured_order_not_just_one`
+   `test_pyca_reason_does_not_describe_a_witness_that_is_not_on_the_curve`
+   `test_pyca_reason_only_asserts_measured_witness_properties`
+   `test_pyca_witness_block_must_be_the_one_the_probe_writes`
+   `test_pyca_witness_order_claim_must_match_every_measured_order`.
+6. Dùng hằng phiên bản trong `_reason` — `test_pyca_reason_reads_the_build_versions_from_the_runs` đỏ.
+7. Đưa lệnh ghi raw log lên trước `if not out:` — bốn phép kiểm đỏ:
+   `test_pyca_attempt_lists_the_raw_logs_it_wrote_even_when_the_control_dies`
+   `test_pyca_writes_no_raw_log_unless_stdout_is_the_probe_document`
+   `test_pyca_writes_no_raw_log_when_the_probe_printed_nothing`
+   `test_pyca_writes_no_raw_log_when_the_probe_printed_something_that_is_not_json`.
+8. Bỏ điều kiện `on_curve` trong câu đầy đủ của `_witness_clause` —
+    `test_pyca_reason_does_not_describe_a_witness_that_is_not_on_the_curve` đỏ.
+9. Bỏ `not interpret(fixed)` khỏi `_control_refuses` — `test_pyca_control_must_not_accept_the_witness` đỏ.
+10. Thay `elif _control_refuses(fixed)` bằng `elif True` trong `_reason` —
+    `test_pyca_reason_does_not_claim_a_refusal_the_control_never_made` đỏ.
+11. Chấp nhận bậc đo kiểu float theo đường cong — `test_pyca_witness_order_claim_must_match_every_measured_order` đỏ.
+12. Chấp nhận `witness.order` kiểu float — `test_pyca_witness_order_claim_must_match_every_measured_order` đỏ.
+13. Bỏ phép so bậc khai với bậc đo — hai phép kiểm đỏ:
+   `test_pyca_claimed_order_must_match_every_measured_order_not_just_one`
+   `test_pyca_witness_order_claim_must_match_every_measured_order`.
+14. Bỏ gate tác động khỏi `_reproduced` — không phép kiểm nào đỏ.
+15. Chấp nhận `accepted_curves` dạng dict — `test_pyca_reproduced_needs_impacts_recorded_on_accepted_curves` đỏ.
+16. Đưa lệnh ghi raw log lên trước khi parse stdout — ba phép kiểm đỏ:
+   `test_pyca_attempt_lists_the_raw_logs_it_wrote_even_when_the_control_dies`
+   `test_pyca_writes_no_raw_log_unless_stdout_is_the_probe_document`
+   `test_pyca_writes_no_raw_log_when_the_probe_printed_something_that_is_not_json`.
+17. Cho gate tác động chỉ cần giao một phần với đường cong đã nhận (ca E1 của E) — hai phép kiểm đỏ:
+   `test_pyca_a_refused_row_can_record_no_impact`
+   `test_pyca_curve_lists_must_be_json_lists_without_repeats`.
+18. Chỉ so bậc khai với bậc đo ở đường cong cuối (ca E5 của E) —
+    `test_pyca_claimed_order_must_match_every_measured_order_not_just_one` đỏ.
+19. Chỉ so bậc khai với bậc đo ở đường cong đầu (ca E23 của E) —
+    `test_pyca_claimed_order_must_match_every_measured_order_not_just_one` đỏ.
+20. Đọc `witness_in_prime_order_subgroup` bằng `not` thay vì `is False` (ca E18 của E) —
+    `test_pyca_row_measurements_must_be_strict` đỏ.
+21. Bỏ điều kiện `forged` khỏi gate tác động (ca E24 của E) — không phép kiểm nào đỏ.
+22. Chấp nhận bậc đo 1 (ca E28 của E) — `test_pyca_row_measurements_must_be_strict` đỏ.
+23. Chấp nhận `accepted_curves` dạng set (ca E29 của E) — `test_pyca_curve_lists_must_be_json_lists_without_repeats`
+    đỏ.
+24. Kiểm `witness` bằng truthiness (ca E35 của E) — `test_pyca_witness_block_must_be_the_one_the_probe_writes` đỏ.
+25. Bỏ điều kiện `isinstance(parsed, dict)` khi ghi raw log (ca E13 của E) —
+    `test_pyca_writes_no_raw_log_unless_stdout_is_the_probe_document` đỏ.
+26. Bỏ phép khử trùng lặp trong `_curve_names` (ca E21 của E) —
+    `test_pyca_curve_lists_must_be_json_lists_without_repeats` đỏ.
+27. Chỉ đối chiếu `accepted_curves` với hàng trong `_document_matches_the_probe` —
+    `test_pyca_summary_must_be_derived_from_the_per_curve_rows` đỏ.
+28. Bỏ phép suy ra `params_selfcheck_ok` từ hàng — `test_pyca_summary_must_be_derived_from_the_per_curve_rows` đỏ.
+29. Bỏ phép suy ra `witness.order` từ bậc đo — hai phép kiểm đỏ:
+   `test_pyca_null_measured_orders_are_a_probe_document_but_never_reproduced`
+   `test_pyca_summary_must_be_derived_from_the_per_curve_rows`.
+30. Bỏ phép đòi đúng ba đường cong theo thứ tự của asset — `test_pyca_document_shape_must_be_the_probes_own` đỏ.
+31. Bỏ phép đối chiếu `small_order_point_accepted` với hàng —
+    `test_pyca_summary_must_be_derived_from_the_per_curve_rows` đỏ.
+32. Bỏ phép đòi đúng tập khoá cấp cao của probe — ba phép kiểm đỏ:
+   `test_pyca_document_shape_must_be_the_probes_own`
+   `test_pyca_summary_must_be_derived_from_the_per_curve_rows`
+   `test_pyca_writes_no_raw_log_unless_stdout_is_the_probe_document`.
+33. Bỏ `_document_matches_the_probe(fixed)` khỏi `_reproduced` — ba phép kiểm đỏ:
+   `test_pyca_control_side_must_carry_no_impact_and_strict_rows`
+   `test_pyca_rows_must_derive_their_own_booleans`
+   `test_pyca_summary_must_be_derived_from_the_per_curve_rows`.
+34. Đọc boolean của `interpret` bằng truthiness — `test_pyca_booleans_must_be_the_json_booleans_the_probe_writes` đỏ.
+35. Đọc ba boolean của `summary` trong `_reproduced` bằng truthiness — không phép kiểm nào đỏ.
+36. Bỏ phép kiểm kiểu boolean của bốn phép đo trong hàng — hai phép kiểm đỏ:
+   `test_pyca_control_side_must_carry_no_impact_and_strict_rows`
+   `test_pyca_document_measurements_must_be_the_json_types_the_probe_writes`.
+37. Bỏ phép kiểm kiểu số nguyên của bậc đo trong hàng —
+    `test_pyca_document_measurements_must_be_the_json_types_the_probe_writes` đỏ.
+38. Bỏ phép kiểm kiểu số nguyên của bậc khai trong tài liệu —
+    `test_pyca_document_measurements_must_be_the_json_types_the_probe_writes` đỏ.
+39. Bỏ phép ghim tham số trường của từng đường cong — `test_pyca_rows_must_derive_their_own_booleans` đỏ.
+40. Bỏ phép đòi đủ ba đường nạp trong khối `acceptance` —
+    `test_pyca_acceptance_block_must_carry_exactly_the_probe_keys` đỏ.
+41. Bỏ phép suy ra `acceptance.accepted` từ ba đường nạp (lớp F1) — hai phép kiểm đỏ:
+   `test_pyca_document_measurements_must_be_the_json_types_the_probe_writes`
+   `test_pyca_rows_must_derive_their_own_booleans`.
+42. Bỏ phép suy ra `leaks_parity` từ hai phép đo ECDH (lớp F1) — `test_pyca_rows_must_derive_their_own_booleans` đỏ.
+43. Bỏ phép suy ra `forged` từ `outcome` của phép giả mạo (lớp F1) — `test_pyca_rows_must_derive_their_own_booleans`
+    đỏ.
+44. Bỏ phép đòi control không ghi nhận tác động nào (F2) —
+    `test_pyca_control_side_must_carry_no_impact_and_strict_rows` đỏ.
+45. Bỏ phép đòi ba danh sách tác động của control phải rỗng (F2) —
+    `test_pyca_control_side_must_carry_no_impact_and_strict_rows` đỏ.
+46. Bỏ phép đòi control từ chối trên cả ba đường cong (F2) —
+    `test_pyca_control_side_must_carry_no_impact_and_strict_rows` đỏ.
+47. Ghi raw log cho mọi object một dòng, không cần là tài liệu probe (F3) —
+    `test_pyca_writes_no_raw_log_unless_stdout_is_the_probe_document` đỏ.
+48. Bỏ phép xoá raw log cũ trước khi chạy (F3) — `test_pyca_writes_no_raw_log_unless_stdout_is_the_probe_document` đỏ.
+49. Cho phép `NaN` trong stdout của probe (F3) — `test_pyca_writes_no_raw_log_unless_stdout_is_the_probe_document` đỏ.
+50. Từ chối bậc đo `null` trong hàng (F4) — `test_pyca_null_measured_orders_are_a_probe_document_but_never_reproduced`
+    đỏ.
+51. Bỏ phép ghim điểm witness của probe (F5) — `test_pyca_witness_block_must_be_the_one_the_probe_writes` đỏ.
+52. Bỏ phép ghim phiên bản vulnerable trong `_reproduced` (F5) — `test_pyca_document_shape_must_be_the_probes_own` đỏ.
+53. Bỏ phép ghim phiên bản control trong `_reproduced` (F5) — `test_pyca_document_shape_must_be_the_probes_own` đỏ.
+54. Bỏ phép đòi một hàng bị từ chối không ghi nhận tác động (F1) — `test_pyca_a_refused_row_can_record_no_impact` đỏ.
+55. Bỏ phép đòi hai phép thăm dò tác động chặn cùng nhau (F1) — `test_pyca_a_refused_row_can_record_no_impact` đỏ.
+56. Bỏ phép đòi đúng tập khoá của từng đường nạp (F1) — `test_pyca_acceptance_block_must_carry_exactly_the_probe_keys`
+    đỏ.
+
+Đo lại trên cây cuối: bốn mươi hai đột biến làm đỏ một phép kiểm, năm đột biến làm đỏ hai phép kiểm, ba đột biến làm
+đỏ ba phép kiểm, hai đột biến làm đỏ bốn phép kiểm, một đột biến làm đỏ năm phép kiểm.
+
+Sống sót: đột biến số 14 (Bỏ gate tác động khỏi `_reproduced`). Đây là đột biến TƯƠNG ĐƯƠNG, không phải lỗ hổng:
+`_row_matches_the_probe` giờ đòi một hàng bị từ chối phải mang phép thăm dò chẵn/lẻ bị chặn và phép giả mạo bị chặn,
+`_document_matches_the_probe` đòi ba danh sách của `summary` trùng đúng với danh sách suy ra từ hàng, và `_reproduced`
+đòi `any_parity_leak` cùng `any_forgery` là `True` — nên mọi tài liệu tới được gate tác động đều có hai danh sách tác
+động khác rỗng, gồm chuỗi không lặp, và chỉ gồm những đường cong đã nhận witness. Gate tác động vẫn được giữ trong
+`_reproduced` như lớp phòng thủ thứ hai. Đo kiểm chứng trên cây sau F: dựng một trăm chín mươi mốt biến thể tài liệu
+từ fixture đầy đủ (sai kiểu boolean, sai kiểu bậc, bậc `null`, danh sách đường cong lạ, hàng tự mâu thuẫn với trường
+con, hàng bị từ chối nhưng vẫn ghi nhận tác động, hai phép thăm dò tác động lệch nhau, control ghi nhận tác động, tài
+liệu thiếu hay đổi thứ tự đường cong, khoá lạ, phiên bản viết lại) và so `_reproduced` của mã gốc với mã đã đột biến
+trên mọi cặp có thứ tự — ba mươi sáu nghìn bốn trăm tám mươi mốt cặp, không cặp nào khác kết luận.
+
+Sống sót: đột biến số 21 (Bỏ điều kiện `forged` khỏi gate tác động (ca E24 của E)). Đây là đột biến TƯƠNG ĐƯƠNG, cùng
+lý do với đột biến số 14: bỏ điều kiện `forged` khỏi gate tác động không đổi kết luận của `_reproduced` trên bất kỳ
+tài liệu nào còn qua được cổng hàng. Đo kiểm chứng trên cây sau F: dựng một trăm chín mươi mốt biến thể tài liệu từ
+fixture đầy đủ (sai kiểu boolean, sai kiểu bậc, bậc `null`, danh sách đường cong lạ, hàng tự mâu thuẫn với trường con,
+hàng bị từ chối nhưng vẫn ghi nhận tác động, hai phép thăm dò tác động lệch nhau, control ghi nhận tác động, tài liệu
+thiếu hay đổi thứ tự đường cong, khoá lạ, phiên bản viết lại) và so `_reproduced` của mã gốc với mã đã đột biến trên
+mọi cặp có thứ tự — ba mươi sáu nghìn bốn trăm tám mươi mốt cặp, không cặp nào khác kết luận.
+
+Sống sót: đột biến số 35 (Đọc ba boolean của `summary` trong `_reproduced` bằng truthiness). Đây là đột biến TƯƠNG
+ĐƯƠNG, không phải lỗ hổng: `_reproduced` còn đòi `_document_matches_the_probe(observed)`, mà cổng ấy đối chiếu từng
+boolean của `summary` bằng `is` với giá trị suy ra từ hàng, nên mọi tài liệu tới được phép so ấy đều mang đúng boolean
+JSON. Đo kiểm chứng trên cây sau F: dựng một trăm chín mươi mốt biến thể tài liệu từ fixture đầy đủ (sai kiểu boolean,
+sai kiểu bậc, bậc `null`, danh sách đường cong lạ, hàng tự mâu thuẫn với trường con, hàng bị từ chối nhưng vẫn ghi
+nhận tác động, hai phép thăm dò tác động lệch nhau, control ghi nhận tác động, tài liệu thiếu hay đổi thứ tự đường
+cong, khoá lạ, phiên bản viết lại) và so `_reproduced` của mã gốc với mã đã đột biến trên mọi cặp có thứ tự — ba mươi
+sáu nghìn bốn trăm tám mươi mốt cặp, không cặp nào khác kết luận.
+
+#### 13.4 Đối chiếu
+
+1. **Với bản rà soát độc lập.** Mục 8.24 của `docs/report/independent-review.md` ghi cùng sáu lần rà soát ấy từ phía
+   người rà soát: phát hiện nào được sửa, phát hiện nào được ghi lại thay vì sửa, và phát hiện nào không kiểm được.
+2. **Với các mục trước của tệp log này.** Không mục nào trước đây của tệp log canh nói về bdd-predicate, nên không có
+   con số nào của mục 12 hay mục 11 bị đổi. Bản rà soát độc lập có nhiều mục cũ nói rằng bdd-predicate chưa chạy; các
+   mục ấy là bản ghi của những đợt đã đóng và không được sửa, còn mục 8.24 ghi rằng từ đợt mười lăm phát biểu ấy không
+   còn đúng.
+3. **Với chính mục 13.3 của tệp log này.** Mục 13.3 được đo lại trên cây sau khi xử lý phát hiện của F, nên các con số
+   của nó không còn là con số của bản đo trước đó; cùng một đột biến có thể đỏ ở một số phép kiểm khác, vì bộ kiểm đã
+   đổi. Không con số nào của bản đo trước được giữ lại.
+4. **Những con số không được ghi ở đây.** Kết quả của bộ canh, của bộ fast và của phép dựng lại `report.md` cùng
+   `portfolio.md` đo chính cây mang mục này, nên theo đúng tiền lệ của đợt mười bốn chúng không được ghi vào tệp nào
+   của repo; thông điệp commit nhắc lại chúng.

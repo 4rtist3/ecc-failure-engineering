@@ -1,0 +1,219 @@
+ĐỐI CHIẾU CÔNG CỤ NGOÀI CHO SOLVER TRACK E (HNP) — bdd-predicate — ngày 2026-12-21
+Tệp này là bản ghi đo đạc thô của một phép thử có thể thất bại, viết bằng văn bản thuần, mỗi dòng không quá
+118 cột. Nó KHÔNG dùng tiêu đề markdown, nên không được trích dẫn theo kiểu "mục N của tệp này". Hai artifact
+JSON thô (đã che khoá riêng) được commit ở `docs/report/verification/external-crosscheck-bdd-2026-12-21/`.
+
+1. Mục tiêu và phạm vi
+Bản đề xuất nêu hai công cụ ngoài để đối chiếu solver Track E: BreakingECDSAwithLLL (đã chạy thật ở đợt 13,
+log `docs/report/verification/external-crosscheck-2026-12-20.txt`) và bdd-predicate (chưa chạy cho tới đợt
+này). Lần chạy này đóng công cụ còn lại: nó sinh chữ ký synthetic bằng chính bộ ký của lab
+(`lab.track_e.hnp.biased_signatures`), ghi đúng định dạng `klen h sig key` mà `ecdsa_hnp.ECDSASolver` đọc,
+chạy công cụ ngoài ở tiến trình con, rồi xác minh ứng viên bằng toán (`d·G == Q` trên đường cong). Không sửa
+tệp nào có sẵn trong lab; `lab/track_e/crosscheck.py` vẫn trả `external_status="unavailable"` vì nó mô tả lab
+chạy offline, không mô tả lần chạy ngoài lab này.
+
+2. Công cụ ngoài
+   URL          : https://github.com/malb/bdd-predicate
+   commit       : 9ff858b65ca42dffd46cca9c549e1cdcc97e616f
+   tree         : 661ed3228a485ff7757f9192e4a4e0ad7ed509f8
+   bản clone    : /tmp/opencode/w15/bdd-predicate (NGOÀI repo)
+   trạng thái   : KHÔNG chỉnh sửa tệp nào — `git status --porcelain` rỗng
+   cách gọi     : `ecdsa_cli.py solve -c <đường cong> -a <solver> <tệp vào>` qua
+   `scripts/tests/bdd_predicate_runner.py`
+   G6K          : không dựng được trên host aarch64 này, nên runner đặt một mô-đun `g6k` giả vào
+   `sys.modules`; mọi lời gọi sàng đều ném lỗi. Chỉ hai solver fpylll-only chạy được: `enum_pred` và
+   `bkz-enum`. Bằng chứng đã commit: `docs/report/verification/g6k-build-2026-12-21.txt` — lần dựng G6K duy
+   nhất đã chạy dừng ở `aclocal-1.16: command not found` (host không có autotools), tức là trước bước biên
+   dịch; thăm dò cùng ngày cho thấy `g++` 13.3.0 của host không biên dịch được một tệp kéo `<immintrin.h>`, mà
+   `g6k-0.1.2/kernel/simd.h` dòng 7 kéo header ấy không điều kiện. Câu chữ trong docstring của driver và
+   runner nói ngắn hơn (chỉ nêu `simd.h`); tệp log kia là bản ghi đầy đủ.
+
+3. Môi trường
+   Sage         : SageMath version 10.10, Release Date: 2026-09-28
+   fpylll       : 0.6.4
+   ecdsa        : 0.19.2
+   click        : 8.5.1
+   Python       : 3.14.11 (tiến trình chạy driver)
+   nền          : Linux-7.0.0-1013-oracle-aarch64-with-glibc2.39, aarch64
+   sinh lúc     : bkz-enum 2026-12-21T10:48:17Z, enum_pred 2026-12-21T10:58:26Z (UTC)
+   script       : driver sha256 3d4921cdbae7a7ffcea6fa5b143344f16622935af53519b3ee4dddfa63d22c3e, runner
+   sha256 6b165af0af19d776acb79e0c04017eb94f81003ca9a2509157ad333af054c8b4
+
+4. Lưới đo
+   8 cấu hình × 5 seed = 40 ca cho mỗi solver, mô hình rò rỉ `msb_zero`, giới hạn 300 giây mỗi ca (giá trị
+   `--timeout` truyền vào lệnh chạy; artifact không ghi lại tham số này). Bảy cấu hình đầu là các cấu hình
+   `msb_zero` mà `lab/track_e/experiments/lattice_profile.py` dùng cộng các mức thiếu chữ ký; cấu hình cuối
+   (`secp256k1:4:20`) là ca thất bại có chủ đích.
+   Mỗi ca tự kiểm instance trước khi chạy: nonce khôi phục từ `(t, a, d)` phải là nonce đã ký (`instance_ok`)
+   và phải nằm dưới `2^klen` (`hidden_ok`).
+
+5. Kết quả lưới `bkz-enum`
+   40 ca; công cụ ngoài khôi phục đúng và được xác minh ở 31 ca; 9 ca không trả ứng viên; 0 ca sai khoá; 0 ca
+   hết giờ; 0 ca lỗi công cụ. Solver của lab khôi phục đúng ở 25 ca. Số khoá thật khác nhau trong lưới: 10.
+
+   P-256:msb_zero:bits=8:N=40
+      ca 5 | khớp 5 | không ứng viên 0 | sai khoá 0 | hết giờ 0 | lỗi công cụ 0
+      lab đúng 5 | cùng đúng 5 | cùng thua 0 | chỉ ngoài 0 | chỉ lab 0
+   P-256:msb_zero:bits=8:N=48
+      ca 5 | khớp 5 | không ứng viên 0 | sai khoá 0 | hết giờ 0 | lỗi công cụ 0
+      lab đúng 5 | cùng đúng 5 | cùng thua 0 | chỉ ngoài 0 | chỉ lab 0
+   P-521:msb_zero:bits=9:N=64
+      ca 5 | khớp 5 | không ứng viên 0 | sai khoá 0 | hết giờ 0 | lỗi công cụ 0
+      lab đúng 0 | cùng đúng 0 | cùng thua 0 | chỉ ngoài 5 | chỉ lab 0
+   P-521:msb_zero:bits=9:N=80
+      ca 5 | khớp 5 | không ứng viên 0 | sai khoá 0 | hết giờ 0 | lỗi công cụ 0
+      lab đúng 5 | cùng đúng 5 | cùng thua 0 | chỉ ngoài 0 | chỉ lab 0
+   secp256k1:msb_zero:bits=4:N=20
+      ca 5 | khớp 0 | không ứng viên 5 | sai khoá 0 | hết giờ 0 | lỗi công cụ 0
+      lab đúng 0 | cùng đúng 0 | cùng thua 5 | chỉ ngoài 0 | chỉ lab 0
+   secp256k1:msb_zero:bits=8:N=32
+      ca 5 | khớp 1 | không ứng viên 4 | sai khoá 0 | hết giờ 0 | lỗi công cụ 0
+      lab đúng 0 | cùng đúng 0 | cùng thua 4 | chỉ ngoài 1 | chỉ lab 0
+   secp256k1:msb_zero:bits=8:N=40
+      ca 5 | khớp 5 | không ứng viên 0 | sai khoá 0 | hết giờ 0 | lỗi công cụ 0
+      lab đúng 5 | cùng đúng 5 | cùng thua 0 | chỉ ngoài 0 | chỉ lab 0
+   secp256k1:msb_zero:bits=8:N=48
+      ca 5 | khớp 5 | không ứng viên 0 | sai khoá 0 | hết giờ 0 | lỗi công cụ 0
+      lab đúng 5 | cùng đúng 5 | cùng thua 0 | chỉ ngoài 0 | chỉ lab 0
+   CỘNG
+      ca 40 | khớp 31 | không ứng viên 9 | sai khoá 0 | hết giờ 0 | lỗi công cụ 0
+      lab đúng 25 | cùng đúng 25 | cùng thua 9 | chỉ ngoài 6 | chỉ lab 0
+
+
+6. Kết quả lưới `enum_pred`
+   40 ca; công cụ ngoài khôi phục đúng và được xác minh ở 26 ca; 0 ca không trả ứng viên; 0 ca sai khoá; 10 ca
+   hết giờ; 4 ca lỗi công cụ. Solver của lab khôi phục đúng ở 25 ca. Số khoá thật khác nhau trong lưới: 10.
+
+   P-256:msb_zero:bits=8:N=40
+      ca 5 | khớp 5 | không ứng viên 0 | sai khoá 0 | hết giờ 0 | lỗi công cụ 0
+      lab đúng 5 | cùng đúng 5 | cùng thua 0 | chỉ ngoài 0 | chỉ lab 0
+   P-256:msb_zero:bits=8:N=48
+      ca 5 | khớp 5 | không ứng viên 0 | sai khoá 0 | hết giờ 0 | lỗi công cụ 0
+      lab đúng 5 | cùng đúng 5 | cùng thua 0 | chỉ ngoài 0 | chỉ lab 0
+   P-521:msb_zero:bits=9:N=64
+      ca 5 | khớp 5 | không ứng viên 0 | sai khoá 0 | hết giờ 0 | lỗi công cụ 0
+      lab đúng 0 | cùng đúng 0 | cùng thua 0 | chỉ ngoài 5 | chỉ lab 0
+   P-521:msb_zero:bits=9:N=80
+      ca 5 | khớp 0 | không ứng viên 0 | sai khoá 0 | hết giờ 5 | lỗi công cụ 0
+      lab đúng 5 | cùng đúng 0 | cùng thua 0 | chỉ ngoài 0 | chỉ lab 5
+   secp256k1:msb_zero:bits=4:N=20
+      ca 5 | khớp 0 | không ứng viên 0 | sai khoá 0 | hết giờ 5 | lỗi công cụ 0
+      lab đúng 0 | cùng đúng 0 | cùng thua 5 | chỉ ngoài 0 | chỉ lab 0
+   secp256k1:msb_zero:bits=8:N=32
+      ca 5 | khớp 1 | không ứng viên 0 | sai khoá 0 | hết giờ 0 | lỗi công cụ 4
+      lab đúng 0 | cùng đúng 0 | cùng thua 4 | chỉ ngoài 1 | chỉ lab 0
+   secp256k1:msb_zero:bits=8:N=40
+      ca 5 | khớp 5 | không ứng viên 0 | sai khoá 0 | hết giờ 0 | lỗi công cụ 0
+      lab đúng 5 | cùng đúng 5 | cùng thua 0 | chỉ ngoài 0 | chỉ lab 0
+   secp256k1:msb_zero:bits=8:N=48
+      ca 5 | khớp 5 | không ứng viên 0 | sai khoá 0 | hết giờ 0 | lỗi công cụ 0
+      lab đúng 5 | cùng đúng 5 | cùng thua 0 | chỉ ngoài 0 | chỉ lab 0
+   CỘNG
+      ca 40 | khớp 26 | không ứng viên 0 | sai khoá 0 | hết giờ 10 | lỗi công cụ 4
+      lab đúng 25 | cùng đúng 20 | cùng thua 9 | chỉ ngoài 6 | chỉ lab 5
+
+   Thông báo lỗi thật của công cụ ngoài (đuôi stderr/stdout đã che khoá):
+      10 ca: tiến trình không thoát trong giới hạn; ứng viên in ra KHÔNG được tính
+      4 ca: SystemError: calling remove_from_pari_stack() inside sig_on()
+
+   Hai solver chạy trên CÙNG một instance nhưng không cho cùng một kết quả: `bkz-enum` không ca nào hết giờ
+   hay lỗi (0 hết giờ, 0 lỗi), còn `enum_pred` hết giờ 10 ca và lỗi 4 ca. Ca hết giờ là ca tiến trình không
+   thoát trong giới hạn 300 giây; ứng viên nó in ra (nếu có) KHÔNG được tính. Ca `tool_error` là ca tiến trình
+   con kết thúc bằng lỗi của môi trường trong tiến trình con — đuôi stderr đã che ghi `SystemError: calling
+   remove_from_pari_stack() inside sig_on()`, tức là Sage/pari — chứ không phải một khoá sai, và cũng không
+   được tính là khôi phục.
+   Ở cấu hình `P-521:msb_zero:bits=9:N=80`: `bkz-enum` khôi phục đúng 5/5 ca (hết giờ 0, lỗi 0), `enum_pred`
+   khôi phục đúng 0/5 ca (hết giờ 5, lỗi 0), còn solver của lab khôi phục đúng 5/5 ca.
+
+7. Đối chiếu với solver của lab
+   bkz-enum: cùng đúng 25, cùng thua 9, chỉ công cụ ngoài đúng 6, chỉ lab đúng 0; trùng khớp 34/40 ca được so
+   sánh.
+   enum_pred: cùng đúng 20, cùng thua 9, chỉ công cụ ngoài đúng 6, chỉ lab đúng 5; trùng khớp 29/40 ca được so
+   sánh.
+   `agree_with_lab` là sự TRÙNG KHỚP (kể cả khi cả hai cùng thất bại), không phải số lần lab được xác nhận; số
+   đó là `both_verified`. Mọi ca công cụ ngoài đúng đều được xác minh bằng `d·G == Q` trên đường cong, không
+   tin output của công cụ và không tin `d` của bộ ký.
+   Số khoá thật khác nhau nhỏ hơn số ca, và đây là lý do đo được chứ không phải suy đoán.
+   `lab/track_e/hnp.py::biased_signatures` mở `rng = random.Random(seed)` rồi lấy `d = rng.randrange(1, n)`
+   làm lần rút ĐẦU TIÊN, nên `d` không phụ thuộc `count` hay `zero_msb_bits`. `randrange(1, n)` rút
+   `getrandbits((n-1).bit_length())` và chỉ rút lại khi ứng viên lớn hơn hoặc bằng `n-1`; secp256k1 và P-256
+   có cùng `(n-1).bit_length()` = 256, và ứng viên đầu của cả 5 seed đều nhỏ hơn cả hai `n-1`, nên hai đường
+   cong nhận CÙNG một `d` cho mỗi seed, còn P-521 (`(n-1).bit_length()` = 521) nhận `d` khác. Đo trên chính
+   artifact, 40 ca chỉ mang 10 fingerprint khác nhau: 5 khoá dùng chung cho P-256, secp256k1; 5 khoá dùng
+   chung cho P-521. Tỉ lệ theo cấu hình vì thế KHÔNG độc lập.
+
+8. Giới hạn của phép đối chiếu này
+   - Chỉ mô hình `msb_zero` biểu diễn được: `ECDSASolver` tự kiểm từng chữ ký bằng `verify_digest`, `r =
+   (kG).x` gắn `r` với nonce thật, và lattice của nó giả định nonce nằm trọn trong `[0, 2^klen_i)` cho từng
+   chữ ký, đặt tâm ở `2^(klen_i-1)` và không có tham số dịch. `msb_known` với giá trị khác 0, `lsb_known`,
+   `window` và `linear` không biểu diễn được bằng định dạng này.
+   - Đây là đối chiếu ở mức SOLVER trên cùng một instance, không phải mức lattice: công cụ ngoài khử một chữ
+   ký rồi dựng lattice hiệu `(m+1)` chiều, còn lab dựng lattice Kannan với đường chéo `n²`. Lattice của lab vì
+   thế KHÔNG được xác nhận bởi lần chạy này.
+   - Lần chạy nằm NGOÀI lab (env micromamba dưới `/tmp`); `lab/track_e/crosscheck.py` vẫn trả
+   `external_status="unavailable"` và đó vẫn là mô tả đúng cho lab.
+   - Cột nào của bảng Track E cũng không được đo lại ở đây: lần chạy chỉ kiểm ứng viên khoá, đúng như lần chạy
+   đợt 13.
+
+9. Artifact và kỷ luật khoá riêng
+   Artifact chỉ chứa fingerprint (`true_d_fingerprint`, `candidate_fingerprint`, `verified_fingerprint`). Đuôi
+   stdout/stderr của công cụ ngoài đi qua `redact()` trước khi ghi, vì `ecdsa_cli.py` in khoá ra stdout. Phép
+   kiểm `test_no_private_scalar_reaches_the_artifact` dựng một ca với công cụ giả in khoá rồi quét cả hàng
+   JSON tìm chuỗi hex dài, nên một chỗ rò rỉ mới sẽ đỏ ngay.
+   Bản chạy đầu tiên của đợt này ghi khoá riêng thô vào artifact (ứng viên của lab và đuôi stdout); lỗi đó
+   được sửa trước khi chạy lại, và MỌI con số trong tệp log này lấy từ bản chạy sau khi sửa.
+
+10. Truy nguồn
+   bkz-enum  : `docs/report/verification/external-crosscheck-bdd-2026-12-21/bkz-enum/result.json` sha256
+   ab9af4c0246ab034fb434c4bc11a68913a83cae6024c0d7ae2f4718ff9d16bcc
+   enum_pred : `docs/report/verification/external-crosscheck-bdd-2026-12-21/enum_pred/result.json` sha256
+   c8e9e4ef7c639fa39b25c18874d69df1d8bcb95b52b0c636d9fbde7cbbb5a261
+   driver    : `scripts/tests/external_crosscheck_bdd.py` sha256
+   3d4921cdbae7a7ffcea6fa5b143344f16622935af53519b3ee4dddfa63d22c3e
+   runner    : `scripts/tests/bdd_predicate_runner.py` sha256
+   6b165af0af19d776acb79e0c04017eb94f81003ca9a2509157ad333af054c8b4
+
+11. Giới hạn đã biết của driver (giữ nguyên để không phá truy nguồn)
+   Các điểm dưới đây do rà soát độc lập của đợt 15 nêu ra. Không điểm nào làm sai một con số đã công bố, nhưng
+   sửa chúng đòi sửa `scripts/tests/external_crosscheck_bdd.py` hoặc `scripts/tests/bdd_predicate_runner.py`,
+   trong khi artifact ghi `script_sha256`/`runner_sha256` của chính bản mã đã chạy: sửa mà không chạy lại hai
+   lưới (hàng giờ) sẽ làm mất truy nguồn. Vì thế chúng được ghi lại ở đây thay vì sửa.
+   - `redact()` chỉ che nhãn `Secret key:` và chuỗi `0x` + từ 32 ký tự hex trở lên; nó KHÔNG che số thập phân
+   dài hay hex không tiền tố. Định dạng `ecdsa_cli.py` in ra là `0x…` nên không có rò rỉ thật: quét chính hai
+   tệp artifact đã commit, `bkz-enum/result.json` có 0 chuỗi `0x` + từ 32 ký tự hex trở lên, 99 chuỗi hex
+   không tiền tố dài từ 32 ký tự (trong đó 98 chuỗi dài đúng 64 ký tự, tức vân tay sha256) và 0 số thập phân
+   từ 30 chữ số trở lên; `enum_pred/result.json` có 0 chuỗi `0x` + từ 32 ký tự hex trở lên, 94 chuỗi hex không
+   tiền tố dài từ 32 ký tự (trong đó 93 chuỗi dài đúng 64 ký tự, tức vân tay sha256) và 0 số thập phân từ 30
+   chữ số trở lên. Vân tay là `sha256` của chuỗi thập phân của khoá
+   (`lab/common/hashing.py::key_fingerprint`), không phải khoá; nhưng câu đếm ở trên phải nói rõ loại nào bằng
+   0, vì `redact()` không che loại không tiền tố.
+   - `--timeout` không được ghi vào artifact: con số ở mục 4 là tham số dòng lệnh của lần chạy, không đọc được
+   từ JSON. Dấu vết còn lại trong artifact là `external.seconds` của các ca hết giờ: từ 300.025 đến 300.129
+   giây.
+   - `summarise()` đếm ca `invalid_instance` vào `both_failed` dù ca ấy không có giá trị so sánh
+   (`agree_evaluated` không tăng). Hai lưới này có 0 ca `invalid_instance` nên không con số nào bị ảnh hưởng.
+   - `parse_config()` ném `argparse.ArgumentTypeError` đúng như thiết kế, nhưng `main()` gọi nó sau khi
+   `argparse` đã xong, nên một `--config` sai in traceback và thoát mã 1 thay vì thoát mã 2. Hai lưới đã chạy
+   dùng cấu hình mặc định hợp lệ.
+   - Mô-đun `g6k` giả từ chối ngay ở `__init__` mọi lớp nó định nghĩa, nhưng `usvp.py:768` gọi
+   `Siever.MatGSO(A)` ở mức lớp: đường ấy ném `AttributeError` chứ không phải `RuntimeError`. Cả hai đều hỏng
+   to tiếng, không đường nào chạy im lặng, và driver còn từ chối mọi solver ngoài hai solver fpylll-only trước
+   khi chạy lưới, nên đường ấy không nằm trong hai lưới đã đo.
+   - `bkz-enum/result.json` ghi 44 đường dẫn tuyệt đối khác nhau của máy chạy (203 lần xuất hiện), không chỉ
+   `workdir`: 1 đường dẫn loại "thư mục bản clone của công cụ ngoài" (41 lần); 41 đường dẫn loại "thư mục làm
+   việc của lần chạy (tệp vào của từng ca)" (81 lần); 1 đường dẫn loại "trình thông dịch của env chạy (trong
+   `rows[].external.cmd`)" (40 lần); 1 đường dẫn loại "đường dẫn của chính repo này (`external_tool.runner`)"
+   (41 lần); `host.platform` = `Linux-7.0.0-1013-oracle-aarch64-with-glibc2.39`.
+   - `enum_pred/result.json` ghi 44 đường dẫn tuyệt đối khác nhau của máy chạy (203 lần xuất hiện), không chỉ
+   `workdir`: 1 đường dẫn loại "thư mục bản clone của công cụ ngoài" (41 lần); 41 đường dẫn loại "thư mục làm
+   việc của lần chạy (tệp vào của từng ca)" (81 lần); 1 đường dẫn loại "trình thông dịch của env chạy (trong
+   `rows[].external.cmd`)" (40 lần); 1 đường dẫn loại "đường dẫn của chính repo này (`external_tool.runner`)"
+   (41 lần); `host.platform` = `Linux-7.0.0-1013-oracle-aarch64-with-glibc2.39`.
+   Đó không phải bí mật — các tệp log đã commit của các đợt trước cũng ghi đường dẫn `/home/ubuntu/…` — nhưng
+   chúng không tái sinh được trên máy khác, và không guard nào quét `docs/report/verification/`:
+   `lab/tests/test_manifest.py` chỉ quét `evidence/` và mẫu `HOST_PATH` của nó không có `/tmp`. Chúng KHÔNG
+   được che lại ở đây: artifact phải trùng từng byte với tệp driver đã ghi, vì `script_sha256`/`runner_sha256`
+   là truy nguồn của chính hai lưới này; che đường dẫn sau lần chạy sẽ biến tệp đã commit thành một bản khác
+   với bản đo. Artifact của đợt 13 chỉ chứa đường dẫn trong container (`/work/…`, `/usr/local/bin/python`) vì
+   lần ấy chạy trong image.
+

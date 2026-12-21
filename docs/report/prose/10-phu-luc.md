@@ -120,7 +120,7 @@ Ghi chú đầy đủ nằm ở `docs/report/responsible-use.md`; dưới đây 
 | [11] | CVE-2024-31497 — NVD/CERT-EU (PuTTY) | https://nvd.nist.gov/vuln/detail/CVE-2024-31497 | bảng mốc công bố, mục 4.2, 4.6, bảng đầu chương 6, 6.1, 6.3, 7.2, 7.8 |
 | [12] | CVE-2024-13176 — OpenSSL Security Advisory (2025) | https://www.openssl.org/news/vulnerabilities/ | mục 4.3, bảng đầu chương 6, 6.1, 6.4, 6.7, 7.2, 8.7 |
 | [13] | CVE-2024-1544 — NVD (wolfSSL) | https://nvd.nist.gov/vuln/detail/CVE-2024-1544 | mục 4.2 (nhắc theo đề bài; không dựng, không đo) |
-| [14] | CVE-2026-26007 — GitHub Advisory / pyca cryptography | https://github.com/advisories/GHSA-r6ph-v2qm-q3c2 | mục 2.1, 3.4, bảng đầu chương 6, 6.1, 6.3, 7.2, 7.8, 10.1, 10.2 |
+| [14] | CVE-2026-26007 — GitHub Advisory / pyca cryptography | https://github.com/advisories/GHSA-r6ph-v2qm-q3c2 | mục 2.1, 3.4, bảng đầu chương 6, 6.1, 6.2, 7.2, 10.1 |
 | [15] | CVE-2026-33895 — CVE/GitHub Advisory (node-forge) | https://www.cve.org/CVERecord?id=CVE-2026-33895 | mục 2.5, 4.4, bảng đầu chương 6, 6.1, 6.2, 10.1 |
 | [16] | Antipa, Brown, Menezes, Struik, Vanstone — PKC 2003 | — (đề bài không ghi URL) | không dùng |
 | [17] | Brumley & Tuveri — ESORICS 2011 | — (đề bài không ghi URL) | không dùng |
@@ -156,7 +156,7 @@ Những gì phép đo này **không** cho biết. Số trang của tệp `.docx`
 
 ### 10.10 Đối chiếu solver Track E bằng công cụ ngoài BreakingECDSAwithLLL
 
-Bản đề xuất nêu tên hai công cụ ngoài để đối chiếu solver Track E (bdd-predicate và BreakingECDSAwithLLL), nhưng `lab/track_e/crosscheck.py` trả `external_status="unavailable"` vì lab chạy offline và không vendor hai công cụ ấy. Đợt này chạy thật **một** trong hai: bản clone BreakingECDSAwithLLL ở commit `7cacc09e520e76621f3c6efa4b025118ae570039` (không chỉnh sửa gì), trong một image tạm **nằm ngoài repo** (Python 3.12.16, fpylll 0.6.4, olll 1.0.2), điều khiển bởi `scripts/tests/external_crosscheck.py`. Script sinh chữ ký bằng chính bộ ký của lab, dựng đúng instance HNP mà lab dựng, mã hoá sang định dạng CSV mà công cụ ngoài đọc, chạy công cụ ấy ở tiến trình con, rồi **xác minh độc lập** từng ứng viên bằng `d·G == Q` — không tin output của công cụ ngoài và không tin `d` của bộ ký. Công cụ ngoài in 2–11 ứng viên mỗi ca và không tự xác minh, nên ứng viên nào không thoả `d·G == Q` bị phân loại `wrong_key` chứ không tính là khôi phục. Phép mã hoá CSV là biến đổi dữ liệu do chính driver viết; driver tự kiểm lại nó ở mọi ca (`instance_ok` và `hidden_ok` đúng ở cả 40 ca) và `lab/tests/test_external_crosscheck.py` kiểm lại phép mã hoá ấy trên một đường cong nhỏ mà không cần mạng hay bản clone.
+Bản đề xuất nêu tên hai công cụ ngoài để đối chiếu solver Track E (bdd-predicate và BreakingECDSAwithLLL), nhưng `lab/track_e/crosscheck.py` trả `external_status="unavailable"` vì lab chạy offline và không vendor hai công cụ ấy. Đợt mười ba chạy thật **một** trong hai (công cụ còn lại chạy ở đợt mười lăm, mục 10.11): bản clone BreakingECDSAwithLLL ở commit `7cacc09e520e76621f3c6efa4b025118ae570039` (không chỉnh sửa gì), trong một image tạm **nằm ngoài repo** (Python 3.12.16, fpylll 0.6.4, olll 1.0.2), điều khiển bởi `scripts/tests/external_crosscheck.py`. Script sinh chữ ký bằng chính bộ ký của lab, dựng đúng instance HNP mà lab dựng, mã hoá sang định dạng CSV mà công cụ ngoài đọc, chạy công cụ ấy ở tiến trình con, rồi **xác minh độc lập** từng ứng viên bằng `d·G == Q` — không tin output của công cụ ngoài và không tin `d` của bộ ký. Công cụ ngoài in 2–11 ứng viên mỗi ca và không tự xác minh, nên ứng viên nào không thoả `d·G == Q` bị phân loại `wrong_key` chứ không tính là khôi phục. Phép mã hoá CSV là biến đổi dữ liệu do chính driver viết; driver tự kiểm lại nó ở mọi ca (`instance_ok` và `hidden_ok` đúng ở cả 40 ca) và `lab/tests/test_external_crosscheck.py` kiểm lại phép mã hoá ấy trên một đường cong nhỏ mà không cần mạng hay bản clone.
 
 Lưới chính thức là 8 cấu hình × 5 seed = 40 lần chạy. Bảng dưới đếm từ `summary` của `result.json`, nguyên văn trong `docs/report/verification/external-crosscheck-2026-12-20.txt`.
 
@@ -178,4 +178,124 @@ Trong lưới 40 ca không ca nào rơi vào `no_candidate`, `timeout` hay `tool
 
 Hai cấu hình E05 của chính sweep Track E (`known_bits=8`, tức 248 bit ẩn, với N=40 và N=24) cũng được thử riêng: công cụ ngoài **không** xong trong 600 giây ở cả hai ca (`timeout`, không in ứng viên nào), vì lattice của nó có 41 và 25 chiều và phép rút gọn là LLL thuần Python (`olll` 1.0.2). Ở ca N=40 solver nội bộ khôi phục đúng khoá trong 0,18 giây; ở ca N=24 solver nội bộ cũng **không** khôi phục được (`candidate=null`) — đúng với chính lưới E05 của lab, nơi 24 chữ ký chỉ rò 192 bit (< 256) nên thất bại còn 40 chữ ký rò 320 bit nên thành công. Ở ca N=24 vì thế cả hai bên cùng không ra khoá, nên không có bất đồng nào để diễn giải. Thời gian hoàn tất thật của công cụ ngoài ở hai ca ấy không đo được.
 
-Giới hạn của lần đối chiếu này. Công cụ ngoài không được vendor vào lab, nên `lab/track_e/crosscheck.py` vẫn trả `external_status="unavailable"` và CI không chạy phép đối chiếu này (nó cần mạng để clone công cụ, `fpylll` và một image khác với `ecclab/lab`); trên host không có `fpylll` hoặc không có bản clone, chính driver in `external_status="unavailable"` rồi thoát 0 chứ không giả vờ chạy. bdd-predicate — công cụ thứ hai mà bản đề xuất nêu tên — **không** được thử trong lần này. Dữ liệu là chữ ký synthetic trên curve của lab, không phải binary thật, và không phải bằng chứng về bất kỳ CVE nào. Hai cấu hình E05 nói trên không cho số liệu đối chiếu nào (công cụ ngoài hết giờ), và lưới chưa thử P-256/P-521 cũng như tuỳ chọn `--bkz` của công cụ ngoài. Lưới 40 ca chạy bằng bản driver trước khi sửa nhánh hết giờ; lỗi ấy chỉ nằm ở nhánh hết giờ và ở bước ghi JSON nên không ảnh hưởng tới số liệu của 40 ca đó, và nhánh hết giờ sau khi sửa đã được thử riêng. Thời gian đo trên máy dùng chung nên có nhiễu: số giây chỉ nên dùng để so sánh tương đối.
+Giới hạn của lần đối chiếu này. Công cụ ngoài không được vendor vào lab, nên `lab/track_e/crosscheck.py` vẫn trả `external_status="unavailable"` và CI không chạy phép đối chiếu này (nó cần mạng để clone công cụ, `fpylll` và một image khác với `ecclab/lab`); trên host không có `fpylll` hoặc không có bản clone, chính driver in `external_status="unavailable"` rồi thoát 0 chứ không giả vờ chạy. bdd-predicate — công cụ thứ hai mà bản đề xuất nêu tên — không được thử trong lần chạy này; nó chạy ở đợt mười lăm và được ghi ở mục 10.11. Dữ liệu là chữ ký synthetic trên curve của lab, không phải binary thật, và không phải bằng chứng về bất kỳ CVE nào. Hai cấu hình E05 nói trên không cho số liệu đối chiếu nào (công cụ ngoài hết giờ), và lưới chưa thử P-256/P-521 cũng như tuỳ chọn `--bkz` của công cụ ngoài. Lưới 40 ca chạy bằng bản driver trước khi sửa nhánh hết giờ; lỗi ấy chỉ nằm ở nhánh hết giờ và ở bước ghi JSON nên không ảnh hưởng tới số liệu của 40 ca đó, và nhánh hết giờ sau khi sửa đã được thử riêng. Thời gian đo trên máy dùng chung nên có nhiễu: số giây chỉ nên dùng để so sánh tương đối.
+
+### 10.11 Đối chiếu solver Track E bằng công cụ ngoài bdd-predicate
+
+Bản đề xuất nêu hai công cụ ngoài để đối chiếu solver Track E; mục 10.10 đã chạy thật BreakingECDSAwithLLL, còn
+bdd-predicate (Albrecht – Heninger, `https://github.com/malb/bdd-predicate`) chưa được thử cho tới đợt này. Mục này
+ghi lần chạy thật công cụ còn lại: bản clone ở commit `9ff858b65ca42dffd46cca9c549e1cdcc97e616f`, không sửa tệp nào
+(`git status --porcelain` rỗng), nằm ngoài repo, trong env Sage 10.10 / fpylll 0.6.4 / ecdsa 0.19.2 / click 8.5.1.
+
+G6K không dựng được trên host aarch64 này, nên chỉ hai solver fpylll-only chạy được: `enum_pred` và `bkz-enum`. Bằng
+chứng đã commit là `docs/report/verification/g6k-build-2026-12-21.txt`: lần dựng G6K duy nhất đã chạy dừng ở
+`aclocal-1.16: command not found` (host không có autotools), tức là trước bước biên dịch, và một thăm dò cùng ngày
+cho thấy `g++` 13.3.0 của host không biên dịch được một tệp kéo `<immintrin.h>` — header mà
+`g6k-0.1.2/kernel/simd.h` dòng 7 kéo vào không điều kiện. `scripts/tests/bdd_predicate_runner.py` đặt một mô-đun
+`g6k` giả vào `sys.modules` trước khi nạp `ecdsa_cli.py`; mọi lớp sàng mà nó định nghĩa đều từ chối ngay ở
+`__init__` bằng `RuntimeError`, nên không có đường nào chạy im lặng, và driver từ chối mọi `--solver` ngoài hai
+solver ấy trước khi chạy lưới.
+
+`scripts/tests/external_crosscheck_bdd.py` sinh chữ ký bằng chính `lab.track_e.hnp.biased_signatures`, ghi đúng định
+dạng `klen h sig key` mà `ECDSASolver` đọc (nó tự `verify_digest` từng dòng), chạy công cụ ngoài ở tiến trình con
+rồi **xác minh độc lập** từng ứng viên bằng `d·G == Q` — không tin output của công cụ và không tin `d` của bộ ký.
+Mỗi ca tự kiểm instance trước khi chạy (`instance_ok` và `hidden_ok` đúng ở cả 40 ca).
+
+Lưới là 8 cấu hình × 5 seed = 40 ca cho mỗi solver, mô hình rò rỉ `msb_zero`, giới hạn 300 giây mỗi ca. Hai bảng
+dưới đếm từ `summary` của hai artifact, nguyên văn trong
+`docs/report/verification/external-crosscheck-bdd-2026-12-21.txt`.
+
+Cột `Ngoài đúng` là số ca công cụ ngoài khôi phục đúng khoá và được xác minh bằng `d·G == Q`; `Lab đúng` là số ca
+solver của lab khôi phục đúng; `Cùng đúng` là số ca cả hai cùng khôi phục đúng.
+
+**Lưới `bkz-enum`.**
+
+| Cấu hình | Ca | Ngoài đúng | Không ứng viên | Sai khoá | Hết giờ | Lỗi công cụ | Lab đúng | Cùng đúng |
+|---|---|---|---|---|---|---|---|---|
+| secp256k1 / msb_zero / 8 / N=48 | 5 | 5 | 0 | 0 | 0 | 0 | 5 | 5 |
+| secp256k1 / msb_zero / 8 / N=40 | 5 | 5 | 0 | 0 | 0 | 0 | 5 | 5 |
+| secp256k1 / msb_zero / 8 / N=32 | 5 | 1 | 4 | 0 | 0 | 0 | 0 | 0 |
+| P-256 / msb_zero / 8 / N=48 | 5 | 5 | 0 | 0 | 0 | 0 | 5 | 5 |
+| P-256 / msb_zero / 8 / N=40 | 5 | 5 | 0 | 0 | 0 | 0 | 5 | 5 |
+| P-521 / msb_zero / 9 / N=80 | 5 | 5 | 0 | 0 | 0 | 0 | 5 | 5 |
+| P-521 / msb_zero / 9 / N=64 | 5 | 5 | 0 | 0 | 0 | 0 | 0 | 0 |
+| secp256k1 / msb_zero / 4 / N=20 | 5 | 0 | 5 | 0 | 0 | 0 | 0 | 0 |
+| **Cộng** | **40** | **31** | **9** | **0** | **0** | **0** | **25** | **25** |
+
+**Lưới `enum_pred`.**
+
+| Cấu hình | Ca | Ngoài đúng | Không ứng viên | Sai khoá | Hết giờ | Lỗi công cụ | Lab đúng | Cùng đúng |
+|---|---|---|---|---|---|---|---|---|
+| secp256k1 / msb_zero / 8 / N=48 | 5 | 5 | 0 | 0 | 0 | 0 | 5 | 5 |
+| secp256k1 / msb_zero / 8 / N=40 | 5 | 5 | 0 | 0 | 0 | 0 | 5 | 5 |
+| secp256k1 / msb_zero / 8 / N=32 | 5 | 1 | 0 | 0 | 0 | 4 | 0 | 0 |
+| P-256 / msb_zero / 8 / N=48 | 5 | 5 | 0 | 0 | 0 | 0 | 5 | 5 |
+| P-256 / msb_zero / 8 / N=40 | 5 | 5 | 0 | 0 | 0 | 0 | 5 | 5 |
+| P-521 / msb_zero / 9 / N=80 | 5 | 0 | 0 | 0 | 5 | 0 | 5 | 0 |
+| P-521 / msb_zero / 9 / N=64 | 5 | 5 | 0 | 0 | 0 | 0 | 0 | 0 |
+| secp256k1 / msb_zero / 4 / N=20 | 5 | 0 | 0 | 0 | 5 | 0 | 0 | 0 |
+| **Cộng** | **40** | **26** | **0** | **0** | **10** | **4** | **25** | **20** |
+
+Đọc hai bảng. Ở lưới `bkz-enum` công cụ ngoài khôi phục đúng và được xác minh ở 31/40 ca, không ca nào sai khoá, hết
+giờ hay lỗi; solver của lab khôi phục đúng ở 25/40 ca. Hai bên cùng đúng 25 ca, cùng thua 9 ca, chỉ công cụ ngoài
+đúng 6 ca và chỉ lab đúng 0 ca. Con số trùng khớp 34/40 là sự **trùng khớp** (kể cả khi cả hai cùng thất bại), không
+phải số lần lab được xác nhận — số đó là 25. Sáu ca chỉ công cụ ngoài đúng là 5 ca của cấu hình P-521 / 9 bit / N=64
+và 1 ca của secp256k1 / 8 bit / N=32; chín ca cùng thua là 5 ca của cấu hình secp256k1 / 4 bit / N=20 (ca thất bại
+có chủ đích, đúng với hàng `deliberate failure` của bảng profile lattice trong `docs/experiments/track-e.md`) và 4
+ca còn lại của secp256k1 / 8 bit / N=32.
+
+Ở cấu hình P-521 / 9 bit / N=64, solver của lab không khôi phục được ca nào (0/5) trong khi công cụ ngoài khôi phục
+đúng cả 5 ca. Đây là bất đồng thật và được giữ nguyên trong bảng; nó **không** phải bằng chứng rằng solver nội bộ
+sai, vì chính sweep E08 của lab (P-521, 9 bit, 10 seed mỗi mức N) cũng ghi 0/10 ở N=64 và 10/10 ở N=80, và vì hai
+bên dựng hai lattice khác nhau: công cụ ngoài dùng `d = m + 1` chiều với đủ `m` chữ ký (mặc định trong
+`ECDSASolver.__init__`), còn lab dùng nhúng Kannan `N + 2` chiều (`rows[].lab.lattice_dim` trong artifact).
+
+Ở lưới `enum_pred` công cụ ngoài khôi phục đúng ở 26/40 ca, hết giờ 10 ca và lỗi 4 ca; solver của lab vẫn khôi phục
+đúng 25/40 ca. Hai bên cùng đúng 20 ca, cùng thua 9 ca, chỉ công cụ ngoài đúng 6 ca và chỉ lab đúng 5 ca — 5 ca ấy
+là cấu hình P-521 / 9 bit / N=80, nơi `enum_pred` hết giờ cả 5 ca còn `bkz-enum` và lab đều khôi phục đúng cả 5 ca.
+Bốn ca `tool_error` là ca tiến trình con kết thúc bằng `SystemError: calling remove_from_pari_stack() inside
+sig_on()` — đuôi stderr đã che ghi đúng thông báo ấy, tức là lỗi của môi trường Sage/pari trong tiến trình con —
+không phải một khoá sai, và không ca nào trong hai lưới rơi vào `wrong_key`.
+
+Giới hạn của lần đối chiếu này. Chỉ mô hình `msb_zero` biểu diễn được: `ECDSASolver` tự kiểm từng chữ ký bằng
+`verify_digest`, `r = (kG).x` gắn `r` với nonce thật, và lattice của nó giả định nonce nằm trọn trong `[0,
+2^klen_i)` cho từng chữ ký, đặt tâm ở `2^(klen_i-1)` và không có tham số dịch — nên `msb_known` với giá trị khác 0,
+`lsb_known`, `window` và `linear` không biểu diễn được bằng định dạng này. Đây là đối chiếu ở **mức solver** trên
+cùng một instance, không phải mức lattice, nên lattice của lab không được xác nhận bởi lần chạy này; và không cột
+nào của bảng Track E (thời gian, số chiều, `δ`) được đo lại ở đây. Bốn mươi ca chỉ mang 10 khoá thật khác nhau — 5 khoá dùng chung cho P-256 và secp256k1, 5 khoá cho P-521 — vì
+`biased_signatures` lấy `d = rng.randrange(1, n)` làm lần rút đầu của `random.Random(seed)`, mà `randrange` rút
+`getrandbits((n-1).bit_length())` và chỉ rút lại khi ứng viên lớn hơn hoặc bằng `n-1`: secp256k1 và P-256 có cùng độ
+dài bit của `n-1` nên nhận cùng một `d` cho mỗi seed, còn P-521 nhận `d` khác. Tỉ lệ theo cấu hình vì thế không độc
+lập. Lần
+chạy nằm ngoài lab: `lab/track_e/crosscheck.py` vẫn trả `external_status="unavailable"`, và đó vẫn là mô tả đúng cho
+lab chạy offline. Dữ liệu là chữ ký synthetic trên curve của lab, không phải binary thật, và không phải bằng chứng
+về bất kỳ CVE nào.
+
+Kỷ luật khoá riêng. Bản chạy đầu tiên của đợt này ghi khoá riêng thô vào artifact (đuôi stdout của công cụ ngoài,
+nơi `ecdsa_cli.py` in `Success. Secret key: 0x…`, và ứng viên của lab). Lỗi ấy được sửa trước khi chạy lại: driver
+giờ che cả nhãn `Secret key:` lẫn mọi chuỗi `0x` + từ 32 ký tự hex trở lên, artifact cũ bị xoá, và **mọi** con số
+trong mục này và trong tệp log lấy từ bản chạy sau khi sửa. `lab/tests/test_external_crosscheck_bdd.py` kiểm điều đó
+bằng hành vi — nó dựng một ca với công cụ giả in khoá rồi quét cả hàng JSON — chứ không grep mã nguồn; bản test
+grep-nguồn trước đó vẫn xanh trong khi artifact rò rỉ khoá.
+
+Hai artifact JSON đã che khoá nằm ở `docs/report/verification/external-crosscheck-bdd-2026-12-21/` (bản chép nguyên
+byte của đầu ra driver, kèm `README.md` ghi sha256 của chính hai tệp ấy và của driver lẫn runner). Tệp vào mà công
+cụ ngoài đọc không commit: chúng tái sinh được từ cặp (cấu hình, seed) bằng chính driver.
+
+Giới hạn đã biết của driver, ghi lại chứ không sửa để giữ truy nguồn. `redact()` chỉ che nhãn `Secret key:` và chuỗi
+`0x` + từ 32 ký tự hex trở lên; nó không che số thập phân dài hay hex không tiền tố. Định dạng `ecdsa_cli.py` in ra
+là `0x…` nên không có rò rỉ thật, và quét chính hai artifact đã commit cho 0 chuỗi `0x` + từ 32 ký tự hex trở
+lên cùng 0 số thập phân từ 30 chữ số trở lên. Hai artifact vẫn chứa 99 và 94 chuỗi hex **không tiền tố** dài từ 32 ký
+tự, trong đó 98 và 93 chuỗi dài đúng 64 ký tự: đó là vân tay `sha256` của khoá, của ứng viên và của mã nguồn
+(`lab/common/hashing.py::key_fingerprint` băm chuỗi thập phân của khoá), không phải khoá. Câu đếm vì thế phải nói
+rõ loại nào bằng 0, vì `redact()` không che loại không tiền tố. `--timeout` không nằm trong artifact: con số 300 giây là tham số dòng lệnh, dấu vết còn lại là
+`external.seconds` của các ca hết giờ, từ 300.025 đến 300.129 giây. `summarise()` đếm ca `invalid_instance` vào
+`both_failed` dù ca ấy không có giá trị so sánh, nhưng hai lưới này có 0 ca như thế. Một `--config` sai in traceback
+thay vì thoát mã 2. Đường `usvp.py:768` gọi `Siever.MatGSO(A)` ở mức lớp nên ném `AttributeError` chứ không phải
+`RuntimeError`; nó vẫn hỏng to tiếng và không nằm trong hai lưới đã đo. Hai artifact còn ghi đường dẫn tuyệt đối của máy chạy — mỗi tệp 44 đường dẫn khác nhau, 203 lần xuất hiện — gồm
+`workdir`, thư mục bản clone, trình thông dịch của env, tệp vào của từng ca và đường dẫn của chính repo này
+(`external_tool.runner`), kèm `host.platform` của máy đo. Đó không phải bí mật (các tệp log đã commit của các đợt
+trước cũng ghi đường dẫn `/home/ubuntu/…`) và không guard nào quét `docs/report/verification/`
+(`lab/tests/test_manifest.py` chỉ quét `evidence/`, mẫu `HOST_PATH` của nó không có `/tmp`), nhưng chúng không tái
+sinh được trên máy khác; chúng không được che lại vì artifact phải trùng từng byte với tệp driver đã ghi. Sửa những điểm ấy đòi sửa driver hoặc runner, mà artifact ghi sha256 của chính bản mã
+đã chạy, nên chúng nằm trong tệp log chứ không được vá sau lần chạy.

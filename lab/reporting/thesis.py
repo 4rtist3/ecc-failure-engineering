@@ -51,8 +51,6 @@ _PENDING_RE = re.compile(r"<!--\s*PENDING:([a-z0-9][a-z0-9-]*)\s*-->")
 _PENDING_NOTES = {
     "track-f-x86-64-pinned":
         "Phép đo chuẩn ở mức ~300 ns trên host Linux x86_64 có ghim nhân và tắt turbo (mục 4.3.6 và mục 6.4).",
-    "cve-2026-26007-sect-witness":
-        "Witness off-subgroup thật trên binary pyca/cryptography (SECT) cho CVE-2026-26007 (mục 6.3.3).",
 }
 
 
@@ -214,7 +212,8 @@ def _evidence_summary(root: Path) -> str:
     extra = idx.get("incremental_reindex")
     if isinstance(extra, dict) and extra.get("at"):
         text += (f" Index được cập nhật **tăng dần** vào `{extra['at']}` cho phạm vi `{extra.get('scope')}` "
-                 f"({len(extra.get('entries') or [])} mục mới), KHÔNG trích xuất lại toàn bộ; index tự ghi lý do: "
+                 f"({len(extra.get('entries') or [])} mục được lập chỉ mục lại tại chỗ), KHÔNG trích xuất lại "
+                 f"toàn bộ; index tự ghi lý do: "
                  f"“{extra.get('reason')}”.")
     return text
 

@@ -21,8 +21,8 @@ Tổng số run: **90**. Mọi status được liệt kê (không có run failed
 | --- | --- |
 | blocked | 1 |
 | literature_only | 0 |
-| partially_reproduced | 4 |
-| reproduced | 2 |
+| partially_reproduced | 3 |
+| reproduced | 3 |
 
 
 Tổng: **7** CVE.

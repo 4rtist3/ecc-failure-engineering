@@ -85,10 +85,22 @@
       "path": "cve/CVE-2026-26007/pyca-cryptography-45.0.0.stdout.json",
       "kind": "cve-raw-log",
       "source": "evidence/cve/CVE-2026-26007/pyca-cryptography-45.0.0.stdout.json",
-      "source_sha256": "959cabebd4e76c394c3506f4101fccf7706fe9693fa545857a2f7226f4b347b9",
-      "source_size": 87,
-      "sha256": "959cabebd4e76c394c3506f4101fccf7706fe9693fa545857a2f7226f4b347b9",
-      "size": 87,
+      "source_sha256": "a1185b498b416270a077b2d08e0491945c392d9f1e7f51289ebabf84598e6d00",
+      "source_size": 2982,
+      "sha256": "a1185b498b416270a077b2d08e0491945c392d9f1e7f51289ebabf84598e6d00",
+      "size": 2982,
+      "rewritten": [],
+      "manifest": null,
+      "note": "stdout th\u00f4 c\u1ee7a b\u1ea3n d\u1ef1ng th\u1eadt (CVE reproduction), kh\u00f4ng ph\u1ea3i b\u1ea3n sao t\u1eeb runs/"
+    },
+    {
+      "path": "cve/CVE-2026-26007/pyca-cryptography-46.0.5.stdout.json",
+      "kind": "cve-raw-log",
+      "source": "evidence/cve/CVE-2026-26007/pyca-cryptography-46.0.5.stdout.json",
+      "source_sha256": "41aaddd87c1279afa2dedf280fe6ddb63250a65005bd014ba1bd9813ef78efee",
+      "source_size": 3389,
+      "sha256": "41aaddd87c1279afa2dedf280fe6ddb63250a65005bd014ba1bd9813ef78efee",
+      "size": 3389,
       "rewritten": [],
       "manifest": null,
       "note": "stdout th\u00f4 c\u1ee7a b\u1ea3n d\u1ef1ng th\u1eadt (CVE reproduction), kh\u00f4ng ph\u1ea3i b\u1ea3n sao t\u1eeb runs/"
@@ -668,12 +680,14 @@
     }
   ],
   "incremental_reindex": {
-    "at": "2026-12-20T12:57:59Z",
+    "at": "2026-12-21T10:43:40Z",
     "scope": "cve-raw-log",
     "entries": [
       "cve/CVE-2019-9155/openpgp-4.2.0.stdout.json",
-      "cve/CVE-2019-9155/openpgp-4.3.0.stdout.json"
+      "cve/CVE-2019-9155/openpgp-4.3.0.stdout.json",
+      "cve/CVE-2026-26007/pyca-cryptography-45.0.0.stdout.json",
+      "cve/CVE-2026-26007/pyca-cryptography-46.0.5.stdout.json"
     ],
-    "reason": "CVE-2019-9155 c\u00f3 b\u1ea3n d\u1ef1ng OpenPGP.js th\u1eadt t\u1eeb \u0111\u1ee3t 14; hai file stdout th\u00f4 c\u1ee7a n\u00f3 \u0111\u01b0\u1ee3c l\u1eadp ch\u1ec9 m\u1ee5c t\u1ea1i ch\u1ed7 b\u1eb1ng `index_cve_raw_logs()` \u2014 \u0111\u00fang h\u00e0m m\u00e0 m\u1ed9t l\u1ea7n tr\u00edch xu\u1ea5t to\u00e0n b\u1ed9 d\u00f9ng cho lo\u1ea1i m\u1ee5c n\u00e0y \u2014 n\u00ean hash v\u00e0 k\u00edch th\u01b0\u1edbc kh\u1edbp v\u1edbi file \u0111ang n\u1eb1m tr\u00ean \u0111\u0129a. M\u1ecdi m\u1ee5c kh\u00e1c v\u1eabn \u0111\u1ebfn t\u1eeb l\u1ea7n tr\u00edch xu\u1ea5t ghi \u1edf tr\u00ean."
+    "reason": "\u0110\u1ee3t 15 d\u1ef1ng witness off-subgroup th\u1eadt cho CVE-2026-26007 v\u00e0 \u0111o l\u1ea1i sau khi s\u1eeda probe (b\u1eadc c\u1ee7a witness \u0111\u01b0\u1ee3c \u0111o b\u1eb1ng `k\u00b7P == O`; `accepted` nh\u00ecn c\u1ea3 ba \u0111\u01b0\u1eddng n\u1ea1p): stdout th\u00f4 c\u1ee7a pyca/cryptography 45.0.0 v\u00e0 46.0.5 \u0111\u01b0\u1ee3c ghi l\u1ea1i. B\u1ed1n t\u1ec7p \u1edf tr\u00ean \u2014 hai stdout OpenPGP.js c\u1ee7a \u0111\u1ee3t 14 (n\u1ed9i dung kh\u00f4ng \u0111\u1ed5i) v\u00e0 hai stdout pyca/cryptography c\u1ee7a \u0111\u1ee3t 15 \u2014 \u0111\u01b0\u1ee3c l\u1eadp ch\u1ec9 m\u1ee5c l\u1ea1i t\u1ea1i ch\u1ed7 b\u1eb1ng `index_cve_raw_logs()`, \u0111\u00fang h\u00e0m m\u00e0 m\u1ed9t l\u1ea7n tr\u00edch xu\u1ea5t to\u00e0n b\u1ed9 d\u00f9ng cho lo\u1ea1i m\u1ee5c n\u00e0y, n\u00ean hash v\u00e0 k\u00edch th\u01b0\u1edbc kh\u1edbp v\u1edbi t\u1ec7p \u0111ang n\u1eb1m tr\u00ean \u0111\u0129a. M\u1ecdi m\u1ee5c kh\u00e1c v\u1eabn \u0111\u1ebfn t\u1eeb l\u1ea7n tr\u00edch xu\u1ea5t ghi \u1edf tr\u00ean."
   }
 }

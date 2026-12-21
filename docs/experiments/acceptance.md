@@ -243,15 +243,15 @@ Ngày: 2026-12-03. Nhánh `m8`. Chạy: `make test-m8` (logic+dossier) và
 | 1 | Bảy CVE có provenance xác minh từ advisory gốc | `lab/cve/catalog.py` (NVD/CERT, go-jose 1.0.4 đính chính, OpenPGP.js CVE-2019-9155) | PASS |
 | 2 | Trạng thái thực ∈ {reproduced, partially, literature_only, blocked}, suy ra chứ không khẳng định | `lab/cve/dossier.py` status guard + test | PASS |
 | 3 | Không overclaim: class_synthetic ≤ partially; build thật partial ≤ partially | guard + `test_no_fake_reproduced` | PASS |
-| 4 | Build thật ở đâu khả thi, log/bằng chứng giữ lại | node-forge/go-jose/Bouncy Castle/OpenPGP.js real_build; `D7/*.json` | PASS |
-| 5 | Phần không đo/không build ghi rõ lý do | OpenSSL: đo detection-level thật (D6) nhưng null + host aarch64 không đủ chuẩn → `blocked`; OpenPGP.js: bản dựng thật 4.2.0/4.3.0 + oracle residue, không khôi phục trọn khoá → `partially_reproduced`; PuTTY/pyca class-level | PASS (đánh nhãn trung thực) |
-| 6 | Before/after bản vá | node-forge 1.3.3/1.4.0; go-jose 1.0.3/1.0.4; BC 1.50/1.51; OpenPGP.js 4.2.0/4.3.0 | PASS |
+| 4 | Build thật ở đâu khả thi, log/bằng chứng giữ lại | node-forge/go-jose/Bouncy Castle/OpenPGP.js/pyca real_build; `D7/*.json` | PASS |
+| 5 | Phần không đo/không build ghi rõ lý do | OpenSSL: đo detection-level thật (D6) nhưng null + host aarch64 không đủ chuẩn → `blocked`; OpenPGP.js: bản dựng thật 4.2.0/4.3.0 + oracle residue, không khôi phục trọn khoá → `partially_reproduced`; PuTTY class-level | PASS (đánh nhãn trung thực) |
+| 6 | Before/after bản vá | node-forge 1.3.3/1.4.0; go-jose 1.0.3/1.0.4; BC 1.50/1.51; OpenPGP.js 4.2.0/4.3.0; pyca 45.0.0/46.0.5 | PASS |
 
-### Phân bố trạng thái (từ `data/public-corpus/D7/summary.json`, cập nhật 20/12/2026)
+### Phân bố trạng thái (từ `data/public-corpus/D7/summary.json`, cập nhật 21/12/2026)
 | trạng thái | số CVE | CVE |
 |---|---|---|
-| reproduced | 2 | node-forge, Bouncy Castle |
-| partially_reproduced | 4 | go-jose, PuTTY P-521, pyca, OpenPGP.js |
+| reproduced | 3 | node-forge, Bouncy Castle, pyca |
+| partially_reproduced | 3 | go-jose, PuTTY P-521, OpenPGP.js |
 | literature_only | 0 | — (CVE-2019-9155 đã có bản dựng thật từ đợt 14) |
 | blocked | 1 | OpenSSL timing (CVE-2024-13176) — đã đo detection-level null trong D6 |
 
@@ -259,8 +259,7 @@ Ngày: 2026-12-03. Nhánh `m8`. Chạy: `make test-m8` (logic+dossier) và
 ### Còn mở
 - Đo timing ~300 ns thật trên host Linux x86_64 pin core + tắt turbo (ADR 0010) — ngoài phạm vi host
   hiện tại; D6 đã có record detection-level aarch64 (null), dossier để `blocked`.
-- Witness off-subgroup SECT thật cho pyca cần build OpenSSL có SECT + số học GF(2^m) — để ngỏ;
-  lớp lỗi đã minh hoạ ở mức class.
+- ~~Witness off-subgroup SECT thật cho pyca~~ — **đã đóng 21/12/2026**: witness là điểm bậc 2 `(0,1)` trên ba đường cong Koblitz, đo trên `cryptography` 45.0.0 (nhận) và 46.0.5 (từ chối); không cần build OpenSSL riêng vì bánh xe đã đóng gói sẵn SECT + `GF(2^m)`.
 - ~~OpenPGP.js CVE-2019-9155 chưa dựng build/oracle~~ — **đã đóng 20/12/2026**: bản dựng 4.2.0/4.3.0 + oracle residue,
   `partially_reproduced` (mục 6.5 của báo cáo); phần còn lại là ghép CRT tới khi tích các bậc đủ lớn.
 
@@ -276,7 +275,8 @@ và video demo là **khung + dữ liệu thật**, tác giả hoàn thiện.
 > Cập nhật 18/12/2026: văn xuôi mười chương đã được viết (`docs/report/prose/NN-*.md`) và `docs/report/report.md`
 > được sinh lại từ văn xuôi + artifact; các marker `PENDING` còn lại chỉ là những hạng mục **chưa đo được**
 > (phép đo x86_64 pin core, witness SECT, bản dựng OpenPGP.js). Slide và video vẫn là phần của
-> tác giả. Ngày 19/12/2026 văn xuôi được cập nhật theo bộ bằng chứng mới (run id và số đo của phiên đó) và
+> tác giả. Cập nhật 21/12/2026: trong ba hạng mục ấy, witness SECT đã đóng ở đợt 15 (mục 6.2.3 của báo cáo) và
+> bản dựng OpenPGP.js đã đóng ở đợt 14 (mục 6.5), nên marker `PENDING` chỉ còn phép đo x86_64 pin core. Ngày 19/12/2026 văn xuôi được cập nhật theo bộ bằng chứng mới (run id và số đo của phiên đó) và
 > `report.md` sinh lại; số hiện hành luôn nằm ở `docs/report/README.md`.
 
 ### Nghiệm thu V01–V06 + L06

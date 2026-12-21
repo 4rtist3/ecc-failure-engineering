@@ -20,7 +20,11 @@ def _fake_attempts():
 
     CVE-2019-9155 is a real build since wave 14 (OpenPGP.js 4.2.0 vs 4.3.0, `lab/cve/reproductions/
     openpgp_js.py`): the residue oracle was measured but full key recovery was not attempted, so the
-    attempt is `ok` AND `partial` — the same shape as go-jose's stdlib backstop."""
+    attempt is `ok` AND `partial` — the same shape as go-jose's stdlib backstop.
+
+    CVE-2026-26007 is a real build since wave 15 (`lab/cve/reproductions/pyca_cryptography.py`): the
+    order-2 witness is measured on pyca/cryptography 45.0.0 with BOTH stated impacts, and the fixed
+    build 46.0.5 refuses it, so the attempt is `ok` and NOT `partial`."""
     return {
         "CVE-2015-7940": {"tier": "real_build", "ok": True, "observed": {"invalid_accepted": True}},
         "CVE-2016-9121": {"tier": "real_build", "ok": True, "partial": True, "observed": {"outcome": "stdlib_backstop"}},
@@ -28,7 +32,9 @@ def _fake_attempts():
                           "observed": {"summary": {"orders": [3, 5, 7, 11, 13], "all_matched": True}}},
         "CVE-2024-31497": {"tier": "class_synthetic", "ok": True, "observed": {"recovered": True}},
         "CVE-2024-13176": {"tier": "real_build", "ok": False, "reason": "host unsuitable"},
-        "CVE-2026-26007": {"tier": "class_synthetic", "ok": True, "observed": {"small_order": 3}},
+        "CVE-2026-26007": {"tier": "real_build", "ok": True,
+                           "observed": {"summary": {"any_accepted": True, "any_parity_leak": True,
+                                                    "any_forgery": True}}},
         "CVE-2026-33895": {"tier": "real_build", "ok": True, "observed": {"s_plus_l_accepts": True}},
     }
 
@@ -46,7 +52,8 @@ def test_no_fake_reproduced():
     by = {d["cve"]: d for d in ds}
     # class_synthetic evidence may never be "reproduced"
     assert by["CVE-2024-31497"]["status"] == "partially_reproduced"
-    assert by["CVE-2026-26007"]["status"] == "partially_reproduced"
+    # the pyca witness is a real build that measured both stated impacts -> reproduced
+    assert by["CVE-2026-26007"]["status"] == "reproduced"
     # go-jose partial flag -> partially, not reproduced
     assert by["CVE-2016-9121"]["status"] == "partially_reproduced"
     # the OpenPGP.js residue oracle measured the flaw but not a full key recovery -> partially
@@ -61,8 +68,8 @@ def test_no_fake_reproduced():
 def test_summary_counts():
     ds = build_dossiers(_fake_attempts())
     summary = summarize_status(ds)
-    assert summary["reproduced"] == 2
-    assert summary["partially_reproduced"] == 4
+    assert summary["reproduced"] == 3
+    assert summary["partially_reproduced"] == 3
     assert summary["literature_only"] == 0
     assert summary["blocked"] == 1
     assert sum(summary.values()) == 7

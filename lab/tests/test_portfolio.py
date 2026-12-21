@@ -50,7 +50,7 @@ def test_track_summary_counts(tmp_path):
 def test_cve_summary_matches_real_d7():
     s = cve_summary(ROOT / "data" / "public-corpus" / "D7")
     assert sum(s.values()) == 7
-    assert s.get("reproduced", 0) == 2
+    assert s.get("reproduced", 0) == 3
     # The mapping the two generated tables are rendered from has to BE the committed summary, so a status
     # nobody holds any more (wave 14: CVE-2019-9155 left `literature_only`) shows up as an explicit 0 in both
     # the report and the portfolio instead of silently disappearing from one of them.

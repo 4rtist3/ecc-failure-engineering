@@ -32,19 +32,18 @@ và phần **không phải** binary gốc. Trạng thái được suy ra bởi s
 | CVE-2026-33895 node-forge | real_build (npm) | 1.3.3: valid **và** S+L đều verify; 1.4.0: S+L bị từ chối | reproduced |
 | CVE-2015-7940 Bouncy Castle | real_build (jar 1.50/1.51 + JDK) | 1.50: điểm off-curve **được** ECDH chấp nhận (secret 251 bit); 1.51: "Invalid point" | reproduced |
 | CVE-2016-9121 go-jose | real_build (container golang) | v1.0.3: epk off-curve **không** bị jose từ chối (forward → stdlib panic); v1.0.4: jose từ chối "not on declared curve" | partially_reproduced |
-| CVE-2026-26007 pyca | class_synthetic | SECT hỗ trợ trên host; witness off-subgroup thật chưa dựng → demo class small-order(3) trên receiver Track D không check | partially_reproduced |
+| CVE-2026-26007 pyca | real_build (uv, cryptography 45.0.0/46.0.5) | 45.0.0: nhận điểm bậc 2 `(0,1)` ngoài nhóm con trên cả ba đường cong Koblitz, ECDH lộ chẵn/lẻ khoá riêng và chữ ký ECDSA giả được chấp nhận; 46.0.5: từ chối ngay ở bước dựng khoá | reproduced |
 | CVE-2024-31497 PuTTY P-521 | class_synthetic (Track E) | P-521 với 9 bit MSB nonce=0, khôi phục khóa d qua HNP recentered (80 chữ ký, real recovery) | partially_reproduced |
 | CVE-2024-13176 OpenSSL | real_build (detection-level, D6) | OpenSSL 3.0.15 vs 3.0.16 (P-521, aarch64 `cntvct_el0`, 3000 chữ ký/bản): median 5 157 560 ns vs 5 152 320 ns, `detectable=false`; host không đạt chuẩn ~300 ns, chưa trích khóa | **blocked** |
 | CVE-2019-9155 OpenPGP.js | real_build (npm 4.2.0/4.3.0) | 4.2.0: năm điểm off-curve bậc 3,5,7,11,13 được giải mã và lộ `d mod r` tới dấu (khớp khoá dùng thử sinh trong lần chạy); 4.3.0: từ chối mọi điểm off-curve (`Invalid elliptic public key`); chưa khôi phục trọn khoá | partially_reproduced |
 
-Phân bố: **2 reproduced** (node-forge, Bouncy Castle), **4 partially_reproduced** (go-jose, PuTTY P-521,
-pyca, OpenPGP.js), **0 literature_only**, **1 blocked** (OpenSSL).
+Phân bố: **3 reproduced** (node-forge, Bouncy Castle, pyca), **3 partially_reproduced** (go-jose, PuTTY P-521, OpenPGP.js), **0 literature_only**, **1 blocked** (OpenSSL).
 
 **Phần không phải binary gốc / không trọn vẹn:**
 - go-jose: xác nhận **thiếu curve check** ở lớp thư viện + bản vá ở đúng ranh giới version; Go
   stdlib hiện đại chặn rò bí mật âm thầm (panic), nên **không** khai thác trọn vẹn → partial.
 - PuTTY: dùng curve P-521 thật nhưng **chữ ký synthetic** (ta tự tạo bias), **không** build PuTTY.
-- pyca: demo lớp lỗi trên receiver toy Track D, **không** dựng được witness SECT trên binary pyca.
+- pyca: demo lớp lỗi trên receiver toy Track D vẫn được giữ trong hồ sơ, nhưng trạng thái `reproduced` đến từ bản dựng thật 45.0.0 đối chứng với 46.0.5.
 - OpenSSL: **đã đo detection-level** trên cặp bản dựng thật (D6) nhưng kết quả **null** và host
   aarch64 không đủ điều kiện đo ~300 ns (cần Linux x86_64, pin core, tắt turbo); chưa thử trích khóa
   → `blocked`, không overclaim.

@@ -1,0 +1,155 @@
+G6K build attempt and toolchain probe — đợt 15, ngày 2026-12-21
+
+Vì sao có tệp này. Đợt 15 chỉ chạy được hai solver fpylll-only của bdd-predicate (`enum_pred`, `bkz-enum`) vì
+G6K không dựng được trên host aarch64 này. Tệp này giữ bằng chứng của phát biểu đó: PHẦN A là nguyên văn log
+của lần dựng G6K duy nhất đã chạy trong đợt, PHẦN B là một thăm dò toolchain chạy cùng ngày trên cùng host. Cả
+hai phần đều là đầu ra thật của lệnh, không diễn giải lại.
+
+PHẦN A — nguyên văn log `pip` của lần dựng G6K (nguồn g6k-0.1.2, không chỉnh sửa tệp nào)
+--- bắt đầu log ---
+Processing ./.
+  Preparing metadata (pyproject.toml): started
+  Preparing metadata (pyproject.toml): finished with status 'done'
+Building wheels for collected packages: g6k
+  Building wheel for g6k (pyproject.toml): started
+  Building wheel for g6k (pyproject.toml): finished with status 'error'
+  error: subprocess-exited-with-error
+  
+  × Building wheel for g6k (pyproject.toml) did not run successfully.
+  │ exit code: 1
+  ╰─> [97 lines of output]
+      running bdist_wheel
+      running build
+      running build_py
+      running build_ext
+      CDPATH="${ZSH_VERSION+.}:" && cd . && /bin/bash /tmp/opencode/w15/g6k-src/g6k-0.1.2/missing aclocal-1.16 -I m4
+      /tmp/opencode/w15/g6k-src/g6k-0.1.2/missing: line 81: aclocal-1.16: command not found
+      WARNING: 'aclocal-1.16' is missing on your system.
+               You should only need it if you modified 'acinclude.m4' or
+               'configure.ac' or m4 files included by 'configure.ac'.
+               The 'aclocal' program is part of the GNU Automake package:
+               <https://www.gnu.org/software/automake>
+               It also requires GNU Autoconf, GNU m4 and Perl in order to run:
+               <https://www.gnu.org/software/autoconf>
+               <https://www.gnu.org/software/m4/>
+               <https://www.perl.org/>
+      make: *** [Makefile:379: aclocal.m4] Error 127
+      Traceback (most recent call last):
+        File "/tmp/opencode/w15/mamba/envs/bddp/lib/python3.14/site-packages/pip/_vendor/pyproject_hooks/_in_process/_in_process.py", line 406, in <module>
+          main()
+          ~~~~^^
+        File "/tmp/opencode/w15/mamba/envs/bddp/lib/python3.14/site-packages/pip/_vendor/pyproject_hooks/_in_process/_in_process.py", line 381, in main
+          json_out["return_val"] = hook(**hook_input["kwargs"])
+                                   ~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+        File "/tmp/opencode/w15/mamba/envs/bddp/lib/python3.14/site-packages/pip/_vendor/pyproject_hooks/_in_process/_in_process.py", line 286, in build_wheel
+          return _build_backend().build_wheel(
+                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~^
+              wheel_directory, config_settings, metadata_directory
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+          )
+          ^
+        File "/tmp/opencode/w15/mamba/envs/bddp/lib/python3.14/site-packages/setuptools/build_meta.py", line 441, in build_wheel
+          return _build(['bdist_wheel', '--dist-info-dir', str(metadata_directory)])
+        File "/tmp/opencode/w15/mamba/envs/bddp/lib/python3.14/site-packages/setuptools/build_meta.py", line 429, in _build
+          return self._build_with_temp_dir(
+                 ~~~~~~~~~~~~~~~~~~~~~~~~~^
+              cmd,
+              ^^^^
+          ...<3 lines>...
+              self._arbitrary_args(config_settings),
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+          )
+          ^
+        File "/tmp/opencode/w15/mamba/envs/bddp/lib/python3.14/site-packages/setuptools/build_meta.py", line 410, in _build_with_temp_dir
+          self.run_setup()
+          ~~~~~~~~~~~~~~^^
+        File "/tmp/opencode/w15/mamba/envs/bddp/lib/python3.14/site-packages/setuptools/build_meta.py", line 520, in run_setup
+          super().run_setup(setup_script=setup_script)
+          ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        File "/tmp/opencode/w15/mamba/envs/bddp/lib/python3.14/site-packages/setuptools/build_meta.py", line 317, in run_setup
+          exec(code, locals())  # noqa: S102 # exec is intentional here
+          ~~~~^^^^^^^^^^^^^^^^
+        File "<string>", line 104, in <module>
+        File "/tmp/opencode/w15/mamba/envs/bddp/lib/python3.14/site-packages/setuptools/__init__.py", line 117, in setup
+          return distutils.core.setup(**attrs)  # type: ignore[return-value]
+                 ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^
+        File "/tmp/opencode/w15/mamba/envs/bddp/lib/python3.14/site-packages/setuptools/_distutils/core.py", line 168, in setup
+          return run_commands(dist)
+        File "/tmp/opencode/w15/mamba/envs/bddp/lib/python3.14/site-packages/setuptools/_distutils/core.py", line 184, in run_commands
+          dist.run_commands()
+          ~~~~~~~~~~~~~~~~~^^
+        File "/tmp/opencode/w15/mamba/envs/bddp/lib/python3.14/site-packages/setuptools/_distutils/dist.py", line 1028, in run_commands
+          self.run_command(cmd)
+          ~~~~~~~~~~~~~~~~^^^^^
+        File "/tmp/opencode/w15/mamba/envs/bddp/lib/python3.14/site-packages/setuptools/dist.py", line 1106, in run_command
+          super().run_command(command)
+          ~~~~~~~~~~~~~~~~~~~^^^^^^^^^
+        File "/tmp/opencode/w15/mamba/envs/bddp/lib/python3.14/site-packages/setuptools/_distutils/dist.py", line 1047, in run_command
+          cmd_obj.run()
+          ~~~~~~~~~~~^^
+        File "/tmp/opencode/w15/mamba/envs/bddp/lib/python3.14/site-packages/setuptools/command/bdist_wheel.py", line 454, in run
+          self.run_command("build")
+          ~~~~~~~~~~~~~~~~^^^^^^^^^
+        File "/tmp/opencode/w15/mamba/envs/bddp/lib/python3.14/site-packages/setuptools/_distutils/cmd.py", line 342, in run_command
+          self.distribution.run_command(command)
+          ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^
+        File "/tmp/opencode/w15/mamba/envs/bddp/lib/python3.14/site-packages/setuptools/dist.py", line 1106, in run_command
+          super().run_command(command)
+          ~~~~~~~~~~~~~~~~~~~^^^^^^^^^
+        File "/tmp/opencode/w15/mamba/envs/bddp/lib/python3.14/site-packages/setuptools/_distutils/dist.py", line 1047, in run_command
+          cmd_obj.run()
+          ~~~~~~~~~~~^^
+        File "/tmp/opencode/w15/mamba/envs/bddp/lib/python3.14/site-packages/setuptools/_distutils/command/build.py", line 137, in run
+          self.run_command(cmd_name)
+          ~~~~~~~~~~~~~~~~^^^^^^^^^^
+        File "/tmp/opencode/w15/mamba/envs/bddp/lib/python3.14/site-packages/setuptools/_distutils/cmd.py", line 342, in run_command
+          self.distribution.run_command(command)
+          ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^
+        File "/tmp/opencode/w15/mamba/envs/bddp/lib/python3.14/site-packages/setuptools/dist.py", line 1106, in run_command
+          super().run_command(command)
+          ~~~~~~~~~~~~~~~~~~~^^^^^^^^^
+        File "/tmp/opencode/w15/mamba/envs/bddp/lib/python3.14/site-packages/setuptools/_distutils/dist.py", line 1047, in run_command
+          cmd_obj.run()
+          ~~~~~~~~~~~^^
+        File "<string>", line 62, in run
+        File "/tmp/opencode/w15/mamba/envs/bddp/lib/python3.14/subprocess.py", line 420, in check_call
+          raise CalledProcessError(retcode, cmd)
+      subprocess.CalledProcessError: Command 'make' returned non-zero exit status 2.
+      [end of output]
+  
+  note: This error originates from a subprocess, and is likely not a problem with pip.
+  ERROR: Failed building wheel for g6k
+Failed to build g6k
+error: failed-wheel-build-for-install
+
+× Failed to build installable wheels for some pyproject.toml based projects
+╰─> g6k
+--- hết log ---
+PHẦN B — thăm dò toolchain (chạy ngày 2026-12-21, cùng host, thư mục làm việc `/tmp/opencode/w15`)
+
+Lệnh: g++ --version
+Kết quả:
+g++ (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0
+
+Lệnh: g++ -x c++ -c immintrin_probe.cpp -o immintrin_probe.o
+với immintrin_probe.cpp chứa đúng hai dòng: `#include <immintrin.h>` và `int main(){return 0;}`
+Kết quả:
+immintrin_probe.cpp:1:10: fatal error: immintrin.h: No such file or directory
+    1 | #include <immintrin.h>
+      |          ^~~~~~~~~~~~~
+compilation terminated.
+g++ exit code: 1
+
+Lệnh: tìm tệp `immintrin.h` trong `/tmp/opencode/w15/mamba/envs/bddp/lib/gcc`, `/usr/lib/gcc` và `/usr/include`
+Kết quả: 0 tệp.
+
+Đọc hai phần. PHẦN A cho thấy lần dựng ĐÃ CHẠY dừng sớm hơn bước biên dịch: host không có autotools
+(`aclocal-1.16: command not found`), nên log ấy không hề chạm tới `kernel/simd.h`. PHẦN B cho thấy rằng ngay
+cả khi có autotools thì bước biên dịch cũng không qua được trên host này, vì `g6k-0.1.2/kernel/simd.h` dòng 7
+kéo `#include <immintrin.h>` không điều kiện mà không toolchain nào ở đây có header ấy.
+
+Giới hạn của tệp này. Không có lần dựng G6K nào khác được ghi lại trong đợt, và không lần nào thử cài
+autotools. Vì thế tệp này KHÔNG phải bằng chứng rằng G6K không thể dựng trên mọi host aarch64; nó chỉ chứng
+minh hai điều đo được: lần dựng đã chạy hỏng ở bước autotools, và host này không biên dịch được một tệp kéo
+`<immintrin.h>`. Kết luận mà đợt 15 dùng — chỉ hai solver fpylll-only chạy được — đứng vững với cả hai điều
+đó.

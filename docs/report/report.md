@@ -1,6 +1,6 @@
 # Báo cáo: ECC Cryptanalysis & Implementation Failure Engineering
 
-**Khung báo cáo 40–60 trang** — cấu trúc + bảng số **thật** từ artifact. Văn xuôi diễn giải do tác giả biên soạn; các mục còn mở được đánh dấu `<!-- PENDING:… -->` và liệt kê ở phụ lục 10.2 để tác giả hoàn thiện. Mọi số liệu truy được tới `evidence/` và `data/public-corpus/`; không chứa private key. Báo cáo dài **45 167 từ** (đếm bằng `len(md.split())`, cùng cách đếm mà `docs/report/README.md` ghi); số trang phụ thuộc định dạng nộp nên báo cáo không tự nhận một con số trang — cách quy đổi và **số trang đo được** ghi ở `docs/report/README.md`, còn `scripts/docs/export_report.py` xuất chính `report.md` ra `.docx`/`.pdf` và đo số trang thật của PDF (log đo ở `docs/report/verification/report-export-w14-2026-12-20.txt`).
+**Khung báo cáo 40–60 trang** — cấu trúc + bảng số **thật** từ artifact. Văn xuôi diễn giải do tác giả biên soạn; các mục còn mở được đánh dấu `<!-- PENDING:… -->` và liệt kê ở phụ lục 10.2 để tác giả hoàn thiện. Mọi số liệu truy được tới `evidence/` và `data/public-corpus/`; không chứa private key. Báo cáo dài **47 996 từ** (đếm bằng `len(md.split())`, cùng cách đếm mà `docs/report/README.md` ghi); số trang phụ thuộc định dạng nộp nên báo cáo không tự nhận một con số trang — cách quy đổi và **số trang đo được** ghi ở `docs/report/README.md`, còn `scripts/docs/export_report.py` xuất chính `report.md` ra `.docx`/`.pdf` và đo số trang thật của PDF (log đo ở `docs/report/verification/report-export-w14-2026-12-20.txt`).
 
 
 ## 1. Mở đầu
@@ -867,14 +867,14 @@ Chương này bàn về 7 hồ sơ CVE lịch sử. Hai bảng được sinh nga
 
 Bảng **trạng thái** đếm số hồ sơ theo từng trạng thái và lấy số liệu từ chính các dossier trên đĩa (`data/public-corpus/D7/*.json`), không từ hằng số nào trong mã. Bảng **so sánh vulnerable/fixed** (mục 6.0.1) dựng hai cột "vulnerable" và "fixed" từ trường `attempt.observed` và `attempt.control_fixed` của từng dossier; ở những hồ sơ không có quan sát trực tiếp, cột tương ứng ghi `n/a` và cột ghi chú nêu lý do trung thực.
 
-Bốn trạng thái hiện tại là: `reproduced` (2 hồ sơ), `partially_reproduced` (4), `literature_only` (0) và `blocked` (1); một trạng thái mang số 0 nghĩa là không còn hồ sơ nào ở trạng thái ấy. Không hồ sơ nào được gắn trạng thái `reproduced` mà không có quan sát hành vi lỗi thật trên thành phần thật.
+Bốn trạng thái hiện tại là: `reproduced` (3 hồ sơ), `partially_reproduced` (3), `literature_only` (0) và `blocked` (1); một trạng thái mang số 0 nghĩa là không còn hồ sơ nào ở trạng thái ấy. Không hồ sơ nào được gắn trạng thái `reproduced` mà không có quan sát hành vi lỗi thật trên thành phần thật.
 
 | trạng thái | số CVE |
 |---|---|
 | blocked | 1 |
 | literature_only | 0 |
-| partially_reproduced | 4 |
-| reproduced | 2 |
+| partially_reproduced | 3 |
+| reproduced | 3 |
 
 Tổng: 7 CVE.
 
@@ -887,7 +887,7 @@ Tổng: 7 CVE.
 | CVE-2016-9121 | go-jose (gopkg.in/square/go-jose.v1) | partially_reproduced | v1.0.3: KHÔNG từ chối epk off-curve (outcome `stdlib_backstop`) | 1.0.4: từ chối epk off-curve ở bước `parse` (outcome `jose_rejected`) | bản lỗi dừng ở `stdlib_backstop`: panic: "crypto/elliptic: ScalarMult was called on an invalid point" |
 | CVE-2024-31497 | PuTTY | partially_reproduced | P-521 nonce 9-bit bias, 80 chữ ký, lattice dim 82 (LLL, recentered); khôi phục khóa = True | n/a | `class_synthetic` trên P-521: không dựng binary PuTTY nên không đo được control_fixed; bản vá theo advisory là 0.81 |
 | CVE-2024-13176 | OpenSSL | blocked | n/a | n/a | blocked — real OpenSSL 3.0.15 3 Sep 2024 vs OpenSSL 3.0.16 11 Feb 2025 timed at detection level (counter arm_cntvct_el0, 3000 signatures/build): median 5 157 560 ns vs 5 152 320 ns, detectable=false; exceeds_tick=true (5 240 ns > 40 ns/tick), p10_p90_disjoint=false; host_suitable_for_cve_timing=false (needs Linux x86_64, core pinning, turbo off); key extraction not attempted — blocked from reproduction. |
-| CVE-2026-26007 | pyca/cryptography | partially_reproduced | EcdhOracle(validate=False): nhận điểm bậc 3 (class-level) | 46.0.5 / receiver có subgroup-check: từ chối điểm bậc nhỏ | `class_synthetic` trên receiver Track D, không có bản dựng thật của thành phần; real_probe: sect_class_exists=True, real_layer_vulnerable=False |
+| CVE-2026-26007 | pyca/cryptography | reproduced | 45.0.0: nhận điểm bậc 2 ngoài nhóm con trên SECT163K1,SECT233K1,SECT571K1; ECDH lộ chẵn/lẻ khoá riêng (SECT163K1,SECT233K1,SECT571K1); giả mạo ECDSA (SECT163K1,SECT233K1,SECT571K1) | 46.0.5: từ chối điểm bậc 2 trên mọi đường cong (`ValueError: Invalid EC key (key out of range, infinity, etc.)`) | `real_build`: đo trên binary thật, đủ cả hai tác động đã nêu (rò rỉ bit khoá và giả mạo ECDSA) |
 | CVE-2026-33895 | node-forge | reproduced | 1.3.3: nhận cả chữ ký hợp lệ và biến thể S+L | 1.4.0: từ chối biến thể S+L, vẫn nhận chữ ký hợp lệ | n/a |
 | CVE-2019-9155 | OpenPGP.js | partially_reproduced | 4.2.0: nhận điểm off-curve bậc 3,5,7,11,13, lộ `d mod r` cho từng bậc | 4.3.0: từ chối mọi điểm off-curve (`Invalid elliptic public key`) | `real_build`: đo được oracle residue (tích bậc 15015), KHÔNG khôi phục trọn khóa |
 
@@ -940,6 +940,20 @@ Hồ sơ ghi bậc bằng chứng `real_build` trên node-forge 1.3.3: verifier 
 
 Tác động được ghi đúng phạm vi: đây là **signature malleability**, tức cùng một thông điệp có nhiều chữ ký hợp lệ khác nhau, dẫn tới việc vượt chính sách khử trùng lặp và phát lại — **không** phải khôi phục khoá. CVE này cũng xuất hiện trong corpus D5 thông qua trường `cve_tag`, nơi đúng một dòng ma trận (fixture `G-ed25519-noncanon-0`) gắn với nó.
 
+#### 6.2.3 CVE-2026-26007 — pyca/cryptography
+
+Lỗi là thiếu kiểm tra nhóm con bậc nguyên tố cho các đường cong nhị phân (SECT). Từ đợt 15 hồ sơ này đạt `reproduced`: witness off-subgroup thật đã được dựng và đo trên binary thật, và cả hai tác động mà hồ sơ nêu đều đo được — nên nó nằm ở nhóm này chứ không còn ở nhóm `partially_reproduced` như trước đây.
+
+- **Witness.** Trên đường cong nhị phân `y^2 + xy = x^3 + a·x^2 + b`, phép nghịch đảo là `-P = (x, x + y)`, nên mọi điểm có `x = 0` đều tự nghịch đảo, tức bậc đúng bằng 2. Ba đường cong Koblitz của SEC 2 mà pyca hỗ trợ (`SECT163K1`, `SECT233K1`, `SECT571K1`) có `b = 1`, nên `P = (0, 1)` thoả phương trình đường cong và là điểm bậc 2 **nằm trên đường cong**. Vì bậc của nhóm con bậc nguyên tố `n` là số nguyên tố lẻ còn hệ số `h` là 2 hoặc 4, điểm ấy nằm **ngoài** nhóm con bậc nguyên tố. Script `lab/cve/reproductions/assets/pyca_sect_witness.py` tự kiểm lại điều đó bằng số học `GF(2^m)` thuần Python — điểm cơ sở `G` do chính OpenSSL trả về phải nằm trên đường cong với đúng bộ tham số ấy — trước khi đo bất cứ thứ gì; bậc của witness cũng do chính script đo (`witness_order_measured`, thử `k·P == O` với `k` tăng dần) chứ không phải hằng số gõ tay.
+- **Bản lỗi (pyca/cryptography 45.0.0, OpenSSL 3.4.1).** Cả ba đường nạp khoá công khai — `from_encoded_point`, `EllipticCurvePublicNumbers(...).public_key()` và `load_der_public_key` — đều **nhận** điểm bậc 2, trên cả ba đường cong.
+- **Tác động 1 — rò rỉ bit khoá.** ECDH với điểm bậc 2 thành công khi khoá riêng lẻ (bí mật chung là toạ độ x của `P`, tức toàn số 0) và ném lỗi khi khoá riêng chẵn, vì khi ấy `d·P = O`. Đó là một oracle chẵn/lẻ trên khoá riêng, và nó đo được trên cả ba đường cong.
+- **Tác động 2 — giả mạo ECDSA trong nhóm con nhỏ.** Với khoá công khai `Q` bậc 2, mọi chữ ký có `u2 = r·s^-1 mod n` chẵn đều cho `u2·Q = O`, nên phép kiểm tra suy biến thành `u1·G = R`; kẻ tấn công tự chọn `k` rồi tính `s = h·k^-1 mod n`. Chữ ký giả được **chính binary 45.0.0** chấp nhận trên cả ba đường cong. Đây là chữ ký giả dưới khoá công khai bậc 2 do kẻ tấn công tự chọn (`Q = (0,1)`), không phải dưới khoá của nạn nhân.
+- **Bản vá (46.0.5, OpenSSL 3.5.5).** Cùng probe ấy bị từ chối ngay ở bước dựng khoá công khai với `ValueError: Invalid EC key (key out of range, infinity, etc.)`, nên khoá giả không dựng được và không giả mạo được. Đây là control của phép đối chiếu trước/sau; không có nó thì một lần "nhận" chỉ nói được là probe đã chạy. Đường `load_der_public_key` ghi `not_built` trong log vì bản vá không dựng được DER để mà nạp lại; hai đường nạp còn lại đo được và đều từ chối. **Lưu ý về phép so sánh trước/sau:** bánh xe 46.0.5 đóng gói OpenSSL 3.5.5 còn bánh xe 45.0.0 đóng gói OpenSSL 3.4.1, nên control đổi **hai** biến cùng lúc — phiên bản pyca và phiên bản OpenSSL đi kèm. Phép đo này chứng minh bản dựng 46.0.5 từ chối witness; nó KHÔNG tách riêng được việc từ chối là do bản vá của pyca hay do OpenSSL mới, vì không có lần chạy nào với 46.0.5 trên OpenSSL 3.4.1. Việc gán bản vá cho commit `0eebb9dbb6343d9bc1d91e5a2482ed4e054a6d8c` là theo advisory, không phải kết luận của phép đo này.
+
+Minh hoạ lớp lỗi trên receiver của Track D vẫn được giữ trong hồ sơ — một receiver không kiểm tra nhóm con chấp nhận điểm bậc 3, receiver có kiểm tra thì từ chối; điểm dùng là `(61610, 45872)` (bậc 3) trên đường cong `b' = 1` có bậc nhóm `65268 = 2²·3²·7²·37` — vì nó nối CVE này với Track D. Nhưng nó không còn quyết định trạng thái: trạng thái `reproduced` đến từ bản dựng thật.
+
+Điều này cũng cho thấy vì sao không cần dựng OpenSSL riêng: bánh xe `cryptography` đã đóng gói sẵn OpenSSL có hỗ trợ SECT lẫn số học `GF(2^m)`, nên khoảng trống trước đây nằm ở chỗ chưa ai dựng witness, không phải ở chỗ thiếu công cụ.
+
 ### 6.3 Nhóm `partially_reproduced`
 
 #### 6.3.1 CVE-2016-9121 — go-jose
@@ -953,15 +967,6 @@ Như vậy, đồ án xác nhận được cả hai điều: đường dẫn mã
 Đây là hồ sơ có chất lượng bằng chứng được nâng lên trong quá trình làm đồ án. Ban đầu, việc khôi phục khoá P-521 bị giới hạn bởi chi phí tính toán (compute-bound). Sau khi áp dụng recentering, đồ án **khôi phục được khoá P-521 thật trên đường cong thật**: 80 chữ ký, lattice số chiều 82, rút gọn bằng LLL, có recentering.
 
 Tuy nhiên, trạng thái vẫn là `partially_reproduced`, và đây là một quyết định có chủ đích. Các chữ ký là **synthetic**: đồ án tự tạo độ thiên lệch 9 bit trên nonce, không dựng binary PuTTY. Bộ quy tắc trạng thái chặn bằng chứng `class_synthetic` ở `partially_reproduced`, và hồ sơ ghi rõ điều đó. Nói cách khác, đồ án đã nâng **chất lượng** bằng chứng (từ "chưa khôi phục được" thành "khôi phục được khoá thật trên đường cong thật") mà không nâng **trạng thái** — đúng theo tinh thần trung thực đã ghi ở ADR 0012.
-
-#### 6.3.3 CVE-2026-26007 — pyca/cryptography
-
-Lỗi là thiếu kiểm tra nhóm con bậc nguyên tố cho các đường cong nhị phân (SECT). Hồ sơ ghi hai phần tách biệt:
-
-- **Thăm dò thật** trên pyca/cryptography 45.0.0: lớp SECT tồn tại, đường cong được hỗ trợ và API có sẵn (`sect_class_exists`, `curve_supported`, `api` đều `true` trong stdout thô). Thăm dò **không** dựng witness off-subgroup nào, nên nó không đo việc bản này chấp nhận hay từ chối điểm bậc nhỏ: trường `small_order_point_accepted` không bao giờ được ghi, và `real_layer_vulnerable = false` trong dossier chỉ vì trường đó vắng mặt — mã ghi rõ là không suy ra trường thiếu.
-- **Minh hoạ lớp lỗi** trên receiver của Track D: một receiver không kiểm tra nhóm con chấp nhận điểm bậc 3, còn receiver có kiểm tra thì từ chối; điểm dùng là `(61610, 45872)` (bậc 3) trên đường cong `b' = 1` có bậc nhóm `65268 = 2²·3²·7²·37`.
-
-Vì chưa dựng được một witness off-subgroup thật trên binary pyca, hồ sơ ở `partially_reproduced` và phần hướng dẫn xác nhận cần build OpenSSL có hỗ trợ SECT cùng số học `GF(2^m)`: <!-- PENDING:cve-2026-26007-sect-witness -->. Đây là một ví dụ điển hình của việc tách "thăm dò trên bản thật" khỏi "minh hoạ lớp lỗi": cả hai đều có giá trị, nhưng chỉ một trong hai mới là bằng chứng về thành phần cụ thể.
 
 ### 6.4 Hồ sơ `blocked` — CVE-2024-13176 (OpenSSL)
 
@@ -1032,7 +1037,7 @@ Corpus D1–D8 (nhãn historical/synthetic/ctf-style), backup/restore, clean-reb
 
 ### 7.1 Registry: nhãn, băm và phạm vi của corpus
 
-Bảng registry ở đầu chương đến từ `data/public-corpus/registry.json`, được tái sinh trong container bằng `python -m lab.corpus.registry`; dấu thời gian UTC của lần tái sinh cuối là `generated_at = 2026-12-20T17:26:55Z` (nó đổi mỗi lần corpus đổi, nên báo cáo không gõ tay một ngày cố định). Registry có tám mục, phủ `D1–D8`, và **25 artifact**. Mỗi mục ghi `id`, `label`, `source_type`, `description` và danh sách artifact; mỗi artifact ghi `artifact_id`, `relative_path`, `sha256`, `size`, `media_type`. Nhờ đó, một người đọc có thể kiểm tra bất kỳ tệp nào trong corpus bằng `sha256sum` mà không cần tin lời báo cáo.
+Bảng registry ở đầu chương đến từ `data/public-corpus/registry.json`, được tái sinh trong container bằng `python -m lab.corpus.registry`; dấu thời gian UTC của lần tái sinh cuối là `generated_at = 2026-12-21T10:43:33Z` (nó đổi mỗi lần corpus đổi, nên báo cáo không gõ tay một ngày cố định). Registry có tám mục, phủ `D1–D8`, và **25 artifact**. Mỗi mục ghi `id`, `label`, `source_type`, `description` và danh sách artifact; mỗi artifact ghi `artifact_id`, `relative_path`, `sha256`, `size`, `media_type`. Nhờ đó, một người đọc có thể kiểm tra bất kỳ tệp nào trong corpus bằng `sha256sum` mà không cần tin lời báo cáo.
 
 Nhãn chỉ có ba giá trị và được kiểm bằng enum của schema: `synthetic` (D1–D6), `historical` (D7) và `ctf-style` (D8). Sự phân biệt này quan trọng hơn vẻ ngoài của nó. `historical` nghĩa là dữ liệu gắn với một lỗ hổng đã công bố và có provenance truy được tới advisory gốc; `synthetic` nghĩa là dữ liệu do chính repo sinh ra để minh hoạ một cơ chế; `ctf-style` nghĩa là bài toán có dạng thử thách, có ground truth bị giữ lại. Không có mục nào được gắn nhãn là dữ liệu thật của một sản phẩm thật.
 
@@ -1052,7 +1057,7 @@ Có hai điểm đã đổi so với bản nghiệm thu gốc, và báo cáo ghi
 
 **D6 — vết thời gian (ba artifact).** `timing-traces.jsonl` (100 000 vết, 22 675 456 byte ≈ 21,6 MiB), `timing-metadata.json`, và `openssl-cve-2024-13176-timing.json` — bản ghi phép đo mức phát hiện trên hai bản dựng OpenSSL thật. Ba tệp này có ba vai trò khác nhau và không nên gộp làm một: tệp vết là dữ liệu tổng hợp, metadata mô tả cách đo, còn bản ghi OpenSSL là phép đo trên phần mềm thật với kết quả null.
 
-**D7 — hồ sơ CVE (tám tệp).** Bảy dossier `CVE-*.json` cộng `summary.json`. Phân bố trạng thái là 2 `reproduced`, 4 `partially_reproduced`, 0 `literature_only`, 1 `blocked`; `summary.json` ghi `generated_from = captured`, nghĩa là từng attempt được chạy trong container toolchain riêng của CVE đó rồi gộp lại bằng `--attempts-from`, chứ không phải từ một con số gõ tay. Giá trị ấy không phải hằng số: `lab/cve/run_h.py` ghi `captured` chỉ khi lần chạy thật sự gộp `--attempts-from`, `live` khi tự chạy các reproduction, và `committed` khi dựng lại từ chính các dossier đã commit; ở chế độ `committed` một dossier thiếu sẽ dừng lần chạy thay vì sinh bảy hồ sơ `literature_only`, và `test_generated_from_names_the_source_the_run_really_used` ghim cả ba giá trị. Bốn trong năm dossier `real_build` trỏ `evidence.relative_path` tới **stdout thô** của chính bản dựng đó trong `evidence/cve/<cve>/` — không trỏ vào chính dossier, vì một con trỏ tự tham chiếu không chứng minh được điều gì; ngoại lệ là `CVE-2024-13176` (`status = blocked`), trỏ tới `data/public-corpus/D6/openssl-cve-2024-13176-timing.json` — bản ghi phép đo mức phát hiện của chính bản dựng OpenSSL ấy, nằm trong corpus D6 chứ không phải stdout thô trong `evidence/cve/`. Hồ sơ `class_synthetic` chạy ngay trong tiến trình lab: `CVE-2024-31497` (PuTTY) **không** có `relative_path` vì không có stdout của công cụ ngoài để giữ, nên trường đó được bỏ hẳn thay vì điền một đường dẫn không tồn tại; riêng `CVE-2026-26007` (pyca/cryptography) có một `relative_path` trỏ tới stdout của **thăm dò thật** trên bản 45.0.0, còn lớp synthetic của nó nằm trong `evidence.notes` chứ không nằm trong tệp đó. `summary.json` còn ghi `spec_field_mapping`, tức tên trường tối thiểu của đề bài (§12, hàng D7) ứng với từng khoá của dossier.
+**D7 — hồ sơ CVE (tám tệp).** Bảy dossier `CVE-*.json` cộng `summary.json`. Phân bố trạng thái là 3 `reproduced`, 3 `partially_reproduced`, 0 `literature_only`, 1 `blocked`; `summary.json` ghi `generated_from = captured`, nghĩa là từng attempt được chạy trong container toolchain riêng của CVE đó rồi gộp lại bằng `--attempts-from`, chứ không phải từ một con số gõ tay. Giá trị ấy không phải hằng số: `lab/cve/run_h.py` ghi `captured` chỉ khi lần chạy thật sự gộp `--attempts-from`, `live` khi tự chạy các reproduction, và `committed` khi dựng lại từ chính các dossier đã commit; ở chế độ `committed` một dossier thiếu sẽ dừng lần chạy thay vì sinh bảy hồ sơ `literature_only`, và `test_generated_from_names_the_source_the_run_really_used` ghim cả ba giá trị. Năm trong sáu dossier `real_build` trỏ `evidence.relative_path` tới **stdout thô** của chính bản dựng đó trong `evidence/cve/<cve>/` — không trỏ vào chính dossier, vì một con trỏ tự tham chiếu không chứng minh được điều gì; ngoại lệ là `CVE-2024-13176` (`status = blocked`), trỏ tới `data/public-corpus/D6/openssl-cve-2024-13176-timing.json` — bản ghi phép đo mức phát hiện của chính bản dựng OpenSSL ấy, nằm trong corpus D6 chứ không phải stdout thô trong `evidence/cve/`. Hồ sơ `class_synthetic` duy nhất còn lại là `CVE-2024-31497` (PuTTY): nó chạy ngay trong tiến trình lab và **không** có `relative_path` vì không có stdout của công cụ ngoài để giữ, nên trường đó được bỏ hẳn thay vì điền một đường dẫn không tồn tại. `CVE-2026-26007` (pyca/cryptography) từng là hồ sơ duy nhất vừa có lớp synthetic vừa có `relative_path`; từ đợt 15 nó là `real_build` hẳn, `relative_path` trỏ tới stdout của phép đo witness trên bản 45.0.0, còn stdout của bản vá 46.0.5 nằm cạnh nó và được liệt kê trong `attempt.raw_logs`. `summary.json` còn ghi `spec_field_mapping`, tức tên trường tối thiểu của đề bài (§12, hàng D7) ứng với từng khoá của dossier.
 
 **D8 — thử thách lattice và bộ sinh yếu (chín tệp).** Bốn tệp ctf-style do `lab/track_e/ctf_corpus.py` sinh (`msb_known` 48 chữ ký, `lsb_known` 48, `window` 14, `linear` 2) và năm tệp do `lab/corpus/d8_low_entropy.py` sinh trong phiên 18/12/2026: ba tệp dương (`prng_lcg_public` 12 chữ ký, `prng_mt19937` 8, `truncated_nonce` 8) và hai đối chứng âm (`prng_mt19937_full_width`, `csprng_rfc6979`, đều 12 chữ ký, `nonce_bits = 256`). Mỗi tệp chỉ chứa `public_key`, `signatures`, `nonce_bits`, mô tả công khai của bộ sinh, `expected_solver_outcome` và `ground_truth`; khoá `d`, các nonce và seed sinh dữ liệu **không** được ghi vào tệp. Chi tiết ở mục 4.2.4.
 
@@ -1132,7 +1137,7 @@ Trạng thái git được ghi chính xác: `evidence/` đi kèm repo ở commit
 7. Ghi `evidence/run-index.json`: phép chiếu **đã commit** của `runs/**/manifest.json` (chỉ trường được phép, giữ cả run failed/timed_out). Đây là thứ `lab.reporting.thesis` và `lab.reporting.portfolio` đọc — `runs/` bị `.gitignore` nên một báo cáo đọc trực tiếp `runs/` sẽ không tái lập được từ một bản clone sạch.
 8. `evidence/cve/<cve>/*.stdout.json` **không** do script này sinh hay dọn: chúng là stdout thô của chính bản dựng thật (`lab.cve.reproductions.*.attempt(raw_log_dir=…)`), script chỉ **lập chỉ mục** chúng. Thứ tự bắt buộc là chạy reproduction trước, rồi mới chạy script này.
 
-Tám quy tắc đó cũng được viết thành `evidence/README.md`, để người đọc không phải suy ra từ mã. Index có **48 mục** (14 `artifact`, 12 `run-manifest`, 9 `cve-raw-log`, 8 `track-f-evidence`, 3 `sweep`, 1 `lattice-profile`, 1 `p256-crt-summary`), tổng dung lượng **89 735 byte**; `extracted_at = 2026-12-19T07:09:30Z`, `git_commit = 45eb7f42…` (nguồn `env GIT_COMMIT`), `source_runs_git_commit = 2b6c806f…`, `schema_validated = true`. Chuỗi `selection` của index ghi: “cycle mới nhất theo tên của mỗi track D/E/F/G + hai run phía của nó + sweep N P-521 mới nhất + sweep Q Track D mới nhất + lưới E05 Track E mới nhất + hồ sơ lattice Track E mới nhất + bằng chứng Track F của run không có manifest mới nhất + stdout thô của các CVE reproduction + bản tóm tắt đã biên tập của lần chạy CRT P-256 mới nhất”. Index được cập nhật **tăng dần** vào `2026-12-20T12:57:59Z` cho phạm vi `cve-raw-log` (2 mục mới), KHÔNG trích xuất lại toàn bộ; index tự ghi lý do: “CVE-2019-9155 có bản dựng OpenPGP.js thật từ đợt 14; hai file stdout thô của nó được lập chỉ mục tại chỗ bằng `index_cve_raw_logs()` — đúng hàm mà một lần trích xuất toàn bộ dùng cho loại mục này — nên hash và kích thước khớp với file đang nằm trên đĩa. Mọi mục khác vẫn đến từ lần trích xuất ghi ở trên.”. Mỗi mục ghi `path`, `kind`, `source`, `source_sha256`, `source_size`, `sha256`, `size` và danh sách trường đã được viết lại; các mục manifest ghi thêm `run_id`, `track`, `profile`, `outcome`, `created_at`.
+Tám quy tắc đó cũng được viết thành `evidence/README.md`, để người đọc không phải suy ra từ mã. Index có **49 mục** (14 `artifact`, 12 `run-manifest`, 10 `cve-raw-log`, 8 `track-f-evidence`, 3 `sweep`, 1 `lattice-profile`, 1 `p256-crt-summary`), tổng dung lượng **96 019 byte**; `extracted_at = 2026-12-19T07:09:30Z`, `git_commit = 45eb7f42…` (nguồn `env GIT_COMMIT`), `source_runs_git_commit = 2b6c806f…`, `schema_validated = true`. Chuỗi `selection` của index ghi: “cycle mới nhất theo tên của mỗi track D/E/F/G + hai run phía của nó + sweep N P-521 mới nhất + sweep Q Track D mới nhất + lưới E05 Track E mới nhất + hồ sơ lattice Track E mới nhất + bằng chứng Track F của run không có manifest mới nhất + stdout thô của các CVE reproduction + bản tóm tắt đã biên tập của lần chạy CRT P-256 mới nhất”. Index được cập nhật **tăng dần** vào `2026-12-21T10:43:40Z` cho phạm vi `cve-raw-log` (4 mục được lập chỉ mục lại tại chỗ), KHÔNG trích xuất lại toàn bộ; index tự ghi lý do: “Đợt 15 dựng witness off-subgroup thật cho CVE-2026-26007 và đo lại sau khi sửa probe (bậc của witness được đo bằng `k·P == O`; `accepted` nhìn cả ba đường nạp): stdout thô của pyca/cryptography 45.0.0 và 46.0.5 được ghi lại. Bốn tệp ở trên — hai stdout OpenPGP.js của đợt 14 (nội dung không đổi) và hai stdout pyca/cryptography của đợt 15 — được lập chỉ mục lại tại chỗ bằng `index_cve_raw_logs()`, đúng hàm mà một lần trích xuất toàn bộ dùng cho loại mục này, nên hash và kích thước khớp với tệp đang nằm trên đĩa. Mọi mục khác vẫn đến từ lần trích xuất ghi ở trên.”. Mỗi mục ghi `path`, `kind`, `source`, `source_sha256`, `source_size`, `sha256`, `size` và danh sách trường đã được viết lại; các mục manifest ghi thêm `run_id`, `track`, `profile`, `outcome`, `created_at`.
 
 Hai điều cần nói thẳng về phạm vi. Thứ nhất, `p256_crt.json` của nhánh P-256 (mục 4.1.4) **không** nằm trong `evidence/`: nó chứa `d mod M` mà kẻ tấn công thu được, nên `evidence/` chỉ giữ bản tóm tắt đã biên tập `p256_crt_summary.json` (số đếm, `d = null`, không residue) — bảng ở mục 4.1.4 được sinh từ chính bản tóm tắt đó, còn số liệu chi tiết hơn nằm ở `docs/experiments/track-d.md` §D06. Thứ hai, bộ bằng chứng ghi **hai** commit khác nhau và không được lẫn: `git_commit` của index là commit của **lần trích xuất**, còn `source_runs_git_commit` — cùng `git_commit` trong từng bản sao `manifest.json` — là commit mà **runner** thấy lúc chạy. Script **không** đóng dấu commit trích xuất đè lên manifest của run, nên manifest trong `evidence/` vẫn nói đúng run được sinh ở commit nào; `lab/tests/test_manifest.py` đối chiếu bản sao với manifest nguồn trong `runs/` khi thư mục này có mặt. Hai giá trị này **không nhất thiết trùng nhau** và cả hai đều được in ngay phía trên, sinh từ `evidence/index.json`; trong bộ hiện tại chúng **khác nhau** (cả hai giá trị đã được in ở câu trên, sinh từ `evidence/index.json`): `source_runs_git_commit` là commit mà bốn vòng lặp đã được chạy lại ngày 19/12, còn `git_commit` là commit của lần trích xuất lại sau đợt rà soát độc lập thứ ba, thực hiện **mà không chạy lại run nào** (lý do từng thay đổi nằm ở `evidence/README.md` §8).
 
@@ -1142,7 +1147,7 @@ Hai điều cần nói thẳng về phạm vi. Thứ nhất, `p256_crt.json` c�
 
 Corpus này được dựng để trả lời các câu hỏi về **cơ chế**, và giới hạn của nó là giới hạn của chính các câu hỏi đó:
 
-- **Không có dữ liệu thật của sản phẩm thật.** D1–D6 và D8 là dữ liệu do repo sinh; chỉ D7 gắn với lỗ hổng đã công bố, và ngay cả ở D7, hai trong bảy hồ sơ (`CVE-2024-31497` PuTTY, `CVE-2026-26007` pyca/cryptography, `attempt.tier = class_synthetic`) chỉ tái lập ở mức lớp lỗi chứ không phải binary gốc, và năm hồ sơ còn lại là bản dựng thật — trong đó `CVE-2016-9121` (go-jose) chỉ tái lập một phần vì stdlib Go chặn điểm sai đường cong, còn `CVE-2019-9155` (OpenPGP.js) đo được oracle residue trên bản dựng thật nhưng không thử khôi phục trọn khoá.
+- **Không có dữ liệu thật của sản phẩm thật.** D1–D6 và D8 là dữ liệu do repo sinh; chỉ D7 gắn với lỗ hổng đã công bố, và ngay cả ở D7, một trong bảy hồ sơ (`CVE-2024-31497` PuTTY, `attempt.tier = class_synthetic`) chỉ tái lập ở mức lớp lỗi chứ không phải binary gốc, và sáu hồ sơ còn lại là bản dựng thật — trong đó `CVE-2016-9121` (go-jose) chỉ tái lập một phần vì stdlib Go chặn điểm sai đường cong, còn `CVE-2019-9155` (OpenPGP.js) đo được oracle residue trên bản dựng thật nhưng không thử khôi phục trọn khoá.
 - **D6 không phải phép đo CVE.** Workload là bản đứng thay tổng hợp cho phép nhân vô hướng (`work_scale = 20000`), `host_suitable_for_cve_timing = false`; bản ghi OpenSSL thật là một phép đo mức phát hiện với kết quả null.
 - **D2 không có đường cong chuẩn.** ECDLP tổng quát trên P-256 hay secp256k1 cần khoảng `2^128` phép nhóm; một dòng "cỡ nhỏ" cho đường cong chuẩn chỉ có thể là phép tính không thể chạy hoặc một đường cong toy đội tên đường cong chuẩn.
 - **Hai đối chứng âm ở D8 không phủ mọi bộ sinh yếu.** Chúng cho thấy "PRNG yếu nhưng đầu ra đủ 256 bit" và "nonce RFC 6979" không thu hồi được khoá; chúng không phủ việc khôi phục **trạng thái** của MT19937, vốn là một đường tấn công khác và không được tuyên bố ở đây.
@@ -1251,7 +1256,7 @@ Một chi tiết của bản vá trong vòng lặp của `evidence/` cần đư�
 | Q2 — Backend + DApp | 02/12/2026 | **PASS** | UI10/UI11 (dashboard lab) thuộc M9 |
 | Q3 — Corpus & tái lập | 03/12/2026 | **PASS** (phần corpus/registry của M8) | Văn bản gate viết khi registry phủ D1–D7; nay phủ D1–D8 |
 | Q4 — Bốn track | 02–03/12/2026 | **CONDITIONAL** | Track D, E, G đạt; Track F đạt ở mức phương pháp, phần đo CVE thực trên x86_64 chưa hoàn thành |
-| Q5 — CVE historical | 03/12/2026 | **CONDITIONAL** | Đo timing ~300 ns trên x86_64; witness SECT cho pyca; build OpenPGP.js |
+| Q5 — CVE historical | 03/12/2026 | **CONDITIONAL** | Đo timing ~300 ns trên x86_64 (witness SECT cho pyca đã đóng ở đợt 15, mục 6.2.3; bản dựng OpenPGP.js đã đóng ở đợt 14, mục 6.5) |
 | Q6 — Bàn giao | 03/12/2026 | **CONDITIONAL** | Code bàn giao và văn xuôi mười chương đạt; slide và video demo là phần của tác giả |
 
 Hai lưu ý về cách đọc bảng. Thứ nhất, số test trong từng gate là **ảnh chụp tại ngày của gate đó**, không phải tổng hiện tại. Thứ hai, Q4 ở trạng thái CONDITIONAL không phải vì thiếu bằng chứng cho D/E/G mà vì một hạng mục cụ thể — phép đo timing chuẩn trên host x86_64 — chưa thực hiện được; đợt 18–19/12/2026 đã thu hẹp khoảng trống đó bằng holdout và âm tính đối chứng P-256, nhưng không thay thế được nó.
@@ -1272,7 +1277,7 @@ Hai lưu ý về cách đọc bảng. Thứ nhất, số test trong từng gate 
 | Smoke | `make smoke` | `SMOKE OK` (router `0x5FbDB2315678afecb367f032d93F642f64180aa3`, pool `0xDc64a140Aa3E981100a9becA4E685f962f0cF6C9`) |
 | Khoan clean-rebuild | `bash scripts/ops/clean-rebuild.sh` trên bản clone sạch của `72cf1ed` | thoát 0, `clean-rebuild OK`; fast 792/1/7 (223,54 s), slow 8/2/793 (274,88 s), schemas 25, crypto-vectors 14, DApp 39 tệp / 250 pass + 1 skip, backend unit 12 tệp / 98 test — forge chạy với `-q` nên không in số test |
 | Vòng lặp đề bài | `make cycle TRACK=D\|E\|F\|G` | **4/4 `fixed_verified`**, `attack_unchanged = true` — số của bốn run lúc 03:31 ngày 19/12 trên commit `2b6c806` (`runs/cycles/*-20261219T03*`, bản biên tập `evidence/cycles/*-20261219T03*`); **phiên 20/12 không chạy lại `make cycle`** vì worktree không có `runs/` |
-| Bộ bằng chứng | `evidence/extract_evidence.py` | **48 mục** (14 `artifact`, 12 `run-manifest`, 9 `cve-raw-log`, 8 `track-f-evidence`, 3 `sweep`, 1 `lattice-profile`, 1 `p256-crt-summary`) trong `evidence/index.json`; `git_commit = 45eb7f42…` (lần trích xuất), `source_runs_git_commit = 2b6c806f…` (commit mà runner ghi lúc chạy), `schema_validated = true` — không run nào chạy lại sau đó (hai stdout thô OpenPGP.js được lập chỉ mục tăng dần tại chỗ, khoá `incremental_reindex`) |
+| Bộ bằng chứng | `evidence/extract_evidence.py` | **49 mục** (14 `artifact`, 12 `run-manifest`, 10 `cve-raw-log`, 8 `track-f-evidence`, 3 `sweep`, 1 `lattice-profile`, 1 `p256-crt-summary`) trong `evidence/index.json`; `git_commit = 45eb7f42…` (lần trích xuất), `source_runs_git_commit = 2b6c806f…` (commit mà runner ghi lúc chạy), `schema_validated = true` — không run nào chạy lại sau đó (bốn tệp stdout thô — 2 OpenPGP.js của đợt 14 và 2 pyca/cryptography của đợt 15 — được lập chỉ mục lại tại chỗ, khoá `incremental_reindex`) |
 | Stack sống | `make lab-up` + `make test-stack-e2e` + `make verify-images` | `stack state OK (project=ecclab-standard, 9 services, edge probe=1)`, `STACK E2E OK`, `image provenance OK` (8/8 image) |
 
 Bảng này trích lần chạy trên cây `72cf1ed`, không phải trên cây sinh ra chính tệp này: báo cáo được sinh lại bởi commit đóng đợt, nên lần chạy lại trên chính cây đã commit sinh ra tệp này (kèm số test đo được) chỉ được ghi ở mục 12 của tệp log canh (do commit đóng đợt thêm vào sau commit sinh ra tệp này). Hai hàng không chạy lại — vòng lặp đề bài và bộ bằng chứng — giữ nguyên số và log của phiên 19/12 vì `runs/` không tồn tại trong worktree này.
@@ -1302,15 +1307,14 @@ Bảng **so sánh với mốc công bố** nằm ở chương 4 (sinh từ `MILE
 Danh sách này được giữ ở đây để người đọc không phải tự tìm:
 
 - **Sweep theo số chữ ký `N` đã có** (mục 4.2.5) nhưng nó **không** xác định được một ngưỡng `N` tới hạn: với 10 seed, CI Wilson 95 % của `N = 68` (`[0,0179; 0,4042]`) và `N = 72` (`[0,3968; 0,8922]`) còn chồng nhau, nên báo cáo chỉ nêu "vùng chuyển tiếp nằm giữa `N = 64` và `N = 76`" chứ không kết luận ngưỡng. Đường cong đo trên P-521 với 9 bit cao bằng 0, không phải trên bộ ký của mốc công bố.
-- **Bảng thời gian giải lattice, số chiều và `δ`** theo từng mô hình đã có (mục 4.2.5), nhưng **chưa có đối chiếu độc lập cho chính các cột ấy** (ví dụ bằng SageMath): mọi con số của bảng đến từ `fpylll` và bộ ký của lab. Phép đối chiếu bằng công cụ ngoài ở mục 10.10 (BreakingECDSAwithLLL) chỉ kiểm **ứng viên khoá** trên 40 ca của lưới chính và 2 ca E05, không đo lại thời gian, số chiều hay `δ`; công cụ thứ hai mà bản đề xuất nêu tên (bdd-predicate) chưa được thử. Ngoài ra `δ` đo được mô tả vector cấu trúc `±n·beff·e_m` chứ không phải chất lượng LLL, nên không so sánh được với con số ~1,02 của lattice ngẫu nhiên.
+- **Bảng thời gian giải lattice, số chiều và `δ`** theo từng mô hình đã có (mục 4.2.5), nhưng **chưa có đối chiếu độc lập cho chính các cột ấy** (ví dụ bằng SageMath): mọi con số của bảng đến từ `fpylll` và bộ ký của lab. Phép đối chiếu bằng công cụ ngoài ở mục 10.10 (BreakingECDSAwithLLL) chỉ kiểm **ứng viên khoá** trên 40 ca của lưới chính và 2 ca E05, không đo lại thời gian, số chiều hay `δ`; công cụ thứ hai mà bản đề xuất nêu tên (bdd-predicate) đã chạy thật ở đợt mười lăm (mục 10.11), cũng chỉ kiểm **ứng viên khoá** và chỉ trên mô hình `msb_zero`. Ngoài ra `δ` đo được mô tả vector cấu trúc `±n·beff·e_m` chứ không phải chất lượng LLL, nên không so sánh được với con số ~1,02 của lattice ngẫu nhiên.
 - **Phép đo chuẩn ~300 ns trên x86_64 có ghim nhân** chưa thực hiện (mục 4.3.6 và mục 6.4); kết quả null ở OpenSSL là null **của phép đo mức phát hiện trên host aarch64**, không phải bằng chứng rằng CVE-2024-13176 không quan sát được.
 - **Ghép CRT trên receiver P-256 thật đã chạy** (mục 4.1.4) nhưng mới phủ 84,118 bit trên 256: `d = null` ở cả ba receiver, còn ≈ 2^171,882 ứng viên, và khôi phục đầy đủ đòi hỏi modulus ≥ `n`. Bản x-only chỉ ghim được 1/19 bậc vì 18 bậc lẻ cho tập `{d mod r, −d mod r}`.
-- **Witness off-subgroup thật trên binary pyca (SECT)** chưa có (chương 6); bản dựng OpenPGP.js thì đã có từ đợt 14 và dừng ở oracle residue (mục 6.5).
 - **Sweep Q của Track D** (mục 4.1.5) chỉ có mười trial mỗi ô, nên một ô 0/10 hay 10/10 vẫn mang khoảng tin cậy rộng; bảng chỉ khoanh được khoảng chuyển tiếp mà ghi chú sinh kèm bảng nêu ra, không xác định được ngưỡng bên trong khoảng đó. Bản vá không được đo trong sweep này (nó không bao giờ khôi phục được khoá), nên sweep nói về chi phí truy vấn của **bản lỗi**, không phải về hiệu quả của bản vá.
 - **Baseline A với 20 trial mỗi ô** chưa đủ để công bố khoảng tin cậy, theo chính tài liệu của baseline đó.
 - **Cách ly solver của Track E/F/G** là trong cùng tiến trình (giới hạn L4, mục 7.3); evaluator vẫn xác minh bằng toán, nhưng đây không phải sandbox.
 
-Hai hạng mục (phép đo x86_64 và witness SECT trên binary pyca) có marker `<!-- PENDING:... -->` tại đúng chỗ chúng thuộc về trong văn xuôi, và phụ lục liệt kê đầy đủ; sáu hạng mục còn lại là giới hạn phương pháp chứ không phải con số còn thiếu, nên không có marker.
+Một hạng mục (phép đo x86_64) có marker `<!-- PENDING:... -->` tại đúng chỗ nó thuộc về trong văn xuôi, và phụ lục liệt kê đầy đủ; sáu hạng mục còn lại là giới hạn phương pháp chứ không phải con số còn thiếu, nên không có marker. Hạng mục witness SECT trên binary pyca đã đóng ở đợt 15 (mục 6.2.3) nên không còn ở danh sách này.
 
 ## 9. Kết luận
 
@@ -1324,9 +1328,9 @@ Hai hạng mục (phép đo x86_64 và witness SECT trên binary pyca) có marke
 
 2. **Một corpus công khai có nhãn, có băm và tự kiểm chứng (chương 7).** Corpus `D1–D8` gồm 25 artifact (số đếm sinh từ `data/public-corpus/registry.json`), mỗi artifact ghi `sha256`, `size` và `media_type`; nhãn chỉ có ba giá trị (`synthetic`, `historical`, `ctf-style`) và được kiểm bằng enum của schema. Registry được tái sinh bằng lệnh và có test dựng lại rồi so với bản đã commit, nên "corpus bị lệch khỏi registry" là một lỗi build chứ không phải một rủi ro âm thầm.
 
-3. **Một bộ quy tắc trạng thái trung thực cho 7 hồ sơ CVE (chương 6).** Bảy hồ sơ D7 cho kết quả 2 `reproduced`, 4 `partially_reproduced`, 0 `literature_only`, 1 `blocked`. Trạng thái được **suy ra** từ trường dữ liệu của dossier, không phải gõ tay; và bốn hồ sơ `partially_reproduced` nói thẳng giới hạn của mình: hai hồ sơ (PuTTY, pyca/cryptography) tái lập **lớp lỗi** bằng dữ liệu synthetic, go-jose được thử trên **bản dựng thật** nhưng chỉ đạt partial vì `crypto/elliptic` của stdlib chặn lại trước khi khai thác trọn vẹn, còn OpenPGP.js đo được oracle residue trên bản dựng thật mà không thử khôi phục trọn khoá. Đây là đóng góp về phương pháp: nó cho phép một báo cáo nói "tôi chưa làm được" mà vẫn hữu ích.
+3. **Một bộ quy tắc trạng thái trung thực cho 7 hồ sơ CVE (chương 6).** Bảy hồ sơ D7 cho kết quả 3 `reproduced`, 3 `partially_reproduced`, 0 `literature_only`, 1 `blocked`. Trạng thái được **suy ra** từ trường dữ liệu của dossier, không phải gõ tay; và ba hồ sơ `partially_reproduced` nói thẳng giới hạn của mình: PuTTY tái lập **lớp lỗi** bằng dữ liệu synthetic, go-jose được thử trên **bản dựng thật** nhưng chỉ đạt partial vì `crypto/elliptic` của stdlib chặn lại trước khi khai thác trọn vẹn, còn OpenPGP.js đo được oracle residue trên bản dựng thật mà không thử khôi phục trọn khoá. Đây là đóng góp về phương pháp: nó cho phép một báo cáo nói "tôi chưa làm được" mà vẫn hữu ích.
 
-4. **Một quy trình tách bằng chứng để commit (mục 7.7, phụ lục 10.1).** `evidence/extract_evidence.py` áp dụng 8 quy tắc mà chính script liệt kê trong docstring của nó, dừng ngay khi một quy tắc bị vi phạm, và tạo ra `evidence/` gồm **48 mục** (14 `artifact`, 12 `run-manifest`, 9 `cve-raw-log`, 8 `track-f-evidence`, 3 `sweep`, 1 `lattice-profile`, 1 `p256-crt-summary`) không chứa ground truth, không chứa đường dẫn tuyệt đối và không chứa khoá bí mật. Trước đó, toàn bộ bằng chứng chạy thật chỉ tồn tại trên host đo.
+4. **Một quy trình tách bằng chứng để commit (mục 7.7, phụ lục 10.1).** `evidence/extract_evidence.py` áp dụng 8 quy tắc mà chính script liệt kê trong docstring của nó, dừng ngay khi một quy tắc bị vi phạm, và tạo ra `evidence/` gồm **49 mục** (14 `artifact`, 12 `run-manifest`, 10 `cve-raw-log`, 8 `track-f-evidence`, 3 `sweep`, 1 `lattice-profile`, 1 `p256-crt-summary`) không chứa ground truth, không chứa đường dẫn tuyệt đối và không chứa khoá bí mật. Trước đó, toàn bộ bằng chứng chạy thật chỉ tồn tại trên host đo.
 
 5. **Một phương pháp đo kênh phụ có kiểm chứng (mục 4.3).** Ba thành phần thường bị bỏ qua đã được thực hiện: (i) ngưỡng phân loại được học trên nửa đầu của lần đo và chấm điểm trên nửa sau, với nhãn holdout không bao giờ đưa cho bộ học ngưỡng; (ii) kết quả null trên target tổng hợp constant-time được bổ sung bằng một **âm tính đối chứng trên số học P-256 thật**, cho thấy cùng pipeline vẫn phát hiện được chênh thời gian thật khi implementation không constant-time; (iii) hai mức kết luận — phát hiện rò rỉ và khôi phục khoá — được tách riêng thay vì gộp làm một.
 
@@ -1372,7 +1376,7 @@ Các hướng mở rộng được sắp theo mức độ mở khoá nghiệm th
 2. **Đối chiếu độc lập bảng hồ sơ lattice của Track E** bằng một công cụ ngoài (ví dụ SageMath), và mở rộng sweep `N` đủ seed để CI của `N = 68` và `N = 72` không còn chồng nhau.
 3. **Mở rộng tập bậc nhỏ trên P-256** cho tới khi tích các bậc ≥ `n`, để định lượng chi phí truy vấn của một lần khôi phục đầy đủ ở quy mô đường cong chuẩn (hiện mới phủ 84,118 bit).
 4. **Sandbox thật cho solver**: container hoặc user riêng, để ranh giới giữa solver và ground truth không còn là quy ước trong cùng tiến trình.
-5. **Hạng mục CVE còn mở**: đo witness off-subgroup trên binary pyca (SECT); hồ sơ OpenPGP.js đã có bản dựng và oracle residue từ đợt 14 (mục 6.5), phần còn lại của nó là ghép CRT tới khi tích các bậc đủ lớn.
+5. **Hạng mục CVE còn mở**: hồ sơ OpenPGP.js đã có bản dựng và oracle residue từ đợt 14 (mục 6.5), phần còn lại của nó là ghép CRT tới khi tích các bậc đủ lớn; witness off-subgroup trên binary pyca (SECT) đã đóng ở đợt 15 (mục 6.2.3).
 6. **Đưa `make cycle`, `make report` và `make dashboard` vào CI**, dựng stack thật cho cả bốn hồ sơ lỗi, và ghim image theo digest thay vì theo tag.
 7. **Mở rộng D8 với đường tấn công khôi phục trạng thái bộ sinh** (ví dụ MT19937), tách khỏi bài toán thiên lệch nonce hiện có.
 
@@ -1386,7 +1390,7 @@ Chỉ mục bằng chứng: `evidence/` (bản biên tập trong repo của `run
 
 ### 10.1 Chỉ mục bằng chứng trong `evidence/`
 
-`evidence/` là bản biên tập của `runs/` (mục 7.7). Bảng dưới đây **không được gõ tay**: `lab/reporting/thesis.py` sinh nó trực tiếp từ `evidence/index.json` khi chạy `python -m lab.reporting.thesis`, nên nó không thể lệch khỏi index. Index có **48 mục** (14 `artifact`, 12 `run-manifest`, 9 `cve-raw-log`, 8 `track-f-evidence`, 3 `sweep`, 1 `lattice-profile`, 1 `p256-crt-summary`), tổng dung lượng **89 735 byte**; `extracted_at = 2026-12-19T07:09:30Z`, `git_commit = 45eb7f42…` (nguồn `env GIT_COMMIT`), `source_runs_git_commit = 2b6c806f…`, `schema_validated = true`. Chuỗi `selection` của index ghi: “cycle mới nhất theo tên của mỗi track D/E/F/G + hai run phía của nó + sweep N P-521 mới nhất + sweep Q Track D mới nhất + lưới E05 Track E mới nhất + hồ sơ lattice Track E mới nhất + bằng chứng Track F của run không có manifest mới nhất + stdout thô của các CVE reproduction + bản tóm tắt đã biên tập của lần chạy CRT P-256 mới nhất”. Index được cập nhật **tăng dần** vào `2026-12-20T12:57:59Z` cho phạm vi `cve-raw-log` (2 mục mới), KHÔNG trích xuất lại toàn bộ; index tự ghi lý do: “CVE-2019-9155 có bản dựng OpenPGP.js thật từ đợt 14; hai file stdout thô của nó được lập chỉ mục tại chỗ bằng `index_cve_raw_logs()` — đúng hàm mà một lần trích xuất toàn bộ dùng cho loại mục này — nên hash và kích thước khớp với file đang nằm trên đĩa. Mọi mục khác vẫn đến từ lần trích xuất ghi ở trên.”. Người đọc có thể kiểm lại bằng `sha256sum` trên từng tệp; `evidence/index.json` ghi cả `source_sha256` (băm tệp nguồn: tệp trong `runs/` với mọi mục không phải `cve-raw-log`, chính tệp stdout thô trong `evidence/cve/` với các mục `cve-raw-log`, quy tắc 8) lẫn `sha256` (bản đã biên tập; trùng `source_sha256` ở các mục `cve-raw-log`, vì tệp ấy tự là nguồn của chính nó nên không có gì để biên tập).
+`evidence/` là bản biên tập của `runs/` (mục 7.7). Bảng dưới đây **không được gõ tay**: `lab/reporting/thesis.py` sinh nó trực tiếp từ `evidence/index.json` khi chạy `python -m lab.reporting.thesis`, nên nó không thể lệch khỏi index. Index có **49 mục** (14 `artifact`, 12 `run-manifest`, 10 `cve-raw-log`, 8 `track-f-evidence`, 3 `sweep`, 1 `lattice-profile`, 1 `p256-crt-summary`), tổng dung lượng **96 019 byte**; `extracted_at = 2026-12-19T07:09:30Z`, `git_commit = 45eb7f42…` (nguồn `env GIT_COMMIT`), `source_runs_git_commit = 2b6c806f…`, `schema_validated = true`. Chuỗi `selection` của index ghi: “cycle mới nhất theo tên của mỗi track D/E/F/G + hai run phía của nó + sweep N P-521 mới nhất + sweep Q Track D mới nhất + lưới E05 Track E mới nhất + hồ sơ lattice Track E mới nhất + bằng chứng Track F của run không có manifest mới nhất + stdout thô của các CVE reproduction + bản tóm tắt đã biên tập của lần chạy CRT P-256 mới nhất”. Index được cập nhật **tăng dần** vào `2026-12-21T10:43:40Z` cho phạm vi `cve-raw-log` (4 mục được lập chỉ mục lại tại chỗ), KHÔNG trích xuất lại toàn bộ; index tự ghi lý do: “Đợt 15 dựng witness off-subgroup thật cho CVE-2026-26007 và đo lại sau khi sửa probe (bậc của witness được đo bằng `k·P == O`; `accepted` nhìn cả ba đường nạp): stdout thô của pyca/cryptography 45.0.0 và 46.0.5 được ghi lại. Bốn tệp ở trên — hai stdout OpenPGP.js của đợt 14 (nội dung không đổi) và hai stdout pyca/cryptography của đợt 15 — được lập chỉ mục lại tại chỗ bằng `index_cve_raw_logs()`, đúng hàm mà một lần trích xuất toàn bộ dùng cho loại mục này, nên hash và kích thước khớp với tệp đang nằm trên đĩa. Mọi mục khác vẫn đến từ lần trích xuất ghi ở trên.”. Người đọc có thể kiểm lại bằng `sha256sum` trên từng tệp; `evidence/index.json` ghi cả `source_sha256` (băm tệp nguồn: tệp trong `runs/` với mọi mục không phải `cve-raw-log`, chính tệp stdout thô trong `evidence/cve/` với các mục `cve-raw-log`, quy tắc 8) lẫn `sha256` (bản đã biên tập; trùng `source_sha256` ở các mục `cve-raw-log`, vì tệp ấy tự là nguồn của chính nó nên không có gì để biên tập).
 
 | # | đường dẫn trong `evidence/` | loại | kích thước (byte) | run / hồ sơ / kết quả |
 |---:|---|---|---:|---|
@@ -1396,48 +1400,49 @@ Chỉ mục bằng chứng: `evidence/` (bản biên tập trong repo của `run
 | 4 | `cve/CVE-2016-9121/go-jose-1.0.4.stdout.json` | cve-raw-log | 303 | — |
 | 5 | `cve/CVE-2019-9155/openpgp-4.2.0.stdout.json` | cve-raw-log | 5921 | — |
 | 6 | `cve/CVE-2019-9155/openpgp-4.3.0.stdout.json` | cve-raw-log | 6176 | — |
-| 7 | `cve/CVE-2026-26007/pyca-cryptography-45.0.0.stdout.json` | cve-raw-log | 87 | — |
-| 8 | `cve/CVE-2026-33895/node-forge-1.3.3.stdout.json` | cve-raw-log | 47 | — |
-| 9 | `cve/CVE-2026-33895/node-forge-1.4.0.stdout.json` | cve-raw-log | 48 | — |
-| 10 | `cycles/D-20261219T033130Z/cycle.json` | artifact | 963 | — |
-| 11 | `cycles/D-20261219T033130Z/manifest.json` | run-manifest | 1164 | `D-20261219T033130Z-3065da` — D / `cycle` / `fixed_verified` |
-| 12 | `cycles/E-20261219T033132Z/cycle.json` | artifact | 937 | — |
-| 13 | `cycles/E-20261219T033132Z/manifest.json` | run-manifest | 1161 | `E-20261219T033132Z-20464b` — E / `cycle` / `fixed_verified` |
-| 14 | `cycles/F-20261219T033134Z/cycle.json` | artifact | 996 | — |
-| 15 | `cycles/F-20261219T033134Z/manifest.json` | run-manifest | 1232 | `F-20261219T033134Z-a944b9` — F / `cycle` / `fixed_verified` |
-| 16 | `cycles/G-20261219T033136Z/cycle.json` | artifact | 1065 | — |
-| 17 | `cycles/G-20261219T033136Z/manifest.json` | run-manifest | 1221 | `G-20261219T033136Z-297770` — G / `cycle` / `fixed_verified` |
-| 18 | `track-d/20261219T033129Z/comparison.json` | artifact | 396 | — |
-| 19 | `track-d/20261219T033129Z/manifest.json` | run-manifest | 1622 | `D-20261219T033129Z-8de5f6` — D / `D_missing_validation` / `recovered` |
-| 20 | `track-d/20261219T033130Z/comparison.json` | artifact | 436 | — |
-| 21 | `track-d/20261219T033130Z/manifest.json` | run-manifest | 1548 | `D-20261219T033130Z-2ad0a5` — D / `fixed` / `blocked` |
-| 22 | `track-d/20261219T033546Z/sweep_q.json` | sweep | 1186 | — |
-| 23 | `track-d/20261219T033549Z/p256_crt_summary.json` | p256-crt-summary | 4334 | — |
-| 24 | `track-e/20261219T033132Z-2/manifest.json` | run-manifest | 1535 | `E-20261219T033132Z-aa8fb0` — E / `fixed` / `blocked` |
-| 25 | `track-e/20261219T033132Z-2/sweep.json` | artifact | 1322 | — |
-| 26 | `track-e/20261219T033132Z/manifest.json` | run-manifest | 1587 | `E-20261219T033132Z-26c486` — E / `E_nonce_bias` / `recovered` |
-| 27 | `track-e/20261219T033132Z/sweep.json` | artifact | 1313 | — |
-| 28 | `track-e/20261219T033612Z/sweep.json` | sweep | 2118 | — |
-| 29 | `track-e/20261219T034636Z/sweep_n.json` | sweep | 1631 | — |
-| 30 | `track-e/20261219T034702Z/lattice_profile.json` | lattice-profile | 5874 | — |
-| 31 | `track-f/20261219T033133Z/analysis.json` | artifact | 1628 | — |
-| 32 | `track-f/20261219T033133Z/collection.json` | artifact | 450 | — |
-| 33 | `track-f/20261219T033133Z/manifest.json` | run-manifest | 1868 | `F-20261219T033133Z-a21620` — F / `F_vulnerable_build` / `detected` |
-| 34 | `track-f/20261219T033134Z/analysis.json` | artifact | 1765 | — |
-| 35 | `track-f/20261219T033134Z/collection.json` | artifact | 448 | — |
-| 36 | `track-f/20261219T033134Z/manifest.json` | run-manifest | 1807 | `F-20261219T033134Z-240294` — F / `fixed` / `not_detected` |
-| 37 | `track-f/20261219T034715Z/analysis.json` | track-f-evidence | 1628 | — |
-| 38 | `track-f/20261219T034715Z/analysis_ct.json` | track-f-evidence | 1762 | — |
-| 39 | `track-f/20261219T034715Z/collection.json` | track-f-evidence | 450 | — |
-| 40 | `track-f/20261219T034715Z/collection_ct.json` | track-f-evidence | 448 | — |
-| 41 | `track-f/20261219T034715Z/fixed_retest.json` | track-f-evidence | 356 | — |
-| 42 | `track-f/20261219T034715Z/holdout.json` | track-f-evidence | 5178 | — |
-| 43 | `track-f/20261219T034715Z/p256_control.json` | track-f-evidence | 18670 | — |
-| 44 | `track-f/20261219T034715Z/probe.json` | track-f-evidence | 1520 | — |
-| 45 | `track-g/20261219T033136Z-2/before_after.json` | artifact | 962 | — |
-| 46 | `track-g/20261219T033136Z-2/manifest.json` | run-manifest | 1607 | `G-20261219T033136Z-dca4a1` — G / `fixed` / `enforced` |
-| 47 | `track-g/20261219T033136Z/before_after.json` | artifact | 1042 | — |
-| 48 | `track-g/20261219T033136Z/manifest.json` | run-manifest | 1674 | `G-20261219T033136Z-0a7b25` — G / `G_weak_policy` / `accepted_invalid` |
+| 7 | `cve/CVE-2026-26007/pyca-cryptography-45.0.0.stdout.json` | cve-raw-log | 2982 | — |
+| 8 | `cve/CVE-2026-26007/pyca-cryptography-46.0.5.stdout.json` | cve-raw-log | 3389 | — |
+| 9 | `cve/CVE-2026-33895/node-forge-1.3.3.stdout.json` | cve-raw-log | 47 | — |
+| 10 | `cve/CVE-2026-33895/node-forge-1.4.0.stdout.json` | cve-raw-log | 48 | — |
+| 11 | `cycles/D-20261219T033130Z/cycle.json` | artifact | 963 | — |
+| 12 | `cycles/D-20261219T033130Z/manifest.json` | run-manifest | 1164 | `D-20261219T033130Z-3065da` — D / `cycle` / `fixed_verified` |
+| 13 | `cycles/E-20261219T033132Z/cycle.json` | artifact | 937 | — |
+| 14 | `cycles/E-20261219T033132Z/manifest.json` | run-manifest | 1161 | `E-20261219T033132Z-20464b` — E / `cycle` / `fixed_verified` |
+| 15 | `cycles/F-20261219T033134Z/cycle.json` | artifact | 996 | — |
+| 16 | `cycles/F-20261219T033134Z/manifest.json` | run-manifest | 1232 | `F-20261219T033134Z-a944b9` — F / `cycle` / `fixed_verified` |
+| 17 | `cycles/G-20261219T033136Z/cycle.json` | artifact | 1065 | — |
+| 18 | `cycles/G-20261219T033136Z/manifest.json` | run-manifest | 1221 | `G-20261219T033136Z-297770` — G / `cycle` / `fixed_verified` |
+| 19 | `track-d/20261219T033129Z/comparison.json` | artifact | 396 | — |
+| 20 | `track-d/20261219T033129Z/manifest.json` | run-manifest | 1622 | `D-20261219T033129Z-8de5f6` — D / `D_missing_validation` / `recovered` |
+| 21 | `track-d/20261219T033130Z/comparison.json` | artifact | 436 | — |
+| 22 | `track-d/20261219T033130Z/manifest.json` | run-manifest | 1548 | `D-20261219T033130Z-2ad0a5` — D / `fixed` / `blocked` |
+| 23 | `track-d/20261219T033546Z/sweep_q.json` | sweep | 1186 | — |
+| 24 | `track-d/20261219T033549Z/p256_crt_summary.json` | p256-crt-summary | 4334 | — |
+| 25 | `track-e/20261219T033132Z-2/manifest.json` | run-manifest | 1535 | `E-20261219T033132Z-aa8fb0` — E / `fixed` / `blocked` |
+| 26 | `track-e/20261219T033132Z-2/sweep.json` | artifact | 1322 | — |
+| 27 | `track-e/20261219T033132Z/manifest.json` | run-manifest | 1587 | `E-20261219T033132Z-26c486` — E / `E_nonce_bias` / `recovered` |
+| 28 | `track-e/20261219T033132Z/sweep.json` | artifact | 1313 | — |
+| 29 | `track-e/20261219T033612Z/sweep.json` | sweep | 2118 | — |
+| 30 | `track-e/20261219T034636Z/sweep_n.json` | sweep | 1631 | — |
+| 31 | `track-e/20261219T034702Z/lattice_profile.json` | lattice-profile | 5874 | — |
+| 32 | `track-f/20261219T033133Z/analysis.json` | artifact | 1628 | — |
+| 33 | `track-f/20261219T033133Z/collection.json` | artifact | 450 | — |
+| 34 | `track-f/20261219T033133Z/manifest.json` | run-manifest | 1868 | `F-20261219T033133Z-a21620` — F / `F_vulnerable_build` / `detected` |
+| 35 | `track-f/20261219T033134Z/analysis.json` | artifact | 1765 | — |
+| 36 | `track-f/20261219T033134Z/collection.json` | artifact | 448 | — |
+| 37 | `track-f/20261219T033134Z/manifest.json` | run-manifest | 1807 | `F-20261219T033134Z-240294` — F / `fixed` / `not_detected` |
+| 38 | `track-f/20261219T034715Z/analysis.json` | track-f-evidence | 1628 | — |
+| 39 | `track-f/20261219T034715Z/analysis_ct.json` | track-f-evidence | 1762 | — |
+| 40 | `track-f/20261219T034715Z/collection.json` | track-f-evidence | 450 | — |
+| 41 | `track-f/20261219T034715Z/collection_ct.json` | track-f-evidence | 448 | — |
+| 42 | `track-f/20261219T034715Z/fixed_retest.json` | track-f-evidence | 356 | — |
+| 43 | `track-f/20261219T034715Z/holdout.json` | track-f-evidence | 5178 | — |
+| 44 | `track-f/20261219T034715Z/p256_control.json` | track-f-evidence | 18670 | — |
+| 45 | `track-f/20261219T034715Z/probe.json` | track-f-evidence | 1520 | — |
+| 46 | `track-g/20261219T033136Z-2/before_after.json` | artifact | 962 | — |
+| 47 | `track-g/20261219T033136Z-2/manifest.json` | run-manifest | 1607 | `G-20261219T033136Z-dca4a1` — G / `fixed` / `enforced` |
+| 48 | `track-g/20261219T033136Z/before_after.json` | artifact | 1042 | — |
+| 49 | `track-g/20261219T033136Z/manifest.json` | run-manifest | 1674 | `G-20261219T033136Z-0a7b25` — G / `G_weak_policy` / `accepted_invalid` |
 
 Hai điều cần nói thêm về bảng này. Thứ nhất, cột "run / hồ sơ / kết quả" chỉ có ở các mục `run-manifest`; các mục còn lại (`artifact`, `sweep`, `lattice-profile`, `track-f-evidence`, `cve-raw-log`) là nội dung mà manifest trỏ tới, hoặc — với bốn loại cuối — artifact không có manifest: `sweep`, `lattice-profile` và `track-f-evidence` là artifact độc lập được chọn theo danh sách cho phép (quy tắc 6 ở mục 7.7), còn `cve-raw-log` là stdout thô của chính bản dựng thật mà script chỉ lập chỉ mục (quy tắc 8). Thứ hai, mười hai manifest gồm bốn vòng lặp `cycle` và hai run phía của mỗi track D/E/F/G — đúng như quy tắc chọn lọc trong `extract_evidence.py`; các tệp còn lại đến từ sweep `N` và sweep `Q` của Track D, lưới E05 của Track E, hồ sơ lattice, run bằng chứng Track F mới nhất, và bảy tệp stdout thô trong `evidence/cve/`. Thứ ba, `run_id` của mười hai manifest đó là id **tổng hợp** của thư mục artifact (hậu tố suy từ `sha256` của `comparison.json` nguồn, hoặc từ đường dẫn thư mục run khi không có `comparison.json`), không phải `run_id` của run oracle đã sinh ra artifact: `comparison.json` mới ghi `run_id`/`run_dir` của run oracle (ví dụ `D-20261219T033128Z-d074dd`), còn ánh xạ từ id tổng hợp sang thư mục nguồn nằm ở `_rel_dir` trong `evidence/run-index.json`.
 
@@ -1447,7 +1452,6 @@ Báo cáo dùng marker `<!-- PENDING:<khóa> -->` tại đúng chỗ một con s
 
 | marker | chương | nội dung còn thiếu |
 |---|---|---|
-| `<!-- PENDING:cve-2026-26007-sect-witness -->` | 6 | Witness off-subgroup thật trên binary pyca/cryptography (SECT) cho CVE-2026-26007 (mục 6.3.3). |
 | `<!-- PENDING:track-f-x86-64-pinned -->` | 4, 6 | Phép đo chuẩn ở mức ~300 ns trên host Linux x86_64 có ghim nhân và tắt turbo (mục 4.3.6 và mục 6.4). |
 
 Mỗi marker là một hạng mục mở có chủ ý, không phải một lỗi biên tập: con số tương ứng chưa được đo trong repo, nên báo cáo ghi thiếu thay vì ước lượng. Người điều phối có thể thay một marker bằng số đo thật và sinh lại báo cáo; không cần sửa phụ lục bằng tay.
@@ -1558,7 +1562,7 @@ Ghi chú đầy đủ nằm ở `docs/report/responsible-use.md`; dưới đây 
 | [11] | CVE-2024-31497 — NVD/CERT-EU (PuTTY) | https://nvd.nist.gov/vuln/detail/CVE-2024-31497 | bảng mốc công bố, mục 4.2, 4.6, bảng đầu chương 6, 6.1, 6.3, 7.2, 7.8 |
 | [12] | CVE-2024-13176 — OpenSSL Security Advisory (2025) | https://www.openssl.org/news/vulnerabilities/ | mục 4.3, bảng đầu chương 6, 6.1, 6.4, 6.7, 7.2, 8.7 |
 | [13] | CVE-2024-1544 — NVD (wolfSSL) | https://nvd.nist.gov/vuln/detail/CVE-2024-1544 | mục 4.2 (nhắc theo đề bài; không dựng, không đo) |
-| [14] | CVE-2026-26007 — GitHub Advisory / pyca cryptography | https://github.com/advisories/GHSA-r6ph-v2qm-q3c2 | mục 2.1, 3.4, bảng đầu chương 6, 6.1, 6.3, 7.2, 7.8, 10.1, 10.2 |
+| [14] | CVE-2026-26007 — GitHub Advisory / pyca cryptography | https://github.com/advisories/GHSA-r6ph-v2qm-q3c2 | mục 2.1, 3.4, bảng đầu chương 6, 6.1, 6.2, 7.2, 10.1 |
 | [15] | CVE-2026-33895 — CVE/GitHub Advisory (node-forge) | https://www.cve.org/CVERecord?id=CVE-2026-33895 | mục 2.5, 4.4, bảng đầu chương 6, 6.1, 6.2, 10.1 |
 | [16] | Antipa, Brown, Menezes, Struik, Vanstone — PKC 2003 | — (đề bài không ghi URL) | không dùng |
 | [17] | Brumley & Tuveri — ESORICS 2011 | — (đề bài không ghi URL) | không dùng |
@@ -1594,7 +1598,7 @@ Những gì phép đo này **không** cho biết. Số trang của tệp `.docx`
 
 ### 10.10 Đối chiếu solver Track E bằng công cụ ngoài BreakingECDSAwithLLL
 
-Bản đề xuất nêu tên hai công cụ ngoài để đối chiếu solver Track E (bdd-predicate và BreakingECDSAwithLLL), nhưng `lab/track_e/crosscheck.py` trả `external_status="unavailable"` vì lab chạy offline và không vendor hai công cụ ấy. Đợt này chạy thật **một** trong hai: bản clone BreakingECDSAwithLLL ở commit `7cacc09e520e76621f3c6efa4b025118ae570039` (không chỉnh sửa gì), trong một image tạm **nằm ngoài repo** (Python 3.12.16, fpylll 0.6.4, olll 1.0.2), điều khiển bởi `scripts/tests/external_crosscheck.py`. Script sinh chữ ký bằng chính bộ ký của lab, dựng đúng instance HNP mà lab dựng, mã hoá sang định dạng CSV mà công cụ ngoài đọc, chạy công cụ ấy ở tiến trình con, rồi **xác minh độc lập** từng ứng viên bằng `d·G == Q` — không tin output của công cụ ngoài và không tin `d` của bộ ký. Công cụ ngoài in 2–11 ứng viên mỗi ca và không tự xác minh, nên ứng viên nào không thoả `d·G == Q` bị phân loại `wrong_key` chứ không tính là khôi phục. Phép mã hoá CSV là biến đổi dữ liệu do chính driver viết; driver tự kiểm lại nó ở mọi ca (`instance_ok` và `hidden_ok` đúng ở cả 40 ca) và `lab/tests/test_external_crosscheck.py` kiểm lại phép mã hoá ấy trên một đường cong nhỏ mà không cần mạng hay bản clone.
+Bản đề xuất nêu tên hai công cụ ngoài để đối chiếu solver Track E (bdd-predicate và BreakingECDSAwithLLL), nhưng `lab/track_e/crosscheck.py` trả `external_status="unavailable"` vì lab chạy offline và không vendor hai công cụ ấy. Đợt mười ba chạy thật **một** trong hai (công cụ còn lại chạy ở đợt mười lăm, mục 10.11): bản clone BreakingECDSAwithLLL ở commit `7cacc09e520e76621f3c6efa4b025118ae570039` (không chỉnh sửa gì), trong một image tạm **nằm ngoài repo** (Python 3.12.16, fpylll 0.6.4, olll 1.0.2), điều khiển bởi `scripts/tests/external_crosscheck.py`. Script sinh chữ ký bằng chính bộ ký của lab, dựng đúng instance HNP mà lab dựng, mã hoá sang định dạng CSV mà công cụ ngoài đọc, chạy công cụ ấy ở tiến trình con, rồi **xác minh độc lập** từng ứng viên bằng `d·G == Q` — không tin output của công cụ ngoài và không tin `d` của bộ ký. Công cụ ngoài in 2–11 ứng viên mỗi ca và không tự xác minh, nên ứng viên nào không thoả `d·G == Q` bị phân loại `wrong_key` chứ không tính là khôi phục. Phép mã hoá CSV là biến đổi dữ liệu do chính driver viết; driver tự kiểm lại nó ở mọi ca (`instance_ok` và `hidden_ok` đúng ở cả 40 ca) và `lab/tests/test_external_crosscheck.py` kiểm lại phép mã hoá ấy trên một đường cong nhỏ mà không cần mạng hay bản clone.
 
 Lưới chính thức là 8 cấu hình × 5 seed = 40 lần chạy. Bảng dưới đếm từ `summary` của `result.json`, nguyên văn trong `docs/report/verification/external-crosscheck-2026-12-20.txt`.
 
@@ -1616,4 +1620,124 @@ Trong lưới 40 ca không ca nào rơi vào `no_candidate`, `timeout` hay `tool
 
 Hai cấu hình E05 của chính sweep Track E (`known_bits=8`, tức 248 bit ẩn, với N=40 và N=24) cũng được thử riêng: công cụ ngoài **không** xong trong 600 giây ở cả hai ca (`timeout`, không in ứng viên nào), vì lattice của nó có 41 và 25 chiều và phép rút gọn là LLL thuần Python (`olll` 1.0.2). Ở ca N=40 solver nội bộ khôi phục đúng khoá trong 0,18 giây; ở ca N=24 solver nội bộ cũng **không** khôi phục được (`candidate=null`) — đúng với chính lưới E05 của lab, nơi 24 chữ ký chỉ rò 192 bit (< 256) nên thất bại còn 40 chữ ký rò 320 bit nên thành công. Ở ca N=24 vì thế cả hai bên cùng không ra khoá, nên không có bất đồng nào để diễn giải. Thời gian hoàn tất thật của công cụ ngoài ở hai ca ấy không đo được.
 
-Giới hạn của lần đối chiếu này. Công cụ ngoài không được vendor vào lab, nên `lab/track_e/crosscheck.py` vẫn trả `external_status="unavailable"` và CI không chạy phép đối chiếu này (nó cần mạng để clone công cụ, `fpylll` và một image khác với `ecclab/lab`); trên host không có `fpylll` hoặc không có bản clone, chính driver in `external_status="unavailable"` rồi thoát 0 chứ không giả vờ chạy. bdd-predicate — công cụ thứ hai mà bản đề xuất nêu tên — **không** được thử trong lần này. Dữ liệu là chữ ký synthetic trên curve của lab, không phải binary thật, và không phải bằng chứng về bất kỳ CVE nào. Hai cấu hình E05 nói trên không cho số liệu đối chiếu nào (công cụ ngoài hết giờ), và lưới chưa thử P-256/P-521 cũng như tuỳ chọn `--bkz` của công cụ ngoài. Lưới 40 ca chạy bằng bản driver trước khi sửa nhánh hết giờ; lỗi ấy chỉ nằm ở nhánh hết giờ và ở bước ghi JSON nên không ảnh hưởng tới số liệu của 40 ca đó, và nhánh hết giờ sau khi sửa đã được thử riêng. Thời gian đo trên máy dùng chung nên có nhiễu: số giây chỉ nên dùng để so sánh tương đối.
+Giới hạn của lần đối chiếu này. Công cụ ngoài không được vendor vào lab, nên `lab/track_e/crosscheck.py` vẫn trả `external_status="unavailable"` và CI không chạy phép đối chiếu này (nó cần mạng để clone công cụ, `fpylll` và một image khác với `ecclab/lab`); trên host không có `fpylll` hoặc không có bản clone, chính driver in `external_status="unavailable"` rồi thoát 0 chứ không giả vờ chạy. bdd-predicate — công cụ thứ hai mà bản đề xuất nêu tên — không được thử trong lần chạy này; nó chạy ở đợt mười lăm và được ghi ở mục 10.11. Dữ liệu là chữ ký synthetic trên curve của lab, không phải binary thật, và không phải bằng chứng về bất kỳ CVE nào. Hai cấu hình E05 nói trên không cho số liệu đối chiếu nào (công cụ ngoài hết giờ), và lưới chưa thử P-256/P-521 cũng như tuỳ chọn `--bkz` của công cụ ngoài. Lưới 40 ca chạy bằng bản driver trước khi sửa nhánh hết giờ; lỗi ấy chỉ nằm ở nhánh hết giờ và ở bước ghi JSON nên không ảnh hưởng tới số liệu của 40 ca đó, và nhánh hết giờ sau khi sửa đã được thử riêng. Thời gian đo trên máy dùng chung nên có nhiễu: số giây chỉ nên dùng để so sánh tương đối.
+
+### 10.11 Đối chiếu solver Track E bằng công cụ ngoài bdd-predicate
+
+Bản đề xuất nêu hai công cụ ngoài để đối chiếu solver Track E; mục 10.10 đã chạy thật BreakingECDSAwithLLL, còn
+bdd-predicate (Albrecht – Heninger, `https://github.com/malb/bdd-predicate`) chưa được thử cho tới đợt này. Mục này
+ghi lần chạy thật công cụ còn lại: bản clone ở commit `9ff858b65ca42dffd46cca9c549e1cdcc97e616f`, không sửa tệp nào
+(`git status --porcelain` rỗng), nằm ngoài repo, trong env Sage 10.10 / fpylll 0.6.4 / ecdsa 0.19.2 / click 8.5.1.
+
+G6K không dựng được trên host aarch64 này, nên chỉ hai solver fpylll-only chạy được: `enum_pred` và `bkz-enum`. Bằng
+chứng đã commit là `docs/report/verification/g6k-build-2026-12-21.txt`: lần dựng G6K duy nhất đã chạy dừng ở
+`aclocal-1.16: command not found` (host không có autotools), tức là trước bước biên dịch, và một thăm dò cùng ngày
+cho thấy `g++` 13.3.0 của host không biên dịch được một tệp kéo `<immintrin.h>` — header mà
+`g6k-0.1.2/kernel/simd.h` dòng 7 kéo vào không điều kiện. `scripts/tests/bdd_predicate_runner.py` đặt một mô-đun
+`g6k` giả vào `sys.modules` trước khi nạp `ecdsa_cli.py`; mọi lớp sàng mà nó định nghĩa đều từ chối ngay ở
+`__init__` bằng `RuntimeError`, nên không có đường nào chạy im lặng, và driver từ chối mọi `--solver` ngoài hai
+solver ấy trước khi chạy lưới.
+
+`scripts/tests/external_crosscheck_bdd.py` sinh chữ ký bằng chính `lab.track_e.hnp.biased_signatures`, ghi đúng định
+dạng `klen h sig key` mà `ECDSASolver` đọc (nó tự `verify_digest` từng dòng), chạy công cụ ngoài ở tiến trình con
+rồi **xác minh độc lập** từng ứng viên bằng `d·G == Q` — không tin output của công cụ và không tin `d` của bộ ký.
+Mỗi ca tự kiểm instance trước khi chạy (`instance_ok` và `hidden_ok` đúng ở cả 40 ca).
+
+Lưới là 8 cấu hình × 5 seed = 40 ca cho mỗi solver, mô hình rò rỉ `msb_zero`, giới hạn 300 giây mỗi ca. Hai bảng
+dưới đếm từ `summary` của hai artifact, nguyên văn trong
+`docs/report/verification/external-crosscheck-bdd-2026-12-21.txt`.
+
+Cột `Ngoài đúng` là số ca công cụ ngoài khôi phục đúng khoá và được xác minh bằng `d·G == Q`; `Lab đúng` là số ca
+solver của lab khôi phục đúng; `Cùng đúng` là số ca cả hai cùng khôi phục đúng.
+
+**Lưới `bkz-enum`.**
+
+| Cấu hình | Ca | Ngoài đúng | Không ứng viên | Sai khoá | Hết giờ | Lỗi công cụ | Lab đúng | Cùng đúng |
+|---|---|---|---|---|---|---|---|---|
+| secp256k1 / msb_zero / 8 / N=48 | 5 | 5 | 0 | 0 | 0 | 0 | 5 | 5 |
+| secp256k1 / msb_zero / 8 / N=40 | 5 | 5 | 0 | 0 | 0 | 0 | 5 | 5 |
+| secp256k1 / msb_zero / 8 / N=32 | 5 | 1 | 4 | 0 | 0 | 0 | 0 | 0 |
+| P-256 / msb_zero / 8 / N=48 | 5 | 5 | 0 | 0 | 0 | 0 | 5 | 5 |
+| P-256 / msb_zero / 8 / N=40 | 5 | 5 | 0 | 0 | 0 | 0 | 5 | 5 |
+| P-521 / msb_zero / 9 / N=80 | 5 | 5 | 0 | 0 | 0 | 0 | 5 | 5 |
+| P-521 / msb_zero / 9 / N=64 | 5 | 5 | 0 | 0 | 0 | 0 | 0 | 0 |
+| secp256k1 / msb_zero / 4 / N=20 | 5 | 0 | 5 | 0 | 0 | 0 | 0 | 0 |
+| **Cộng** | **40** | **31** | **9** | **0** | **0** | **0** | **25** | **25** |
+
+**Lưới `enum_pred`.**
+
+| Cấu hình | Ca | Ngoài đúng | Không ứng viên | Sai khoá | Hết giờ | Lỗi công cụ | Lab đúng | Cùng đúng |
+|---|---|---|---|---|---|---|---|---|
+| secp256k1 / msb_zero / 8 / N=48 | 5 | 5 | 0 | 0 | 0 | 0 | 5 | 5 |
+| secp256k1 / msb_zero / 8 / N=40 | 5 | 5 | 0 | 0 | 0 | 0 | 5 | 5 |
+| secp256k1 / msb_zero / 8 / N=32 | 5 | 1 | 0 | 0 | 0 | 4 | 0 | 0 |
+| P-256 / msb_zero / 8 / N=48 | 5 | 5 | 0 | 0 | 0 | 0 | 5 | 5 |
+| P-256 / msb_zero / 8 / N=40 | 5 | 5 | 0 | 0 | 0 | 0 | 5 | 5 |
+| P-521 / msb_zero / 9 / N=80 | 5 | 0 | 0 | 0 | 5 | 0 | 5 | 0 |
+| P-521 / msb_zero / 9 / N=64 | 5 | 5 | 0 | 0 | 0 | 0 | 0 | 0 |
+| secp256k1 / msb_zero / 4 / N=20 | 5 | 0 | 0 | 0 | 5 | 0 | 0 | 0 |
+| **Cộng** | **40** | **26** | **0** | **0** | **10** | **4** | **25** | **20** |
+
+Đọc hai bảng. Ở lưới `bkz-enum` công cụ ngoài khôi phục đúng và được xác minh ở 31/40 ca, không ca nào sai khoá, hết
+giờ hay lỗi; solver của lab khôi phục đúng ở 25/40 ca. Hai bên cùng đúng 25 ca, cùng thua 9 ca, chỉ công cụ ngoài
+đúng 6 ca và chỉ lab đúng 0 ca. Con số trùng khớp 34/40 là sự **trùng khớp** (kể cả khi cả hai cùng thất bại), không
+phải số lần lab được xác nhận — số đó là 25. Sáu ca chỉ công cụ ngoài đúng là 5 ca của cấu hình P-521 / 9 bit / N=64
+và 1 ca của secp256k1 / 8 bit / N=32; chín ca cùng thua là 5 ca của cấu hình secp256k1 / 4 bit / N=20 (ca thất bại
+có chủ đích, đúng với hàng `deliberate failure` của bảng profile lattice trong `docs/experiments/track-e.md`) và 4
+ca còn lại của secp256k1 / 8 bit / N=32.
+
+Ở cấu hình P-521 / 9 bit / N=64, solver của lab không khôi phục được ca nào (0/5) trong khi công cụ ngoài khôi phục
+đúng cả 5 ca. Đây là bất đồng thật và được giữ nguyên trong bảng; nó **không** phải bằng chứng rằng solver nội bộ
+sai, vì chính sweep E08 của lab (P-521, 9 bit, 10 seed mỗi mức N) cũng ghi 0/10 ở N=64 và 10/10 ở N=80, và vì hai
+bên dựng hai lattice khác nhau: công cụ ngoài dùng `d = m + 1` chiều với đủ `m` chữ ký (mặc định trong
+`ECDSASolver.__init__`), còn lab dùng nhúng Kannan `N + 2` chiều (`rows[].lab.lattice_dim` trong artifact).
+
+Ở lưới `enum_pred` công cụ ngoài khôi phục đúng ở 26/40 ca, hết giờ 10 ca và lỗi 4 ca; solver của lab vẫn khôi phục
+đúng 25/40 ca. Hai bên cùng đúng 20 ca, cùng thua 9 ca, chỉ công cụ ngoài đúng 6 ca và chỉ lab đúng 5 ca — 5 ca ấy
+là cấu hình P-521 / 9 bit / N=80, nơi `enum_pred` hết giờ cả 5 ca còn `bkz-enum` và lab đều khôi phục đúng cả 5 ca.
+Bốn ca `tool_error` là ca tiến trình con kết thúc bằng `SystemError: calling remove_from_pari_stack() inside
+sig_on()` — đuôi stderr đã che ghi đúng thông báo ấy, tức là lỗi của môi trường Sage/pari trong tiến trình con —
+không phải một khoá sai, và không ca nào trong hai lưới rơi vào `wrong_key`.
+
+Giới hạn của lần đối chiếu này. Chỉ mô hình `msb_zero` biểu diễn được: `ECDSASolver` tự kiểm từng chữ ký bằng
+`verify_digest`, `r = (kG).x` gắn `r` với nonce thật, và lattice của nó giả định nonce nằm trọn trong `[0,
+2^klen_i)` cho từng chữ ký, đặt tâm ở `2^(klen_i-1)` và không có tham số dịch — nên `msb_known` với giá trị khác 0,
+`lsb_known`, `window` và `linear` không biểu diễn được bằng định dạng này. Đây là đối chiếu ở **mức solver** trên
+cùng một instance, không phải mức lattice, nên lattice của lab không được xác nhận bởi lần chạy này; và không cột
+nào của bảng Track E (thời gian, số chiều, `δ`) được đo lại ở đây. Bốn mươi ca chỉ mang 10 khoá thật khác nhau — 5 khoá dùng chung cho P-256 và secp256k1, 5 khoá cho P-521 — vì
+`biased_signatures` lấy `d = rng.randrange(1, n)` làm lần rút đầu của `random.Random(seed)`, mà `randrange` rút
+`getrandbits((n-1).bit_length())` và chỉ rút lại khi ứng viên lớn hơn hoặc bằng `n-1`: secp256k1 và P-256 có cùng độ
+dài bit của `n-1` nên nhận cùng một `d` cho mỗi seed, còn P-521 nhận `d` khác. Tỉ lệ theo cấu hình vì thế không độc
+lập. Lần
+chạy nằm ngoài lab: `lab/track_e/crosscheck.py` vẫn trả `external_status="unavailable"`, và đó vẫn là mô tả đúng cho
+lab chạy offline. Dữ liệu là chữ ký synthetic trên curve của lab, không phải binary thật, và không phải bằng chứng
+về bất kỳ CVE nào.
+
+Kỷ luật khoá riêng. Bản chạy đầu tiên của đợt này ghi khoá riêng thô vào artifact (đuôi stdout của công cụ ngoài,
+nơi `ecdsa_cli.py` in `Success. Secret key: 0x…`, và ứng viên của lab). Lỗi ấy được sửa trước khi chạy lại: driver
+giờ che cả nhãn `Secret key:` lẫn mọi chuỗi `0x` + từ 32 ký tự hex trở lên, artifact cũ bị xoá, và **mọi** con số
+trong mục này và trong tệp log lấy từ bản chạy sau khi sửa. `lab/tests/test_external_crosscheck_bdd.py` kiểm điều đó
+bằng hành vi — nó dựng một ca với công cụ giả in khoá rồi quét cả hàng JSON — chứ không grep mã nguồn; bản test
+grep-nguồn trước đó vẫn xanh trong khi artifact rò rỉ khoá.
+
+Hai artifact JSON đã che khoá nằm ở `docs/report/verification/external-crosscheck-bdd-2026-12-21/` (bản chép nguyên
+byte của đầu ra driver, kèm `README.md` ghi sha256 của chính hai tệp ấy và của driver lẫn runner). Tệp vào mà công
+cụ ngoài đọc không commit: chúng tái sinh được từ cặp (cấu hình, seed) bằng chính driver.
+
+Giới hạn đã biết của driver, ghi lại chứ không sửa để giữ truy nguồn. `redact()` chỉ che nhãn `Secret key:` và chuỗi
+`0x` + từ 32 ký tự hex trở lên; nó không che số thập phân dài hay hex không tiền tố. Định dạng `ecdsa_cli.py` in ra
+là `0x…` nên không có rò rỉ thật, và quét chính hai artifact đã commit cho 0 chuỗi `0x` + từ 32 ký tự hex trở
+lên cùng 0 số thập phân từ 30 chữ số trở lên. Hai artifact vẫn chứa 99 và 94 chuỗi hex **không tiền tố** dài từ 32 ký
+tự, trong đó 98 và 93 chuỗi dài đúng 64 ký tự: đó là vân tay `sha256` của khoá, của ứng viên và của mã nguồn
+(`lab/common/hashing.py::key_fingerprint` băm chuỗi thập phân của khoá), không phải khoá. Câu đếm vì thế phải nói
+rõ loại nào bằng 0, vì `redact()` không che loại không tiền tố. `--timeout` không nằm trong artifact: con số 300 giây là tham số dòng lệnh, dấu vết còn lại là
+`external.seconds` của các ca hết giờ, từ 300.025 đến 300.129 giây. `summarise()` đếm ca `invalid_instance` vào
+`both_failed` dù ca ấy không có giá trị so sánh, nhưng hai lưới này có 0 ca như thế. Một `--config` sai in traceback
+thay vì thoát mã 2. Đường `usvp.py:768` gọi `Siever.MatGSO(A)` ở mức lớp nên ném `AttributeError` chứ không phải
+`RuntimeError`; nó vẫn hỏng to tiếng và không nằm trong hai lưới đã đo. Hai artifact còn ghi đường dẫn tuyệt đối của máy chạy — mỗi tệp 44 đường dẫn khác nhau, 203 lần xuất hiện — gồm
+`workdir`, thư mục bản clone, trình thông dịch của env, tệp vào của từng ca và đường dẫn của chính repo này
+(`external_tool.runner`), kèm `host.platform` của máy đo. Đó không phải bí mật (các tệp log đã commit của các đợt
+trước cũng ghi đường dẫn `/home/ubuntu/…`) và không guard nào quét `docs/report/verification/`
+(`lab/tests/test_manifest.py` chỉ quét `evidence/`, mẫu `HOST_PATH` của nó không có `/tmp`), nhưng chúng không tái
+sinh được trên máy khác; chúng không được che lại vì artifact phải trùng từng byte với tệp driver đã ghi. Sửa những điểm ấy đòi sửa driver hoặc runner, mà artifact ghi sha256 của chính bản mã
+đã chạy, nên chúng nằm trong tệp log chứ không được vá sau lần chạy.
