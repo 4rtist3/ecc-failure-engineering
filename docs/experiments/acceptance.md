@@ -205,9 +205,9 @@ Ngày: 2026-12-03. Nhánh `m7`. Chạy: `make test-m7`. **Phần đo CVE thực 
 > Cập nhật 19/12/2026 (host Linux **aarch64**, không phải M1): bảng dưới dùng số đo của run `20261219T034715Z`, bản
 > biên tập **đã commit** ở `evidence/track-f/20261219T034715Z/` (`analysis.json`, `analysis_ct.json`, `holdout.json`,
 > `p256_control.json`, `probe.json`, `fixed_retest.json`, `collection.json`, `collection_ct.json`); bổ sung **held-out
-> FP/FN** (mục 1.b) và **âm tính đối chứng P-256 thật** (hàng 8). Chi tiết đầy đủ: `docs/experiments/track-f.md`. Bản đo
-> 18/12/2026 (`20261218T091340Z`) **không có bản commit** — nó chỉ nằm trong `runs/` bị `.gitignore` trên host đo nên
-> không kiểm lại được từ repo; mọi số dưới đây là của đợt 19/12 và đọc được từ `evidence/`.
+> FP/FN** (mục 1.b) và **âm tính đối chứng P-256 thật** (hàng 8). Chi tiết đầy đủ: `docs/experiments/track-f.md`.
+> Bản đo 18/12/2026 (`20261218T091340Z`) **không có bản commit** — nó chỉ nằm trong `runs/` bị `.gitignore`
+> trên host đo nên không kiểm lại được từ repo; mọi số dưới đây là của đợt 19/12 và đọc được từ `evidence/`.
 
 ### Nghiệm thu Track F (03 §7 Track F)
 

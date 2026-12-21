@@ -114,13 +114,13 @@ lục, và đếm mọi dòng bắt đầu bằng `|` cho số dòng bảng (k�
   của LadderLeak (`putty-ladderleak-reference-check-2026-12-20.txt`), đo số trang PDF của `report.md`
   (`report-export-2026-12-20.txt`, và lần đo lại của đợt mười bốn `report-export-w14-2026-12-20.txt`) và đối chiếu
   solver Track E bằng công cụ ngoài (`external-crosscheck-2026-12-20.txt`).
-- `verification/` — log của **đợt rà soát thứ mười bốn** (20/12/2026): chạy đầy đủ mọi bộ kiểm thử trên cây
-  `72cf1ed` (`w14-battery-2026-12-20.txt`), khoan clean-rebuild trên bản clone sạch
-  (`clean-rebuild-drill-w14-2026-12-20.txt`, cùng lần khoan đầu dừng ở `uv sync`
-  `clean-rebuild-drill-failed-2026-12-20.txt` và tiền đề CPython 3.12 của uv
-  `uv-sync-python-baseline-2026-12-20.txt`), phần dư của phép quét khoá (`secret-scan-coincidence-w14-2026-12-20.txt`),
-  tái sinh corpus sau khi sửa hồ sơ CVE-2024-13176 (`corpus-regeneration-w14-2026-12-20.txt`) và đo sáu hình dạng
-  guard đã nới trên cây S4 `560ef81` (`guard-shapes-w14-2026-12-20.txt`).
+- `verification/` — log của **đợt rà soát thứ mười bốn** (20/12/2026): chạy đầy đủ mọi bộ kiểm thử trên cây `72cf1ed`
+  (`w14-battery-2026-12-20.txt`), khoan clean-rebuild trên bản clone sạch (`clean-rebuild-drill-w14-2026-12-20.txt`,
+  cùng lần khoan đầu dừng ở `uv sync` `clean-rebuild-drill-failed-2026-12-20.txt` và
+  tiền đề CPython 3.12 của uv `uv-sync-python-baseline-2026-12-20.txt`), phần dư của
+  phép quét khoá (`secret-scan-coincidence-w14-2026-12-20.txt`), tái sinh corpus sau
+  khi sửa hồ sơ CVE-2024-13176 (`corpus-regeneration-w14-2026-12-20.txt`) và đo sáu
+  hình dạng guard đã nới trên cây S4 `560ef81` (`guard-shapes-w14-2026-12-20.txt`).
 - Kịch bản demo theo profile (6 profile, control tắt, bằng chứng, giới hạn) ở `docs/demo/demo-15-20.md`.
 
 ## Hạ tầng bàn giao

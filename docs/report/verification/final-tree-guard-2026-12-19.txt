@@ -3720,11 +3720,15 @@ Mục 12.3 ghi lỗi thứ tự tệp của bộ test backend mà chính lần c
 commit `a40c566` và kiểm chứng. Mục 12.4 đối chiếu các con số của lần chạy này với mục 11 của tệp log canh, với bản rà
 soát độc lập và với pin của S2.
 
-Mọi con số của mục 12.1 được đọc ra từ hai tệp log thô của lần chạy, và chính hai tệp ấy được chép nguyên văn vào đây;
-riêng những tên mà bộ canh đang quét chính tệp này sẽ báo thì được che, và những dòng rộng hơn 118 cột được xuống dòng
-với dấu `⏎`. Các khối của mục 12.2 và 12.3 cũng chép nguyên văn từ log thô của chúng, theo đúng hai quy ước ấy; những
-khối không được chép thì số của chúng không được dùng ở đâu, nên chép chúng chỉ làm dài thêm một bản ghi đã bị thay
-thế.
+Mọi con số của mục 12.1 được đọc ra từ hai tệp log thô của lần chạy, và chính hai tệp ấy được chép nguyên văn vào đây,
+cùng hai kịch bản sinh ra chúng (`close-w14e.sh`, `close-w14f.sh`); riêng những tên mà bộ canh đang quét chính tệp này
+sẽ báo thì được che, và những dòng rộng hơn 118 cột được xuống dòng với dấu `⏎`. Các khối của mục 12.2, 12.3 và 12.4
+cũng chép nguyên văn từ nguồn của chúng, theo đúng hai quy ước ấy, và khối `time-evidence` ở mục 12.3 thêm một quy ước
+thứ ba: dòng bắt đầu bằng `(empty above` là dòng người viết chèn vào giữa hai lệnh, không phải đầu ra của lệnh nào;
+những khối không được chép thì số của chúng không được dùng ở đâu, nên chép chúng chỉ làm dài thêm một bản ghi đã bị
+thay thế. Hai khối `### tree` và `### shapes` của lần chạy 1 ở mục 12.2 được chép vì số của chúng có được dùng: mốc
+bắt đầu của lần chạy 1 lấy từ khối `### tree`, còn số của khối `### shapes` được mục 12.4 và tệp log đo trên clone
+sạch `docs/report/verification/guard-shapes-w14-clean-clone-2026-12-20.txt` dẫn lại.
 
 #### 12.1 Lần chạy trên cây `a40c566`
 
@@ -3742,14 +3746,14 @@ tồn tại, không hình dạng nào và không quy tắc nào báo gì (`still
 điểm mù đã biết của chính phép đo); bộ canh thử đột biến 85 mutation, 0 escape, 0 broken, 0 unresolved,
 undetected-but-silent: 3 ['M22', 'M23', 'M24'], 0 caught-by-unrelated-pin, 113 control với 0 control không đỏ;
 `make smoke` in `SMOKE OK` với router `0x5FbDB2315678afecb367f032d93F642f64180aa3` và pool
-`0xDc64a140Aa3E981100a9becA4E685f962f0cF6C9`; bộ backend 26 tệp / 196 test ở thứ tự khắc nghiệt nhất (relayer đứng thứ
-8 trong 26 tệp, sau indexer thứ 2 và faults-live thứ 6), và không còn tiến trình anvil nào (`ANVIL_LEFT=`). Kết quả
-của lần chạy 2: bốn bộ TS trong image in bốn cặp tệp/test 2/25, 2/14, 39/250 (+1 skipped), 12/98, tổng cộng 55 tệp
-test và 387 test; bộ backend với bộ nhớ đệm lạnh 26 tệp / 196 test; cùng cây đo khi vắng `deployments/31337.json` đọc
-635 tệp và coi 687 tên là tồn tại; bộ corpus 54 passed, 1 deselected in 26.11s; bộ slow 8 passed, 2 skipped, 793
-deselected in 275.06s (0:04:35); bộ on-chain 2 passed in 3.27s. Cả hai lần chạy đều để lại cây sạch:
-`git status --porcelain` không in dòng nào trong bốn khối `### tree` / `### after`, hash cây không đổi, và hai tệp
-sha256 mà lần chạy 1 in sau khi chạy đúng bằng trước khi chạy.
+`0xDc64a140Aa3E981100a9becA4E685f962f0cF6C9`; bộ backend 26 tệp / 196 test ở thứ tự gieo sẵn B (relayer đứng thứ 8
+trong 26 tệp, sau indexer thứ 2 và faults-live thứ 6 — cùng thứ tự cả 26 tệp với lần chạy B trong nhật ký bốn lần chạy
+ở mục 12.3), và không còn tiến trình anvil nào (`ANVIL_LEFT=`). Kết quả của lần chạy 2: bốn bộ TS trong image in bốn
+cặp tệp/test 2/25, 2/14, 39/250 (+1 skipped), 12/98, tổng cộng 55 tệp test và 387 test; bộ backend với bộ nhớ đệm lạnh
+26 tệp / 196 test; cùng cây đo khi vắng `deployments/31337.json` đọc 635 tệp và coi 687 tên là tồn tại; bộ corpus 54
+passed, 1 deselected in 26.11s; bộ slow 8 passed, 2 skipped, 793 deselected in 275.06s (0:04:35); bộ on-chain 2 passed
+in 3.27s. Cả hai lần chạy đều để lại cây sạch: `git status --porcelain` không in dòng nào trong bốn khối `### tree` /
+`### after`, hash cây không đổi, và hai tệp sha256 mà lần chạy 1 in sau khi chạy đúng bằng trước khi chạy.
 
 Kịch bản đo (nguyên văn, hai tệp):
 
@@ -4866,6 +4870,39 @@ chưa có commit sửa. Lần 3 đo đúng cây có commit `5b409a4` nhưng hỏ
      `make test-backend` thoát mã 2 theo (globalSetup gọi `scripts/chain/reset.sh`). Đã sửa trong kịch bản
      `close-w14c.sh`.
 
+   Khối `### tree` và `### shapes` (nguyên văn; mốc bắt đầu của lần chạy này lấy từ khối `### tree`, còn số của khối
+   `### shapes` được dùng ở mục 12.4 và trong tệp log đo trên clone sạch
+   `docs/report/verification/guard-shapes-w14-clean-clone-2026-12-20.txt`, nên cả hai phải được chép):
+
+```
+2026-12-20T18:47:55Z
+27ea560e2c7e4d5b37736bff637661e6f63617d5
+db9eab866aacfec1e8c5a0c057d6c7b54eb527373938292f8b954ae45be77bea  lab/tests/test_no_dangling_refs.py
+```
+
+```
+2026-12-20T18:48:03Z
+read files: 635  known names: 687
+shape 1 (prefix khác hoa thường): 0
+shape 2 (tham chiếu vắt qua một dòng): file-shaped 0, directory-shaped 0
+shape 3 (tham chiếu hình thư mục): 23 (bỏ qua vì một tham chiếu tệp bắt đầu ở đó: 0)
+           file-shaped references: 162
+           missing verification refs: []
+shape 4 (tên có ngày kèm tiền tố): prefixed 165 (giải được đúng tại tiền tố: 165), bare 46, fallback về tên trần 1
+shape 5 (đuôi tệp): {'json': 12, 'txt': 200}; đuôi có chữ hoa: 0; tên chỉ bộ đuôi MỚI bắt được: {}
+           missing dated artifacts: []
+shape 6 (khoá profile trong ngoặc kép): 254 lần xuất hiện, giá trị {'standard': 4, 'E_nonce_bias': 20, 'cycle': 57, 
+  ⏎ 'D_missing_validation': 40, '6': 1, 'fixed': 84, 'F_vulnerable_build': 17, 'G_weak_policy': 18, 'profile': 6, 
+  ⏎ 'fault_profile': 1, 'NEVER': 3, 'f': 1, 'pp': 1, 'PROBE_PROFILE': 1}; trúng phương án mới: 0
+           old-profile hits (mọi phương án): []
+deleted-path hits: []
+missing log sections: []
+wrong mutation claims: []
+harness shape (mutations, pdirs): (85, 11)
+still blind: underscore-before-date 2, bare date 2
+exit=0
+```
+
    Sáu dòng cuối của khối `### harness` (nguyên văn):
 
 ```
@@ -4970,15 +5007,18 @@ SCRIPT_EXIT=0
 SCRIPT_EXIT=0
 ```
 
-3. **Lần chạy đóng đợt trên cây `5b409a4` (2026-12-20T19:19:54Z → 2026-12-20T19:48:22Z), kịch bản `close-w14c.sh` cộng
+3. **Lần chạy đóng đợt trên cây `5b409a4` (2026-12-20T19:19:54Z → 2026-12-20T19:53:34Z), kịch bản `close-w14c.sh` cộng
    `close-w14d.sh`.** Nó đo đúng cây có commit `5b409a4`, và `make smoke` in `SMOKE OK` với router
    `0x5FbDB2315678afecb367f032d93F642f64180aa3`, nhưng `make test-backend` thoát mã 2 với
    `Test Files 1 failed | 25 passed (26)`, `Tests 1 failed | 195 passed (196)`:
    `test/relayer.test.ts > relay worker > simulation_revert_rejects_without_broadcast` —
    `expected 'simulation: ERC20InsufficientBalance' to match /ERC20InsufficientAllowance/`. Lần chạy ấy vì thế không
-   được ghi là đạt; các bộ còn lại của nó không được chép ở đây vì số của chúng bị thay thế bởi lần chạy ở mục 12.1.
+   được ghi là đạt; các khối đo của các bộ còn lại không được chép ở đây vì số của chúng bị thay thế bởi lần chạy ở
+   mục 12.1. Kịch bản `close-w14c.sh` kết thúc lúc 2026-12-20T19:48:22Z; `close-w14d.sh` bắt đầu lúc
+   2026-12-20T19:48:22Z, chạy tiếp bộ corpus, bộ slow và bộ on-chain trên cùng cây ấy, và kết thúc lúc
+   2026-12-20T19:53:34Z — nên cửa sổ của lần chạy là 2026-12-20T19:19:54Z → 2026-12-20T19:53:34Z.
 
-   Khối `### tree` và `### live` (nguyên văn):
+   Khối `### tree` và `### live` của `close-w14c.sh` (nguyên văn):
 
 ```
 2026-12-20T19:19:54Z
@@ -5087,13 +5127,38 @@ BACKEND_EXIT=2
 ANVIL_LEFT=
 ```
 
-   Khối `### after` (nguyên văn; cây sạch và hai tệp sha256 được khôi phục):
+   Khối `### after` và `### done` của `close-w14c.sh` (nguyên văn; cây sạch, hai tệp sha256 được khôi phục, kịch bản
+   thoát mã 0):
 
 ```
 2026-12-20T19:48:22Z
 5b409a497df6dfe4a0e33515e5f584a7edba15a5
 db9eab866aacfec1e8c5a0c057d6c7b54eb527373938292f8b954ae45be77bea  lab/tests/test_no_dangling_refs.py
 176c111f34ba8503e69ee19bab5dd2bd6188e25383d22f8a3a7735152d43f912  scripts/tests/guard_mutation_harness.py
+```
+
+```
+2026-12-20T19:48:22Z
+SCRIPT_EXIT=0
+```
+
+   Khối `### tree`, `### after` và `### done` của `close-w14d.sh` (nguyên văn; cả ba khối cùng cây `5b409a4`, khối
+   `### tree` và khối `### after` chỉ có hai dòng vì `git status --porcelain` không in gì, và khối `### done` ghi kịch
+   bản thoát mã 0):
+
+```
+2026-12-20T19:48:22Z
+5b409a497df6dfe4a0e33515e5f584a7edba15a5
+```
+
+```
+2026-12-20T19:53:34Z
+5b409a497df6dfe4a0e33515e5f584a7edba15a5
+```
+
+```
+2026-12-20T19:53:34Z
+SCRIPT_EXIT=0
 ```
 
 #### 12.3 Lỗi thứ tự tệp của bộ test backend: chẩn đoán, cách sửa, kiểm chứng
@@ -5384,6 +5449,9 @@ $ vitest run
 BACKEND_EXIT=0
 ```
 
+  Khối dưới đây là đầu ra của bốn lệnh, chép nguyên văn, trừ đúng một dòng: dòng bắt đầu bằng `(empty above` là dòng
+  người viết chèn vào ngay sau lệnh `git diff --stat` có đầu ra rỗng, không phải đầu ra của lệnh nào.
+
 ```
 $ git log -3 --format="%h %cI %s"
 a40c566 2026-12-20T20:12:18+00:00 Đợt 14 (mã, đóng đợt): test relayer không còn phụ thuộc thứ tự tệp — allowance của 
@@ -5517,7 +5585,10 @@ index 4fcc058..7dc4be9 100644
 - **Kiểm chứng.** Trước khi commit, cùng nội dung cây sửa (cây bẩn: `status: 3 changed file(s)` trong khối dưới đây)
   chạy ở 4 thứ tự gieo sẵn `A`, `B`, `D`, `C`, bắt đầu lúc 2026-12-20T20:08:04Z — cả bốn lần đều thoát mã 0, 26 tệp /
   196 test ở cả bốn lần; tên đầy đủ của từng thứ tự nằm trong khối. Lần chạy đóng đợt ở mục 12.1 chạy lại bộ trên cây
-  đã commit ở thứ tự khắc nghiệt nhất và với bộ nhớ đệm lạnh. Nhật ký bốn lần chạy ấy (nguyên văn):
+  đã commit ở thứ tự gieo sẵn B và với bộ nhớ đệm lạnh. Bình luận trong kịch bản `close-w14e.sh` được chép ở mục 12.1
+  gọi thứ tự ấy là "harshest order"; đó là chữ của chính kịch bản, còn thứ tự được dùng là thứ tự gieo sẵn B
+  (`B-faults-live-and-prune-right-before-relayer`), và cả bốn thứ tự gieo sẵn đều xanh sau khi sửa, nên chữ ấy không
+  phải kết quả của phép đo nào so sánh độ khó của các thứ tự. Nhật ký bốn lần chạy ấy (nguyên văn):
 
 ```
 ### A-warm-order-that-failed
@@ -5716,17 +5787,18 @@ $ git --no-optional-locks diff --stat=118,72 27ea560..a40c566
    số đóng góp bằng 0 của manifest không suy ra từ nội dung hiện tại của nó mà từ chính phép đo: mọi con số của hình
    dạng 1–5 trùng khít giữa worktree và clone. Bản ghi thô của ba lần đo trên clone sạch, kèm bảng năm tệp chưa theo
    git: `docs/report/verification/guard-shapes-w14-clean-clone-2026-12-20.txt`. Vì vậy mọi con số của mục 12 phải được
-   đọc cùng câu "đo trong worktree `ecc-ra-w14`, có bốn tệp chưa theo git và manifest chuỗi"; trên một bản clone sạch
-   của cây đóng `a40c566`, phép đo đọc 631 tệp, coi 683 tên là tồn tại và shape 6 là 164 chứ không phải 254. Sau
-   commit tài liệu này, bộ đọc trong worktree thấy 637 tệp (thêm chính tệp log đo trên clone sạch) và một bản clone
-   sạch của commit này thấy 632 tệp.
+   đọc cùng điều kiện đo của chúng: đo trong worktree `ecc-ra-w14`, nơi bộ đọc thấy thêm bốn tệp chưa theo git, và
+   thêm manifest chuỗi ở những lần đo mà nó có mặt; trên một bản clone sạch của cây đóng `a40c566`, phép đo đọc 631
+   tệp, coi 683 tên là tồn tại và shape 6 là 164 chứ không phải 254. Sau commit tài liệu `e12cdf4`, bộ đọc trong
+   worktree thấy 637 tệp (thêm chính tệp log đo trên clone sạch) và một bản clone sạch của commit ấy sẽ thấy 632 tệp
+   (cùng phép cộng ấy: 631 tệp của bản clone sạch của `a40c566` cộng chính tệp này).
 
 3. **Số đếm của các bộ so với pin S2 `72cf1ed`** (log `docs/report/verification/w14-battery-2026-12-20.txt`, đọc bằng
    máy và so với lần chạy này; mọi cặp đều trùng khít): bộ canh báo cáo 51 = 51 test; bộ fast 792 passed / 1 skipped /
    7 deselected = 792 passed / 1 skipped / 7 deselected; bộ slow 8 passed / 2 skipped / 793 deselected = 8 passed / 2
    skipped / 793 deselected; bộ corpus 54 passed / 1 deselected = 54 passed / 1 deselected; bộ on-chain 2 passed = 2
    passed; bốn bộ TS 2/25, 2/14, 39/250 (+1 skipped), 12/98 = 2/25, 2/14, 39/250 (+1 skipped), 12/98; bộ backend 26
-   tệp / 196 test = 26 tệp / 196 test (thứ tự khắc nghiệt) = 26 tệp / 196 test (bộ nhớ đệm lạnh). Chỉ thời lượng khác
+   tệp / 196 test = 26 tệp / 196 test (thứ tự gieo sẵn B) = 26 tệp / 196 test (bộ nhớ đệm lạnh). Chỉ thời lượng khác
    nhau, vì mỗi bộ được đo lại trên cây đóng.
 4. **Những gì lần chạy đóng đợt không đo.** Bộ forge không chạy lại. Khối `### diff` của lần chạy 2 cho thấy
    `git diff --stat 72cf1ed..HEAD -- contracts packages db deploy` rỗng (0 dòng thống kê), và khối dưới đây cho thấy
@@ -5839,6 +5911,12 @@ contracts/script/Seed.s.sol:20:        LabToken b = LabToken(vm.parseJsonAddress
 ```
 
 5. **Che và xuống dòng.** Trong các khối được chép ở mục này có 2 tên probe có ngày của bộ canh thử đột biến và 15
-   đuôi tên bị pytest cắt; phần ngày tháng của chúng được che bằng `XX` (`zz-probe-2026-XX-XX.CSV`, `...XX-XX-XX.txt`)
-   đúng như mục 11 đã làm, vì chính tệp log này nằm trong phạm vi quét của guard. Không tên nào khác bị che, và không
+   đuôi tên bị pytest cắt; phần ngày tháng của chúng được che bằng `XX` (`zz-probe-2026-XX-XX.CSV`,
+   `...XX-XX-XX.txt`). Hai loại ấy khác nhau về tính bắt buộc. 2 tên probe là thứ bắt buộc: chính tệp log này nằm
+   trong phạm vi quét của guard, và quy tắc `DATED_ARTIFACT` báo mọi tên tệp có ngày đầy đủ dạng `…-20xx-xx-xx.ext` mà
+   cây không có (mục 5.4, 6.5 và 7.5 của tệp log canh ghi lại đúng cảnh báo ấy cho một tên probe nằm trong
+   `docs/report`). 15 đuôi tên bị cắt thì quy tắc ấy không bắt: biểu thức chính quy của nó đòi phần ngày đầy đủ đứng
+   sau tên tệp, mà tên bị cắt chỉ còn dấu `...` cộng ba cặp số, không có phần `-20xx-`; chúng được che theo quy ước mà
+   mục 11 nêu và mục 7.5 áp dụng cho cả đuôi bị cắt (mục 5.4 và 6.5 chỉ che tên đầy đủ), còn chính mục 11 thì không
+   che tên nào, kể cả 14 đuôi tên bị cắt còn nguyên trong một khối của mục 11.1. Không tên nào khác bị che, và không
    dòng nào của khối thô bị bỏ đi: mọi dòng rộng hơn 118 cột chỉ được xuống dòng với dấu `⏎`.

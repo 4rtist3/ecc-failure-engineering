@@ -2036,9 +2036,9 @@ này. Đợt mười bốn vì thế có 33 commit từ `221b146` đến `a40c56
 - **Đính chính gạch đầu dòng cuối của §8.21.** §8.21 viết: "Cây đóng chỉ thêm phần tài liệu của đợt, nên nó không có
   lần chạy nào được commit". Câu ấy đúng với cây `27ea560` mà §8.21 được viết trên, nhưng không còn đúng với cây đóng
   của đợt: cây đóng còn mang hai commit mã `5b409a4` và `a40c566`, và nó có một lần chạy được commit — mục 12 của tệp
-  log canh, đo trên `a40c566`, chính là cây sinh ra `report.md` của đợt. Commit tài liệu này chỉ thêm mục 12 vào tệp
-  log canh, mục 8.22 này và tệp log đo trên clone sạch
-  `docs/report/verification/guard-shapes-w14-clean-clone-2026-12-20.txt`, nên trong chính commit này không thể có lần
+  log canh, đo trên `a40c566`, chính là cây sinh ra `report.md` của đợt. Commit tài liệu `e12cdf4` chỉ thêm mục 12 vào
+  tệp log canh, mục 8.22 này và tệp log đo trên clone sạch
+  `docs/report/verification/guard-shapes-w14-clean-clone-2026-12-20.txt`, nên trong chính commit ấy không thể có lần
   chạy nào đo chính nó: ba lần đo trên clone sạch nằm ở tệp log ấy và đo ba cây trước đó.
 
 - **Hai commit mã của phần đóng, cả hai do chính lần chạy đóng đợt phát hiện.** Không commit nào mang mã phát hiện của
@@ -2066,8 +2066,8 @@ này. Đợt mười bốn vì thế có 33 commit từ `221b146` đến `a40c56
     kiểm allowance trước balance, nên allowance `2e18` ≥ `amountIn` 1000000000000000000 qua được và lỗi đổi sang
     balance. Cách sửa: test tự đặt trạng thái (`dripFromFaucet` rồi `approveRouter(fx.cfg, OTHER_PK, 0n)`), nên nó
     đúng với mọi thứ tự tệp; 4 thứ tự gieo sẵn đều xanh (26 tệp / 196 test, cả bốn lần đều thoát mã 0) và lần chạy
-    đóng đợt chạy lại bộ ấy ở thứ tự khắc nghiệt nhất lẫn với bộ nhớ đệm lạnh. Log thô và toàn bộ diff: mục 12.3 của
-    tệp log canh.
+    đóng đợt chạy lại bộ ấy ở thứ tự gieo sẵn B lẫn với bộ nhớ đệm lạnh. Log thô và toàn bộ diff: mục 12.3 của tệp log
+    canh.
 
 - **Lần chạy đóng đợt trên `a40c566`** (2026-12-20T20:13:08Z → 2026-12-20T20:41:31Z và 2026-12-20T20:41:31Z →
   2026-12-20T20:48:34Z; mục 12.1 của tệp log canh): `report.md` dựng lại trùng byte (sha256
@@ -2076,10 +2076,10 @@ này. Đợt mười bốn vì thế có 33 commit từ `221b146` đến `a40c56
   `ecc-ra-w14`, có năm tệp chưa theo git) đọc 636 tệp và coi 688 tên là tồn tại, không hình dạng nào và không quy tắc
   nào báo gì; bộ canh thử đột biến 85 mutation, 0 escape, 0 broken, 0 unresolved, undetected-but-silent: 3 ['M22',
   'M23', 'M24'], 0 caught-by-unrelated-pin, 113 control với 0 control không đỏ; `make smoke` in `SMOKE OK` với router
-  `0x5FbDB2315678afecb367f032d93F642f64180aa3`; bộ backend 26 tệp / 196 test ở thứ tự khắc nghiệt nhất và 26 tệp / 196
-  test với bộ nhớ đệm lạnh; bốn bộ TS 2/25, 2/14, 39/250 (+1 skipped), 12/98 (tổng cộng 55 tệp test và 387 test); bộ
-  corpus 54 passed, 1 deselected in 26.11s; bộ slow 8 passed, 2 skipped, 793 deselected in 275.06s (0:04:35); bộ
-  on-chain 2 passed in 3.27s; cây sạch và hai tệp sha256 của guard và harness như trước khi chạy.
+  `0x5FbDB2315678afecb367f032d93F642f64180aa3`; bộ backend 26 tệp / 196 test ở thứ tự gieo sẵn B và 26 tệp / 196 test
+  với bộ nhớ đệm lạnh; bốn bộ TS 2/25, 2/14, 39/250 (+1 skipped), 12/98 (tổng cộng 55 tệp test và 387 test); bộ corpus
+  54 passed, 1 deselected in 26.11s; bộ slow 8 passed, 2 skipped, 793 deselected in 275.06s (0:04:35); bộ on-chain 2
+  passed in 3.27s; cây sạch và hai tệp sha256 của guard và harness như trước khi chạy.
 
 - **Ba lần chạy bị thay thế, không lần nào được ghi là đạt** (mục 12.2 của tệp log canh). Lần đầu, trên cây tài liệu
   `27ea560`, hỏng hai chỗ độc lập: hai control không đỏ của bộ canh thử đột biến, và `make smoke` thoát mã 2 vì kịch
@@ -2112,3 +2112,200 @@ này. Đợt mười bốn vì thế có 33 commit từ `221b146` đến `a40c56
   `GATE_AFTER_STOP_EXIT=1` / `GATE_AFTER_START_EXIT=0`. Bằng chứng `evidence/` không được trích xuất lại, và các giới
   hạn đã ghi ở §8.21 (Track F x86_64, witness SECT, job `compose-smoke` trên runner, bdd-predicate, SageMath, slide và
   video) giữ nguyên.
+
+### 8.23 Đợt rà soát thứ mười bốn, phần sửa sau bản rà soát độc lập D (21/12/2026) — trên `e12cdf4`
+
+Sau commit tài liệu đóng đợt `e12cdf4`, bốn bản rà soát độc lập D1, D2, D3 và D4 được chạy trên những bản clone sạch,
+chỉ đọc, mỗi bản một clone riêng: D1 và D2 trên chính commit ấy, D3 trên bốn tệp ứng viên của đợt sửa sau D1, D4 trên
+bản ứng viên của chính commit sửa này. Báo cáo của chúng nằm ngoài repo, ở `/tmp/opencode/w14/review-D1-report.md`,
+`/tmp/opencode/w14/review-D2-report.md`, `/tmp/opencode/w14/review-D3-report.md` và
+`/tmp/opencode/w14/review-D4-report.md`. D1 đối chiếu mục 12 của tệp log canh và mục 8.22 với log thô; D2 đối chiếu
+§8.21, sáu tệp tài liệu của đợt Z, ba tệp log đã bị sửa tại chỗ và tính nhất quán giữa chúng; D3 đối chiếu chính đợt
+sửa sau D1 với log thô, tự dựng lại các kịch bản sinh ra nó và đo lại mọi phép đo của nó; D4 đối chiếu bản ứng viên
+của commit sửa này với log thô, với ba báo cáo trước và với lịch sử git, và đo lại mọi phép đo của nó. Mục này ghi kết
+quả của bốn bản rà soát ấy và những gì đợt sửa sau đó đã làm; trong các kết quả kiểm mà chính đợt sửa chạy sau khi
+sửa, nó chỉ trích những con số đo trên chính cây mang nó, trong đó có delta của sáu hình dạng — lý do phải đọc các con
+số của mục 12.4 theo đúng cây mà chúng ghi; các kết quả khác của đợt sửa (ví dụ bộ canh, dựng lại `report.md`, bộ
+fast) không được trích ở đây.
+
+- **D1: đạt có điều kiện.** Không lỗi CAO, hai lỗi VỪA (F1, F2) và ba lỗi THẤP (F3, F4, F5); F1 và F2 phải được sửa
+  trước khi đóng. D1 tự kiểm lại mọi con số kiểm được của mục 12 và mục 8.22 — chúng khớp với log thô hoặc với phép đo
+  lại của chính D1 — và báo cáo rằng cả 40 khối được chép của mục 12 tái tạo lại đúng từng byte, tệp log đo trên clone
+  sạch tái tạo lại đúng từng byte, hai kịch bản sinh mục 12 và mục 8.22 sinh lại đúng từng byte phần đã commit, cả ba
+  tệp qua được chính bộ canh (51 test) và không vi phạm quy tắc nào của guard, và trong 2390 dòng mà `e12cdf4` thêm
+  vào (đo trên chính cây `e12cdf4`) không dòng nào quá 118 cột (cột rộng nhất 118) và không dòng nào chứa tab. Đợt sửa
+  phân loại lại 40 khối ấy theo nguồn thật của chúng — 29 khối từ log thô, 4 khối từ nhật ký thứ tự, 2 khối từ hai
+  kịch bản đóng đợt và 5 khối là đầu ra của lệnh `git`, `stat` và `cat` trên tệp trong repo — nên nói rằng cả 40 khối
+  đến từ log thô là không đúng. Bản đã sửa có 46 khối, phân loại theo cùng cách ấy: 35 khối từ log thô, 4 khối từ nhật
+  ký thứ tự, 2 khối từ hai kịch bản đóng đợt và 5 khối từ lệnh `git`, `stat` và `cat` trên tệp trong repo. D1 cũng ghi
+  bốn chỗ là suy luận chứ không phải phép đo: sự vắng mặt của manifest chuỗi ở hai lần đo đầu (suy từ chênh lệch
+  worktree/clone +4/+4 và thời điểm sửa), số đóng góp bằng 0 của manifest (suy từ phép đo, không từ nội dung hiện tại
+  của nó), câu "biến số duy nhất … là thứ tự tệp" ở mục 12.3 của tệp log canh, và việc không kiểm được `14B-226` của
+  bản rà soát B.
+  - **F1 (VỪA)** — cửa sổ của lần chạy 3 ở mục 12.2 của tệp log canh được viết là
+    `2026-12-20T19:19:54Z → 2026-12-20T19:48:22Z`, trong khi lần chạy ấy gồm hai kịch bản: `close-w14c.sh` kết thúc
+    lúc 2026-12-20T19:48:22Z và `close-w14d.sh` chạy tiếp đến 2026-12-20T19:53:34Z. Khối `### after` được chép ở mục
+    ấy là của `close-w14c.sh`, còn các khối `### tree`, `### after` và `### done` của `close-w14d.sh` không được chép,
+    nên mốc kết thúc không có khối nào trong repo chứng minh.
+  - **F2 (VỪA)** — mục 12.4 của tệp log canh và tệp log đo trên clone sạch dùng số của khối `### shapes` của lần chạy
+    1, và mốc bắt đầu của lần chạy ấy lấy từ khối `### tree`, trong khi câu mở đầu của mục 12 nói rằng những khối
+    không được chép thì số của chúng không được dùng ở đâu. Số ấy đúng — D1 đo lại — nhưng nguồn của chúng không nằm
+    trong repo.
+  - **F3 (THẤP)** — "thứ tự khắc nghiệt nhất" không phải một thứ tự đã đo: bốn thứ tự gieo sẵn đều xanh sau khi sửa,
+    và thứ tự của lần chạy đóng đợt chính là thứ tự gieo sẵn B.
+  - **F4 (THẤP)** — hai loại tên bị che ở mục 12.4 của tệp log canh không cùng tính bắt buộc: theo phép đo của D1, bỏ
+    che tên probe thì bộ canh đỏ, còn bỏ che mọi đuôi tên bị pytest cắt thì bộ canh vẫn xanh.
+  - **F5 (THẤP)** — mục 11 của tệp log canh nêu quy ước che nhưng không che tên nào; các ví dụ thật nằm ở mục 5.4 và
+    6.5 (chỉ tên đầy đủ) và mục 7.5 (cả tên đầy đủ lẫn đuôi bị cắt).
+
+- **D2: đạt có điều kiện.** Một lỗi CAO, hai lỗi VỪA và bốn lỗi THẤP. D2 chạy lại bộ canh báo cáo cộng hai tệp CVE (62
+  test) và hai tệp ops/dashboard (74 test), dựng lại `report.md`, xuất bản bốn định dạng, đo lại sáu hình dạng trên
+  bốn bản clone sạch và trên worktree, và chạy quy tắc của guard trên chín tệp (`check_any.py`, 0 hit).
+  - **CAO-1** — commit đóng đợt nối thêm mục 12 vào bản ghi đo tay của tệp log canh (tệp dài 3714 dòng thành 5844
+    dòng, +2130/−0) mà không khai ở sáu điểm sai lệch (a)–(f), trong khi mười một commit trước đó đã ghi vào chính tệp
+    ấy (D2 chỉ liệt kê bảy commit đóng đợt). Đợt sửa đếm lại đủ mười một commit ấy và thêm điểm (g) khai việc nối thêm
+    mục 12.
+  - **VỪA-1** — 179 dòng mới vượt 118 cột ở tám tệp: 61 dòng chèn thuần, 13 dòng trong khối thay thế mà mọi dòng cũ
+    đều không quá 118 cột, và 105 dòng trong khối thay thế đã có sẵn dòng cũ quá rộng. Đợt sửa xuống dòng 12 trong 26
+    dòng mà D2 nêu — 10 dòng của `docs/requirements/requirements-map.md`, một dòng của
+    `docs/experiments/acceptance.md` và một dòng của `docs/report/README.md` — và để lại 14 dòng: 11 hàng bảng
+    Markdown (không thể xuống dòng trong bảng mà không tách bảng) và 3 dòng do bộ sinh `report.md` sinh ra (sửa chúng
+    sẽ đổi sha256 của `report.md` và buộc đo lại bộ xuất bản). 48 dòng còn lại của nhóm chèn thuần nằm trong §8.21, là
+    bản ghi đã đóng, nên không sửa; D2 đề nghị ghi đính chính ấy ở mục 8.22, và chính khối này là đính chính ấy — 48
+    dòng đó vượt 118 cột và sẽ không được sửa; 105 dòng của nhóm thứ ba có độ rộng kế thừa từ bảng cũ. Chính đợt sửa
+    thêm đúng một dòng vượt 118 cột, cũng thuộc nhóm thứ ba: hàng trạng thái của REQ-09 dài 1005 cột so với 942 cột
+    của hàng cũ, là hàng bảng Markdown nên không xuống dòng được mà không tách bảng; tổng số dòng vượt 118 cột của sáu
+    tệp giảm từ 510 xuống 498 (13 dòng hết vượt, 1 dòng mới vượt).
+  - **VỪA-2** — ba mệnh đề ở các điểm (c), (d) và (f) nói rằng các bản ghi đo tay không bao giờ bị sửa, mâu thuẫn với
+    chính điểm (e) và với lịch sử của tệp log canh. Đợt sửa đổi cả ba thành mệnh đề "không bị sửa nội dung đã đo".
+  - **THẤP-1** — văn xuôi ở `docs/report/prose/10-phu-luc.md:40` (và dòng `report.md` sinh ra từ đó) vẫn mô tả cách
+    đếm test canh là quét `def test_`, trong khi đợt 14 đã đổi sang đếm bằng cây cú pháp; con số 19 vẫn đúng. Để lại:
+    sửa câu ấy rồi sinh lại `report.md` sẽ đổi sha256 của nó và buộc đo lại bộ xuất bản.
+  - **THẤP-2** — dòng 134 của phần A trong tệp log xuất bản nói tệp `scripts/docs/export_report.py` chỉ đổi hàm
+    `_without_footer`, trong khi đợt 14 có hai commit sửa tệp ấy (`bc10600` đổi `DEFAULT_OUTDIR`, `d30ca21` sửa đúng
+    hàm ấy). Để lại: dòng ấy nằm trong phần A, vốn trùng từng byte với bản commit của S1, nên sửa nó là sửa một bản
+    ghi đã đo; câu đúng là "commit S1 sửa đúng hàm `_without_footer`; trước đó trong cùng đợt `bc10600` đã đổi
+    `DEFAULT_OUTDIR`".
+  - **THẤP-3** — REQ-09 ghi trần `done` trong khi cột `V03` của cùng hàng là `partial`. Đợt sửa thêm ghi chú giới hạn.
+  - **THẤP-4** — bộ xuất in phân rã khối cộng lại thành 577 trong khi tổng in là 576; tổng 576 là đúng (577 là 576
+    khối thật cộng một sự kiện gộp bảng). Để lại: sửa `scripts/docs/export_report.py:255` và `:854` để in sự kiện gộp
+    tách khỏi phân rã; `docs/report/README.md` chỉ trích tổng 576 nên tài liệu không sai.
+  - D2 kiểm lại: `report.md` dựng lại trùng từng byte (sha256
+    `4e478c920abfdf32a03b9a0ecfeb437b0cfddaf8211b57c29c6c7ff8729b7f3b`, 288 824 byte, 45167 từ, 576 khối, 366 dòng
+    bảng, 10 hình, 90/74/107/57 trang), tệp DOCX đọc lại có 724 đoạn, 36 bảng, 10 ảnh, 122 tiêu đề và 41 section (20
+    ngang), bộ xuất cho kết quả tất định khi chạy định dạng mặc định hai lần vào hai thư mục khác nhau (hai tệp PDF
+    cùng 3 381 507 byte và khác đúng 68 byte, hai tệp DOCX cùng 2 896 247 byte và khác đúng 54 byte), §8.21 không bị
+    sửa, và hai cây repo sạch ở `e12cdf4`.
+  - D2 không kiểm được: số trang của tệp DOCX (máy không có `soffice`), sha256 của hai phản hồi HTTP thô (D2 tải lại:
+    trang khuyến cáo PuTTY trùng từng byte, còn phản hồi NVD cùng kích thước nhưng khác sha256 vì trường `timestamp`
+    đổi), phép đo 20 run của `report-scan-measure.py`, `evidence/index.json` so với `runs/`, bộ fast đầy đủ cùng các
+    bộ sống (đề bài cấm), job `compose-smoke` trên runner GitHub (nhánh chưa có pull request), số đo tuyệt đối trên
+    worktree (đo được và khớp, nhưng worktree có năm tệp chưa theo git nên không tái lập được trên bản clone sạch), và
+    các mục mà §8.21 tự liệt kê là chưa kiểm chứng lại được.
+  - Những mục để lại của D2 được ghi ở chính khối này và ở điểm (h) của `docs/requirements/requirements-map.md`, không
+    phải bằng một lần sửa thứ tư ở mục 8.22: ba chỗ sửa ở mục 8.22 đã được D3 rà soát, và mục 8.22 là bản ghi của
+    chính commit đóng đợt.
+
+- **D3: đạt có điều kiện.** Không lỗi CAO, hai lỗi VỪA (D3-1, D3-2), sáu lỗi THẤP (D3-3 … D3-8) và hai ghi chú nhỏ. D3
+  đối chiếu bốn tệp ứng viên của đợt sửa sau D1 với log thô, tự dựng lại các kịch bản sinh ra chúng và đo lại mọi phép
+  đo của đợt sửa.
+  - **D3-1 (VỪA)** — mục này nói nó không trích số đo nào của chính commit mang nó, trong khi nó trích delta của sáu
+    hình dạng và số tệp bộ đọc thấy. Câu mở đầu và câu cuối của mục được viết lại.
+  - **D3-2 (VỪA)** — mục này nói delta ấy do ba tệp tài liệu gây ra, trong khi một bản clone chỉ áp dụng ba tệp ấy cho
+    delta +2/+2/+2/+1. Câu ấy được viết lại và delta được tách theo từng tệp.
+  - **D3-3 (THẤP)** — điểm (g) của bản ứng viên nói `docs/report/independent-review.md` được sửa hai chỗ ở mục 8.22,
+    trong khi diff có ba chỗ. Điểm (h) ghi ba chỗ, và gạch đầu dòng ở dưới nêu chỗ thứ ba.
+  - **D3-4 (THẤP)** — cụm "mỗi bản một agent MiniMax" không kiểm được từ hai báo cáo D. Cụm ấy bị bỏ ở mục này và ở
+    điểm (h).
+  - **D3-5 (THẤP)** — mục này tóm tắt D1 là mọi khối được chép tái tạo lại đúng từng byte từ log thô, trong khi 5 khối
+    trong 40 khối ấy là đầu ra của lệnh. Mục này phân loại lại 40 khối ấy theo nguồn thật của chúng.
+  - **D3-6 (THẤP)** — ghi chú ở phần 6 của tệp log đo trên clone sạch chỉ nêu một đầu vào của kịch bản sinh ra nó và
+    nói câu trích dẫn không có trong tệp ấy, trong khi cái không có là nguồn của câu ấy. Ghi chú được viết lại với đủ
+    các đầu vào.
+  - **D3-7 (THẤP)** — hai câu ở phần 4 và phần 6 của tệp log đo trên clone sạch nói mục 12 chỉ lấy từ hai tệp log thô,
+    trong khi nó lấy từ sáu tệp log thô, bốn nhật ký thứ tự, hai kịch bản đóng đợt và năm khối đầu ra của lệnh. Cả hai
+    câu được sửa.
+  - **D3-8 (THẤP)** — khối `time-evidence` ở mục 12.3 chứa một dòng do người viết chèn vào giữa hai lệnh, nằm ngoài
+    hai quy ước mà câu mở đầu của mục 12 khai báo. Câu mở đầu thêm quy ước thứ ba và một câu văn xuôi đứng trước khối;
+    khối giữ nguyên từng byte.
+  - Hai ghi chú nhỏ: một trong năm chỗ "thứ tự khắc nghiệt" ở bản commit không có chữ "nhất", và cụm "+4/+4" được dùng
+    cho hai thứ khác nhau trong cùng mục. Cả hai được sửa ở mục này.
+  - D3 đo lại: bộ canh 51 test xanh trên bản clone đã áp dụng; sáu hình dạng trên ba bản clone (bản clone của
+    `e12cdf4`: 632 tệp / 684 tên, 185 / 186 / 222 / 169; thêm ba tệp của `e12cdf4`: 187 / 188 / 224 / 170; thêm bốn
+    tệp ứng viên: 189 / 190 / 226 / 170, là cây ứng viên của D3 chứ không phải cây đã commit) và trên worktree (637 /
+    689, 185 / 186 / 222 / 259); `report.md` và `portfolio.md` trùng sha256 với bản commit; bốn tệp ứng viên tái tạo
+    lại được từng byte từ chính các kịch bản sinh ra chúng; 3714 dòng đầu của tệp log canh và 2028 dòng đầu của tệp rà
+    soát trùng từng dòng với bản commit.
+  - D3 không kiểm được: bộ fast mà đợt sửa tự chạy, danh tính tác nhân của D1 và D2, trạng thái sống của chuỗi và của
+    compose trong các lần chạy, các bộ của pin S2, nội dung thật của năm tệp chưa theo git tại thời điểm đo, cách sinh
+    ra chính các log thô nằm ngoài repo, và khối D2 của mục này cùng câu D2 trong điểm (g) (nằm ngoài phạm vi của D3).
+
+- **D4: đạt có điều kiện.** Không lỗi CAO, hai lỗi VỪA và một ghi chú nhỏ. D4 rà soát độc lập bản ứng viên của commit
+  sửa cuối cùng của đợt — sáu tệp đã áp dụng trên một bản clone sạch riêng, chỉ đọc trên mọi cây repo và chỉ ghi trong
+  bản sao của chính nó — và tự đo lại mọi phép đo mà commit ấy khai, không tin số nào ghi sẵn. Tám phát hiện và hai
+  ghi chú của D3 đều đã được sửa đúng và đủ; hai điểm (g) và (h) của bản đồ yêu cầu khớp với lịch sử git và với diff
+  thật của sáu tệp; các khối chép nguyên văn của mục 12 khớp từng byte với nguồn của chúng. Hai lỗi VỪA mà D4 tìm thấy
+  nằm ở chính mục này: con số commit trước đó đã ghi vào tệp log canh, và câu về độ rộng dòng của ba tệp; cùng một ghi
+  chú về hàng D3. Đợt sửa sau D4 sửa cả ba chỗ ấy ngay trong commit này, và ghi bản rà soát thứ tư cùng ba phát hiện
+  của nó vào câu mở đầu của mục này và vào điểm (h) của bản đồ yêu cầu.
+  - D4 không kiểm được: bộ forge, bộ on-chain, stack compose và mọi lần chạy sống (đề bài cấm); mốc `stat` trong năm
+    khối lệnh (không tái lập được trên clone); nội dung thật của năm tệp chưa theo git tại thời điểm đo; cách sinh ra
+    chính sáu tệp log thô và bốn nhật ký thứ tự nằm ngoài repo; danh tính tác nhân của D1, D2 và D3; các mục D2 đã nêu
+    là không kiểm được (số trang DOCX, sha256 của hai phản hồi HTTP thô, phép đo 20 run của `report-scan-measure.py`,
+    `evidence/index.json` so với `runs/`); job `compose-smoke` trên runner GitHub; trạng thái sống của chuỗi và của
+    compose; và toàn bộ nội dung thư mục ứng viên `/tmp/opencode/w14/fix2/out` (D4 chỉ đọc những tệp cần cho việc đối
+    chiếu).
+
+- **Những gì đợt sửa đã làm** (commit sửa đứng ngay sau `e12cdf4`, và chính nó mang mục này):
+  - F1: cửa sổ của lần chạy 3 thành `2026-12-20T19:19:54Z → 2026-12-20T19:53:34Z`; khối `### done` của `close-w14c.sh`
+    và các khối `### tree`, `### after`, `### done` của `close-w14d.sh` được chép nguyên văn, và văn xuôi nói rõ khối
+    nào thuộc kịch bản nào.
+  - F2: khối `### tree` và khối `### shapes` của lần chạy 1 được chép nguyên văn vào mục 12.2 của tệp log canh, và câu
+    mở đầu của mục 12 nói rõ vì sao hai khối ấy được chép.
+  - F3: cụm "thứ tự khắc nghiệt" — một trong năm chỗ ở bản commit không có chữ "nhất" — thành "thứ tự gieo sẵn B" ở cả
+    năm chỗ văn xuôi, và kịch bản sinh mục 12 tự khẳng định thứ tự 26 tệp của lần chạy đóng đợt trùng từng tệp với thứ
+    tự B trong nhật ký bốn lần chạy ở mục 12.3. Bình luận "harshest order" trong kịch bản `close-w14e.sh` được chép
+    nguyên văn ở mục 12.1 thì giữ nguyên vì nó là khối trích dẫn, và mục 12.3 nói rõ đó là chữ của kịch bản chứ không
+    phải kết quả của phép đo nào.
+  - F4 và F5: mục 12.4 của tệp log canh tách hai loại tên bị che, nêu rõ loại nào bắt buộc và vì sao — biểu thức chính
+    quy `DATED_ARTIFACT` đòi phần ngày đầy đủ đứng sau tên tệp — và dẫn đúng mục 5.4, 6.5, 7.5 và 11.
+  - Chỗ sửa thứ ba của mục 8.22: hai câu ở dòng 2039–2041 của bản commit, nơi "Commit tài liệu này" và "trong chính
+    commit này" được đổi thành "Commit tài liệu `e12cdf4`" và "trong chính commit ấy"; giữ nguyên thì hai câu ấy sai
+    trong commit sửa.
+  - Câu trích dẫn "đo trong worktree `ecc-ra-w14`, có bốn tệp chưa theo git và manifest chuỗi" không phải một câu có
+    thật: ở `e12cdf4` nó chỉ xuất hiện trong chính hai chỗ trích dẫn ấy — mục 12.4 của tệp log canh trích tệp log đo
+    trên clone sạch, và tệp log ấy trích lại mục 12.4. Đợt sửa thay cả hai bằng một mệnh đề trực tiếp nêu điều kiện
+    đo; đây là phát hiện của chính đợt sửa, không phải của D1. Tệp log đo trên clone sạch được sinh lại tại chỗ từ
+    chính những đầu ra đo đã lưu (không đo lại): bốn câu văn xuôi ở các phần 4, 5 và 6 đổi, mọi khối thô giữ nguyên
+    từng byte, nó nêu đích danh commit `e12cdf4`, và nó thêm một ghi chú nói tệp ấy được ghép bởi kịch bản nằm ngoài
+    repo và đã bị sửa tại chỗ.
+  - CAO-1 và VỪA-2 của D2: `docs/requirements/requirements-map.md` thêm điểm (g) khai việc nối thêm mục 12, đổi ba
+    mệnh đề sai ở các điểm (c), (d) và (f), thêm ghi chú giới hạn của REQ-09 và thêm điểm (h) khai chính đợt sửa này;
+    10 dòng vượt 118 cột của chính tệp ấy được xuống dòng lại, cùng một dòng của `docs/experiments/acceptance.md` và
+    một dòng của `docs/report/README.md`. Ghi chú giới hạn ấy làm hàng REQ-09 dài từ 942 lên 1005 cột, và đó là dòng
+    vượt 118 cột duy nhất mà chính đợt sửa thêm vào (hàng bảng Markdown không xuống dòng được mà không tách bảng).
+  - D3-6, D3-7 và D3-8: ghi chú ở phần 6 và hai câu ở phần 4 và phần 6 của tệp log đo trên clone sạch được viết lại,
+    và mục 12 của tệp log canh thêm quy ước thứ ba cho dòng người viết chèn vào trong khối `time-evidence` cùng một
+    câu văn xuôi đứng trước khối ấy.
+  - D4-1, D4-2 và D4-3: mục này nêu con số commit đã ghi vào tệp log canh trước đó, và con số ấy được đổi từ bảy (danh
+    sách thiếu của D2) thành mười một commit; câu về độ rộng dòng được thu hẹp về đúng 2390 dòng mà `e12cdf4` thêm vào
+    (đo lại trên chính cây ấy); và hàng D3 được ghi rõ là cây ứng viên của D3 chứ không phải cây đã commit.
+  - Đợt sửa không thêm và không xoá tệp nào, nên số tệp mà bộ đọc thấy vẫn là 637 trong worktree và 632 trên bản clone
+    sạch. Nhưng nó thêm văn bản vào bốn tệp tài liệu — ba tệp của `e12cdf4` và `docs/requirements/requirements-map.md`
+    — nên phép đo sáu hình dạng trên cây đã sửa khác với phép đo trên bản clone của `e12cdf4`: thêm 5 tham chiếu hình
+    tệp ở shape 3, 5 tên có tiền tố ở shape 4, 5 tên đuôi `.txt` ở shape 5 và 1 lần khoá profile ở shape 6, mọi con số
+    khác không đổi. Trong đó ba tệp của `e12cdf4` đóng góp +2/+2/+2/+1 và `docs/requirements/requirements-map.md` đóng
+    góp +3/+3/+3/+0; hai tệp còn lại của đợt sửa — `docs/experiments/acceptance.md` và `docs/report/README.md` — chỉ
+    được xuống dòng lại một dòng mỗi tệp, giữ nguyên từng từ, và phép đo trên một bản clone chỉ áp dụng hai tệp ấy cho
+    thấy chúng không đóng góp hình dạng nào. Các con số ghi ở mục 12.4 và trong tệp log đo trên clone sạch vì thế vẫn
+    là số của những cây mà chúng ghi, không phải của cây đã sửa. `report.md` không được sinh lại.
+
+- **Những gì đợt sửa không làm.** Không lần chạy nào của đợt được chạy lại trong worktree `ecc-ra-w14`, và không log
+  thô nào được đo lại. Năm phép kiểm sau khi sửa — bộ canh, phép đo sáu hình dạng, dựng lại `report.md` và
+  `portfolio.md`, quy tắc của guard trên sáu tệp và bộ fast — được chạy trên một bản clone sạch dựng từ cây đã sửa
+  trước khi commit; ngoài những con số đo trên chính cây mang nó đã nêu ở trên, trong đó có delta của sáu hình dạng và
+  tổng số dòng vượt 118 cột của sáu tệp, là tổng của trường đếm mà phép kiểm quy tắc guard trên sáu tệp in theo từng
+  tệp, kết quả của năm phép kiểm ấy không được ghi vào tệp nào của repo vì chúng đo chính commit này (thông điệp
+  commit chỉ nhắc lại chúng). Bốn báo cáo D1, D2, D3 và D4 cũng nằm ngoài repo. Sai lệch có chủ ý của đợt sửa — sửa
+  tại chỗ sáu tệp tài liệu, trong đó ba tệp của `e12cdf4`, và thêm hai điểm (g) và (h) vào
+  `docs/requirements/requirements-map.md` — được ghi ở chính hai điểm ấy.

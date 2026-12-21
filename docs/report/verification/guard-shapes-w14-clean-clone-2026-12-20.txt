@@ -132,10 +132,14 @@ still blind: underscore-before-date 2, bare date 2
    27ea560 Z        635 / 687             631 / 683            +4 / +4      254 → 164
    a40c566 cây đóng 636 / 688             631 / 683            +5 / +5      254 → 164
 
-   Số của worktree lấy từ `docs/report/verification/guard-shapes-w14-2026-12-20.txt` (S4) và từ mục 12 của
-   `docs/report/verification/final-tree-guard-2026-12-19.txt` (cây tài liệu `27ea560` và cây đóng `a40c566`);
-   hai tệp log thô nguồn của mục 12 là `/tmp/opencode/w14/close-w14.raw.txt` và `close-w14e.raw.txt`. Bộ đọc
-   chạy trên máy chủ (cùng mô-đun guard) cho đúng số tệp mà phép đo trong container đã đếm trên cả ba clone.
+   Số của worktree lấy từ `docs/report/verification/guard-shapes-w14-2026-12-20.txt` (S4) và từ
+   mục 12 của `docs/report/verification/final-tree-guard-2026-12-19.txt` (cây tài liệu `27ea560` và cây đóng
+   `a40c566`); các khối chép nguyên văn của mục 12 đến từ sáu tệp log thô của lần chạy đóng đợt
+   (`close-w14.raw.txt`, `close-w14b.raw.txt`, `close-w14c.raw.txt`, `close-w14d.raw.txt`, `close-w14e.raw.txt`,
+   `close-w14f.raw.txt`, đều ở `/tmp/opencode/w14/`), từ bốn nhật ký thứ tự ở mục 12.3 và từ hai kịch bản đóng
+   đợt (`close-w14e.sh`, `close-w14f.sh`); năm khối còn lại là đầu ra của lệnh `git`, `stat` và `cat` trên tệp
+   trong repo. Bộ đọc chạy trên máy chủ (cùng mô-đun guard) cho đúng số tệp mà phép đo trong container đã đếm
+   trên cả ba clone.
 
    Mọi con số khác trùng khít giữa hai môi trường trên cả ba cây:
    shape 1 = 0; shape 2 = 0 và 0;
@@ -153,7 +157,8 @@ still blind: underscore-before-date 2, bare date 2
      630 → 631 tệp còn khoảng sau là 631 → 631: clone không có manifest.
    - Số đo tuyệt đối thì phụ thuộc môi trường: bản clone sạch của `a40c566` cho 631 tệp và 683 tên,
      không phải 636 và 688; shape 6 là 164 chứ không phải 254. Vì vậy mọi con số của mục 12 phải được đọc
-     cùng câu "đo trong worktree `ecc-ra-w14`, có bốn tệp chưa theo git và manifest chuỗi".
+     cùng điều kiện đo của chúng: đo trong worktree `ecc-ra-w14`, nơi bộ đọc thấy thêm bốn tệp chưa theo git,
+     và thêm manifest chuỗi ở những lần đo mà nó có mặt.
    - Nguồn gốc của năm tệp ấy: `scripts/ops/gen-certs.sh` (đích `certs` của `Makefile`) sinh
      `deploy/certs/edge.crt` và `deploy/certs/edge.key`; `lab/reporting/dashboard.py` (đích `dashboard`,
      `--bundle apps/dapp/public/lab`) sinh `apps/dapp/public/lab/lab-runs.json`; `scripts/chain/reset.sh` cùng
@@ -162,12 +167,33 @@ still blind: underscore-before-date 2, bare date 2
      thấy chúng.
 
 6. Giới hạn
-   - Tệp này được thêm vào cây ở commit tài liệu đóng đợt, nên bộ đọc trong worktree hiện thấy 637 tệp
-     (636 của lần đo trên cây đóng + chính tệp này) và bản clone sạch của commit ấy sẽ thấy
-     631 + 1 = 632 tệp; các con số ở đây là của ba cây trước đó.
+   - Tệp này được thêm vào cây ở commit tài liệu đóng đợt `e12cdf4`, nên ở commit ấy bộ đọc trong worktree thấy
+     637 tệp (636 của lần đo trên cây đóng + chính tệp này) và một bản clone sạch của commit
+     ấy sẽ thấy 631 + 1 = 632 tệp; các con số ở đây là của ba cây trước đó.
    - Số byte và thời điểm sửa của năm tệp chưa theo git là số đo tại thời điểm viết tệp này (2026-12-20);
      chúng có thể đổi sau một lần chạy sống mới.
-   - Hai tệp log thô nguồn của mục 12 (`close-w14.raw.txt`, `close-w14e.raw.txt`) không nằm trong repo; mục 12
-     của tệp log canh chép nguyên văn các khối của chúng.
+   - Sáu tệp log thô của lần chạy đóng đợt (`close-w14.raw.txt`, `close-w14b.raw.txt`, `close-w14c.raw.txt`,
+     `close-w14d.raw.txt`, `close-w14e.raw.txt`, `close-w14f.raw.txt`), bốn nhật ký thứ tự ở mục 12.3 và hai
+     kịch bản đóng đợt (`close-w14e.sh`, `close-w14f.sh`) không nằm trong repo; mục 12 của tệp log canh chép
+     nguyên văn các khối của chúng.
    - Lần đo trên clone không chạy lại bộ canh thử đột biến hay bất kỳ bộ kiểm thử nào; nó chỉ đo sáu hình
      dạng và các quy tắc còn lại trên cây đọc được.
+   - Cách tệp này được viết và sửa: phần 1 và các phần 3–6 do kịch bản `make_clone_log.py` nằm ngoài repo
+     ghép lại, còn các khối thô ở phần 2 là nguyên văn. Đầu vào của kịch bản: ba đầu ra đo
+     `clone-shapes-<commit>.txt` (đường dẫn, HEAD, số tệp `git ls-files`, trạng thái, mã thoát, ngày sửa tệp
+     và thân đo); `untracked-inventory.json` (mỗi mục có `path`, `bytes`, `mtime_utc` và `ignore`, trường cuối
+     là dòng `git check-ignore -v` mà kịch bản cắt lấy phần trước dấu tab); khối thô của tệp log S4; khối
+     `### shapes` của `close-w14.raw.txt` và của `close-w14e.raw.txt` (cột worktree của phần 4) cùng hai mốc
+     `### onchain` và `### after` của `close-w14f.raw.txt` (cửa sổ của manifest); `measure-shapes-118.py`
+     (biểu thức shape 6 của cột khoá profile và số dòng mà phần 1 nêu); các biểu thức của guard cùng chính lần
+     đi bộ `_tracked_text_files` trên ba clone và trên worktree; `git ls-files` và
+     `git log -1 --format=%cI 560ef81`; và nội dung của năm tệp chưa theo git đọc từ worktree, trên đó cột
+     khoá profile được đếm bằng biểu thức shape 6, còn phần góp của chúng vào các hình dạng khác được đếm
+     bằng biểu thức của guard. Các số 636, 637, 631 và 632 của phần 6 lấy từ khối `### shapes` của
+     `close-w14e.raw.txt` (636), từ lần đi bộ ấy trên worktree (637) và từ `clone-shapes-a40c566.txt`
+     cộng một (631 + 1 = 632). Hai đợt sửa của tệp này sau commit `e12cdf4` — đợt sửa sau bản rà soát độc lập
+     D1, rồi đợt sửa sau bản rà soát độc lập D3 — sửa tại chỗ bốn câu văn xuôi ở các phần 4, 5 và 6: câu trích
+     dẫn không có nguồn trong repo ở phần 5 được thay bằng mệnh đề trực tiếp, phần 6 nêu đích danh commit thêm
+     tệp, và hai câu nói rằng mục 12 chỉ lấy từ hai tệp log thô được sửa thành sáu tệp log thô, bốn nhật ký
+     thứ tự và hai kịch bản đóng đợt; chính ghi chú này được thêm vào ở đợt sửa đầu và được viết lại ở đợt sửa
+     sau. Không lần đo nào được chạy lại và mọi khối thô giữ nguyên từng byte.

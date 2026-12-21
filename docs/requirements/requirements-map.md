@@ -30,7 +30,7 @@ Bảng phủ đủ **REQ-01 … REQ-31** (31 mục, không còn ID bỏ trống)
 | REQ-06 | Indexer dựng lại trạng thái từ event/receipt, checkpoint, dedupe | P§7.5, S§6 | C08, C09 | OPS07–OPS09, API11 | done | services/backend/src/indexer; `test/unit/indexer.test.ts` (unit, 98/98 · 12 file) + `test/indexer.test.ts` (phần live, 98/98 · 14 file) — 20/12/2026; `OPS10` (relayer thứ hai không lấy được lock) pass ổn định sau khi sửa `smoke.sh` để sót relayer |
 | REQ-07 | Giới hạn tài nguyên, log không lộ secret, error response chuẩn | S§5 | C10 | API07, API08, API13 | done | `services/backend/src/api/app.ts` (`BODY_LIMIT_BYTES` = 16 KiB → 413 `INVALID_REQUEST`), `src/api/limits.ts` (rate limit theo IP → 429 `RATE_LIMITED`, có trần số IP được theo dõi), `src/api/errors.ts` (`sendError`: một hình dạng `{requestId, code, message}` cho mọi lỗi), `src/api/app.ts:51` (tắt log từng request: `logController: new LogController({ disableRequestLogging: true })`), `src/telemetry.ts` (`redactSecrets` cho mọi record log); `test/limits.test.ts` (API08 ×2, API13) + `test/orders.test.ts` (API07) — nằm trong phần live của `make test-backend` **98/98 (14 file)**, 20/12/2026 |
 | REQ-08 | DApp: ví, faucet, quote, approve, ký, mã hóa, tiến trình, lịch sử, thanh khoản | P§7.4, S§7 | U01–U07 | UI01–UI09, UI12 | done | apps/dapp: **250 vitest / 39 file** + 1 skip (`src/bundle.test.ts`, chạy thật trên bản build thì **251/251**) + `tsc --noEmit` pass (20/12/2026, `make test-ts-c`). DApp là một **web exchange hoàn chỉnh**: Tổng quan (vòng lặp đề bài, kiến trúc, hướng dẫn, thẻ Kịch bản demo) · Thị trường (ticker từ reserve, đường cong x·y=k, bảng quote on-chain `quoteExactInput`, log Swap/Mint/Burn của pool) · **Giao dịch** — bố cục exchange 3 cột: khối lệnh (thẻ token, quote theo block, approve đúng lượng, ký EIP-712, envelope) · chart pool + giá lớn · "Giao dịch gần nhất" (log Swap, giá = ra/vào, đỏ/xanh theo chiều) · lịch sử lệnh full-width; thanh nav trên + dải ticker kiểu Binance/Bybit (light/dark, vàng thương hiệu) · Thanh khoản (vị thế LP + add/remove) · Lịch sử lệnh (vòng đời received→confirmed + danh sách của ví) · Kết quả lab (dashboard chỉ đọc). **Kịch bản demo có sẵn** trong UI: drawer 8 bước có lời dẫn và điều hướng (kể cả bước thử replay `SEC-L01`), tiến độ suy ra từ phiên thật |
-| REQ-09 | Sáu profile (standard, fixed, D_missing_validation, E_nonce_bias, F_vulnerable_build, G_weak_policy) tách **state** (container, mạng và volume theo `COMPOSE_PROJECT_NAME=ecclab-<profile>`) và tách **thư mục secret** (`runtime/secrets/<profile>/`); **corpus `data/public-corpus/` dùng chung cho mọi profile**, và khoá relayer mặc định là cùng một khoá dev của anvil trừ khi `RELAYER_KEY` được đặt; không có nút bật lỗi cho người dùng | P§7.4, S§9 | A03, V03 | UI09, Q6 | done | deploy/profiles/*.yaml, deploy/compose, lab/tests/test_ops_config.py. Tab Kết quả lab của DApp nay hiện đúng control đang tắt (sửa lệch key `disabled_control`/`disabled` giữa manifest và UI — `test_dashboard.py`, `labRuns.test.ts`). Câu "Yêu cầu" của hàng này được viết lại theo phát hiện 14A-1/§2.1 của đợt rà soát thứ mười bốn: bản cũ nói "tách khóa, state, corpus", trong khi corpus thì dùng chung và khoá relayer mặc định dùng chung một giá trị dev |
+| REQ-09 | Sáu profile (standard, fixed, D_missing_validation, E_nonce_bias, F_vulnerable_build, G_weak_policy) tách **state** (container, mạng và volume theo `COMPOSE_PROJECT_NAME=ecclab-<profile>`) và tách **thư mục secret** (`runtime/secrets/<profile>/`); **corpus `data/public-corpus/` dùng chung cho mọi profile**, và khoá relayer mặc định là cùng một khoá dev của anvil trừ khi `RELAYER_KEY` được đặt; không có nút bật lỗi cho người dùng | P§7.4, S§9 | A03, V03 | UI09, Q6 | done (kiểm bằng test cấu hình; chưa chạy compose-smoke trên runner) | deploy/profiles/*.yaml, deploy/compose, lab/tests/test_ops_config.py. Tab Kết quả lab của DApp nay hiện đúng control đang tắt (sửa lệch key `disabled_control`/`disabled` giữa manifest và UI — `test_dashboard.py`, `labRuns.test.ts`). Câu "Yêu cầu" của hàng này được viết lại theo phát hiện 14A-1/§2.1 của đợt rà soát thứ mười bốn: bản cũ nói "tách khóa, state, corpus", trong khi corpus thì dùng chung và khoá relayer mặc định dùng chung một giá trị dev |
 | REQ-10 | Monorepo tái lập: DApp, contract, backend, adapter CVE, scripts, manifest phiên bản | P§5.2.2, P§7.1, S§2.1 | A04, V03 | Q6 | done (kiểm chứng 20/12/2026; CI compose-smoke chưa chạy trên runner) | **Đo lại 20/12/2026 trên cây `72cf1ed`** (commit S2 của đợt rà soát thứ mười bốn; log `docs/report/verification/w14-battery-2026-12-20.txt`): bộ canh báo cáo **51 passed** (5,57 s), fast **792 passed / 1 skipped / 7 deselected** (223,89 s), slow **8 passed / 2 skipped / 793 deselected** (270,47 s), hai test on-chain **2 passed** (5,14 s), forge **55 test** native · **60 test** container (9 suite; `forge test --list` 54 `test_*` + 6 `invariant_*` = 60), backend unit **98** (12 file) + `tsc --noEmit`, backend live **196** (26 file = 98 unit + 98 live), DApp **250** (39 file) + 1 skip + `tsc --noEmit`, `make smoke` SMOKE OK, stack `ecclab-standard` 9 container (8 đang chạy + `deployer` one-shot `Exited (0)`) + `make verify-images` OK; bộ test corpus chạy riêng **54 passed / 1 deselected** (26,14 s). Lần chạy trên cây đóng của đợt nằm ở mục 12 của tệp log canh (do commit đóng đợt thêm vào). **Phiên 19/12 dưới đây là ảnh chụp lịch sử, không còn là số hiện hành:** 19/12/2026 Linux/aarch64 (Docker + Foundry 1.11.0 + gcc), đo trên cây mã `3a86616` (sau đó còn hai commit mã `0894981` — chỉ sửa `lab/tests/test_no_dangling_refs.py` — và `de9473e` của đợt rà soát thứ bảy, cùng commit đóng đợt tám `03afaeb`; bộ canh + bộ fast chạy lại trên `617f636`, `c4700ee`, `de9473e` (mục 6 của `docs/report/verification/final-tree-guard-2026-12-19.txt`), trên `3313ad0` và trên `03afaeb` (mục 7 của cùng tệp), trên `be2f052` — commit chỉ thêm chính mục 7 ấy — và trên cây `d8a0cfc` (cả hai ở mục 8 của cùng tệp, kèm hash của cây đó)): Python fast **644 passed / 1 skipped / 5 deselected** (164,05 s), `test-slow` **6 passed / 2 skipped** (247,53 s) là số của lần đo m7 trên `3a86616`; trên cây `d8a0cfc` là fast **648 passed / 1 skipped / 5 deselected** (165,25 s), `test-slow` **6 passed / 2 skipped / 649 deselected** (241,34 s); đợt rà soát thứ mười và thứ mười một được commit cùng nhau trong `b40bf9f` (hai test mới ở bộ fast và một ở bộ canh của đợt mười, hai test mới ở bộ fast của đợt mười một) và được đo bằng một lần chạy duy nhất trên cây đã commit sinh ra `report.md` — mục 9 của tệp log canh (do commit đóng đợt thêm vào sau commit sinh ra `report.md`); đợt rà soát thứ mười hai chạy lại lần nữa trên cây đã commit sinh ra `report.md` — mục 10 của tệp log canh (do commit đóng đợt thêm vào sau commit sinh ra `report.md`), với tám test mới ở bộ fast; 2 skip = `tests/integration/lab-signer-swap/test_onchain_impact.py` vì image `ecclab/lab` thiếu toolchain Foundry — chạy riêng với toolchain của host thì **2 passed** (4,30 s), log ở mục 8 của `docs/report/verification/final-tree-guard-2026-12-19.txt` (lần chạy trên `3a86616`: `docs/report/verification/onchain-impact-2026-12-19.txt`); forge **48 test pass** native · **53 test pass** container (cùng tập 53 test: 47 `test_*` + 6 `invariant_*`); backend unit **95** (11 file) + `tsc --noEmit`, backend live **191** (25 file), DApp **195** (32 file) + `tsc --noEmit`; `make smoke` SMOKE OK; stack `ecclab-standard` 9 container (8 đang chạy + `deployer` one-shot `Exited (0)`) + `make verify-images` OK. Số 18/12 (`542/1`, forge `47·49`, DApp `147`, backend `89`/`180`) là snapshot lịch sử. **Chưa chạy:** job `compose-smoke` trên runner GitHub (không có runner). `.github/workflows/ci.yml` có 4 job. Số cũ `362/48/97/22/6/124` và `434/15 fail` không còn dùng. **Sai lệch cấu trúc P§7.1:** repo dùng `services/backend`, `lab/baselines` + `lab/track_*`, `lab/cve/reproductions`, `data/public-corpus/D1–D8` thay cho `services/api-relayer` + `services/indexer`, `lab/solvers`, `lab/timing`, `lab/cve-adapters`, `data/D1–D7`; thư mục `lab/signers/` mà P§7.1 liệt kê không tồn tại (signer nằm trong `lab/track_e/generator/` và `lab/track_f/`), và P§5.2.2 đòi "scripts SageMath/Python" trong khi repo không có script SageMath nào (dùng `fpylll`) — xem khối sai lệch cuối bảng |
 | REQ-11 | Schema dùng chung order/envelope/run/evidence; uint256 dạng chuỗi | S§3.1, S§8 | A05 | API07, EV01 | done | `packages/schemas/{order,envelope,run,evidence,corpus,cve}/*.schema.json` kèm fixture hợp lệ/không hợp lệ; `lab/common/schemas.py` (`validate` + format checker `uint256`); `swap-order__amount_as_number`, `swap-order__overflow_2_256`, `swap-order__leading_zero` bị từ chối; bộ test `packages/schemas` |
 | REQ-12 | Golden vector EIP-712 dùng chung client/backend/contract | S§3.1 | A06 | SC05–SC07, SC12 | done | Hai tệp vector, hai nguồn sinh khác nhau: `packages/crypto-vectors/eip712-swap-order.json` do `packages/crypto-vectors/scripts/generate.ts` sinh, đọc bởi `packages/crypto-vectors/test/verify.test.ts`, `contracts/test/SwapOrderVectors.t.sol`, `contracts/test/router/Router.t.sol`, `lab/tests/test_eip712_vectors.py`; `packages/crypto-vectors/pool-quotes.json` do `lab/tools/gen_pool_vectors.py` sinh (độc lập với mã contract), đọc bởi `contracts/test/pool/PoolQuoteVectors.t.sol`, `lab/tests/test_pool_vectors.py`. DApp và backend **không** đọc tệp JSON nào trong hai tệp này: chúng tự tính digest từ cùng bộ `ORDER_TYPES` và cùng domain, nên vector đóng vai trò mốc đối chiếu chéo giữa ba ngôn ngữ chứ không phải nguồn dữ liệu chạy thật |
@@ -93,10 +93,12 @@ Bảng phủ đủ **REQ-01 … REQ-31** (31 mục, không còn ID bỏ trống)
 > - `make smoke` → `SMOKE OK`; `make cycle TRACK=D|E|F|G` → 4/4 `fixed_verified`; `make lab-up` 9 container healthy + `make verify-images` → `image provenance OK`.
 > - Chưa chạy được ở đây: job `compose-smoke` trên runner GitHub (không có runner); 2 test `tests/integration/lab-signer-swap/test_onchain_impact.py` vẫn skip trong `make test-py-c` (image `ecclab/lab` không có `anvil`/`forge`/`cast`) — đã chạy riêng với toolchain Foundry của host: **2 passed**, log ở `docs/report/verification/onchain-impact-2026-12-18.txt`.
 
-> **Ngày 2026-12-19 — snapshot lịch sử** (cùng host; số hiện hành là khối 2026-12-20 bên dưới). Bộ canh báo cáo, bộ fast, bộ slow, hai test on-chain và
+> **Ngày 2026-12-19 — snapshot lịch sử** (cùng host; số hiện hành là khối 2026-12-20 bên dưới).
+> Bộ canh báo cáo, bộ fast, bộ slow, hai test on-chain và
 > `make test-ts-c` được chạy lại trên **cây `d8a0cfc`** (đợt rà soát độc lập thứ chín; mục 8 của
 > `docs/report/verification/final-tree-guard-2026-12-19.txt`, kèm hash của cây đó) — đó là nguồn của các con số dưới đây,
-> và `make test-ts-c` chạy lại vì đợt ấy sửa `packages/schemas/cve/cve-dossier.schema.json`. Lần chạy mới nhất của đợt ấy là
+> và `make test-ts-c` chạy lại vì đợt ấy sửa `packages/schemas/cve/cve-dossier.schema.json`.
+> Lần chạy mới nhất của đợt ấy là
 > mục 11 của tệp log canh (do commit đóng đợt thêm vào sau commit sinh ra tệp này): đợt rà soát thứ mười ba sửa mã,
 > thêm bộ hồi quy CTF, bảng ablation và phép đối chiếu ngoài, tái sinh `report.md` rồi chạy lại chính các bộ ấy trên
 > cây đã commit sinh ra `report.md`; số test của cây đóng đợt ấy so với các con số ấy được ghi trong chính mục ấy.
@@ -126,7 +128,8 @@ Bảng phủ đủ **REQ-01 … REQ-31** (31 mục, không còn ID bỏ trống)
 > **Ngày 2026-12-20 — trạng thái hiện hành** (cùng host; đợt rà soát độc lập thứ mười bốn sửa mã, văn xuôi và bộ
 > canh). Mọi con số dưới đây đến từ một lần chạy ĐẦY ĐỦ các bộ trên cây `72cf1ed` (commit S2 của đợt), log thô
 > `docs/report/verification/w14-battery-2026-12-20.txt`; cây làm việc sạch trước và sau toàn bộ lần chạy
-> (`TREE_STATUS_LINES=0`, `TREE_STATUS_AFTER=0`). Lần chạy trên cây đóng của đợt nằm ở mục 12 của tệp log canh (do commit đóng đợt thêm vào).
+> (`TREE_STATUS_LINES=0`, `TREE_STATUS_AFTER=0`).
+> Lần chạy trên cây đóng của đợt nằm ở mục 12 của tệp log canh (do commit đóng đợt thêm vào).
 > - Python `make test-py-c`: bộ canh báo cáo **51 passed** (5,57 s) · fast **792 passed / 1 skipped / 7 deselected**
 >   (223,89 s) · slow **8 passed / 2 skipped / 793 deselected** (270,47 s); skip duy nhất của bộ fast là
 >   `lab/tests/test_track_f_collector.py:46` (cần image `ecclab/openssl`), hai skip của bộ slow là đúng hai test
@@ -152,10 +155,12 @@ Bảng phủ đủ **REQ-01 … REQ-31** (31 mục, không còn ID bỏ trống)
 >   Track F trên host x86_64 vẫn là `PENDING:track-f-x86-64-pinned`; số trang PDF của báo cáo đo ở log riêng.
 
 > Trạng thái: `done` = test/artifact chạy được ở đây · `implemented` = code + test có sẵn nhưng chưa chạy được ở môi trường này ·
-> `partial` = mới làm được một phần; bảng này không dùng `planned` và `done` **không** phải "gate PASS" (xem đầu bảng).
+> `partial` = mới làm được một phần;
+> bảng này không dùng `planned` và `done` **không** phải "gate PASS" (xem đầu bảng).
 > **6 vs 7 CVE**: Proposal (cao học) nêu 6 CVE; Revised thêm
 > CVE-2019-9155 — đã có dossier `data/public-corpus/D7/CVE-2019-9155.json` (`partially_reproduced`: bản dựng
-> OpenPGP.js 4.2.0/4.3.0 + oracle residue, chưa khôi phục trọn khoá) và provenance trong `lab/cve/catalog.py`. **D2** = ECDLP benchmark corpus (Revised),
+> OpenPGP.js 4.2.0/4.3.0 + oracle residue, chưa khôi phục trọn khoá)
+> và provenance trong `lab/cve/catalog.py`. **D2** = ECDLP benchmark corpus (Revised),
 > không còn golden vectors. **D8** là corpus bổ sung ngoài D1–D7. **3 vs 6 profile**: P§7.4 nêu ba profile
 > `standard`, `vulnerable`, `fixed`; repo dùng sáu profile `standard`, `fixed`, `D_missing_validation`,
 > `E_nonce_bias`, `F_vulnerable_build`, `G_weak_policy` (`deploy/profiles/*.yaml`) — không có profile nào tên
@@ -164,7 +169,7 @@ Bảng phủ đủ **REQ-01 … REQ-31** (31 mục, không còn ID bỏ trống)
 > và không có script SageMath nào (P§5.2.2 đòi "scripts SageMath/Python"; lộ trình tuần 4–5 ghi Track E trên
 > SageMath; repo dùng `fpylll` trong image `ecclab/lab`, xem `docs/experiments/A07-feasibility.md`).
 
-> **Sai lệch có chủ ý của đợt 14 (ghi theo quy tắc 3 của `docs/spec/README.md`) — sáu điểm:**
+> **Sai lệch có chủ ý của đợt 14 (ghi theo quy tắc 3 của `docs/spec/README.md`) — tám điểm:**
 > (a) *Residue trong log thô CVE-2019-9155.* `evidence/cve/CVE-2019-9155/openpgp-4.2.0.stdout.json` và
 > `evidence/cve/CVE-2019-9155/openpgp-4.3.0.stdout.json` công bố `oracle_answer` và `true_residue` của khoá dùng thử,
 > trong khi bằng chứng `p256_crt` của Track D lược bỏ `d_mod_modulus`. Lý do: ở đây residue chính là kết quả đo của
@@ -184,31 +189,74 @@ Bảng phủ đủ **REQ-01 … REQ-31** (31 mục, không còn ID bỏ trống)
 > `lab/tests/test_cve_reference_log.py` ghim nó bằng đúng `render()`. Khi hồ sơ CVE-2019-9155 đổi trạng thái, bản
 > commit không còn bằng `render()` nữa, nên đợt này sinh lại tệp ấy **tại chỗ** (như các đợt 9, 10 và 11 đã làm) và
 > thêm mục đính chính 6 ngay trong tệp. Khác với các bản ghi đo tay trong `docs/report/verification/` — những tệp ấy
-> không bao giờ bị sửa, nên phép đo số trang của đợt này nằm ở tệp mới
-> `docs/report/verification/report-export-w14-2026-12-20.txt`. Nội dung đối chiếu không đổi: tập hợp 18 băm (bảy
-> `sha256 phản hồi`, bảy `sha256 chuẩn hoá`, bốn băm OSV/npm/CERT/GHSA) và 7 ranh giới phiên bản đọc ra từ tệp trước
-> và sau khi sinh lại là như nhau.
+> không bị sửa nội dung đã đo, nên phép đo số trang của đợt này nằm ở tệp mới
+> `docs/report/verification/report-export-w14-2026-12-20.txt` (đợt này sửa một câu mở đầu của một bản ghi đo tay, xem
+> (e), nối thêm mục 12 vào tệp log canh, xem (g), và sửa tại chỗ vài câu văn xuôi của chính mục 12 cùng tệp log đo
+> trên clone sạch, xem (h)). Nội dung đối chiếu không đổi: tập hợp 18 băm (bảy `sha256 phản hồi`, bảy `sha256 chuẩn
+> hoá`, bốn băm OSV/npm/CERT/GHSA) và 7 ranh giới phiên bản đọc ra từ tệp trước và sau khi sinh lại là như nhau.
 > (d) *Viết lại tại chỗ log đo xuất bản.* `docs/report/verification/report-export-w14-2026-12-20.txt` được commit S3
 > viết lại **tại chỗ** thay vì tạo tệp mới: commit ấy sửa văn xuôi §8.5 rồi sinh lại `docs/report/report.md`, nên phép
 > đo của commit S1 (`d30ca21`: sha256 `c320094a…`, 44 566 từ, 574 khối, số trang gộp 89/73/106/56) không còn mô tả tệp
 > nguồn hiện hành, trong khi tên tệp log được `lab/reporting/thesis.py` ghi cứng vào đầu `report.md`. Tệp giữ nguyên
 > văn phần A (bản đo của S1) và thêm phần B (đo lại trên `report.md` sha256 `68a8c3ab…`, 45 139 từ, 576 khối, số trang
-> gộp 90/74/107/57) cùng mục đính chính ở đầu tệp; các bản ghi đo tay khác trong `docs/report/verification/` vẫn không
-> bị sửa.
-> (e) *Sửa tại chỗ câu thứ hai trong phần mở đầu của log đối chiếu ngoài.* `docs/report/verification/external-crosscheck-2026-12-20.txt`
-> là bản ghi đo tay đã commit từ đợt 13, nhưng câu thứ hai của phần mở đầu mâu thuẫn với chính thư mục nó nằm trong: log nói
-> "Mọi đường dẫn /tmp/opencode/w13-f/... dưới đây nằm NGOÀI repo", trong khi `README.md` cạnh nó nói JSON thô đã che
-> khoá đã được commit (phát hiện 14A-13). Đợt này sửa **tại chỗ** đúng câu thứ hai ấy — giữ nguyên câu đầu, thay câu
-> thứ hai bằng mệnh đề nói rõ bản JSON thô đã che khoá nằm ở `docs/report/verification/external-crosscheck-2026-12-20/`
-> (câu mới dài hơn 118 cột nên nó chiếm ba dòng 4–6 thay vì hai dòng 4–5) — và không đụng tới phần còn lại của tệp
-> (phép đo, bảng tổng hợp và mọi con số giữ nguyên từng byte). Lý do: đây là
-> sửa một mệnh đề sai về trạng thái repo, không phải sửa số đo; phần đo của tệp vẫn là bản ghi của đợt 13.
-> (f) *Thêm PHẦN C vào log đo xuất bản đã bị viết lại.* Commit S4 sửa câu `reason` của hồ sơ CVE-2024-13176 và một câu ở
-> phụ lục 10.1 rồi sinh lại `docs/report/report.md`, nên phép đo của commit S3 (phần B: `report.md` sha256 `68a8c3ab…`,
-> 45 139 từ, 576 khối, 90/74/107/57 trang) lại không còn mô tả tệp nguồn hiện hành. Vì tên tệp log được
+> gộp 90/74/107/57) cùng mục đính chính ở đầu tệp; các bản ghi đo tay khác trong `docs/report/verification/` không bị
+> sửa nội dung đã đo (xem (e), (g) và (h)).
+> (e) *Sửa tại chỗ câu thứ hai trong phần mở đầu của log đối chiếu ngoài.*
+> `docs/report/verification/external-crosscheck-2026-12-20.txt` là bản ghi đo tay đã commit từ đợt 13, nhưng câu thứ
+> hai của phần mở đầu mâu thuẫn với chính thư mục nó nằm trong: log nói "Mọi đường dẫn /tmp/opencode/w13-f/... dưới
+> đây nằm NGOÀI repo", trong khi `README.md` cạnh nó nói JSON thô đã che khoá đã được commit (phát hiện 14A-13). Đợt
+> này sửa **tại chỗ** đúng câu thứ hai ấy — giữ nguyên câu đầu, thay câu thứ hai bằng mệnh đề nói rõ bản JSON thô đã
+> che khoá nằm ở `docs/report/verification/external-crosscheck-2026-12-20/` (câu mới dài hơn 118 cột nên nó chiếm ba
+> dòng 4–6 thay vì hai dòng 4–5) — và không đụng tới phần còn lại của tệp (phép đo, bảng tổng hợp và mọi con số giữ
+> nguyên từng byte). Lý do: đây là sửa một mệnh đề sai về trạng thái repo, không phải sửa số đo; phần đo của tệp vẫn
+> là bản ghi của đợt 13.
+> (f) *Thêm PHẦN C vào log đo xuất bản đã bị viết lại.* Commit S4 sửa câu `reason` của hồ sơ CVE-2024-13176 và một câu
+> ở phụ lục 10.1 rồi sinh lại `docs/report/report.md`, nên phép đo của commit S3 (phần B: `report.md` sha256
+> `68a8c3ab…`, 45 139 từ, 576 khối, 90/74/107/57 trang) lại không còn mô tả tệp nguồn hiện hành. Vì tên tệp log được
 > `lab/reporting/thesis.py` ghi cứng vào đầu `report.md`, đợt này **nối thêm PHẦN C** vào đúng tệp ấy (đo lại trên
 > `report.md` sha256 `4e478c92…`, 45 167 từ, 576 khối, 90/74/107/57 trang, 251 dòng đầu của tệp giữ nguyên từng byte)
-> thay vì tạo tệp mới; các bản ghi đo tay khác trong `docs/report/verification/` vẫn không bị sửa.
+> thay vì tạo tệp mới; các bản ghi đo tay khác trong `docs/report/verification/` không bị sửa nội dung đã đo (xem (e),
+> (g) và (h)).
+> (g) *Nối thêm mục 12 vào bản ghi đo tay của tệp log canh.* Commit đóng đợt `e12cdf4` nối thêm mục 12 (2130 dòng
+> thêm, không dòng nào bị xoá) vào `docs/report/verification/final-tree-guard-2026-12-19.txt` — bản ghi đo tay của các
+> đợt rà soát trước — thay vì tạo tệp mới. Lý do: lần chạy trên cây đóng `a40c566` phải nằm trong một tệp đã commit,
+> và tệp log canh là nơi mỗi đợt đóng ghi lần chạy của mình; mười một commit trước đó đã ghi vào chính tệp ấy (commit
+> `c4e7d80` tạo tệp, tám commit chỉ thêm dòng, hai commit `68c10a6` và `725e2b1` có xoá dòng). Nội dung đã đo của mục
+> 1–11 không bị sửa. Việc nối thêm này không được khai ở sáu điểm (a)–(f); bản rà soát độc lập D2 tìm thấy, và điểm
+> này khai lại.
+> (h) *Sửa tại chỗ sáu tệp tài liệu sau bản rà soát độc lập D.* Bốn bản rà soát độc lập D1, D2, D3 và D4 chạy trên
+> những bản clone sạch (chỉ đọc, mỗi bản một clone riêng; báo cáo của chúng nằm ngoài repo): D1 và D2 đối chiếu phần
+> tài liệu của `e12cdf4` với log thô, D3 đối chiếu đợt sửa sau D1 với log thô, D4 đối chiếu bản ứng viên của chính
+> commit sửa này với log thô, với ba báo cáo trước và với lịch sử git. D1 tìm thấy hai lỗi VỪA (F1, F2) và ba lỗi THẤP
+> (F3, F4, F5); D2 tìm thấy một lỗi CAO (việc nối thêm mục 12 vào tệp log canh không được khai ở sáu điểm (a)–(f)),
+> hai lỗi VỪA (179 dòng mới vượt 118 cột, và ba mệnh đề nói rằng bản ghi đo tay không bao giờ bị sửa) cùng bốn lỗi
+> THẤP. D3 rà soát bốn tệp ứng viên của đợt sửa sau D1 và tìm thấy hai lỗi VỪA (mục 8.23 tự nói nó không trích số đo
+> nào của chính commit mang nó, trong khi nó trích delta của sáu hình dạng; và nói delta ấy do ba tệp gây ra, trong
+> khi `docs/requirements/requirements-map.md` cũng góp phần) cùng sáu lỗi THẤP và hai ghi chú nhỏ; cả tám lỗi ấy và
+> hai ghi chú đều đã được sửa. D4 rà soát bản ứng viên của chính commit sửa này và tìm thấy hai lỗi VỪA cùng một ghi
+> chú nhỏ, cả ba đều nằm trong mục 8.23 mà chính commit ấy thêm vào (con số commit trước đó đã ghi vào tệp log canh,
+> câu về độ rộng dòng của ba tệp, và hàng D3); cả ba chỗ ấy cũng đã được sửa ngay trong commit này. Đợt sửa sau đó sửa
+> **tại chỗ** sáu tệp, thay vì tạo tệp mới: mục 12 của `docs/report/verification/final-tree-guard-2026-12-19.txt` được
+> sinh lại từ chính các khối thô đã lưu (chép thêm sáu khối nguyên văn, sửa cửa sổ của lần chạy 3, thay cụm "thứ tự
+> khắc nghiệt" bằng "thứ tự gieo sẵn B", tách hai loại tên bị che),
+> `docs/report/verification/guard-shapes-w14-clean-clone-2026-12-20.txt` được sinh lại từ chính các đầu ra đo đã lưu
+> (bốn câu văn xuôi ở các phần 4, 5 và 6 đổi và một ghi chú được thêm ở phần 6, mọi khối thô giữ nguyên từng byte), và
+> `docs/report/independent-review.md` được sửa ba chỗ ở mục 8.22 rồi nối thêm mục 8.23 — đó là ba tệp mà commit đóng
+> đợt `e12cdf4` đụng tới; ngoài ra chính tệp này được sửa ba mệnh đề sai ở các điểm (c), (d) và (f), thêm hai điểm (g)
+> và (h), thêm ghi chú giới hạn của REQ-09, xuống dòng lại cả bốn điểm (c)–(f) — năm dòng vượt 118 cột nằm trong đó —
+> và năm dòng khác vượt 118 cột, còn `docs/experiments/acceptance.md` và `docs/report/README.md` chỉ được xuống dòng
+> một dòng mỗi tệp. Chính đợt sửa cũng thêm đúng một dòng vượt 118 cột: hàng trạng thái của REQ-09 dài 1005 cột, thay
+> cho hàng cũ 942 cột, thuộc nhóm thứ ba trong cách phân loại của D2 vì hàng cũ đã quá rộng, và là hàng bảng Markdown
+> nên không xuống dòng được mà không tách bảng. Tổng số dòng vượt 118 cột của sáu tệp vì thế giảm từ 510 xuống 498: 13
+> dòng hết vượt và 1 dòng mới vượt. Lý do: đây là sửa những mệnh đề sai về chính bản ghi vừa commit — cửa sổ thời gian
+> của lần chạy 3, nguồn của số đo hình dạng, một câu trích dẫn không tồn tại trong tệp log, ba mệnh đề nói rằng bản
+> ghi đo tay không bao giờ bị sửa — chứ không phải sửa số đo. Không lần chạy nào của đợt đóng được chạy lại để sinh số
+> mới (các phép kiểm sau khi sửa chạy trên một bản clone sạch dựng từ cây đã sửa), không tệp nào được thêm hay xoá,
+> `report.md` không được sinh lại, và các bản ghi đo tay khác trong `docs/report/verification/` không bị sửa nội dung
+> đã đo (xem (e), (g) và chính điểm này). Đợt sửa không thêm tệp nào nên số tệp bộ đọc thấy vẫn là 637 trong worktree
+> và 632 trên bản clone sạch, nhưng văn bản thêm vào làm các con số của sáu hình dạng trên cây đã sửa khác với số của
+> `e12cdf4`; mọi con số trong mục 12 và trong tệp log đo trên clone sạch vì thế phải được đọc theo đúng cây mà chúng
+> ghi.
 
 ### Mục tiêu gốc (REQ-31) — cách vận hành
 
