@@ -1,13 +1,12 @@
 import { useReadContract } from "wagmi";
 import type { Hex } from "viem";
-import { BACKEND_URL } from "../chain.js";
 import { poolAbi } from "../abis.js";
 import { formatUnits, parseUnits } from "../lib/amount.js";
 import type { AppConfig, TokenInfo } from "../lib/config.js";
 import { POLL } from "../lib/wagmiQuery.js";
 import { eventText, type PoolEvent } from "../lib/poolEvents.js";
 import { fixed, priceImpactPct } from "../lib/poolMath.js";
-import { Badge, Card, Dot, Empty, Icon, Skeleton, when } from "../ui.js";
+import { Badge, Card, PairIcon, Dot, Empty, Icon, Skeleton, when } from "../ui.js";
 import { PoolCurve } from "./PoolCurve.js";
 import { usePoolFeed } from "./usePoolFeed.js";
 import { usePair, fmtPrice, fmtReserve } from "./pair.js";
@@ -35,7 +34,7 @@ export function Markets({ config, loadFeed, onSwap }: MarketsProps) {
     <section className="stack" aria-label="market">
       <div className="px-head" data-testid="market-ticker">
         <div className="px-main">
-          <div className="px-pair"><b>{a.symbol}/{b.symbol}</b><Badge tone="accent">POOL</Badge><span className="muted small">Constant-product · phí 0.30%</span></div>
+          <div className="px-pair"><PairIcon a={a.symbol} b={b.symbol} size={26} /><b>{a.symbol}/{b.symbol}</b><Badge tone="accent">Pool</Badge><span className="muted small">Hằng số tích, phí 0,30%</span></div>
           <div className="px-price">
             <span className="px-big mono" data-testid="spot-price">{price ? fmtPrice(price) : "…"}</span>
             <span className="px-unit">{b.symbol}</span>
@@ -43,19 +42,19 @@ export function Markets({ config, loadFeed, onSwap }: MarketsProps) {
           </div>
         </div>
         <dl className="px-stats">
-          <div><dt>Đảo chiều {b.symbol}/{a.symbol}</dt><dd className="mono">{inverse ? fmtPrice(inverse) : "…"}</dd></div>
-          <div><dt>Reserve {a.symbol}</dt><dd className="mono">{fmtReserve(r?.[0], a.decimals)}</dd></div>
-          <div><dt>Reserve {b.symbol}</dt><dd className="mono">{fmtReserve(r?.[1], b.decimals)}</dd></div>
-          <div><dt>LP supply</dt><dd className="mono">{pair.total === null ? "…" : formatUnits(pair.total, 18)}</dd></div>
-          <div><dt>Swap trên chain</dt><dd className="mono">{s ? s.length : "…"}</dd></div>
+          <div><dt>Giá {b.symbol}/{a.symbol}</dt><dd className="mono">{inverse ? fmtPrice(inverse) : "…"}</dd></div>
+          <div><dt>Dự trữ {a.symbol}</dt><dd className="mono">{fmtReserve(r?.[0], a.decimals)}</dd></div>
+          <div><dt>Dự trữ {b.symbol}</dt><dd className="mono">{fmtReserve(r?.[1], b.decimals)}</dd></div>
+          <div><dt>Tổng LP</dt><dd className="mono">{pair.total === null ? "…" : formatUnits(pair.total, 18)}</dd></div>
+          <div><dt>Số lệnh swap</dt><dd className="mono">{s ? s.length : "…"}</dd></div>
           <div><dt>Phí pool</dt><dd className="mono">0.30%</dd></div>
         </dl>
       </div>
 
-      <Card className="pairs-card" title="Cặp giao dịch" description="Sàn chỉ có một pool; hai chiều của nó hiện như hai dòng. Không có cột %24h vì pool không có dữ liệu đó.">
+      <Card className="pairs-card" title="Cặp giao dịch" description="Một pool, hiển thị theo cả hai chiều giá.">
         <table className="table cards" role="table">
           <caption className="visually-hidden">Hai chiều của pool: cặp, giá, khối lượng đọc từ log và thanh khoản.</caption>
-          <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">Cặp</th><th scope="col" role="columnheader" className="num">Giá</th><th scope="col" role="columnheader" className="num">Khối lượng (từ log)</th><th scope="col" role="columnheader" className="num">Thanh khoản</th><th scope="col" role="columnheader"><span className="visually-hidden">Thao tác</span></th></tr></thead>
+          <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">Cặp</th><th scope="col" role="columnheader" className="num">Giá</th><th scope="col" role="columnheader" className="num">Khối lượng</th><th scope="col" role="columnheader" className="num">Thanh khoản</th><th scope="col" role="columnheader"><span className="visually-hidden">Thao tác</span></th></tr></thead>
           <tbody role="rowgroup">
             <PairRow base={b} quote={a} price={inverse} volume={s ? volumeOf(s, b) : null} r={r} a={a} b={b} onSwap={onSwap} />
             <PairRow base={a} quote={b} price={price} volume={s ? volumeOf(s, a) : null} r={r} a={a} b={b} onSwap={onSwap} />
@@ -64,10 +63,10 @@ export function Markets({ config, loadFeed, onSwap }: MarketsProps) {
       </Card>
 
       <div className="market-grid">
-        <Card title={<><Icon name="layers" size={16} /> Đường cong pool</>} description={`x·y = k với k = reserve ${a.symbol} × reserve ${b.symbol}. Mỗi swap trượt dọc đường cong; điểm là vị trí hiện tại.`}>
+        <Card title={<><Icon name="layers" size={16} /> Đường cong pool</>} description={`x·y = k: mỗi lệnh swap trượt dọc đường cong. Chấm xanh là giá hiện tại.`}>
           {r ? <PoolCurve r0={r[0]} r1={r[1]} symbol0={a.symbol} symbol1={b.symbol} priceLabel={fixed(price, 6)} /> : <Skeleton h={220} />}
         </Card>
-        <Card title="Bảng quote on-chain" description={`Gọi thẳng pool.quoteExactInput — cùng công thức backend dùng cho /quote (${BACKEND_URL.replace(/^https?:\/\//, "")}).`}>
+        <Card title="Bảng báo giá" description="Lượng nhận được cho các mức bán tròn, đọc trực tiếp từ hợp đồng pool.">
           <table className="table ladder cards" role="table">
             <caption className="visually-hidden">Quote on-chain cho các lượng bán tròn: lượng bán, lượng nhận, tỷ giá và tác động giá.</caption>
             <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">Bán</th><th scope="col" role="columnheader" className="num">Nhận</th><th scope="col" role="columnheader" className="num">Tỷ giá</th><th scope="col" role="columnheader" className="num">Tác động giá</th></tr></thead>
@@ -82,13 +81,13 @@ export function Markets({ config, loadFeed, onSwap }: MarketsProps) {
 
       <Card
         title="Hoạt động pool"
-        description="Sự kiện Swap / Mint / Burn của contract pool, đọc bằng eth_getLogs. Toàn bộ người dùng, không chỉ ví của bạn."
+        description="Swap, thêm và rút thanh khoản của mọi ví trên pool này."
         actions={feed.kind === "ready" && <><Dot tone="ok" /><FeedBadges events={feed.events} /></>}
       >
         {feed.kind === "loading" && <Skeleton h={48} />}
         {feed.kind === "error" && <p className="alert" role="alert" data-testid="feed-error">Không đọc được log pool: {feed.message}</p>}
         {feed.kind === "ready" && feed.events.length === 0 && (
-          <div style={{ padding: ".5rem 0" }}><Empty icon="swap" title="Pool chưa có giao dịch nào">Gửi lệnh swap đầu tiên ở trang Giao dịch — nó sẽ hiện ở đây ngay khi có receipt.</Empty></div>
+          <div style={{ padding: ".5rem 0" }}><Empty icon="swap" title="Pool chưa có giao dịch nào">Lệnh swap đầu tiên sẽ hiện ở đây ngay khi được xác nhận.</Empty></div>
         )}
         {feed.kind === "ready" && feed.events.length > 0 && (
           <div className="table-wrap">
@@ -129,14 +128,17 @@ function volumeOf(swaps: PoolEvent[], token: TokenInfo): string {
 }
 
 function PairRow({ base, quote, price, volume, r, a, b, onSwap }: { base: TokenInfo; quote: TokenInfo; price: number; volume: string | null; r?: [bigint, bigint]; a: TokenInfo; b: TokenInfo; onSwap?: () => void }) {
-  const liquidity = r ? `${formatUnits(r[0], a.decimals)} ${a.symbol} / ${formatUnits(r[1], b.decimals)} ${b.symbol}` : "…";
+  const n = (v: bigint, d: number) => Number(formatUnits(v, d)).toLocaleString("vi-VN", { maximumFractionDigits: 2 });
+  const liquidity = r ? `${n(r[0], a.decimals)} ${a.symbol} / ${n(r[1], b.decimals)} ${b.symbol}` : "…";
   return (
     <tr role="row" data-testid="pair-row">
-      <td role="cell" data-label="Cặp"><b>{base.symbol}/{quote.symbol}</b><span className="muted small mono" style={{ display: "block" }}>pool · {base.symbol}</span></td>
+      <td role="cell" data-label="Cặp">
+        <span className="pair-cell"><PairIcon a={base.symbol} b={quote.symbol} /><span><b>{base.symbol}</b><span className="muted">/{quote.symbol}</span></span></span>
+      </td>
       <td role="cell" data-label="Giá" className="num mono">{price ? fmtPrice(price) : "…"}</td>
-      <td role="cell" data-label="Khối lượng (từ log)" className="num mono">{volume ?? "…"} {base.symbol}</td>
+      <td role="cell" data-label="Khối lượng" className="num mono">{volume ?? "…"} {base.symbol}</td>
       <td role="cell" data-label="Thanh khoản" className="num mono">{liquidity}</td>
-      <td role="cell" data-label="Thao tác" className="num">{onSwap && <button type="button" className="btn btn-sm" onClick={onSwap}>Giao dịch</button>}</td>
+      <td role="cell" data-label="Thao tác" className="num">{onSwap && <button type="button" className="btn btn-sm btn-primary" onClick={onSwap}>Giao dịch</button>}</td>
     </tr>
   );
 }

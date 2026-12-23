@@ -242,7 +242,7 @@ def draw_architecture(out_dir: Path = FIG_DIR) -> list[Path]:
             "SEC-C01  Receiver ECDH: giải mã JWE, kiểm tra epk ∈ P-256 trước khi nhân khoá",
             "SEC-V01  Verifier lệnh + JWT ES256: low-s, range r,s, ghim alg/kid/iss/aud/exp",
             "header JWE allowlist · pin alg/enc/typ · từ chối khoá trùng (I8) · vòng đời khoá theo kid",
-            "body ≤ 16 KB (413) · rate limit 30 req/10 s (429) · CORS chỉ origin loopback",
+            "body ≤ 16 KB (413) · rate limit 30 req/10 s (429) · CORS chỉ origin loopback · /rpc lọc method",
             "idempotent theo orderHash · lỗi công khai chỉ code/message/requestId (API13) · mạng: front/app/rpc",
         ],
         Z2,
@@ -373,10 +373,10 @@ def draw_architecture(out_dir: Path = FIG_DIR) -> list[Path]:
         63.6, 74, "SWAP_PROFILE · disabled_controls (kiểm chéo lúc khởi động)", fontsize=7.4, color=CONF, rotation=90, ha="center", va="center", zorder=11,
         bbox=dict(boxstyle="round,pad=0.2", fc="white", ec="none", alpha=0.95),
     )
-    # wallet/DApp talk to the chain directly (approve, balances) — never through the backend
+    # wallet/DApp read the chain and broadcast their own signed transactions through the api's RPC gateway
     arrow(
         ax, (24, 112), (150, 112), color=RPC, ls="--", rad=-0.06,
-        label="Ví / DApp nối RPC anvil trực tiếp (dev: make chain-up, 127.0.0.1:8545; chain trong compose chỉ ở mạng rpc) — approve ERC20 riêng; private key không rời ví",
+        label="Ví / DApp đọc chain, gửi giao dịch đã ký qua /api/rpc (cổng RPC của api, chỉ các method cho phép) — approve ERC20 riêng; private key không rời ví",
         label_xy=(80, 117.4), label_fs=7.6,
     )
 
@@ -396,7 +396,7 @@ def draw_architecture(out_dir: Path = FIG_DIR) -> list[Path]:
     arrow(ax, (114, 12.85), (122, 12.85), color=CONF, ls="--")
     ax.text(123, 12.85, "cấu hình profile (lúc deploy)", fontsize=7.8, va="center")
     arrow(ax, (148, 12.85), (156, 12.85), color=RPC, ls="--")
-    ax.text(146, 12.85, "RPC trực tiếp", fontsize=7.8, va="center", ha="right")
+    ax.text(146, 12.85, "RPC qua api", fontsize=7.8, va="center", ha="right")
     ax.text(
         2, 7.6,
         "① ví ký EIP-712 → ② DApp mã hoá JWE, POST /orders → ③ edge chuyển /api/* → ④ api ghi order + job → ⑤ relayer claim job (lock, lease)",

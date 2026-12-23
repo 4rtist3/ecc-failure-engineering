@@ -13,7 +13,7 @@ Vận hành: user nên ở nhóm `docker` (`sudo usermod -aG docker $USER`, đă
  Z1 Người dùng          Biên            Z2 Backend (tin cậy một phần)        Z3 Chuỗi
  DApp + ví EOA  --HTTPS-> edge nginx -> api ----------------------------+     chain (anvil) + deployer
  (secp256k1,     :8443     [edge,front]  [front,app,rpc]               |     Router / Pool / Token
-  JWT login)     (cổng     /orders /quote /receiver-key /auth/*        +---> [rpc, internal]
+  JWT login)     (cổng     /orders /quote /receiver-key /auth/* /rpc   +---> [rpc, internal]
                  duy nhất  relayer [app,rpc]  indexer [app,rpc]        |
                  publish)       |                                      |
                                 v                                      |

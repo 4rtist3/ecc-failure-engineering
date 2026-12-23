@@ -16,9 +16,12 @@ export const MAX_TRACKED_IPS = 10_000;
  */
 export const AUTH_RATE_LIMIT: RateLimit = { capacity: 20, windowMs: 10_000 };
 
+/** Budget of the RPC gateway: an open trade page polls several reads every few seconds, so it is far wider. */
+export const RPC_RATE_LIMIT: RateLimit = { capacity: 600, windowMs: 10_000 };
+
 /**
- * Fixed-window per-IP limit on every unauthenticated POST that costs work: POST /orders (API08) plus the two login
- * routes. Matches the routed path, not the raw URL, so a query string cannot bypass it; an unmatched path
+ * Fixed-window per-IP limit on every unauthenticated POST that costs work: POST /orders (API08), the two login
+ * routes and the RPC gateway. Matches the routed path, not the raw URL, so a query string cannot bypass it; an unmatched path
  * (`routeOptions.url === undefined`) is not limited because no route runs. In-memory: one API process in the lab.
  *
  * Buckets are keyed by route AND client IP, so one caller cannot spend the /orders budget on /auth/token.
@@ -35,6 +38,7 @@ export function rateLimitOrders(app: FastifyInstance, limit: RateLimit, maxTrack
     ["/orders", limit],
     ["/auth/challenge", AUTH_RATE_LIMIT],
     ["/auth/token", AUTH_RATE_LIMIT],
+    ["/rpc", RPC_RATE_LIMIT],
   ]);
   const hits = new Map<string, { start: number; count: number }>();
   app.addHook("onRequest", async (req, reply) => {

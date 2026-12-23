@@ -264,17 +264,17 @@ export function SwapFlow({ owner, config, sessionKey: key, poll, onAccepted, onQ
   ];
   const steps = {
     approve: s.approveHash ?? (s.allowance !== null && review && s.allowance >= review.amountIn ? "đủ allowance" : "—"),
-    sign: s.signState === "signed" ? "đã ký EIP-712" : s.signState === "rejected" ? "đã hủy" : "—",
+    sign: s.signState === "signed" ? "đã ký" : s.signState === "rejected" ? "đã hủy" : "—",
     submit: s.orderHash ? "backend đã nhận (202)" : "—",
     receipt: poll.txHash ?? (poll.status === "confirmed" ? "đã confirm" : "—"),
   };
 
   return (
     <div className="stack">
-      <Card label="swap" title="Swap" description="Quote theo block hiện tại; approve đúng lượng; ký EIP-712; backend mã hóa và chuyển tiếp lệnh.">
+      <Card label="swap" className="order-card" title="Đặt lệnh" actions={<span className="muted small">Giá theo block hiện tại</span>}>
         <Stepper steps={[
           { label: "Approve", state: progress[0] },
-          { label: "Ký EIP-712", state: progress[1] },
+          { label: "Ký lệnh", state: progress[1] },
           { label: "Gửi backend", state: progress[2] },
           { label: "Xác nhận", state: progress[3] },
         ]} />

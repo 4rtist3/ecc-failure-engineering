@@ -18,6 +18,10 @@ COPY packages packages
 COPY apps/dapp apps/dapp
 ARG VITE_BACKEND_URL=/api
 ENV VITE_BACKEND_URL=$VITE_BACKEND_URL
+# auto = the visitor's own browser wallet when there is one, else the lab demo wallet (anvil's public dev account #1).
+# Build with --build-arg VITE_DEV_WALLET= to ship an image that only accepts a real wallet.
+ARG VITE_DEV_WALLET=auto
+ENV VITE_DEV_WALLET=$VITE_DEV_WALLET
 RUN corepack pnpm --filter @ecclab/dapp build
 
 FROM nginx:1.27-alpine

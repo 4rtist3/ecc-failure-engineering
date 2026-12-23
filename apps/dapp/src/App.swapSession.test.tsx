@@ -110,7 +110,7 @@ async function rpcResponse(req: { id?: number; method: string; params?: unknown[
 
 /** A backend that behaves like the real one where it matters: it keys orders by the digest of what was signed. */
 async function respond(url: string, init?: { method?: string; body?: unknown }): Promise<Response> {
-  if (url.startsWith("http://127.0.0.1:8545")) return rpcResponse(JSON.parse(String(init?.body)));
+  if (url.endsWith("/rpc")) return rpcResponse(JSON.parse(String(init?.body)));
   if (url.includes("/lab-runs")) return json({ generated_at: "t", figures: [], runs: [] });
   if (url.includes("/receiver-key")) {
     return json({ kid: "kid-test", jwk: { kty: "EC", crv: "P-256", x: "AA", y: "BB" }, validUntil: "2030-01-01T00:00:00Z" });
@@ -163,8 +163,8 @@ const expectOnlyOurDigest = () => {
 
 /** Connect, quote 1 LBA and open the review panel with the on-chain allowance already read. */
 async function openReview() {
-  fireEvent.click(nav(/^giao dịch/i));
-  fireEvent.click(screen.getByRole("button", { name: /kết nối ví/i }));
+  fireEvent.click(nav(/^swap/i));
+  fireEvent.click(screen.getByRole("button", { name: /^kết nối ví$/i }));
   await screen.findByTestId("product-flow");
   fireEvent.change(screen.getByLabelText("amount"), { target: { value: "1" } });
   await screen.findByTestId("quote-block");
@@ -231,7 +231,7 @@ describe("App swap session (M05/M06: one signed order per session, whatever the 
     expect(orderGets).toBeGreaterThan(1);
 
     // Come back: the same order is still there, locked, and nothing was signed or sent a second time.
-    fireEvent.click(nav(/^giao dịch/i));
+    fireEvent.click(nav(/^swap/i));
     await screen.findByTestId("product-flow");
     expectOnlyOurDigest();
     expect(screen.getByTestId("signed-snapshot")).toBeInTheDocument();

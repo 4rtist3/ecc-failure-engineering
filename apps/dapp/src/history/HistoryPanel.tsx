@@ -25,7 +25,7 @@ export function HistoryPanel({ orderHash, status, txHash, reason, offline, stall
       <p className="mono wrap" data-testid="order-hash">{orderHash}</p>
       <ol className="steps">
         <li data-testid="step-approve" data-state={done(steps?.approve)}>Approve: {steps?.approve ?? "—"}</li>
-        <li data-testid="step-sign" data-state={done(steps?.sign)}>Ký EIP-712: {steps?.sign ?? "—"}</li>
+        <li data-testid="step-sign" data-state={done(steps?.sign)}>Ký lệnh: {steps?.sign ?? "—"}</li>
         <li data-testid="step-submit" data-state={done(steps?.submit)}>Gửi backend: {steps?.submit ?? "—"}</li>
         <li data-testid="step-receipt" data-state={done(steps?.receipt)}>Receipt trên chain: {steps?.receipt ?? "—"}</li>
       </ol>

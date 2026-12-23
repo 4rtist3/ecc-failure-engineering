@@ -25,6 +25,7 @@ function renderApp() {
 }
 
 const nav = (name: RegExp) => within(screen.getByRole("navigation", { name: "chế độ xem" })).getByRole("button", { name });
+const product = (name: RegExp) => within(screen.getByRole("group", { name: "sản phẩm" })).getByRole("button", { name });
 /** Backend answers with the config, the evidence bundle with an empty (but well-formed) run list. */
 const stub = () => vi.stubGlobal("fetch", vi.fn(async (url: string) => new Response(JSON.stringify(
   url.includes("lab-runs") ? { generated_at: "t", figures: [], runs: [] } : CONFIG), { status: 200 })));
@@ -57,7 +58,7 @@ describe("App shell — landmarks, keyboard and announcements", () => {
     const live = screen.getByTestId("view-live");
     expect(live).toHaveAttribute("aria-live", "polite");
     expect(live).toHaveAttribute("role", "status");
-    expect(live).toHaveTextContent("Đang xem: Tổng quan.");
+    expect(live).toHaveTextContent("Đang xem: Swap.");
   });
 
   it("announces the new view and marks the current nav item", () => {
@@ -66,26 +67,29 @@ describe("App shell — landmarks, keyboard and announcements", () => {
     fireEvent.click(nav(/^thị trường/i));
     expect(screen.getByTestId("view-live")).toHaveTextContent("Đang xem: Thị trường.");
     expect(nav(/^thị trường/i)).toHaveAttribute("aria-current", "page");
-    expect(nav(/^tổng quan/i)).not.toHaveAttribute("aria-current");
+    expect(nav(/^swap/i)).not.toHaveAttribute("aria-current");
+    fireEvent.click(product(/console/i)); // the other product: its own nav items, same live region
+    expect(screen.getByTestId("view-live")).toHaveTextContent("Đang xem: Tổng quan.");
+    expect(nav(/^tổng quan/i)).toHaveAttribute("aria-current", "page");
   });
 
   it("walks the view buttons with the arrow keys; Home and End jump to the ends", () => {
     stub();
     renderApp();
     const items = within(screen.getByRole("navigation", { name: "chế độ xem" })).getAllByRole("button");
-    expect(items).toHaveLength(6);
+    expect(items).toHaveLength(4); // the exchange's four views; the console has its own nav items
     items[0].focus();
     fireEvent.keyDown(items[0], { key: "ArrowRight" });
     expect(document.activeElement).toBe(items[1]);
     fireEvent.keyDown(items[1], { key: "ArrowLeft" });
     expect(document.activeElement).toBe(items[0]);
     fireEvent.keyDown(items[0], { key: "ArrowLeft" }); // wraps round to the last view
-    expect(document.activeElement).toBe(items[5]);
-    fireEvent.keyDown(items[5], { key: "ArrowRight" }); // and back to the first
+    expect(document.activeElement).toBe(items[3]);
+    fireEvent.keyDown(items[3], { key: "ArrowRight" }); // and back to the first
     expect(document.activeElement).toBe(items[0]);
     fireEvent.keyDown(items[0], { key: "End" });
-    expect(document.activeElement).toBe(items[5]);
-    fireEvent.keyDown(items[5], { key: "Home" });
+    expect(document.activeElement).toBe(items[3]);
+    fireEvent.keyDown(items[3], { key: "Home" });
     expect(document.activeElement).toBe(items[0]);
   });
 
@@ -98,9 +102,13 @@ describe("App shell — landmarks, keyboard and announcements", () => {
     expect(document.activeElement).toBe(button); // the nav stays mounted, so the focus must not jump
   });
 
-  it("moves the focus into the main region when the control that switched the view is gone", async () => {
+  it("keeps the focus on the product switch, and moves it into main when the control that switched is gone", async () => {
     stub();
     renderApp();
+    const toConsole = product(/console/i);
+    toConsole.focus();
+    fireEvent.click(toConsole);
+    expect(document.activeElement).toBe(toConsole); // the switch stays mounted
     const shortcut = screen.getByRole("button", { name: /mở trang giao dịch/i }); // an in-page shortcut
     shortcut.focus();
     fireEvent.click(shortcut);
@@ -119,6 +127,7 @@ describe("App shell — landmarks, keyboard and announcements", () => {
   it("labels every cell of the overview table for the narrow layout", () => {
     stub();
     renderApp();
+    fireEvent.click(product(/console/i));
     const table = screen.getByRole("table");
     expect(table.querySelector("caption")).toHaveTextContent(/bốn điểm gắn lỗi/i);
     expect(within(table).getAllByRole("columnheader")).toHaveLength(5);

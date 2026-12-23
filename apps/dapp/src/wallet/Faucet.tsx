@@ -31,10 +31,10 @@ export function Faucet({ faucet, owner, tokens, onDripped, embedded }: FaucetPro
 
   const body = (
     <>
-      <h3 style={{ marginTop: 0 }}><Icon name="droplet" size={16} /> Faucet lab</h3>
+      <h3 style={{ marginTop: 0 }}><Icon name="droplet" size={16} /> Token thử nghiệm</h3>
       <p className="muted">Nhận một lượng cố định {tokens[0].symbol} và {tokens[1].symbol} để thử swap. Contract <span className="mono" title={faucet}>{shortAddr(faucet)}</span>.</p>
       <button type="button" className="btn" onClick={drip} disabled={state.kind === "pending"}>
-        {state.kind === "pending" ? "Đang chờ receipt…" : "Nhận token lab"}
+        {state.kind === "pending" ? "Đang chờ receipt…" : "Nhận token thử"}
       </button>
       {state.kind === "done" && <p className="ok" data-testid="faucet-done">Đã nhận token. Tx: <code className="mono wrap">{state.hash}</code></p>}
       {state.kind === "unknown" && <p className="alert" role="alert" data-testid="faucet-unknown">{state.message}</p>}

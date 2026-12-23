@@ -17,6 +17,7 @@ import { configRoutes } from "./routes/config.js";
 import { healthRoutes } from "./routes/health.js";
 import { redactSecrets, type Telemetry } from "../telemetry.js";
 import { quoteRoutes } from "./routes/quote.js";
+import { rpcRoutes } from "./routes/rpc.js";
 
 export interface AppDeps {
   cfg: AppConfig;
@@ -85,6 +86,7 @@ export function buildApp(deps: AppDeps): FastifyInstance {
   });
   configRoutes(app, deps.cfg);
   quoteRoutes(app, deps.cfg, deps.client);
+  rpcRoutes(app, deps.cfg);
   healthRoutes(app, deps.cfg, deps.client);
   const now = deps.now ?? (() => new Date());
   if (deps.db) {

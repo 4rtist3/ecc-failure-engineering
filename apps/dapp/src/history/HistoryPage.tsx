@@ -11,7 +11,7 @@ const FLOW = ["received", "validated", "submitted", "confirmed"];
 export function HistoryPage({ owner, baseUrl, refreshKey }: HistoryPageProps) {
   return (
     <section className="stack" aria-label="history-view">
-      <Card title="Vòng đời một lệnh" description="202 'received' chỉ nghĩa là backend đã nhận; chỉ receipt confirmed mới là swap thành công. reverted/rejected/pending_unknown là kết thúc, không tự gửi lại.">
+      <Card title="Vòng đời một lệnh" description="“Đã nhận” chỉ nghĩa là máy chủ đã nhận lệnh; swap thành công khi lệnh được xác nhận trên chuỗi. Lệnh bị hoàn tác hoặc từ chối sẽ không tự gửi lại.">
         <div className="flow" aria-label="trạng thái lệnh">
           {FLOW.map((s, i) => (
             <span key={s} style={{ display: "contents" }}>

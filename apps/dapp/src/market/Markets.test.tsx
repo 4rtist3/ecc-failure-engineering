@@ -38,7 +38,7 @@ describe("Markets (read-only: chain data only, nothing invented)", () => {
     expect(screen.getAllByTestId("pair-row")).toHaveLength(2); // the two directions of the one pool
     expect(screen.getByText("Cặp giao dịch")).toBeInTheDocument();
     expect(screen.getByTestId("spot-price")).toHaveTextContent("…"); // no RPC in the test → no made-up price
-    expect(screen.getByText("Bảng quote on-chain")).toBeInTheDocument();
+    expect(screen.getByText("Bảng báo giá")).toBeInTheDocument();
     expect(screen.getByRole("columnheader", { name: /tác động giá/i })).toBeInTheDocument();
     expect(await screen.findByText("Pool chưa có giao dịch nào")).toBeInTheDocument();
     expect(screen.queryByTestId("pool-curve")).toBeNull(); // reserves unknown → skeleton, not a fake curve

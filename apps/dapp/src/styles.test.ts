@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
  * The promises styles.css makes in its own header, checked against the file itself:
  *  - every colour that carries SMALL TEXT is ≥ 4.5:1 on the surface it is drawn on (WCAG AA);
  *  - the dark palette is declared twice (system preference + explicit choice) and the two copies match.
+ * The console band is navy in both themes and is checked on its own colours.
  * Plus the invariants the markup and the theme module rely on: text never uses the vivid fills directly
  * (the `*-text` twins do that), the sheet never reaches the network, one reduced-motion switch covers
  * every moving part, and the narrow layout prints the `data-label` each table cell now carries.
@@ -90,21 +91,6 @@ function contrast(a: string, b: string): number {
   return (hi + 0.05) / (lo + 0.05);
 }
 
-/** `fg` painted with `alpha` over an opaque `bg` (the hero's rgba whites). */
-function over(fg: string, alpha: number, bg: string): string {
-  const f = rgb(fg), b = rgb(bg);
-  return `#${f.map((v, i) => Math.round(v * alpha + b[i] * (1 - alpha)).toString(16).padStart(2, "0")).join("")}`;
-}
-
-function rgba(value: string): { color: string; alpha: number } {
-  const m = /^rgba\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*,\s*([\d.]+)\s*\)$/.exec(value.trim());
-  if (!m) throw new Error(`styles.css: not an rgba() colour: ${value}`);
-  return {
-    color: `#${[m[1], m[2], m[3]].map((v) => Number(v).toString(16).padStart(2, "0")).join("")}`,
-    alpha: Number(m[4]),
-  };
-}
-
 /** `var(--token)` → the token's value in this palette; anything else is returned unchanged. */
 function resolve(value: string, tokens: Record<string, string>): string {
   const m = /^var\((--[a-z0-9-]+)\)$/i.exec(value.trim());
@@ -147,17 +133,13 @@ describe("styles.css — small text stays readable in both palettes", () => {
     }
   });
 
-  it("the hero keeps its own fixed colours readable, translucent whites included", () => {
-    const hero = rule(".hero");
-    const heroBg = hero.background;
-    expect(contrast(hero.color, heroBg)).toBeGreaterThanOrEqual(4.5);
-    expect(contrast(resolve(rule(".hero .eyebrow").color, light), heroBg)).toBeGreaterThanOrEqual(4.5);
-    const para = rgba(rule(".hero > p").color);
-    expect(contrast(over(para.color, para.alpha, heroBg), heroBg)).toBeGreaterThanOrEqual(4.5);
-    const loop = rgba(rule(".loop-step").background);
-    const loopBg = over(loop.color, loop.alpha, heroBg);
-    const loopInk = rgba(rule(".loop-step span").color);
-    expect(contrast(over(loopInk.color, loopInk.alpha, loopBg), loopBg)).toBeGreaterThanOrEqual(4.5);
+  it("the console band keeps its own fixed colours readable in both themes", () => {
+    // the band is navy in both palettes, so its colours come from the light block only
+    const bg = resolve(rule(".console-band").background, light);
+    for (const ink of [rule(".console-band").color, rule(".console-band p").color, rule(".console-facts dt").color,
+      rule(".console-facts dd.profile-band-fault").color, rule(".console-facts dd.profile-band-ok").color]) {
+      expect(contrast(resolve(ink, light), bg), `${ink} on the band`).toBeGreaterThanOrEqual(4.5);
+    }
   });
 
   it("a track badge stays readable on every stop of its gradient", () => {

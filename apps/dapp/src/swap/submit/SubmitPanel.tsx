@@ -20,7 +20,7 @@ export interface SubmitPanelProps {
 export function SubmitPanel({ phase, orderHash, backendStatus, error, retryable = true, onRetry, onReplay, replay }: SubmitPanelProps) {
   const labels: Record<SubmitPhase, string> = {
     idle: "Chưa gửi",
-    encrypting: "Đang mã hóa envelope (ECDH-ES + A256GCM cho receiver)…",
+    encrypting: "Đang mã hóa lệnh…",
     submitting: "Đang gửi lệnh…",
     submitted: "Đã nhận lệnh — chờ xác nhận (chưa phải swap thành công)",
     error: "Chưa gửi được lệnh",

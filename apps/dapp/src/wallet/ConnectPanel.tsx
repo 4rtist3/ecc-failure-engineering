@@ -9,19 +9,21 @@ export interface ConnectPanelProps {
   chainName?: string;
   /** Render as the top-bar chip (address, balance, network dot, disconnect) instead of a card. */
   compact?: boolean;
+  /** The built-in demo wallet (a public test account), not a wallet of the visitor: always say so. */
+  demo?: boolean;
   onConnect: () => void;
   onDisconnect: () => void;
 }
 
 /** U01/UI01: connect/disconnect, show address+balance+chain, and block signing on wrong/no chain. */
 export function ConnectPanel(p: ConnectPanelProps) {
-  const { address, chainId, expectedChainId, balance, chainName, compact, onConnect, onDisconnect } = p;
+  const { address, chainId, expectedChainId, balance, chainName, compact, demo, onConnect, onDisconnect } = p;
   const bad = wrongChain(chainId ?? null, expectedChainId);
   if (!address) {
     return (
       <div className="wallet" aria-label="wallet">
-        <button type="button" className={`btn btn-primary${compact ? " btn-sm" : ""}`} onClick={onConnect}>Kết nối ví</button>
-        {compact && <span className="muted small">ví mock = tài khoản anvil #1</span>}
+        <button type="button" className={`btn btn-primary${compact ? " btn-sm" : ""}`} onClick={onConnect}
+                title={demo ? "Trình duyệt chưa có ví: dùng ví demo, một tài khoản thử nghiệm công khai" : undefined}>Kết nối ví</button>
       </div>
     );
   }
@@ -34,6 +36,7 @@ export function ConnectPanel(p: ConnectPanelProps) {
           <span className="addr mono" data-testid="address" title={address}>{shortAddr(address)}</span>
           <span className="wallet-meta">
             {balance !== undefined && <span className="mono" data-testid="balance">{balance} ETH</span>}
+            {demo && <span data-testid="demo-wallet" title="Tài khoản thử nghiệm công khai, ai cũng dùng được">ví demo</span>}
             <span data-testid="wallet-chain-id">chain {chainId ?? "—"}</span>
           </span>
         </div>

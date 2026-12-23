@@ -137,3 +137,36 @@ export function when(iso?: string | null): string {
   const d = new Date(iso);
   return Number.isNaN(d.getTime()) ? iso : d.toLocaleString("vi-VN", { timeZone: "UTC", timeZoneName: "short" });
 }
+
+/** A coin mark for a token symbol: its initials on a colour picked from the symbol, so the same token always
+ *  wears the same colour on every page. No image is fetched. */
+const COIN_TONES = ["#3352e8", "#0f9b8e", "#c2410c", "#7c3aed", "#0369a1", "#b45309"];
+export function TokenIcon({ symbol, size = 20 }: { symbol: string; size?: number }) {
+  let h = 0;
+  for (const c of symbol) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  return (
+    <span className="coin" aria-hidden="true"
+          style={{ width: size, height: size, fontSize: Math.round(size * 0.42), background: COIN_TONES[h % COIN_TONES.length] }}>
+      {symbol.length > 1 ? symbol[0] + symbol[symbol.length - 1] : symbol}
+    </span>
+  );
+}
+
+/** The pair of overlapping coin marks used next to a pair name. */
+export function PairIcon({ a, b, size = 22 }: { a: string; b: string; size?: number }) {
+  return <span className="pair-icon"><TokenIcon symbol={a} size={size} /><TokenIcon symbol={b} size={size} /></span>;
+}
+
+/** Text tabs in the panel header (exchange style). Buttons with aria-pressed, like `Segmented`, so they stay
+ *  plain toggle buttons for assistive tech; the panel below is whatever the caller renders for `value`. */
+export function PanelTabs<T extends string>({ options, value, onChange, label }: {
+  options: { value: T; label: ReactNode }[]; value: T; onChange: (v: T) => void; label: string;
+}) {
+  return (
+    <div className="ptabs" role="group" aria-label={label}>
+      {options.map((o) => (
+        <button key={o.value} type="button" aria-pressed={o.value === value} onClick={() => onChange(o.value)}>{o.label}</button>
+      ))}
+    </div>
+  );
+}

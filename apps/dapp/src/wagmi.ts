@@ -1,7 +1,8 @@
 import { createConnector, http, createConfig, type CreateConnectorFn, type Storage } from "wagmi";
 import { injected, mock } from "wagmi/connectors";
 import { signerPolicyOf, signSerializedTypedData, type SignerFault } from "@ecclab/crypto-vectors/signer";
-import { getAddress, type Hex } from "viem";
+import { createWalletClient, custom, getAddress, type Hex } from "viem";
+import { privateKeyToAccount } from "viem/accounts";
 import { BACKEND_URL, labChain } from "./chain.js";
 
 /** storage: pass null in tests (jsdom localStorage needs a file path); undefined uses the default. */
@@ -62,18 +63,19 @@ export function resetLabSignerPolicy(): void {
   inflight = null;
 }
 
-/** The lab key is used only for the one account whose key the lab owns, and only when the
- * deployed wallet build is the biased one. Anything else goes to the node as before. */
-export function shouldSignLocally(current: SignerFault, from: string | undefined, account: Hex): boolean {
-  return current.nonce === "msb_zero" && typeof from === "string" && from.toLowerCase() === account.toLowerCase();
+/** The lab key signs only for the one account whose key the lab owns; anything else goes to the node as before. */
+export function shouldSignLocally(from: unknown, account: Hex): boolean {
+  return account === ANVIL_DEV_ACCOUNT && typeof from === "string" && from.toLowerCase() === account.toLowerCase();
 }
 
 /**
- * DEV wallet (VITE_DEV_WALLET): the loopback mock connector, except that the lab account signs
- * EIP-712 locally under the deployed nonce policy instead of asking anvil (whose unlocked-account
- * signing is always deterministic). With SEC-N01 off (profile signer.nonce=msb_zero) every order
- * this wallet signs carries a biased nonce — whoever uses it is the victim of Track E. The policy
- * is a property of the environment read from /config; the UI has no control for it.
+ * Demo wallet (VITE_DEV_WALLET): the loopback mock connector, except that it holds its own key like any real
+ * wallet — transactions, login messages and EIP-712 orders are signed here, and the node only ever receives
+ * `eth_sendRawTransaction`. That is what lets it work through the RPC gateway, which refuses to let the node sign.
+ *
+ * Orders are signed under the deployed nonce policy: with SEC-N01 off (profile signer.nonce=msb_zero) every order
+ * this wallet signs carries a biased nonce — whoever uses it is the victim of Track E. The policy is a property of
+ * the environment read from /config; the UI has no control for it.
  */
 export function labWallet(account: Hex): CreateConnectorFn {
   const base = mock({ accounts: [account] });
@@ -86,18 +88,34 @@ export function labWallet(account: Hex): CreateConnectorFn {
         return {
           ...provider,
           request: async ({ method, params }: { method: string; params?: unknown[] | object }) => {
-            const current = await labSignerPolicy();
+            const p = Array.isArray(params) ? params : [];
+            const forward = () => provider.request({ method, params } as never);
+            // lazy chunk: the dev key is fetched only when something is signed, never by the entry bundle (L11)
+            const secret = async () => (await import("./anvilDevKey.js")).ANVIL_DEV_SECRET;
             // viem sends [address, serializedTypedData]
-            const from = Array.isArray(params) ? (params[0] as string | undefined) : undefined;
-            if (method === "eth_signTypedData_v4" && shouldSignLocally(current, from, account)) {
-              const json = Array.isArray(params) ? (params[1] as string) : null;
-              if (typeof json === "string") {
-                // lazy chunk: the dev key is fetched only here, never by the entry bundle (L11)
-                const { ANVIL_DEV_SECRET } = await import("./anvilDevKey.js");
-                return signSerializedTypedData(json, ANVIL_DEV_SECRET, current);
-              }
+            if (method === "eth_signTypedData_v4" && shouldSignLocally(p[0], account) && typeof p[1] === "string") {
+              const current = await labSignerPolicy();
+              return signSerializedTypedData(p[1], await secret(), current);
             }
-            return provider.request({ method, params } as never);
+            // [message, address]
+            if (method === "personal_sign" && shouldSignLocally(p[1], account)) {
+              return privateKeyToAccount(await secret()).signMessage({ message: { raw: p[0] as Hex } });
+            }
+            if (method === "eth_sendTransaction" && shouldSignLocally((p[0] as { from?: unknown } | undefined)?.from, account)) {
+              const tx = p[0] as { to?: Hex; data?: Hex; value?: Hex; gas?: Hex };
+              const client = createWalletClient({
+                account: privateKeyToAccount(await secret()),
+                chain: labChain,
+                transport: custom({ request: (r) => provider.request(r as never) }, { retryCount: 0 }),
+              });
+              return client.sendTransaction({
+                to: tx.to,
+                data: tx.data,
+                ...(tx.value ? { value: BigInt(tx.value) } : {}),
+                ...(tx.gas ? { gas: BigInt(tx.gas) } : {}),
+              });
+            }
+            return forward();
           },
         };
       },
@@ -105,19 +123,20 @@ export function labWallet(account: Hex): CreateConnectorFn {
   });
 }
 
-/** Pure selector for the DEV wallet: reads the VITE_DEV_WALLET flag and returns the account the
+/** Pure selector for the demo wallet: reads the VITE_DEV_WALLET flag and returns the account the
  * lab mock connector should present, or null to keep the real injected wallet (production).
- * "1"/"true" → the default anvil dev account; an explicit 0x address → that account (checksummed). */
-export function devWalletAccount(env: { VITE_DEV_WALLET?: string }): Hex | null {
+ * "1"/"true" → the default anvil dev account; an explicit 0x address → that account (checksummed);
+ * "auto" (the ecclab/edge image) → the visitor's own browser wallet when there is one, else the default account. */
+export function devWalletAccount(env: { VITE_DEV_WALLET?: string }, hasInjected = false): Hex | null {
   const v = (env.VITE_DEV_WALLET ?? "").trim();
-  if (!v) return null;
-  if (v === "1" || v === "true") return ANVIL_DEV_ACCOUNT;
+  if (!v || (v === "auto" && hasInjected)) return null;
+  if (v === "1" || v === "true" || v === "auto") return ANVIL_DEV_ACCOUNT;
   return getAddress(v);
 }
 
-/** Connector list for the app: the loopback lab wallet in dev (so a browser with no extension
- * can sign against anvil's unlocked account), otherwise the real injected wallet. */
-export function selectConnectors(env: { VITE_DEV_WALLET?: string }): CreateConnectorFn[] {
-  const dev = devWalletAccount(env);
+/** Connector list for the app: the demo wallet when the build selects it (so a browser with no extension
+ * can trade), otherwise the real injected wallet. */
+export function selectConnectors(env: { VITE_DEV_WALLET?: string }, hasInjected = "ethereum" in globalThis): CreateConnectorFn[] {
+  const dev = devWalletAccount(env, hasInjected);
   return dev ? [labWallet(dev)] : [injected()];
 }

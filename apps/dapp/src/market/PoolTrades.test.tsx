@@ -41,7 +41,7 @@ describe("PoolTrades — recent swaps in the 3-column exchange shape", () => {
     expect(rows[0]).toHaveAttribute("data-side", "sell");
     expect(rows[0]).toHaveTextContent("1.99"); // 19.9 LBB / 10 LBA
     expect(rows[0]).toHaveTextContent("10 LBA");
-    expect(rows[0]).toHaveTextContent("22:13:20 UTC");
+    expect(rows[0]).toHaveTextContent("22:13:20"); // UTC: the column says so once, in the panel's footnote
     expect(rows[1]).toHaveAttribute("data-side", "buy");
     expect(rows[1]).toHaveTextContent("0.5"); // 1 LBA / 2 LBB
   });

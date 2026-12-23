@@ -31,7 +31,7 @@ export function LiquidityPage({ owner, config }: LiquidityPageProps) {
     <section className="stack" aria-label="liquidity-view">
       <Card
         title="Vị thế LP của bạn"
-        description="LP token chính là contract pool. Rút được lượng token tỉ lệ với phần sở hữu của bạn trong tổng supply."
+        description="Bạn rút được lượng token tỉ lệ với phần LP mình nắm giữ."
         actions={mine === undefined ? <Dot tone="pending" /> : mine > 0n ? <Dot tone="ok" /> : <BadgeNone />}
       >
         <div className="stats">

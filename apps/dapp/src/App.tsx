@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
-import { useAccount, useBalance, useConnect, useDisconnect, useReadContract } from "wagmi";
+import { useAccount, useBalance, useConnect, useDisconnect, useReadContract, useSwitchChain } from "wagmi";
 import { BACKEND_URL, LAB_RUNS_URL, labChain } from "./chain.js";
 import { erc20Abi } from "./abis.js";
-import { ConfigError, fetchConfig, type AppConfig } from "./lib/config.js";
+import { ConfigError, fetchConfig, isFaultProfile, type AppConfig } from "./lib/config.js";
 import { ConnectPanel } from "./wallet/ConnectPanel.js";
 import { TokenBalances } from "./wallet/TokenBalances.js";
 import { Faucet } from "./wallet/Faucet.js";
@@ -16,42 +16,49 @@ import { HistoryPage } from "./history/HistoryPage.js";
 import { useOrderPoll } from "./history/useOrderPoll.js";
 import { LiquidityPage } from "./liquidity/LiquidityPage.js";
 import { Markets } from "./market/Markets.js";
-import { ChartCard } from "./market/ChartCard.js";
-import { PoolTrades } from "./market/PoolTrades.js";
+import { TradeTerminal } from "./trade/TradeTerminal.js";
 import { fmtPrice, usePair } from "./market/pair.js";
 import { LabResults } from "./lab/LabResults.js";
 import { useLabBundle } from "./lab/useLabBundle.js";
-import { Card, Dot, Icon, Skeleton, Spinner, type IconName } from "./ui.js";
+import { Card, Dot, Empty, Icon, Skeleton, Spinner, TokenIcon, type IconName } from "./ui.js";
 import { Overview, type ConfigState, type View } from "./overview/Overview.js";
 import { DemoGuide, DemoGuideButton } from "./demo/DemoGuide.js";
 import { INITIAL_DEMO, evidenceFlags, markDone, type DemoState } from "./demo/demoScenario.js";
 import { ThemeToggle } from "./theme/ThemeToggle.js";
 
-export const VIEWS: { id: View; label: string; hint: string; icon: IconName }[] = [
-  { id: "overview", label: "Tổng quan", hint: "Vòng lặp đề bài, kiến trúc, hướng dẫn", icon: "home" },
-  { id: "market", label: "Thị trường", hint: "Giá, đường cong pool, quote on-chain, log pool", icon: "layers" },
-  { id: "swap", label: "Giao dịch", hint: "Quote, approve, ký EIP-712, gửi lệnh", icon: "swap" },
-  { id: "liquidity", label: "Thanh khoản", hint: "Vị thế LP, thêm / rút thanh khoản", icon: "droplet" },
-  { id: "history", label: "Lịch sử lệnh", hint: "Vòng đời lệnh và danh sách lệnh của ví", icon: "clock" },
-  { id: "lab", label: "Kết quả lab (chỉ đọc)", hint: "Tấn công trước / sau khi đổi parameter", icon: "flask" },
+export type Product = "exchange" | "console";
+
+export const VIEWS: { id: View; label: string; hint: string; icon: IconName; product: Product }[] = [
+  { id: "swap", label: "Swap", hint: "Đổi token, theo dõi lệnh vừa gửi", icon: "swap", product: "exchange" },
+  { id: "market", label: "Thị trường", hint: "Giá, đường cong pool, quote và hoạt động pool", icon: "layers", product: "exchange" },
+  { id: "liquidity", label: "Pool", hint: "Vị thế thanh khoản, thêm hoặc rút", icon: "droplet", product: "exchange" },
+  { id: "history", label: "Lịch sử", hint: "Vòng đời và danh sách lệnh của ví", icon: "clock", product: "exchange" },
+  { id: "overview", label: "Tổng quan", hint: "Vòng kiểm chứng, điểm gắn lỗi và cách vận hành", icon: "home", product: "console" },
+  { id: "lab", label: "Kết quả kiểm thử", hint: "Cùng một tấn công trước và sau khi vá", icon: "flask", product: "console" },
 ];
 
-/** DApp shell in the shape of a real exchange: a top navigation bar, a ticker strip, then one of the views.
- *  The exchange has four product pages (market, trade, liquidity, history) plus the read-only evidence view
- *  and the overview. There is no control for switching the fault profile; the demo drawer only navigates. */
+export const productOf = (v: View): Product => VIEWS.find((x) => x.id === v)?.product ?? "exchange";
+
+/** Two products under one roof. The exchange (swap, market, pool, history) reads like any DEX: no lab vocabulary.
+ *  The security console (overview, test results) is where the fault profiles, attacks and evidence live, read
+ *  only. A switch in the top bar picks the product; a status bar at the bottom carries the pair price and the
+ *  environment. There is no control for switching the fault profile; the demo drawer only navigates. */
 export function App() {
   const { address, chainId, isConnected } = useAccount();
   const { connect, connectors } = useConnect();
   const { disconnect } = useDisconnect();
+  const switching = useSwitchChain();
   useEffect(() => { logout(); }, [address]); // a session belongs to one wallet address
   const eth = useBalance({ address, query: { enabled: !!address } });
   const [config, setConfig] = useState<ConfigState>({ kind: "loading" });
-  const [view, setView] = useState<View>("overview");
+  const [view, setView] = useState<View>("swap");
+  const lastView = useRef<Record<Product, View>>({ exchange: "swap", console: "overview" });
   const [accepted, setAccepted] = useState(0);
   const [demoOpen, setDemoOpen] = useState(false);
   const [demo, setDemo] = useState<DemoState>(INITIAL_DEMO);
   const lab = useLabBundle(LAB_RUNS_URL);
   const navRef = useRef<HTMLElement>(null);
+  const switchRef = useRef<HTMLDivElement>(null);
   const mainRef = useRef<HTMLElement>(null);
   const firstView = useRef(true);
 
@@ -103,7 +110,7 @@ export function App() {
   const onQuoted = useCallback(() => setDemo((d) => (d.quoted ? d : { ...d, quoted: true })), []);
   const onAccepted = useCallback(() => { setAccepted((n) => n + 1); setDemo((d) => ({ ...d, submitted: true })); }, []);
   const onReplayed = useCallback(() => setDemo((d) => (d.replayed ? d : { ...d, replayed: true })), []);
-  const navigate = useCallback((v: View) => setView(v), []);
+  const navigate = useCallback((v: View) => { lastView.current[productOf(v)] = v; setView(v); }, []);
   const closeDemo = useCallback(() => setDemoOpen(false), []);
   const onMarkDone = useCallback((id: string) => setDemo((d) => markDone(d, id)), []);
 
@@ -113,7 +120,9 @@ export function App() {
   useEffect(() => {
     if (firstView.current) { firstView.current = false; return; }
     const active = document.activeElement;
-    if (!active || active === document.body || !navRef.current?.contains(active)) mainRef.current?.focus();
+    const kept = !!active && (navRef.current?.contains(active) || switchRef.current?.contains(active));
+    if (!active || active === document.body || !kept) mainRef.current?.focus({ preventScroll: true });
+    document.documentElement.scrollTop = 0; // a new page starts at its top, as on any multi-page site
   }, [view]);
 
   /** Arrow keys walk the view buttons (Home/End jump to the ends); Tab still reaches every one of them. */
@@ -130,6 +139,8 @@ export function App() {
     items[next]?.focus();
   };
   const currentView = VIEWS.find((v) => v.id === view);
+  const product = productOf(view);
+  const views = VIEWS.filter((v) => v.product === product);
 
   // M07: the gate reads the WALLET's chain (useAccount), never the config's last-used chain, and it must match
   // both the chain the app supports and the chain the backend config serves (the domain is signed with cfg.chainId).
@@ -139,20 +150,26 @@ export function App() {
   const retry = () => void loadConfig();
 
   return (
-    <div className="shell">
+    <div className="shell" data-product={product} data-view={view}>
       <a className="skip-link" href="#main">Bỏ qua điều hướng, tới nội dung chính</a>
       <header className="topnav">
         <div className="brand">
-          <span className="brand-mark" aria-hidden="true"><Icon name="zap" size={20} /></span>
-          <div>
-            <h1>ECC Lab Swap</h1>
-            <p>Topic 14 · lab mật mã ứng dụng</p>
-          </div>
+          <BrandMark />
+          <h1>Secant</h1>
+          {product === "console" && <span className="brand-tag">Console</span>}
+        </div>
+        <div className="product-switch" role="group" aria-label="sản phẩm" ref={switchRef}>
+          <button type="button" aria-pressed={product === "exchange"} onClick={() => navigate(lastView.current.exchange)}>
+            <Icon name="swap" size={14} /> Sàn
+          </button>
+          <button type="button" aria-pressed={product === "console"} onClick={() => navigate(lastView.current.console)}>
+            <Icon name="shield" size={14} /> Console
+          </button>
         </div>
         <nav className="nav" aria-label="chế độ xem" ref={navRef} onKeyDown={onNavKey}>
-          {VIEWS.map((v) => (
+          {views.map((v) => (
             <button type="button" key={v.id} className={`nav-item${view === v.id ? " active" : ""}`} title={v.hint}
-                    aria-current={view === v.id ? "page" : undefined} onClick={() => setView(v.id)}>
+                    aria-current={view === v.id ? "page" : undefined} onClick={() => navigate(v.id)}>
               <Icon name={v.icon} size={16} />
               <span>{v.label}</span>
               {v.id === "lab" && lab.kind === "ready" && <span className="nav-count" data-testid="nav-lab-count">{lab.data.runs.length}</span>}
@@ -160,17 +177,17 @@ export function App() {
           ))}
         </nav>
         <div className="nav-right">
+          <span className="net-chip" title={`${labChain.name}, chainId ${labChain.id}`}><Dot tone={wrongNetwork ? "bad" : "ok"} /> Anvil</span>
           <ThemeToggle />
-          <DemoGuideButton state={demo} open={demoOpen} onOpen={() => setDemoOpen(true)} />
           <ConnectPanel
-            compact address={address} chainId={isConnected ? chainId : undefined} expectedChainId={labChain.id}
+            compact demo={connectors[0]?.type === "mock"} address={address} chainId={isConnected ? chainId : undefined} expectedChainId={labChain.id}
             balance={eth.data ? eth.data.formatted : undefined}
             onConnect={() => connect({ connector: connectors[0] })} onDisconnect={() => disconnect()}
           />
         </div>
       </header>
 
-      <TickerBar cfg={cfg} backendDot={backendDot} profile={cfg?.profile} />
+      {product === "console" && <ConsoleBand view={view} cfg={cfg} backendDot={backendDot} runs={lab.kind === "ready" ? lab.data.runs.length : null} />}
 
       <div className="body">
         <main className="main" id="main" ref={mainRef} tabIndex={-1} aria-label="nội dung chính">
@@ -183,21 +200,24 @@ export function App() {
             <Overview config={config} lab={lab} onNavigate={navigate} onRetry={retry} demo={demo} onOpenDemo={() => setDemoOpen(true)} />
           )}
 
-          {config.kind === "error" && view !== "overview" && (
+          {config.kind === "error" && product === "exchange" && (
             <section className="card" aria-label="config-error-card">
-              <h2><Icon name="alert" size={16} /> Chưa kết nối được backend</h2>
+              <h2><Icon name="alert" size={16} /> Không kết nối được máy chủ giao dịch</h2>
               <p className="alert" role="alert" data-testid="config-error">{config.message}</p>
-              <p className="muted">Chạy backend ở <code className="mono">{BACKEND_URL}</code> (xem scripts/backend/smoke.sh), rồi thử lại. Trang Tổng quan và tab Kết quả lab đọc dữ liệu tĩnh nên không cần backend.</p>
+              <p className="muted">Kiểm tra API ở <code className="mono">{BACKEND_URL}</code> rồi thử lại. Console vẫn mở được vì đọc dữ liệu tĩnh.</p>
               <button type="button" className="btn" onClick={retry}><Icon name="refresh" size={14} /> Thử lại</button>
             </section>
           )}
-          {wrongNetwork && view !== "overview" && (
-            <p className="alert" role="alert" data-testid="wrong-network">Ví đang ở chain {chainId}. Chuyển sang chain {labChain.id} để ký lệnh.</p>
+          {wrongNetwork && product === "exchange" && (
+            <p className="alert" role="alert" data-testid="wrong-network">Ví đang ở chain {chainId}. Chuyển sang chain {labChain.id} để ký lệnh.{" "}
+              <button type="button" className="btn btn-sm" disabled={switching.isPending} onClick={() => switching.switchChain({ chainId: labChain.id })}>Chuyển mạng</button>
+              {switching.error && <span className="small"> Ví chưa chuyển được mạng. Thêm mạng thủ công với RPC {labChain.rpcUrls.default.http[0]}.</span>}
+            </p>
           )}
-          {config.kind === "loading" && view !== "overview" && (
+          {config.kind === "loading" && product === "exchange" && (
             <Card testid="config-loading">
               <div className="stack" style={{ gap: ".6rem" }}>
-                <Spinner label="Đang kết nối backend" />
+                <Spinner label="Đang kết nối máy chủ giao dịch" />
                 <Skeleton w="40%" />
                 <Skeleton />
                 <Skeleton w="70%" />
@@ -205,59 +225,45 @@ export function App() {
             </Card>
           )}
 
-          {view === "swap" && (
-            <section className="stack" aria-label="swap-view">
-              {!isConnected && cfg && (
-                <Card>
-                  <EmptyLocal />
-                  <p className="muted" data-testid="connect-hint">Kết nối ví để xem số dư, lấy token lab và swap. Profile hiện tại: <strong>{cfg.profile}</strong>.</p>
-                </Card>
-              )}
-              {ready && cfg && address && key && (
-                <div className="trade-grid" data-testid="product-flow">
-                  <div className="col-trade">
+          {view === "swap" && cfg && (
+            <section aria-label="swap-view">
+              <TradeTerminal
+                config={cfg}
+                ready={ready}
+                order={ready && address && key ? (
+                  <div className="stack t-order-stack">
                     <SwapFlow owner={address} config={cfg} sessionKey={key} poll={poll} onAccepted={onAccepted} onQuoted={onQuoted} onReplayed={onReplayed} />
-                    <Card title="Tài sản" description="Ví của bạn ký lệnh và cấp allowance. Backend không giữ khóa ví hay token.">
-                      <div className="wallet" style={{ padding: ".2rem 0 .4rem" }}>
-                        <Dot tone={wrongNetwork ? "bad" : "ok"} />
-                        <div className="wallet-info">
-                          <span className="addr mono">{address}</span>
-                          <span className="wallet-meta">chain {chainId} · gas do relayer trả</span>
-                        </div>
-                      </div>
+                    <Card title="Tài sản" className="assets-card">
                       <TokenBalances embedded owner={address} router={cfg.router} tokens={[cfg.tokenA, cfg.tokenB]} />
-                      <div style={{ height: ".6rem" }} />
                       <Faucet embedded faucet={cfg.faucet} owner={address} tokens={[cfg.tokenA, cfg.tokenB]} onDripped={onFunded} />
                     </Card>
                   </div>
-                  <div className="col-chart">
-                    <ChartCard config={cfg} />
-                    <PoolPanel pool={cfg.pool} tokens={[cfg.tokenA, cfg.tokenB]} chainId={cfg.chainId} profile={cfg.profile} />
-                  </div>
-                  <div className="col-trades">
-                    <PoolTrades config={cfg} />
-                    <NavLinks onNavigate={navigate} />
-                  </div>
-                  <div className="col-orders">
+                ) : (
+                  <ConnectOrderPanel cfg={cfg} wrongNetwork={wrongNetwork} onConnect={() => connect({ connector: connectors[0] })} />
+                )}
+                orders={ready && address ? (
+                  <div className="stack">
                     <LoginButton baseUrl={BACKEND_URL} address={address} />
                     <OrderHistory owner={address} baseUrl={BACKEND_URL} refreshKey={accepted} />
                   </div>
-                </div>
-              )}
+                ) : (
+                  <Empty icon="lock" title="Kết nối ví để xem lệnh của bạn">Lệnh, trạng thái và giao dịch của ví hiện ở đây.</Empty>
+                )}
+                pool={<PoolPanel pool={cfg.pool} tokens={[cfg.tokenA, cfg.tokenB]} chainId={cfg.chainId} profile={cfg.profile} />}
+              />
             </section>
           )}
 
-          {view === "market" && (ready && cfg ? <Markets config={cfg} onSwap={() => navigate("swap")} /> : <NeedWallet cfg={cfg} />)}
-          {view === "liquidity" && (ready && cfg && address ? <LiquidityPage owner={address} config={cfg} /> : <NeedWallet cfg={cfg} />)}
-          {view === "history" && (ready && cfg && address ? <><LoginButton baseUrl={BACKEND_URL} address={address} /><HistoryPage owner={address} baseUrl={BACKEND_URL} refreshKey={accepted} /></> : <NeedWallet cfg={cfg} />)}
+          {view === "market" && (cfg && !wrongNetwork ? <Markets config={cfg} onSwap={() => navigate("swap")} /> : config.kind === "ready" ? <NeedWallet /> : null)}
+          {view === "liquidity" && (ready && cfg && address ? <LiquidityPage owner={address} config={cfg} /> : config.kind === "ready" ? <NeedWallet /> : null)}
+          {view === "history" && (ready && cfg && address ? <><LoginButton baseUrl={BACKEND_URL} address={address} /><HistoryPage owner={address} baseUrl={BACKEND_URL} refreshKey={accepted} /></> : config.kind === "ready" ? <NeedWallet /> : null)}
 
           {view === "lab" && <LabResults />}
         </main>
-
-        <footer className="footer muted">
-          Mọi token, khóa và giao dịch chỉ tồn tại trên chain lab (anvil, chainId {labChain.id}). Không sử dụng với tài sản thật.
-        </footer>
       </div>
+
+      <StatusBar cfg={cfg} backendDot={backendDot} />
+      <div className="demo-fab"><DemoGuideButton state={demo} open={demoOpen} onOpen={() => setDemoOpen(true)} /></div>
 
       <DemoGuide state={demo} open={demoOpen} onClose={closeDemo}
                  onNavigate={navigate} onMarkDone={onMarkDone} onRestart={() => setDemo(INITIAL_DEMO)} />
@@ -265,16 +271,53 @@ export function App() {
   );
 }
 
-/** The strip under the navigation: the pair, then the environment (backend / chain / profile). */
-function TickerBar({ cfg, backendDot, profile }: { cfg: AppConfig | null; backendDot: "ok" | "bad" | "pending"; profile?: AppConfig["profile"] }) {
+/** The secant: a line cutting the curve in two points (point addition, and the pool's x·y=k curve). */
+function BrandMark() {
   return (
-    <div className="ticker-bar">
-      {cfg && <PairTicker cfg={cfg} />}
-      <span className="pill" data-testid="backend-pill"><Dot tone={backendDot} /> Backend {backendDot === "ok" ? "online" : backendDot === "bad" ? "mất kết nối" : "đang hỏi"}</span>
-      <span className="pill"><Dot tone="ok" /> Chain {labChain.id} · anvil</span>
-      {profile && <span className={`pill profile-${profile}`} data-testid="topbar-profile">Profile {profile}</span>}
-      <span className="ticker-note">Chỉ dùng trong lab — không có tài sản thật.</span>
+    <span className="brand-mark" aria-hidden="true">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" strokeLinecap="round">
+        <path d="M4 3.5c1 8.5 4.5 13.2 16.5 16" stroke="currentColor" strokeWidth="2" />
+        <path className="secant" d="M2.5 9.2 21.5 15" strokeWidth="2" />
+        <circle cx="5.3" cy="10" r="1.9" fill="currentColor" />
+        <circle cx="16.4" cy="13.4" r="1.9" fill="currentColor" />
+      </svg>
+    </span>
+  );
+}
+
+/** The console's header band: which page, and the environment the evidence was produced against. */
+function ConsoleBand({ view, cfg, backendDot, runs }: { view: View; cfg: AppConfig | null; backendDot: "ok" | "bad" | "pending"; runs: number | null }) {
+  const title = view === "lab" ? "Kết quả kiểm thử" : "Tổng quan bảo mật";
+  const sub = view === "lab"
+    ? "Mỗi lần chạy bật đúng một lỗi; cùng tấn công được chạy lại trên bản vá. Chỉ đọc."
+    : "Bốn lỗi ECC cài có chủ đích, mỗi lỗi được chứng minh bằng một vòng: tấn công, vá, tấn công lại.";
+  return (
+    <div className="console-band">
+      <div className="console-band-inner">
+        <div>
+          <h2>{title}</h2>
+          <p>{sub}</p>
+        </div>
+        <dl className="console-facts">
+          <div><dt>API</dt><dd data-testid="backend-pill"><Dot tone={backendDot} /> {backendDot === "ok" ? "Hoạt động" : backendDot === "bad" ? "Mất kết nối" : "Đang kiểm tra"}</dd></div>
+          <div><dt>Mạng</dt><dd>Anvil {labChain.id}</dd></div>
+          <div><dt>Cấu hình đang chạy</dt><dd data-testid="topbar-profile" className={cfg ? `profile-band-${isFaultProfile(cfg.profile) ? "fault" : "ok"}` : undefined}>{cfg ? cfg.profile : "—"}</dd></div>
+          <div><dt>Bằng chứng</dt><dd>{runs === null ? "—" : `${runs} lần chạy`}</dd></div>
+        </dl>
+      </div>
     </div>
+  );
+}
+
+/** Fixed bottom strip, as on a trading terminal: pair price, API and network health, and the disclaimer. */
+function StatusBar({ cfg, backendDot }: { cfg: AppConfig | null; backendDot: "ok" | "bad" | "pending" }) {
+  return (
+    <footer className="statusbar" aria-label="trạng thái hệ thống">
+      {cfg && <PairTicker cfg={cfg} />}
+      <span><Dot tone={backendDot} /> API {backendDot === "ok" ? "hoạt động" : backendDot === "bad" ? "mất kết nối" : "đang kiểm tra"}</span>
+      <span><Dot tone="ok" /> Anvil {labChain.id}</span>
+      <span className="statusbar-note">Token thử nghiệm trên mạng cục bộ, không có giá trị thật.</span>
+    </footer>
   );
 }
 
@@ -289,42 +332,43 @@ function PairTicker({ cfg }: { cfg: AppConfig }) {
   );
 }
 
-/** Shown instead of the product flow while no wallet is connected: what will appear, without half-rendered forms. */
-function EmptyLocal() {
+/** Stands in for the order form until a wallet on the right chain is connected, as an exchange shows
+ *  "log in to trade" in place of its order panel: the same shape, nothing that could be submitted. */
+function ConnectOrderPanel({ cfg, wrongNetwork, onConnect }: { cfg: AppConfig; wrongNetwork: boolean; onConnect: () => void }) {
+  const [side, setSide] = useState<"buy" | "sell">("buy");
+  const base = cfg.tokenA.symbol, quote = cfg.tokenB.symbol;
   return (
-    <div className="empty" style={{ padding: "1.2rem 0 .4rem" }}>
-      <span className="empty-icon"><Icon name="lock" size={22} /></span>
-      <b>Kết nối ví để mở trang Giao dịch</b>
-      <div className="small">Khối lệnh, tài sản, faucet, thanh khoản và lịch sử lệnh hiện ra sau khi kết nối. Trang Thị trường xem được không cần ví.</div>
-    </div>
+    <section className="tpanel order-panel" aria-label="order-panel">
+      <div className="side-tabs" role="group" aria-label="chiều lệnh">
+        <button type="button" className="buy" aria-pressed={side === "buy"} onClick={() => setSide("buy")}>Mua {base}</button>
+        <button type="button" className="sell" aria-pressed={side === "sell"} onClick={() => setSide("sell")}>Bán {base}</button>
+      </div>
+      <div className="tpanel-body stack">
+        <div className="token-card is-static">
+          <div className="tc-head"><span>Bạn trả</span></div>
+          <div className="tc-body"><span className="est pending">0.0</span><span className="token-tag"><TokenIcon symbol={side === "buy" ? quote : base} size={18} /> {side === "buy" ? quote : base}</span></div>
+        </div>
+        <div className="token-card is-static">
+          <div className="tc-head"><span>Bạn nhận</span></div>
+          <div className="tc-body"><span className="est pending">0.0</span><span className="token-tag"><TokenIcon symbol={side === "buy" ? base : quote} size={18} /> {side === "buy" ? base : quote}</span></div>
+        </div>
+        {wrongNetwork
+          ? <p className="alert" role="alert">Ví đang ở mạng khác. Chuyển sang Anvil (chain {labChain.id}) để giao dịch.</p>
+          : <button type="button" className={`btn btn-lg ${side === "buy" ? "btn-buy" : "btn-sell"}`} onClick={onConnect}>Kết nối ví để {side === "buy" ? "mua" : "bán"}</button>}
+        <p className="swap-preview-note" data-testid="connect-hint">Phí gas do relayer trả. Bạn chỉ ký lệnh trong ví.</p>
+      </div>
+    </section>
   );
 }
 
-/** Market / liquidity / history need a wallet on the lab chain; say so instead of rendering half a page. */
-function NeedWallet({ cfg }: { cfg: AppConfig | null }) {
+/** Pool and history need a wallet on the right chain; say so instead of rendering half a page. */
+function NeedWallet() {
   return (
     <Card>
       <div className="empty">
         <span className="empty-icon"><Icon name="lock" size={22} /></span>
         <b>Kết nối ví để xem trang này</b>
-        <div className="small">Dữ liệu lấy thẳng từ chain lab{cfg ? `, profile đang phục vụ: ${cfg.profile}` : ""}. Bấm Kết nối ví ở góc trên bên phải.</div>
-      </div>
-    </Card>
-  );
-}
-
-function NavLinks({ onNavigate }: { onNavigate: (v: View) => void }) {
-  const links: { id: View; label: string; icon: IconName }[] = [
-    { id: "market", label: "Thị trường", icon: "layers" },
-    { id: "liquidity", label: "Thanh khoản", icon: "droplet" },
-    { id: "history", label: "Lịch sử lệnh", icon: "clock" },
-  ];
-  return (
-    <Card title="Đi đâu tiếp" className="nav-links">
-      <div className="nav-links-grid">
-        {links.map((l) => (
-          <button key={l.id} type="button" className="nav-link" onClick={() => onNavigate(l.id)}><Icon name={l.icon} size={16} /><span>{l.label}</span><Icon name="arrow" size={14} /></button>
-        ))}
+        <div className="small">Vị thế pool và lịch sử lệnh gắn với địa chỉ ví. Bấm Kết nối ví ở góc trên bên phải.</div>
       </div>
     </Card>
   );

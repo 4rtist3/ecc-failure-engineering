@@ -1,6 +1,8 @@
 # HTTPS edge (Proposal 7.8): the ONLY published application interface is 8443.
 # - /api/  -> api:8080 over the `front` network (prefix stripped)
 # - /      -> static DApp baked into ecclab/edge (VITE_BACKEND_URL=/api)
+# - /api/rpc -> the api's JSON-RPC gateway (method allowlist): how a browser wallet reads the chain and
+#              broadcasts its own signed transactions.
 # edge joins `edge` + `front` only: it has no route to `app` (db) or `rpc` (chain).
 # Lab-only self-signed certificate: scripts/ops/gen-certs.sh -> deploy/certs/ (git-ignored).
 # EDGE_BIND / EDGE_PORT: the port is published on the host loopback only by default (the host may have a public

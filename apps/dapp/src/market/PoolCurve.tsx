@@ -42,8 +42,8 @@ export function PoolCurve({ r0, r1, symbol0, symbol1, priceLabel }: PoolCurvePro
       <text x={Math.min(cx + 10, W - PAD.r - 120)} y={Math.max(cy - 10, PAD.t + 12)} fontSize={11} fontWeight={700} fill="var(--ink)" textAnchor="start">
         1 {symbol0} ≈ {priceLabel} {symbol1}
       </text>
-      <text x={W - PAD.r} y={H - 10} fontSize={11} fill="var(--muted)" textAnchor="end">{symbol0} (reserve)</text>
-      <text x={12} y={PAD.t + 10} fontSize={11} fill="var(--muted)">{symbol1} (reserve)</text>
+      <text x={W - PAD.r} y={H - 10} fontSize={11} fill="var(--muted)" textAnchor="end">{symbol0} dự trữ</text>
+      <text x={12} y={PAD.t + 10} fontSize={11} fill="var(--muted)">{symbol1} dự trữ</text>
     </svg>
   );
 }

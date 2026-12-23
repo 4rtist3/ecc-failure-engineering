@@ -27,26 +27,34 @@ function renderApp() {
 }
 /** The sidebar is the primary navigation; use it so the in-page shortcuts don't make names ambiguous. */
 const nav = (name: RegExp) => within(screen.getByRole("navigation", { name: "chế độ xem" })).getByRole("button", { name });
+/** The exchange and the security console share one shell; this switch picks the product. */
+const product = (name: RegExp) => within(screen.getByRole("group", { name: "sản phẩm" })).getByRole("button", { name });
+const connectButton = () => screen.getByRole("button", { name: /^kết nối ví$/i });
 const stub = (fn: (url: string) => Response) => vi.stubGlobal("fetch", vi.fn(async (url: string) => fn(url)));
 
 afterEach(() => vi.unstubAllGlobals());
 
 describe("App", () => {
-  it("renders the title and the connect gate when disconnected (UI09)", async () => {
+  it("opens on the exchange: title, connect gate, and no lab vocabulary when disconnected (UI09)", async () => {
     stub(() => new Response(JSON.stringify(CONFIG), { status: 200 }));
     renderApp();
-    expect(screen.getByRole("heading", { name: /ECC Lab Swap/i })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /kết nối ví/i })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /Secant/i })).toBeInTheDocument();
+    expect(connectButton()).toBeInTheDocument();
+    expect(product(/sàn/i)).toHaveAttribute("aria-pressed", "true");
+    expect(nav(/^swap/i)).toHaveAttribute("aria-current", "page");
     expect(screen.queryByTestId("product-flow")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: /^giao dịch/i }));
-    expect(await screen.findByTestId("connect-hint")).toHaveTextContent("standard");
+    expect(await screen.findByTestId("connect-hint")).toBeInTheDocument();
+    // the fault profile is an operator concern: the exchange never prints it, the console does
+    expect(screen.getByRole("main")).not.toHaveTextContent("standard");
+    expect(screen.queryByTestId("topbar-profile")).toBeNull();
+    fireEvent.click(product(/console/i));
+    expect(await screen.findByTestId("topbar-profile")).toHaveTextContent("standard");
   });
 
   it("mounts pool, balances, faucet, swap and history once connected; liquidity has its own page (UI09)", async () => {
     stub(() => new Response(JSON.stringify(CONFIG), { status: 200 }));
     renderApp();
-    fireEvent.click(screen.getByRole("button", { name: /^giao dịch/i }));
-    fireEvent.click(screen.getByRole("button", { name: /kết nối ví/i }));
+    fireEvent.click(connectButton());
     await waitFor(() => expect(screen.getByTestId("product-flow")).toBeInTheDocument());
     expect(screen.getByLabelText("amount")).toBeInTheDocument(); // SwapForm
     expect(screen.queryByLabelText("liquidity")).toBeNull(); // not on the swap page any more
@@ -55,10 +63,12 @@ describe("App", () => {
     expect(screen.getByLabelText("order-history")).toBeInTheDocument();
     expect(screen.getByLabelText("pool-trades")).toBeInTheDocument(); // recent trades column
     expect(screen.getByLabelText("chart")).toBeInTheDocument(); // curve column
+    expect(screen.getByLabelText("order-book")).toBeInTheDocument(); // the depth ladder beside the chart (skeleton: no RPC here)
+    fireEvent.click(screen.getByRole("button", { name: /thông tin pool/i })); // pool facts live in the bottom tabs
     expect(screen.getByTestId("chain-id").textContent).toMatch(/31337/);
-    expect(screen.getByTestId("profile")).toHaveTextContent("standard");
+    expect(screen.getByTestId("product-flow")).not.toHaveTextContent("standard"); // no profile on the exchange
     expect(screen.getByTestId("demo-progress")).toHaveTextContent("1/8"); // connected = step 1 done
-    fireEvent.click(nav(/^thanh khoản/i));
+    fireEvent.click(nav(/^pool/i));
     expect(screen.getByLabelText("liquidity")).toBeInTheDocument(); // LiquidityPanel
     expect(screen.getByLabelText("liquidity-view")).toBeInTheDocument();
     expect(screen.queryByTestId("product-flow")).toBeNull();
@@ -67,8 +77,7 @@ describe("App", () => {
   it("M07: gates the product flow on the WALLET's chain, not on the config's last-used chain", async () => {
     stub(() => new Response(JSON.stringify(CONFIG), { status: 200 }));
     const { config } = renderApp();
-    fireEvent.click(screen.getByRole("button", { name: /^giao dịch/i }));
-    fireEvent.click(screen.getByRole("button", { name: /kết nối ví/i }));
+    fireEvent.click(connectButton());
     await waitFor(() => expect(screen.getByTestId("product-flow")).toBeInTheDocument());
     // The wallet moves to a chain this app does not serve. `useChainId()` would still answer 31337 (it only ever
     // reports a CONFIGURED chain), so the gate has to read the connection's chain.
@@ -80,19 +89,18 @@ describe("App", () => {
     expect(screen.queryByTestId("wrong-network")).toBeNull();
   });
 
-  it("has a market page (read-only chain data) and a history page", async () => {
+  it("has a market page readable without a wallet, and a history page behind the wallet", async () => {
     stub(() => new Response(JSON.stringify(CONFIG), { status: 200 }));
     renderApp();
     fireEvent.click(nav(/^thị trường/i));
-    expect(screen.getByText("Kết nối ví để xem trang này")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: /kết nối ví/i }));
-    fireEvent.click(nav(/^thị trường/i));
-    expect(await screen.findByTestId("market-ticker")).toHaveTextContent("LBA/LBB");
-    expect(screen.getByTestId("pair-ticker")).toBeInTheDocument(); // the ticker strip under the nav
-    expect(screen.getByText("Bảng quote on-chain")).toBeInTheDocument();
+    expect(await screen.findByTestId("market-ticker")).toHaveTextContent("LBA/LBB"); // chain reads need no wallet
+    expect(screen.getByTestId("pair-ticker")).toBeInTheDocument(); // the status bar at the bottom
+    expect(screen.getByText("Bảng báo giá")).toBeInTheDocument();
     expect(screen.getByText("Hoạt động pool")).toBeInTheDocument();
-    fireEvent.click(nav(/^lịch sử lệnh/i));
-    expect(screen.getByText("Vòng đời một lệnh")).toBeInTheDocument();
+    fireEvent.click(nav(/^lịch sử/i));
+    expect(screen.getByText("Kết nối ví để xem trang này")).toBeInTheDocument();
+    fireEvent.click(connectButton());
+    expect(await screen.findByText("Vòng đời một lệnh")).toBeInTheDocument();
     expect(screen.getAllByLabelText("order-history")).toHaveLength(1);
   });
 
@@ -104,6 +112,7 @@ describe("App", () => {
       ] }
       : CONFIG), { status: 200 }));
     renderApp();
+    fireEvent.click(product(/console/i));
     await screen.findByTestId("nav-lab-count"); // evidence bundle loaded → the last two steps are already proven
     expect(screen.getByLabelText("demo-card")).toBeInTheDocument();
     fireEvent.click(screen.getByTestId("demo-open"));
@@ -116,9 +125,9 @@ describe("App", () => {
     expect(screen.getByTestId("demo-progress-drawer")).toHaveTextContent("2/8");
     fireEvent.click(screen.getByRole("button", { name: /đến trang/i }));
     expect(screen.queryByTestId("demo-drawer")).toBeNull();
-    expect(within(screen.getByRole("navigation", { name: "chế độ xem" })).getByRole("button", { name: /kết quả lab/i })).toHaveAttribute("aria-current", "page");
+    expect(within(screen.getByRole("navigation", { name: "chế độ xem" })).getByRole("button", { name: /kết quả kiểm thử/i })).toHaveAttribute("aria-current", "page");
     expect(screen.getByTestId("demo-progress")).toHaveTextContent("2/8"); // opening the lab alone proves nothing
-    fireEvent.click(screen.getByRole("button", { name: /^kết nối ví/i }));
+    fireEvent.click(connectButton());
     await waitFor(() => expect(screen.getByTestId("demo-progress")).toHaveTextContent("3/8")); // + connected
     fireEvent.click(screen.getByTestId("demo-open"));
     fireEvent.click(screen.getByRole("button", { name: /bắt đầu lại/i }));
@@ -129,7 +138,6 @@ describe("App", () => {
   it("shows a backend error with retry instead of a half-working form", async () => {
     stub(() => new Response("", { status: 503 }));
     renderApp();
-    fireEvent.click(screen.getByRole("button", { name: /^giao dịch/i }));
     expect(await screen.findByTestId("config-error")).toHaveTextContent("503");
     fireEvent.click(screen.getByRole("button", { name: /thử lại/i }));
     expect(await screen.findByTestId("config-error")).toBeInTheDocument();
@@ -139,21 +147,21 @@ describe("App", () => {
   it("rejects a manifest without faucet instead of mounting the flow", async () => {
     stub(() => new Response(JSON.stringify({ ...CONFIG, faucet: undefined }), { status: 200 }));
     renderApp();
-    fireEvent.click(screen.getByRole("button", { name: /^giao dịch/i }));
     expect(await screen.findByTestId("config-error")).toHaveTextContent(/không hợp lệ/);
   });
 
-  it("opens the read-only lab evidence tab", async () => {
+  it("opens the read-only test results in the console", async () => {
     stub((url) => new Response(JSON.stringify(url.includes("lab-runs")
       ? { generated_at: "t", figures: [], runs: [{ run_id: "D-1", track: "D", profile: "D_missing_validation", status: "completed", outcome: "recovered", sample_count: 1 }] }
       : CONFIG), { status: 200 }));
     renderApp();
-    fireEvent.click(screen.getByRole("button", { name: /kết quả lab/i }));
+    fireEvent.click(product(/console/i));
+    fireEvent.click(nav(/kết quả kiểm thử/i));
     expect(await screen.findAllByTestId("lab-row")).toHaveLength(1);
     expect(screen.queryByTestId("product-flow")).toBeNull();
   });
 
-  it("lands on the overview and shows the loop with the real verdicts (no write control)", async () => {
+  it("the console overview shows the loop with the real verdicts (no write control)", async () => {
     stub((url) => new Response(JSON.stringify(url.includes("lab-runs")
       ? { generated_at: "t", figures: [], runs: [
         { run_id: "D-1", track: "D", profile: "D_missing_validation", status: "completed", outcome: "recovered", attack_succeeded: true },
@@ -163,6 +171,7 @@ describe("App", () => {
       ] }
       : CONFIG), { status: 200 }));
     renderApp();
+    fireEvent.click(product(/console/i));
     expect(screen.getByRole("heading", { name: /hệ thống có sẵn lỗi/i })).toBeInTheDocument();
     expect(await screen.findByTestId("overview-verdict-D")).toHaveTextContent("fixed_verified");
     expect(screen.getByTestId("overview-verdict-E")).toHaveTextContent("not_fixed");
@@ -172,8 +181,8 @@ describe("App", () => {
     expect(screen.getByTestId("overview-profile")).toHaveTextContent("standard");
     expect(screen.getByTestId("nav-lab-count")).toHaveTextContent("4");
     expect(screen.queryByTestId("product-flow")).toBeNull(); // overview never mounts the product flow
-    // the sidebar is the only navigation; each item is a button that switches the view
-    fireEvent.click(screen.getByRole("button", { name: /kết quả lab/i }));
+    // the nav is the only navigation; each item is a button that switches the view
+    fireEvent.click(nav(/kết quả kiểm thử/i));
     expect(await screen.findAllByTestId("lab-row")).toHaveLength(4);
   });
 });

@@ -116,7 +116,7 @@ export function LiquidityFlow({ owner, config, onDone }: LiquidityFlowProps) {
   return (
     <section className="card" aria-label="liquidity-flow">
       <h2>Thanh khoản</h2>
-      <p className="muted">Pool là constant-product 3/1000; LP token chính là pool. Approve hai token đúng lượng, min amount rào 1% trượt giá, deadline 10 phút.</p>
+      <p className="muted">Thêm hai token theo đúng tỉ lệ giá hiện tại để nhận LP. Lượng tối thiểu được rào 1% trượt giá, lệnh hết hạn sau 10 phút.</p>
       <LiquidityPanel
         symbols={[t0.symbol, t1.symbol]}
         reserveA={r ? r[0] : undefined} reserveB={r ? r[1] : undefined}

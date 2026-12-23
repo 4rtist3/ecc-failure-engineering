@@ -3,9 +3,9 @@ import { POLL } from "../lib/wagmiQuery.js";
 import type { Hex } from "viem";
 import { poolAbi } from "../abis.js";
 import { formatUnits } from "../lib/amount.js";
-import { isFaultProfile, type Profile, type TokenInfo } from "../lib/config.js";
+import type { Profile, TokenInfo } from "../lib/config.js";
 import { poolOrder } from "../lib/liquidity.js";
-import { Badge, Card, Dot, Stat } from "../ui.js";
+import { Card, Dot, Stat } from "../ui.js";
 
 export interface PoolPanelProps { pool: Hex; tokens: [TokenInfo, TokenInfo]; chainId: number; profile: Profile }
 
@@ -18,17 +18,9 @@ export const PROFILE_LABEL: Record<Profile, string> = {
   fixed: "fixed — đã vá",
 };
 
-const PROFILE_HINT: Record<Profile, string> = {
-  standard: "không bật lỗi nào",
-  D_missing_validation: "một lỗi lab đang bật — chỉ để tấn công trong lab",
-  E_nonce_bias: "một lỗi lab đang bật — chỉ để tấn công trong lab",
-  F_vulnerable_build: "một lỗi lab đang bật — chỉ để tấn công trong lab",
-  G_weak_policy: "một lỗi lab đang bật — chỉ để tấn công trong lab",
-  fixed: "đã vá",
-};
-
-/** UI12: reserves, LP supply, chainId and the operator-chosen profile (read-only; no toggle). */
-export function PoolPanel({ pool, tokens, chainId, profile }: PoolPanelProps) {
+/** UI12: reserves, LP supply and chainId. The fault profile is an operator concern and lives in the console;
+ *  `profile` stays in the props so the console can reuse this panel, but the exchange never prints it. */
+export function PoolPanel({ pool, tokens, chainId }: PoolPanelProps) {
   const reserves = useReadContract({ address: pool, abi: poolAbi, functionName: "getReserves", query: POLL });
   const token0 = useReadContract({ address: pool, abi: poolAbi, functionName: "token0" });
   const supply = useReadContract({ address: pool, abi: poolAbi, functionName: "totalSupply", query: POLL });
@@ -41,19 +33,15 @@ export function PoolPanel({ pool, tokens, chainId, profile }: PoolPanelProps) {
     <Card
       label="pool"
       title={<>Pool <span className="mono">{a.symbol}/{b.symbol}</span></>}
-      description="Constant-product, phí 3/1000. LP token chính là contract pool."
-      actions={<><Dot tone={reserves.data ? "ok" : "pending"} /><Badge tone={isFaultProfile(profile) ? "bad" : profile === "fixed" ? "ok" : "neutral"}>profile {profile}</Badge></>}
+      description="Pool hằng số tích x·y=k, phí 0,30%. Token LP chính là hợp đồng pool."
+      actions={<span className="pill"><Dot tone={reserves.data ? "ok" : "pending"} /> {reserves.data ? "Đang cập nhật" : "Đang đọc"}</span>}
     >
       <div className="stats">
-        <Stat label={`Reserve ${a.symbol}`} value={r ? formatUnits(r[0], a.decimals) : "…"} testid="reserve-0" />
-        <Stat label={`Reserve ${b.symbol}`} value={r ? formatUnits(r[1], b.decimals) : "…"} testid="reserve-1" />
-        <Stat label="LP supply" value={total === null ? "…" : formatUnits(total, 18)} testid="lp-supply" />
-        <Stat label="Chain ID" value={chainId} testid="chain-id" />
+        <Stat label={`Dự trữ ${a.symbol}`} value={r ? formatUnits(r[0], a.decimals) : "…"} testid="reserve-0" />
+        <Stat label={`Dự trữ ${b.symbol}`} value={r ? formatUnits(r[1], b.decimals) : "…"} testid="reserve-1" />
+        <Stat label="Tổng LP" value={total === null ? "…" : formatUnits(total, 18)} testid="lp-supply" />
+        <Stat label="Mạng (chain ID)" value={chainId} testid="chain-id" />
       </div>
-      <p className="muted" data-testid="profile">
-        Profile: <strong className={`profile-${profile}`}>{PROFILE_LABEL[profile]}</strong> ({PROFILE_HINT[profile]}).
-        Profile do operator cấu hình khi dựng môi trường; người dùng không có nút đổi sang bản lỗi.
-      </p>
     </Card>
   );
 }

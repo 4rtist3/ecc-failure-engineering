@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import { formatUnits, minAmountOut, parseUnits } from "../../lib/amount.js";
 import type { QuoteResult } from "../../lib/quote.js";
 import type { TokenInfo } from "../../lib/config.js";
+import { TokenIcon } from "../../ui.js";
 
 export type { TokenInfo } from "../../lib/config.js";
 
@@ -87,6 +88,11 @@ export function SwapForm({ tokens, balances, disabled, initial, onQuote, onRevie
 
   return (
     <section aria-label="swap-form">
+      {/* Exchange-style side switch over the same flip: buying the base token means paying with the other one. */}
+      <div className="side-tabs" role="group" aria-label="chiều lệnh">
+        <button type="button" className="buy" aria-pressed={flip} disabled={disabled} onClick={() => { if (!flip) onFlip(); }}>Mua {tokens[0].symbol}</button>
+        <button type="button" className="sell" aria-pressed={!flip} disabled={disabled} onClick={() => { if (flip) onFlip(); }}>Bán {tokens[0].symbol}</button>
+      </div>
       <div className={`token-card${short ? " short" : ""}`}>
         <div className="tc-head">
           <span>Bạn trả <strong data-testid="token-in">{tokenIn.symbol}</strong></span>
@@ -100,7 +106,7 @@ export function SwapForm({ tokens, balances, disabled, initial, onQuote, onRevie
         <div className="tc-body">
           <input className="input input-xl" aria-label="amount" inputMode="decimal" placeholder="0.0" value={amount} disabled={disabled}
                  onChange={(e) => onAmount(e.target.value)} />
-          <span className="token-tag">{tokenIn.symbol}</span>
+          <span className="token-tag"><TokenIcon symbol={tokenIn.symbol} size={18} /> {tokenIn.symbol}</span>
         </div>
       </div>
 
@@ -111,13 +117,13 @@ export function SwapForm({ tokens, balances, disabled, initial, onQuote, onRevie
       <div className="token-card">
         <div className="tc-head">
           <span>Nhận (ước tính) <strong data-testid="token-out">{tokenOut.symbol}</strong></span>
-          <span>phí pool 3/1000</span>
+          <span>phí 0,30%</span>
         </div>
         <div className="tc-body">
           <span className={`est mono${quote ? "" : " pending"}`} data-testid="est-out" aria-live="polite">
             {quoteState === "loading" ? "…" : quote ? formatUnits(quote.amountOut, tokenOut.decimals) : "0"}
           </span>
-          <span className="token-tag">{tokenOut.symbol}</span>
+          <span className="token-tag"><TokenIcon symbol={tokenOut.symbol} size={18} /> {tokenOut.symbol}</span>
         </div>
       </div>
 
@@ -160,7 +166,7 @@ export function SwapForm({ tokens, balances, disabled, initial, onQuote, onRevie
           {zeroMinOut && <p className="alert" role="alert" data-testid="min-out-zero">minAmountOut = 0 — từ chối ký; tăng slippage hoặc lượng vào.</p>}
           <p className="muted small" style={{ margin: 0 }}>Quote không bảo đảm thực thi; minOut rào trượt giá.</p>
           <div className="quote-actions">
-            <button type="button" className="btn btn-primary" disabled={disabled || minOut === null || zeroMinOut} onClick={() => {
+            <button type="button" className={`btn ${flip ? "btn-buy" : "btn-sell"}`} disabled={disabled || minOut === null || zeroMinOut} onClick={() => {
               if (minOut === null || minOut <= 0n) return;
               onReview({
                 amountIn: parseUnits(amount, tokenIn.decimals),

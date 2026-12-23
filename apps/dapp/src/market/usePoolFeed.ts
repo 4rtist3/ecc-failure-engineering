@@ -13,12 +13,13 @@ export type FeedState =
 export const MAX_FEED_EVENTS = 500;
 
 /** Public pool history (Swap/Mint/Burn) polled from eth_getLogs.
- *  `loadFeed` is a test seam; it receives the block to resume from, exactly like the real loader. */
-export function usePoolFeed(pool: Hex, loadFeed?: (pool: Hex, fromBlock: bigint) => Promise<PoolEvent[]>) {
+ *  `loadFeed` is a test seam; it receives the block to resume from, exactly like the real loader.
+ *  `pool` null = a parent already polls this feed and hands it down: stay idle. */
+export function usePoolFeed(pool: Hex | null, loadFeed?: (pool: Hex, fromBlock: bigint) => Promise<PoolEvent[]>) {
   const client = usePublicClient();
   const [feed, setFeed] = useState<FeedState>({ kind: "loading" });
   useEffect(() => {
-    if (!client) return;
+    if (!client || !pool) return;
     const ctrl = new AbortController();
     let timer: ReturnType<typeof setTimeout> | undefined;
     /** Highest block already merged; undefined = "nothing loaded yet / start over". */

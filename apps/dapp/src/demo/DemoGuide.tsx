@@ -24,7 +24,7 @@ export function DemoGuideButton({ state, onOpen, open = false }: { state: DemoSt
   return (
     <button type="button" className={`btn btn-sm${done === total ? " demo-done" : ""}`} onClick={onOpen}
             aria-haspopup="dialog" aria-expanded={open} aria-controls="demo-drawer" data-testid="demo-open" title="Kịch bản demo có sẵn: làm gì, nói gì, xem ở đâu">
-      <Icon name={ICON} size={14} /> Kịch bản demo <span className="mono" data-testid="demo-progress">{done}/{total}</span>
+      <Icon name={ICON} size={14} /> Demo <span className="mono" data-testid="demo-progress">{done}/{total}</span>
     </button>
   );
 }
@@ -143,7 +143,7 @@ export function DemoGuide({ state, open, onClose, onNavigate, onMarkDone, onRest
 }
 
 const VIEWS: Record<View, string> = {
-  overview: "Tổng quan", market: "Thị trường", swap: "Giao dịch", liquidity: "Thanh khoản", history: "Lịch sử lệnh", lab: "Kết quả lab",
+  overview: "Console › Tổng quan", market: "Sàn › Thị trường", swap: "Sàn › Swap", liquidity: "Sàn › Pool", history: "Sàn › Lịch sử", lab: "Console › Kết quả kiểm thử",
 };
 
 /** Small inline card for the overview: "the script exists, open it". The count and the list come from DEMO_STEPS. */

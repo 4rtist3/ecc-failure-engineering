@@ -125,15 +125,15 @@ export function LabResults({ url = LAB_RUNS_URL }: LabResultsProps) {
   const figureBase = url.slice(0, url.lastIndexOf("/") + 1);
   return (
     <section className="stack" aria-label="lab-results">
-      <Card
-        title="Bảng kết quả lab (chỉ đọc)"
-        description="Run do người vận hành tạo ở từng track D–G, trước và sau vá. Một run chỉ bật một lỗi; manifest ghi control đã tắt. Không có nút chạy hay đổi profile ở đây."
-        actions={ready && (
+      <h2 className="visually-hidden">Bảng kết quả kiểm thử (chỉ đọc)</h2>
+      {ready && (
+        <div className="page-meta">
           <span className="small muted" role="status" aria-live="polite">
-            <Dot tone={filtered ? "pending" : "ok"} /> {rows.length} trên {ready.runs.length} run{ready.generatedAt ? ` · sinh ${when(ready.generatedAt)}` : ""}
+            <Dot tone={filtered ? "pending" : "ok"} /> {rows.length} trên {ready.runs.length} run{ready.generatedAt ? `, sinh lúc ${when(ready.generatedAt)}` : ""}
           </span>
-        )}
-      />
+          <span className="small muted">Run do người vận hành tạo ở từng track D–G. Không có nút chạy hay đổi cấu hình ở đây.</span>
+        </div>
+      )}
 
       {state.kind === "loading" && (
         <Card>
@@ -288,7 +288,7 @@ export function LabResults({ url = LAB_RUNS_URL }: LabResultsProps) {
           </Card>
 
           {ready.figures.length > 0 && (
-            <Card title="Chart" description="Sinh từ artifact thật (matplotlib), không sửa tay.">
+            <Card title="Biểu đồ" description="Sinh từ artifact thật (matplotlib), không sửa tay.">
               <div className="figure-grid">
                 {ready.figures.map((f) => {
                   const captionId = `lab-figure-${f.replace(/[^A-Za-z0-9_-]/g, "-")}`;

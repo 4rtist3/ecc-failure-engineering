@@ -1,9 +1,9 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { getTypesForEIP712Domain, hashTypedData, parseSignature, recoverAddress, serializeTypedData, type EIP1193Provider, type Hex, type TypedDataDefinition } from "viem";
+import { getTypesForEIP712Domain, hashTypedData, parseSignature, parseTransaction, recoverAddress, recoverMessageAddress, recoverTransactionAddress, serializeTypedData, stringToHex, type EIP1193Provider, type Hex, type TypedDataDefinition } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import type { CreateConnectorFn } from "wagmi";
 import { HALF_N, SECP256K1_N } from "@ecclab/crypto-vectors/policy";
-import { labChain } from "./chain.js";
+import { labChain, rpcUrl } from "./chain.js";
 import { ANVIL_DEV_ACCOUNT, devWalletAccount, labSignerPolicy, labWallet, resetLabSignerPolicy, selectConnectors, shouldSignLocally } from "./wagmi.js";
 
 const fakeConfig = { chains: [labChain], emitter: { emit() {} } } as never;
@@ -91,13 +91,62 @@ describe("devWalletAccount (dev-only mock wallet selector)", () => {
   });
 });
 
+describe("the build served at the edge (VITE_DEV_WALLET=auto)", () => {
+  it("prefers the visitor's own wallet and falls back to the demo wallet", () => {
+    expect(devWalletAccount({ VITE_DEV_WALLET: "auto" }, true)).toBeNull();
+    expect(devWalletAccount({ VITE_DEV_WALLET: "auto" }, false)).toBe(ANVIL_DEV_ACCOUNT);
+    expect(connectorType(selectConnectors({ VITE_DEV_WALLET: "auto" }, true)[0])).toBe("injected");
+    expect(connectorType(selectConnectors({ VITE_DEV_WALLET: "auto" }, false)[0])).toBe("mock");
+  });
+
+  it("reads the chain through the backend's gateway, as an absolute same-origin URL", () => {
+    expect(rpcUrl({}, "/api", "https://127.0.0.1:8443")).toBe("https://127.0.0.1:8443/api/rpc");
+    expect(rpcUrl({}, "http://127.0.0.1:18080", "http://127.0.0.1:5173")).toBe("http://127.0.0.1:18080/rpc");
+    expect(rpcUrl({ VITE_RPC_URL: "http://127.0.0.1:8545" }, "/api", "https://127.0.0.1:8443")).toBe("http://127.0.0.1:8545");
+  });
+});
+
+describe("the demo wallet holds its own key: the node never signs", () => {
+  const TO = "0x0000000000000000000000000000000000000042";
+
+  it("eth_sendTransaction becomes a locally signed eth_sendRawTransaction", async () => {
+    const calls: { method: string; params: unknown[] }[] = [];
+    const answers: Record<string, unknown> = {
+      eth_chainId: "0x7a69", eth_getTransactionCount: "0x5", eth_estimateGas: "0x5208", eth_maxPriorityFeePerGas: "0x1", eth_gasPrice: "0x2",
+      eth_getBlockByNumber: { number: "0x1", baseFeePerGas: "0x1", timestamp: "0x1", transactions: [] }, eth_sendRawTransaction: `0x${"ab".repeat(32)}`,
+    };
+    vi.stubGlobal("fetch", vi.fn(async (_url: unknown, init: { body: string }) => {
+      const b = JSON.parse(init.body);
+      calls.push(b);
+      const body = b.method in answers ? { result: answers[b.method] } : { error: { code: -32601, message: "the method is not available through this gateway" } };
+      return new Response(JSON.stringify({ jsonrpc: "2.0", id: b.id, ...body }), { headers: { "content-type": "application/json" } });
+    }));
+    const provider = await labProvider();
+    const hash = await provider.request({ method: "eth_sendTransaction", params: [{ from: ANVIL_DEV_ACCOUNT, to: TO, data: "0x1234" }] } as never);
+    expect(hash).toBe(answers.eth_sendRawTransaction);
+    expect(calls.map((c) => c.method)).not.toContain("eth_sendTransaction");
+    const raw = calls.find((c) => c.method === "eth_sendRawTransaction")!.params[0] as Hex;
+    expect(parseTransaction(raw)).toMatchObject({ to: TO, data: "0x1234", nonce: 5, chainId: 31337 });
+    expect(await recoverTransactionAddress({ serializedTransaction: raw as never })).toBe(acct.address);
+  });
+
+  it("personal_sign (login) is signed locally", async () => {
+    stubBackend(null);
+    const provider = await labProvider();
+    const sig = (await provider.request({ method: "personal_sign", params: [stringToHex("đăng nhập"), ANVIL_DEV_ACCOUNT] } as never)) as Hex;
+    expect(await recoverMessageAddress({ message: "đăng nhập", signature: sig })).toBe(acct.address);
+    expect(fetch).not.toHaveBeenCalled();
+  });
+});
+
 describe("lab wallet nonce policy (SEC-N01) — read from /config, never from the app", () => {
-  it("shouldSignLocally: only the lab account, only under the biased build", () => {
-    expect(shouldSignLocally({ nonce: "msb_zero", zero_msb_bits: 8 }, ANVIL_DEV_ACCOUNT, ANVIL_DEV_ACCOUNT)).toBe(true);
-    expect(shouldSignLocally({ nonce: "msb_zero", zero_msb_bits: 8 }, ANVIL_DEV_ACCOUNT.toLowerCase(), ANVIL_DEV_ACCOUNT)).toBe(true);
-    expect(shouldSignLocally({ nonce: "msb_zero", zero_msb_bits: 8 }, "0x0000000000000000000000000000000000000001", ANVIL_DEV_ACCOUNT)).toBe(false);
-    expect(shouldSignLocally({ nonce: "deterministic", zero_msb_bits: 0 }, ANVIL_DEV_ACCOUNT, ANVIL_DEV_ACCOUNT)).toBe(false);
-    expect(shouldSignLocally({ nonce: "msb_zero", zero_msb_bits: 8 }, undefined, ANVIL_DEV_ACCOUNT)).toBe(false);
+  it("shouldSignLocally: only the one account whose key the lab owns", () => {
+    const other = "0x0000000000000000000000000000000000000001";
+    expect(shouldSignLocally(ANVIL_DEV_ACCOUNT, ANVIL_DEV_ACCOUNT)).toBe(true);
+    expect(shouldSignLocally(ANVIL_DEV_ACCOUNT.toLowerCase(), ANVIL_DEV_ACCOUNT)).toBe(true);
+    expect(shouldSignLocally(other, ANVIL_DEV_ACCOUNT)).toBe(false);
+    expect(shouldSignLocally(other, other)).toBe(false); // a wallet configured for another address has no key here
+    expect(shouldSignLocally(undefined, ANVIL_DEV_ACCOUNT)).toBe(false);
   });
 
   it("msb_zero build: the wallet signs locally with a biased nonce and recovers to its own address", async () => {
@@ -115,10 +164,11 @@ describe("lab wallet nonce policy (SEC-N01) — read from /config, never from th
     expect(fetch).toHaveBeenCalledTimes(1); // /config is read once, then cached
   });
 
-  it("deterministic build: the request falls through to the node untouched", async () => {
+  it("deterministic build: the wallet signs locally with the ordinary RFC 6979 nonce", async () => {
     stubBackend({ nonce: "deterministic", zero_msb_bits: 0 });
     const provider = await labProvider();
-    await expect(provider.request({ method: "eth_signTypedData_v4", params: [ANVIL_DEV_ACCOUNT, onTheWire(typedData)] } as never)).rejects.toThrow(/RPC is not available/);
+    const sig = await provider.request({ method: "eth_signTypedData_v4", params: [ANVIL_DEV_ACCOUNT, onTheWire(typedData)] } as never);
+    expect(sig).toBe(await acct.signTypedData(typedData));
   });
 
   it("another account is never signed with the lab key, whatever the policy says", async () => {
